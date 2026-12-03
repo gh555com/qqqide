@@ -164,7 +164,7 @@
         var s = _str(v).trim();
         if (!s) return '';
         try {
-            var u = new URL(s, 'https://gh555.com/');
+            var u = new URL(s, 'https://www.gh555.com/');
             return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
         } catch (e) { return ''; }
     }

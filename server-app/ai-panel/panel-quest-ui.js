@@ -1661,21 +1661,16 @@ $guideBtn.onclick = async function () {
     // ═══ ③ 状态行定稿（已分析 / 未完成，如实标注；失败降级不再谎称已分析）═══
     if (_gNote && _gNote.isConnected) _gNote.textContent = _gNoteTextOf();
 
-    // ═══ ④ 楼层在识别期间已结束 → 如实收口，绝不把引导塞进已死楼层 ═══
-    //   旧行为：块照建、_guidePending 挂起而无人消费 → 楼层里「确认中...」永久悬停，
-    //   引导实际要等下一次发送才被顺带送达（静默错位、用户以为丢了）。
-    //   “建楼中”三条件：仍在 sending / 未正常完结 / 仍是同一楼层（识别期楼层完结后用户又发了新楼：
-    //   旧块在旧楼层、确认回合却会落到新楼层 —— 同属错位，一并按“已结束”处理）
-    var _gLive = !!(_gAg && _gAg._stopState === 'sending' && !_gAg._floorCompletedCleanly
-        && _gAg._currentFloorNum === _gFloorNum);
-    if (!_gLive) {
+    // ═══ ④ 未送达统一收口（唯一实现，⑤ 拒收路径同用）═══
+    //   块内状态行如实标「未送达」（禁「确认中...」永挂成假死观感）+ 解除引导渲染模式 +
+    //   原文/图回填编辑条（① 必须还是同一任务的面板 ② 编辑条已有新输入 = 用户已在写别的 → 绝不覆盖）。
+    var _closeUndelivered = function () {
         if (_gMarker && _gMarker.isConnected) {
             _gMarker.className = 'msg-flow-guide';
             _gMarker.style.cssText = 'opacity:0.6;';
             _gMarker.innerHTML = '<span class="msg-flow-icon">\u26a0\ufe0f</span> ' + _qq('ai.guideFloorEnded', '楼层已结束，本次引导未送达');
         }
-        if (_aiDiv) _aiDiv._guideMarker = null;
-        // 内容回到编辑条（① 必须还是同一任务的面板 ② 编辑条已有新输入 = 用户已在写别的 → 绝不覆盖）
+        if (_aiDiv) { _aiDiv._guideMarker = null; _aiDiv._guideMode = false; _aiDiv._guideModeSince = 0; }
         try {
             if (questActiveId === _gAg._questId && !getInputText().trim()) {
                 if (text) $input.value = text;
@@ -1692,6 +1687,17 @@ $guideBtn.onclick = async function () {
         } catch (_ge) { }
         saveQuestData(_gAg, _gFloorNum).catch(function () { });
         updateQueueBtn();
+    };
+
+    // ═══ ④-b 楼层在识别期间已结束 → 如实收口，绝不把引导塞进已死楼层 ═══
+    //   旧行为：块照建、_guidePending 挂起而无人消费 → 楼层里「确认中...」永久悬停，
+    //   引导实际要等下一次发送才被顺带送达（静默错位、用户以为丢了）。
+    //   “建楼中”三条件：仍在 sending / 未正常完结 / 仍是同一楼层（识别期楼层完结后用户又发了新楼：
+    //   旧块在旧楼层、确认回合却会落到新楼层 —— 同属错位，一并按“已结束”处理）
+    var _gLive = !!(_gAg && _gAg._stopState === 'sending' && !_gAg._floorCompletedCleanly
+        && _gAg._currentFloorNum === _gFloorNum);
+    if (!_gLive) {
+        _closeUndelivered();
         return;
     }
 
@@ -1716,7 +1722,13 @@ $guideBtn.onclick = async function () {
         _aiDiv._guideMarker = _gMarker;
         scrollToBottom(true);
     }
-    _gAg.injectGuide(guideText);
+    // ★ 闸门兜底：agent 层拒收（④ 判定与注入之间楼层收口）→ 绝不挂 pending，按未送达收口
+    var _gInjected = false;
+    try { _gInjected = _gAg.injectGuide(guideText); } catch (_gie) { _gInjected = false; }
+    if (!_gInjected) {
+        _closeUndelivered();
+        return;
+    }
 
     saveQuestData(_gAg, _gFloorNum).catch(function () { });
     updateQueueBtn();

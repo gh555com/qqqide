@@ -115,10 +115,15 @@ var AgentLoop = (function () {
         this._currentFloorNum = null;
         this._floorMeta = {};
         // 引导注入（不中断楼层，立即让 AI 回复确认）
+        // ★ 引导窗口 = 楼层寿命（铁律）：_guidePending/_guideMessage 只在「所属楼层仍在跑」期间有效。
+        //   楼层任何形态的收口（用户 Stop / 正常完结 / fatal / headless / 异常）都必须就地关闭窗口，
+        //   未消费的引导按「未送达」收口（原文交还 UI），绝不允许跨楼层存活。
         this._guidePending = false;
         this._guideMessage = '';
+        this._guideFloor = 0;           // 归属楼层戳（与 _currentFloorNum 比对，失配即拒绝消费）
         this._abortedByGuide = false;
         this._deferredFinalMsg = null;  // 引导中断时暂存的最终回复
+        this._guideUndelivered = null;  // { text, floor, reason } → 由楼层面板回填编辑条（禁静默丢失）
         // ★ 楼层看门狗：防断头中断
         this._floorKilled = false;
         this._floorCompletedCleanly = false;
@@ -239,11 +244,67 @@ var AgentLoop = (function () {
     //   效果：不管 agent-loop 在哪个重试循环深度，Stop 一掐即停
     AgentLoop.prototype.stop = function () {
         if (this._stopState !== 'sending') return;  // 幂等：非 SENDING 不响应
+        // ★ 顺序铁律：先关闭引导窗口，再 abort。
+        //   gateway 的 AbortError 分支按 `_guidePending` 分流——若此刻仍挂着未消费的引导，
+        //   本次中断会被误判为「引导中断」（{_abortedForGuide:true}），用户 Stop 语义丢失，
+        //   且引导残留到下一楼层（q497 f10→f11 实锤）。清空后走 user_kill 正确路径。
+        try { this._closeGuideUndelivered('user_stop'); } catch (_gs) { }
         this.setStopState('stopping');
         if (this._stopCtrl) {
             this._stopCtrl.abort();  // ★ 一掐：级联所有 _retryCtrl → 所有 fetch 立即抛 AbortError
         }
     };
+    // ═══ 引导窗口的唯一守卫机 ═══
+    //   _guideBelongsToFloor：引导是否仍属于「当前这个楼层」——楼层号失配一律不消费
+    AgentLoop.prototype._guideBelongsToFloor = function () {
+        var _gf = this._guideFloor;
+        var _cf = this._currentFloorNum;
+        return !!(_gf > 0 && _cf > 0 && _gf === _cf);
+    };
+    //   清空引导状态（不动 _guideUndelivered，交还 UI 的内容由此处之外消费）
+    AgentLoop.prototype._clearGuideState = function () {
+        this._guidePending = false;
+        this._guideMessage = '';
+        this._guideFloor = 0;
+        this._abortedByGuide = false;
+    };
+    //   未送达收口：楼层已收口而引导未被确认回合消费 → 原文交还（禁静默丢失）+ 楼层内状态行如实收口
+    //   幂等：无待消费引导时零动作（确认回合已在跑 = pending 已消费 → 不误伤）
+    AgentLoop.prototype._closeGuideUndelivered = function (reason) {
+        var _hasPending = !!(this._guidePending || this._guideMessage);
+        // ① 暂存的最终回复必须先回会话——它是本楼层已拿到的有效产出，丢=数据损失
+        if (this._deferredFinalMsg) {
+            try {
+                this.conversation.push(this._deferredFinalMsg);
+                this._log('\u21a9 deferred final msg restored at guide window close (' + (reason || '') + ')');
+            } catch (_r) { }
+            this._deferredFinalMsg = null;
+        }
+        if (!_hasPending) return false;
+        var _txt = this._guideMessage || '';
+        var _fl = this._guideFloor || this._currentFloorNum || 0;
+        this._clearGuideState();
+        if (_txt) {
+            // 前一条尚未被 UI 取走时不覆盖（两条都不得静默丢失）
+            var _prev = (this._guideUndelivered && this._guideUndelivered.text) || '';
+            this._guideUndelivered = { text: _prev ? (_prev + '\n\n' + _txt) : _txt, floor: _fl, reason: reason || 'floor_closed' };
+        }
+        // ② 楼层里那条「确认中...」必须如实收口（禁永久悬停成假死观感）+ 解除引导渲染模式
+        try {
+            var _ad = this._activeAiDiv;
+            if (_ad && _ad._guideMarker) {
+                _ad._guideMarker.className = 'msg-flow-guide';
+                _ad._guideMarker.style.cssText = 'opacity:0.6;';
+                _ad._guideMarker.innerHTML = '<span class="msg-flow-icon">\u26a0\ufe0f</span> ' + ((typeof _qq === 'function') ? _qq('ai.guideFloorEnded', '\u697c\u5c42\u5df2\u7ed3\u675f\uff0c\u672c\u6b21\u5f15\u5bfc\u672a\u9001\u8fbe') : '\u697c\u5c42\u5df2\u7ed3\u675f\uff0c\u672c\u6b21\u5f15\u5bfc\u672a\u9001\u8fbe');
+                _ad._guideMarker = null;
+            }
+            if (_ad) { _ad._guideMode = false; _ad._guideModeSince = 0; }
+        } catch (_d) { }
+        this._log('\u2691 guide undelivered (' + (reason || 'floor_closed') + ') floor=' + _fl + ': ' + _txt.slice(0, 60));
+        try { if (typeof this._writeFileLog === 'function') this._writeFileLog('\u2691 guide undelivered (' + (reason || 'floor_closed') + ') floor=' + _fl + ' chars=' + _txt.length); } catch (_w) { }
+        return true;
+    };
+
     // 保留旧 abort() 兼容其他调用方（guide/inject 等内部中断）
     // userKill: true = 用户点停止按钮 → 走新 stop() 逻辑
     AgentLoop.prototype.abort = function (userKill) {
@@ -584,8 +645,12 @@ var AgentLoop = (function () {
         self._exitReason = '';         // ★ 每层楼重置：防 _buildDiagnosis 误报上楼层原因
         self._floorFatal = false;      // ★ 每层楼重置
         self._noNlRepairDone = false;  // ★ 每层楼重置：NO-NL 自动重排屋（2026-09-08 q242 f158 根治）每层最多一次
-        // ★ _inRecoverySend: 保留外部已设值（_attemptRecoverySend 预置），正常楼层为 false
-        self._inRecoverySend = self._inRecoverySend || false;
+        // ★ 楼层边界 = 引导窗口边界（最后一道结构性防线）：新楼层绝不继承上一楼层未消费的引导。
+        //   旧实现只靠「循环顶部消费 pending」——用户在上楼层 Stop 后 pending 残留，下一层楼
+        //   循环第一轮就把旧引导当成自己的引导（原文以 [GUIDE] 永久入会话 + 走一遍确认回合），
+        //   用户看到的就是「新楼层凭空多一条上层的引导信息」（q497 f10→f11 实锤）。
+        try { self._closeGuideUndelivered('floor_start'); } catch (_gs2) { }
+        self._clearGuideState();
         self.transition('sending');
         if (typeof window !== 'undefined') { window._qqqReadFilesThisFloor = {}; window._qqqEnoentCache = {}; window._qqqPathResolve = {}; window._qqqToolCacheThisFloor = {}; }  // ★ WRITE感知复位 + ENOENT + 路径纠错 + 泛化 READ 缓存：每层楼复位
 
@@ -594,11 +659,18 @@ var AgentLoop = (function () {
                 // ★ 天罗地网: 每 house 上报 (throttled — 死前最后在跑哪一层/house)
                 try { if (window.__crashNet) window.__crashNet.throttled('house', 1500, { kind: 'house', q: self._questId || '', f: self._ctx.totalFloors, h: self._houseIndex, state: self._stopState }); } catch (_) { }
                 // ═══ 引导确认回合：不中断楼层，立即让 AI 回复确认 ═══
+                // ★ 归属闸门：引导只属于注入时那个楼层。楼层号失配（任何残留/错位）→ 立即收口，
+                //   禁把上一层楼的引导当成本楼层的新引导重新走确认（q497 f10→f11 实锤）。
+                if (self._guidePending && self._guideMessage && !self._guideBelongsToFloor()) {
+                    self._log('\u26a0 guide floor mismatch (guideFloor=' + self._guideFloor + ' cur=' + self._currentFloorNum + ') \u2014 dropping');
+                    self._closeGuideUndelivered('floor_mismatch');
+                }
                 if (self._guidePending && self._guideMessage) {
                     self._guidePending = false;
                     self._abortedByGuide = false;
                     var _guideText = self._guideMessage;
                     self._guideMessage = '';
+                    self._guideFloor = 0;   // 已消费 → 立即失效（禁在本回合其他分支被二次引用）
                     maxIterations++; // 确认回合不消耗迭代配额
                     var _ackStart = Date.now();
 
@@ -1177,14 +1249,11 @@ var AgentLoop = (function () {
                     onError: onError, tier: tier, noTools: true
                 });
                 if (finalResp && finalResp.content) {
-                    // ★ 引导在强制回复流式期间到达 → 暂存，先确认引导
+                    // ★ 引导在强制回复流式期间到达 → 循环已退出，本楼层再无人消费引导 → 就地收口
+                    //   （旧实现：留下 pending 说“下次 send 再触发确认回合”——正是跳楼层泄漏的源头，已废）
                     if (self._guidePending && self._guideMessage) {
-                        self._log('⚠ forced final response arrived but guide pending — deferring');
-                        self.conversation.push({ role: 'user', content: '[System: The previous forced final answer was deferred. Now give your final answer after acknowledging the guide.]', _floor: self._ctx.totalFloors });
-                        // 不在循环内，不能用 continue → 直接 return，引导会在下次 send 时触发确认回合
-                        self._floorCompletedCleanly = true;
-                        await onDone('(deferred for guide)', self._floorTiming);
-                        return '(deferred for guide)';
+                        self._log('\u26a0 forced final response arrived with guide pending \u2014 closing guide window (undelivered)');
+                        self._closeGuideUndelivered('forced_final');
                     }
                     var _bill3 = self._lastBilling; self._lastBilling = null;
                     var _cd3 = self._lastCacheDiag; self._lastCacheDiag = null;
@@ -1236,6 +1305,10 @@ var AgentLoop = (function () {
             onError(err.message || String(err));
             return null;
         } finally {
+            // ★ 楼层收口 = 引导窗口关闭（兜底总闸）：一切终止路径（stop / fatal / headless /
+            //   异常抛出 / 自然完结）都不许留未消费引导——否则它会在下一个楼层复活。
+            //   幂等：确认回合已消费完（pending=false）→ 零动作；仅恢复遗留的暂存最终回复。
+            try { self._closeGuideUndelivered('floor_end'); } catch (_ge) { }
             // ★ 状态机闭环：致命失败 → 'fatal'（死胡同，仅"继续任务"可解）
             //   transition() 自动同步 _floorFatal 与 _stopState
             if (self._floorFatal) {
@@ -1337,9 +1410,18 @@ var AgentLoop = (function () {
     // 如果 send() 正在执行 → abort 当前流 + 设置 _guidePending，确认回合在 while 循环中自动触发
     // 如果 send() 未执行 → 降级为普通 inject（等下次 Send）
     AgentLoop.prototype.injectGuide = function (message) {
+        // ★ 楼层活性闸门（源头第一道）：引导只能进「正在跑的楼层」。
+        //   楼层已收口（idle/stopping/fatal）或未分配楼层号 → 拒收（返回 false，UI 按未送达回填编辑条）。
+        //   旧实现无此闸门：只要按钮点下去就设 pending，楼层恰好已结束 → 引导挂无人消费的 pending
+        //   → 跨楼层复活（q497 实锤）。
+        if (this._stopState !== 'sending' || !(this._currentFloorNum > 0)) {
+            this._log('\u26a0 injectGuide rejected: no live floor (state=' + this._stopState + ' floor=' + this._currentFloorNum + ')');
+            return false;
+        }
         this._log('⚡ injectGuide: ' + message.slice(0, 60));
         this._guideMessage = message;
         this._guidePending = true;
+        this._guideFloor = this._currentFloorNum;   // ★ 归属楼层戳（确认回合消费前必校验）
         // 立即 abort 当前流（如果有），触发 _abortedByGuide 分支
         if (this.abortController) {
             this.abort();

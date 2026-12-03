@@ -176,7 +176,18 @@
             if (items[i].role === 'q') { q = items[i].md; break; }
         }
         var base = (q || questTitle() || '').replace(/\s+/g, ' ').trim();
-        if (base.length > 48) base = base.slice(0, 48) + '…';
+        // 标题截断走「分句边界」：标题是链接给人的第一眼，不能停在半个词上。
+        // 48 字以内硬切；超出时若 24 字以后有句读（。！？；，、），就切在那儿（句号类保留、逗号类剥掉），
+        // 否则才补省略号硬切——硬切的省略号是「没说完」，边界切的是「说到了一处」。
+        if (base.length > 48) {
+            var HEAD = base.slice(0, 48);
+            var m = HEAD.match(/^[\s\S]*[。！？；，、.．!?;]/);
+            if (m && m[0].length >= 24) {
+                base = m[0].replace(/[，、.．,；;：:\s]+$/, '').replace(/[。！？!?]$/, '');
+            } else {
+                base = HEAD.replace(/[\s，、,；;：:]+$/, '') + '…';
+            }
+        }
         return base || '分享的对话';
     }
 
@@ -469,10 +480,19 @@
         }
         if (!st.items.length) { qoast(T('ai.share.empty', '没有可分享的内容'), 'error'); return; }
 
-        // kind 只影响阅读页的呈现语义（问/答 或 选中片段）；计费维度恒为「分享条数」
+        // kind 只影响阅读页的呈现语义（问/答 或 选中片段）；计费维度恒为「分享条数」。
+        // ★ kind = f(条目)，不是 f(点了哪个范围按钮)：一次「最近 3 轮」= 3 问 3 答 = 对话，
+        //   旧写法只在「整段对话」时才置 thread，于是 3 轮快照在阅读页被标成「回答」（自相矛盾）。
         var kind = 'floor';
-        if (st.scope === -1) kind = 'selection';
-        else if (st.scope === 999) kind = 'thread';
+        if (st.scope === -1) {
+            kind = 'selection';
+        } else {
+            var qn = 0;
+            for (var ki = 0; ki < st.items.length; ki++) {
+                if (st.items[ki] && st.items[ki].role === 'q') qn++;
+            }
+            if (qn >= 2) kind = 'thread';
+        }
         // 永久档体积闸的前置提示（真裁决在服务端：FOREVER_TOO_LARGE）
         if (st.tier === 'forever' && roughBytes() > 512 * 1024) {
             qoast(T('ai.share.foreverTooBig', '内容超过 512 KB，永久档不可用：请选 1 年档，或缩小范围'), 'error');

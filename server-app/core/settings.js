@@ -156,6 +156,18 @@
       defaultValue: _D['desktop.shortcut'] !== undefined ? String(_D['desktop.shortcut']) : 'true'
     },
     {
+      // ★ 关闭按钮 = 收进托盘（托盘域唯一入口 shell/tray.ts）：真源在主进程——
+      //   本项只做 UI/镜像；主进程拒绝（托盘建不起来）→ 如实回滚为关
+      key: 'window.closeToTray',
+      label: '关闭按钮 = 收进托盘',
+      labelKey: 'settings.closeToTray.label',
+      desc: '关闭窗口时不退出程序，收进系统托盘继续运行；退出请用托盘右键菜单或应用内菜单「退出」',
+      descKey: 'settings.closeToTray.desc',
+      type: 'bool',
+      tab: 'general',
+      defaultValue: 'false'
+    },
+    {
       key: 'timeline.trackRunCommand',
       label: '追踪命令文件变更',
       labelKey: 'settings.trackRun.label',
@@ -197,8 +209,80 @@
     return fallback;
   }
 
+  // ── 关闭按钮 = 收进托盘（壳层托盘域；真源在主进程，本组件只读写镜像）──
+  var _CT_KEY = 'window.closeToTray';
+  var _ctSupported = true;   // mac 隐藏该项（主进程 get 回报 supported=false）
+
+  function _ctBridge() {
+    var b = window.qqqideBridge;
+    return (b && b.window && b.window.setCloseToTray) ? b.window : null;
+  }
+
+  function _ctToast(msg, type) {
+    try {
+      if (window.qqqideQoast && window.qqqideQoast.show) { window.qqqideQoast.show(msg, { type: type || 'info', duration: 9000 }); }
+    } catch (e) { /* ignore */ }
+  }
+
+  // 写入唯一漏斗：先上屏（乐观）→ 主进程裁决 → 拒绝则回滚 + 如实告警
+  function _ctApply(on) {
+    var want = (on === true || on === 'true');
+    var bw = _ctBridge();
+    if (!bw) {
+      _setRaw(_CT_KEY, false);
+      _renderPanel();
+      _ctToast(_i('settings.closeToTray.noShell', '当前环境不支持托盘（需重启本窗口后可用）'), 'error');
+      return;
+    }
+    _cache[_CT_KEY] = want;
+    _renderPanel();
+    var p = bw.setCloseToTray(want);
+    if (!p || typeof p.then !== 'function') return;
+    p.then(function (res) {
+      var real = !!(res && res.ok && res.on);
+      _setRaw(_CT_KEY, real);
+      if (want && !real) {
+        _ctToast(_i('settings.closeToTray.fail', '托盘不可用，已关闭该选项（关闭按钮仍弹确认框）'), 'error');
+      }
+      _renderPanel();
+    }, function () {
+      _setRaw(_CT_KEY, false);
+      _renderPanel();
+      _ctToast(_i('settings.closeToTray.fail', '托盘不可用，已关闭该选项（关闭按钮仍弹确认框）'), 'error');
+    });
+  }
+
+  // 启动同步（主进程真源 → 本镜像）+ 跨窗口变更广播
+  function _ctSync() {
+    var bw = _ctBridge();
+    if (!bw) return;
+    try {
+      if (bw.getCloseToTray) {
+        bw.getCloseToTray().then(function (s) {
+          if (!s) return;
+          _ctSupported = (s.supported !== false);
+          var on = !!s.on;
+          if (_cache[_CT_KEY] !== on) { _cache[_CT_KEY] = on; _rerenderIfOpen(); }
+          if (!_ctSupported) { _rerenderIfOpen(); }
+        }, function () { /* ignore */ });
+      }
+      if (bw.onCloseToTrayChanged) {
+        bw.onCloseToTrayChanged(function (p) {
+          _cache[_CT_KEY] = !!p.on;
+          _rerenderIfOpen();
+          if (p.reason) { _ctToast(_i('settings.closeToTray.fail', '托盘不可用，已关闭该选项（关闭按钮仍弹确认框）'), 'error'); }
+        });
+      }
+    } catch (e) { /* ignore */ }
+  }
+
   // ── 写入 ──
   function set(key, value) {
+    if (key === _CT_KEY) { _ctApply(value); return; }
+    _setRaw(key, value);
+  }
+
+  function _setRaw(key, value) {
     var old = _cache[key];
     _cache[key] = value;
     // 异步持久化（★ 2026-09-17: 补 catch —— 旧实现 promise rejection 裸奔进控制台）
@@ -278,6 +362,8 @@
     var h = _qgs();
     if (!h) { _scheduleLoadRetry(); return; }
     for (var i = 0; i < SETTINGS_DEF.length; i++) {
+      // ★ 关闭即托盘：真源在主进程（_ctSync 拉取 + 广播）——不让 qgs 旧值反向覆盖真相
+      if (SETTINGS_DEF[i].key === 'window.closeToTray') continue;
       (function (k) {
         try {
           h.get(k).then(function (v) {
@@ -1566,6 +1652,8 @@
     var tabDefs = [];
     for (var i = 0; i < SETTINGS_DEF.length; i++) {
       var dTab = SETTINGS_DEF[i].tab || 'general';
+      // ★ mac：托盘项整行不显示（红点本就不退出，Cmd+Q 才是退出）
+      if (SETTINGS_DEF[i].key === _CT_KEY && !_ctSupported) continue;
       if (dTab === _activeTab) tabDefs.push(SETTINGS_DEF[i]);
     }
 
@@ -2002,6 +2090,8 @@
     _initDone = true;
     _injectButton();
     _loadFromQgs();
+    // 关闭按钮 = 收进托盘：主进程真源同步 + 跨窗变更订阅
+    _ctSync();
     // 监听主题变更
     if (window.qqqideTheme) {
       window.qqqideTheme.onChange(function () {

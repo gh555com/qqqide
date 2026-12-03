@@ -49,7 +49,7 @@ import { getAppRoot, getDataDir, getHostDir } from './portable-paths';
 import { notifyUpdateFailed } from './wq-ping'; // 升级健康遥测: 失败即时补发 ping（同 Windows 通道）
 import { crashNetNoteQuitSource } from './crash-net';
 
-// ★ Ed25519 公钥（与 launcher/launcher.c SIGN_PUBKEY / auto-updater.ts 同一信任根）
+// ★ Ed25519 公钥（与 launcher/launcher.h SIGN_PUBKEY / auto-updater.ts 同一信任根）
 const PUBKEY_HEX = '82a61e3ae4d30b47015ef652b6878415b213c25b272db7dd0507bfc4ddc3946d';
 
 // ★ 2026-11-25 去 apex（apex 二次被境内涉诈名单处置）

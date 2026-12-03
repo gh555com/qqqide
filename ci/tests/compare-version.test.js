@@ -1,5 +1,5 @@
 // ci/tests/compare-version.test.js — C 启动器 compareVersion 语义数字段比较（源级差分测试）
-// 对象: launcher/launcher.c（唯一真理源——从源码提取函数 → 现场编译 → 逐例差分）
+// 对象: launcher/ 源码（源列表 = launcher/sources.txt，唯一真理源——从源码提取函数 → 现场编译 → 逐例差分）
 // 语义锚: 铁律 §2.1「版本 = 清单编号…比较仅发生在 C 启动器（compareVersion 语义数字段）」
 //   防反向升级：必须按数字段比较（"0.3.9" < "0.3.48"），字符串排序会判反。
 //
@@ -13,29 +13,27 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+const { ROOT, findCompiler } = require('./_c-gcc');
 const OUT = path.join(__dirname, '.build');
-const LAUNCHER_C = path.join(ROOT, 'launcher', 'launcher.c');
+const LAUNCHER_DIR = path.join(ROOT, 'launcher');
+const LAUNCHER_LIST = path.join(LAUNCHER_DIR, 'sources.txt');
 
-// ── C 编译器探测（找不到 → 跳过，绝不假装通过）──
-function findCompiler() {
-  const cands = process.platform === 'win32'
-    ? ['gcc', 'cc',
-      'C:/msys64/mingw64/bin/gcc.exe', 'C:/msys64/usr/bin/gcc.exe',
-      'C:/mingw64/bin/gcc.exe', 'C:/ProgramData/chocolatey/bin/gcc.exe']
-    : ['cc', 'gcc'];
-  for (const c of cands) {
-    const r = spawnSync(c, ['--version'], { encoding: 'utf8', timeout: 20000 });
-    if (r.status === 0 && /gcc|clang/i.test(String(r.stdout || ''))) return c;
-  }
-  return null;
+// 启动器源码全集（源列表唯一真理源；多 TU 下 compareVersion 不再恒在单个文件里）
+function launcherSources() {
+  const list = fs.readFileSync(LAUNCHER_LIST, 'utf8').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  return list.map((f) => path.join(LAUNCHER_DIR, f));
 }
 
-// ── 从 launcher.c 提取 compareVersion（结构契约破坏必须让测试红，不许静默）──
+
+// ── 从启动器源码提取 compareVersion（结构契约破坏必须让测试红，不许静默）──
 function extractCompareVersion() {
-  const src = fs.readFileSync(LAUNCHER_C, 'utf8');
-  const m = /static int compareVersion\(const char \*a, const char \*b\) \{[\s\S]*?\n\}/.exec(src);
-  if (!m) throw new Error('compareVersion() not found in launcher/launcher.c — extraction contract broken');
+  const RE = /(?:static\s+)?int compareVersion\(const char \*a, const char \*b\) \{[\s\S]*?\n\}/;
+  let m = null;
+  for (const f of launcherSources()) {
+    m = RE.exec(fs.readFileSync(f, 'utf8'));
+    if (m) break;
+  }
+  if (!m) throw new Error('compareVersion() not found in launcher sources — extraction contract broken');
   const fn = m[0];
   if (fn.indexOf('return na > nb ? 1 : -1;') < 0) {
     throw new Error('compareVersion() body changed shape — update this test with the new semantics');
@@ -82,13 +80,13 @@ const CASES = [
   ['1.2.3', '1.2.3', 0],
 ];
 
-const haveSrc = fs.existsSync(LAUNCHER_C);
+const haveSrc = fs.existsSync(LAUNCHER_LIST);
 const compiler = haveSrc ? findCompiler() : null;
 let skip = false;
-if (!haveSrc) skip = 'launcher/launcher.c not in this checkout (private component)';
+if (!haveSrc) skip = 'launcher sources not in this checkout (private component)';
 else if (!compiler) skip = 'no C compiler found on this machine';
 
-test('compareVersion: 语义数字段比较（launcher.c 源级差分）', { skip }, () => {
+test('compareVersion: 语义数字段比较（启动器源码级差分）', { skip }, () => {
   const exe = buildHarness(compiler);
   for (const [a, b, want] of CASES) {
     const r = spawnSync(exe, [a, b], { encoding: 'utf8', timeout: 20000 });

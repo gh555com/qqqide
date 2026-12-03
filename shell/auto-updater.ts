@@ -29,11 +29,28 @@ import { spawn } from 'child_process';
 import { notifyUpdateFailed } from './wq-ping'; // ★ 2026-09-04 升级健康遥测: 失败即时补发 ping
 import { registerRemoteExecutor } from './remote-cmd'; // ★ 2026-09-28 设备级指令通道（执行器注册）
 
-// ★ Ed25519 公钥（与 launcher/launcher.c SIGN_PUBKEY 逐字节一致）
+// ★ Ed25519 公钥（与 launcher/launcher.h SIGN_PUBKEY 逐字节一致）
 //   pack.js 构建时强制校验两侧一致（防双源漂移，改任一侧构建失败）。
 export const AUTO_UPDATE_PUBKEY_HEX = '82a61e3ae4d30b47015ef652b6878415b213c25b272db7dd0507bfc4ddc3946d';
 
 const START_DELAY_MS = 20 * 1000;      // 启动 20s 后再开始（不与 IDE 启动抢资源）
+const PENDING_MARK = '.pending-reboot';     // 延迟换名已登记（冻结标记，与 launcher.c 共享契约）
+const STAGE_MANIFEST = '.qqq-stage.json';   // 暂存树自证清单（壳层写、启动器复算）
+
+/**
+ * ★ 换装不变量（2026-11-29，与 launcher.c 同一套，改任一侧必须同步）——事故驱动:
+ *   2026-11-23 延迟换名登记后，本地标记被删、壳层重建了半截 gh555.com-next（只落 320 个
+ *   文件就断了），11-25 重启 smss 无条件执行换名 → 半截树顶替 live → Electron V8 abort
+ *   （9% 闪退，用户重启无数次也救不回）。四条约束:
+ *   ① 暂存原子成型: 只在 gh555.com.staging 装配，校验 + 写 .qqq-stage.json 后才 rename 成
+ *      gh555.com-next ——「next 存在 ⇒ 完整」；
+ *   ② 冻结: .pending-reboot 在册 = 暂存归重启所有，壳层一律不碰（不下载/不清理/不重建）；
+ *   ③ 自证: 清单记文件数/字节数，启动器换装前复算，不吻合即弃；
+ *   ④ 失败可见: 弃暂存一律计 .apply-fails 并落日志（禁静默留一个永远换不上的 .swap-ready）。
+ */
+function pendingArmed(ctx: UpdaterCtx): boolean {
+  try { return fs.existsSync(path.join(ctx.packRoot, PENDING_MARK)); } catch (_) { return false; }
+}
 const RETRY_MS = 30 * 60 * 1000;       // 失败后 30 分钟重试（会话内自愈，会话结束下次接力）
 const IDLE_TIMEOUT = 90 * 1000;        // 90s 无数据 → 中断（F32 传输挂起实锤）
 const EXTRACT_TIMEOUT = 15 * 60 * 1000;// 解压 15 分钟超时强杀
@@ -116,6 +133,15 @@ function recordStatus(ctx: UpdaterCtx, rc: 'done' | 'waiting-swap' | 'failed'): 
 async function tryUpdateOnce(ctx: UpdaterCtx): Promise<'done' | 'waiting-swap' | 'failed'> {
   const cfg = readConfig(ctx);
   if (!cfg) return 'failed';
+
+  // 0. ★ 冻结守卫（2026-11-29）: 延迟换名已在册 → 暂存树归重启所有。
+  //    这一轮什么也不做（不下载、不清 swap-ready、不重建 next）——旧实现无此守卫，
+  //    「stale swap-ready cleared + 重新装配」直接把半成品交给重启改名（事故根因）。
+  if (pendingArmed(ctx)) {
+    log(ctx, 'update: pending-reboot armed (staging frozen, reboot completes the swap), skip');
+    healRootLauncher(ctx);
+    return 'waiting-swap';
+  }
 
   // 1. 服务器最新版本
   const serverVer = await fetchText(cfg, cfg.latest_path);
@@ -250,27 +276,20 @@ async function tryIncremental(ctx: UpdaterCtx, cfg: Cfg, serverVer: string): Pro
     log(ctx, 'incremental abort: delta %d >= full %d (fallback full r)', neededBytes, m.r_bytes); return false;
   }
 
-  // ── 装配 gh555.com-next ──
+  // ── 装配（staging 私有目录；校验通过后才原子 rename 成契约名 gh555.com-next）──
   const uDir = path.join(ctx.dataDir, 'update');
-  const nextDir = path.join(ctx.packRoot, 'gh555.com-next');
+  const stageDir = path.join(ctx.packRoot, 'gh555.com.staging');
+  const nextDir = stageDir;   // 本函数内的装配目标 = staging（末尾一步才占用契约名）
   fs.rmSync(path.join(uDir, 'out'), { recursive: true, force: true });
   fs.mkdirSync(uDir, { recursive: true });
-  fs.rmSync(nextDir, { recursive: true, force: true });
+  fs.rmSync(stageDir, { recursive: true, force: true });
 
-  // ① 克隆 live（Data / versions.json / .version / launcher-next.exe 不克隆，由本函数重写）
+  // ① 克隆 live（硬链接: 同盘秒级完成；Data / versions.json / .version / launcher-next.exe 不克隆）
   try {
-    fs.cpSync(ctx.liveDir, nextDir, {
-      recursive: true,
-      filter: (src: string) => {
-        const rel = path.relative(ctx.liveDir, src);
-        if (!rel) return true;
-        const top = rel.split(path.sep)[0];
-        return top !== 'Data' && top !== 'versions.json' && top !== '.version' && top !== 'launcher-next.exe';
-      },
-    });
+    cloneTreeLink(ctx.liveDir, stageDir, new Set(['Data', 'versions.json', '.version', 'launcher-next.exe']));
   } catch (e: any) {
     log(ctx, 'incremental FAIL: clone live err: ' + ((e && e.message) || String(e)));
-    fs.rmSync(nextDir, { recursive: true, force: true });
+    fs.rmSync(stageDir, { recursive: true, force: true });
     return false;
   }
 
@@ -303,8 +322,9 @@ async function tryIncremental(ctx: UpdaterCtx, cfg: Cfg, serverVer: string): Pro
       fs.rmSync(nextDir, { recursive: true, force: true });
       return false;
     }
-    // ③ 合并进 next（档案内路径 = 相对 gh555.com 根）
-    try { fs.cpSync(outDir, nextDir, { recursive: true, force: true }); }
+    // ③ 合并进暂存（档案内路径 = 相对 gh555.com 根）——先删后写: 克隆是硬链接，
+    //   直接覆写会穿过 inode 改到 live（必须断开链接）
+    try { mergeTreeSafe(outDir, nextDir); }
     catch (e: any) {
       log(ctx, 'incremental FAIL: merge unit %s err: ' + ((e && e.message) || String(e)));
       fs.rmSync(nextDir, { recursive: true, force: true });
@@ -322,12 +342,24 @@ async function tryIncremental(ctx: UpdaterCtx, cfg: Cfg, serverVer: string): Pro
   for (const u of m.units) lsJson.units[u.name] = u.version;
   fs.writeFileSync(path.join(nextDir, 'Data', 'units.json'), JSON.stringify(lsJson), 'utf8');
 
-  // ⑤ gate（与全量 r 同一门）
-  if (!fs.existsSync(path.join(nextDir, 'joker.exe')) ||
-      !fs.existsSync(path.join(nextDir, 'resources', 'app')) ||
-      !fs.existsSync(path.join(nextDir, 'versions.json'))) {
-    log(ctx, 'incremental FAIL: gate check failed');
-    fs.rmSync(nextDir, { recursive: true, force: true });
+  // ⑤ gate（与全量 r 同一门）+ 自证清单（必须在 rename 之前写入暂存树内部:
+  //   清单与内容一起原子上线，启动器换装前复算比对）
+  const lack = stageGate(stageDir);
+  if (lack) {
+    log(ctx, 'incremental FAIL: gate check failed (%s)', lack);
+    fs.rmSync(stageDir, { recursive: true, force: true });
+    return false;
+  }
+  writeStageManifest(stageDir, m.id);
+
+  // ⑥ 原子成型: rename 成契约名（同卷 rename 原子；此刻起「next 存在 ⇒ 完整」）
+  const finalNext = path.join(ctx.packRoot, 'gh555.com-next');
+  fs.rmSync(finalNext, { recursive: true, force: true });
+  try {
+    fs.renameSync(stageDir, finalNext);
+  } catch (e: any) {
+    log(ctx, 'incremental FAIL: publish staging err: ' + ((e && e.message) || String(e)));
+    fs.rmSync(stageDir, { recursive: true, force: true });
     return false;
   }
 
@@ -414,6 +446,23 @@ async function tryFullR(ctx: UpdaterCtx, cfg: Cfg, serverVer: string): Promise<b
     fs.rmSync(tmpDir, { recursive: true, force: true });
     return false;
   }
+  // ★ 载荷根含新启动器 → 暂存树/launcher-next.exe（swap 时三明治替换根 qqqide.exe）
+  const newLauncherSrc = path.join(tmpDir, 'qqqide.exe');
+  if (fs.existsSync(newLauncherSrc)) {
+    try { fs.copyFileSync(newLauncherSrc, path.join(extracted, 'launcher-next.exe')); } catch (_) { }
+  }
+  // gate + 自证清单（rename 之前: 清单与内容一起原子上线；启动器换装前复算）
+  {
+    const lack = stageGate(extracted);
+    if (lack) {
+      log(ctx, 'extract FAIL: gate check failed (%s)', lack);
+      applyFailMark(ctx);
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+      return false;
+    }
+    writeStageManifest(extracted, serverVer);
+  }
+  fs.rmSync(nextDir, { recursive: true, force: true });
   try {
     fs.renameSync(extracted, nextDir);
   } catch (e: any) {
@@ -422,22 +471,7 @@ async function tryFullR(ctx: UpdaterCtx, cfg: Cfg, serverVer: string): Promise<b
     fs.rmSync(tmpDir, { recursive: true, force: true });
     return false;
   }
-  // ★ 载荷根含新启动器 → next/launcher-next.exe（swap 时三明治替换根 qqqide.exe）
-  const newLauncherSrc = path.join(tmpDir, 'qqqide.exe');
-  if (fs.existsSync(newLauncherSrc)) {
-    try { fs.copyFileSync(newLauncherSrc, path.join(nextDir, 'launcher-next.exe')); } catch (_) { }
-  }
   fs.rmSync(tmpDir, { recursive: true, force: true });
-
-  // gate（与增量同一门）
-  if (!fs.existsSync(path.join(nextDir, 'joker.exe')) ||
-      !fs.existsSync(path.join(nextDir, 'versions.json')) ||
-      !fs.existsSync(path.join(nextDir, 'resources', 'app'))) {
-    log(ctx, 'extract FAIL: gate check failed');
-    applyFailMark(ctx);
-    fs.rmSync(nextDir, { recursive: true, force: true });
-    return false;
-  }
 
   fs.writeFileSync(path.join(ctx.packRoot, '.swap-ready'), serverVer, 'utf8');
   // ★ r.next 全家保留到下次开机交换（启动器交换前二次验签，交换成功后清理）
@@ -610,6 +644,90 @@ function sha256File(p: string): string | null {
   } catch (_) { return null; }
 }
 
+// ── 暂存树装配工具（2026-11-29）───────────────────────────────────────
+// 硬链接克隆: 同盘秒级（旧实现整树复制 1.7 万文件 = 分钟级 → 会话中断就留半截树）。
+// 硬链接语义: 未变动文件与 live 共享 inode——后续 merge 一律「先删后写」，绝不穿写 live。
+function cloneTreeLink(src: string, dst: string, skipTop: Set<string>): void {
+  const walk = (s: string, d: string, depth: number) => {
+    fs.mkdirSync(d, { recursive: true });
+    for (const ent of fs.readdirSync(s, { withFileTypes: true })) {
+      if (depth === 0 && skipTop.has(ent.name)) continue;
+      const sp = path.join(s, ent.name);
+      const dp = path.join(d, ent.name);
+      if (ent.isDirectory()) {
+        walk(sp, dp, depth + 1);
+      } else if (ent.isFile()) {
+        try { fs.linkSync(sp, dp); }
+        catch (_) { fs.copyFileSync(sp, dp); }   // 跨卷/权限不允许硬链接 → 退回复制
+      }
+      // 符号链接等其它类型不跟随（载荷树不含）
+    }
+  };
+  walk(src, dst, 0);
+}
+
+// 安全合并（单元档案 → 暂存树）: 目标已存在 → 先 unlink 断开硬链接再写
+function mergeTreeSafe(src: string, dst: string): void {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
+    const sp = path.join(src, ent.name);
+    const dp = path.join(dst, ent.name);
+    if (ent.isDirectory()) {
+      mergeTreeSafe(sp, dp);
+    } else if (ent.isFile()) {
+      try { fs.rmSync(dp, { force: true }); } catch (_) { }
+      try { fs.linkSync(sp, dp); } catch (_) { fs.copyFileSync(sp, dp); }
+    }
+    // 目录不删（单元只增量添加/替换，不做删除语义）
+  }
+}
+
+// 暂存树必在项（与 launcher.c CRIT_FILES/CRIT_DIRS 同口径）
+const STAGE_REQUIRED_FILES = [
+  'joker.exe', 'icudtl.dat', 'snapshot_blob.bin', 'v8_context_snapshot.bin',
+  'resources.pak', 'chrome_100_percent.pak', 'chrome_200_percent.pak', 'versions.json',
+];
+// engines 不计入必在项（组件按需下载，合法安装可能没有该目录）
+const STAGE_REQUIRED_DIRS = [
+  'resources/app', 'resources/app/shell-out', 'resources/app/server-app',
+];
+
+/** 暂存树必在项检查: 返回缺失项（空串 = 全齐） */
+function stageGate(dir: string): string {
+  for (const f of STAGE_REQUIRED_FILES) {
+    try {
+      const st = fs.statSync(path.join(dir, f));
+      if (!st.isFile() || st.size <= 0) return f;
+    } catch (_) { return f; }
+  }
+  for (const d of STAGE_REQUIRED_DIRS) {
+    try { if (!fs.statSync(path.join(dir, d)).isDirectory()) return d + '/'; } catch (_) { return d + '/'; }
+  }
+  return '';
+}
+
+/** 树计数（与 launcher.c countTreeRec 同口径: 跳顶层 Data / debug.log / .qqq-stage.json） */
+function countStageTree(dir: string): { files: number; bytes: number } {
+  let files = 0, bytes = 0;
+  const walk = (d: string, depth: number) => {
+    for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+      if (depth === 0 && (ent.name === 'Data' || ent.name === 'debug.log' || ent.name === STAGE_MANIFEST)) continue;
+      const p = path.join(d, ent.name);
+      if (ent.isDirectory()) walk(p, depth + 1);
+      else if (ent.isFile()) { files++; bytes += fs.statSync(p).size; }
+    }
+  };
+  walk(dir, 0);
+  return { files, bytes };
+}
+
+// 写自证清单（必须在 rename 成 gh555.com-next 之前写入暂存树内部）
+function writeStageManifest(dir: string, id: string): void {
+  const c = countStageTree(dir);
+  fs.writeFileSync(path.join(dir, STAGE_MANIFEST),
+    JSON.stringify({ id, files: c.files, bytes: c.bytes, ts: Date.now() }), 'utf8');
+}
+
 // ── 根启动器热修复（2026-09-28）──────────────────────────────────────────
 // 病根: 交换长期卡死 → 启动器自身永不更新（三明治替换只在交换成功后执行）
 //   → 「修交换的代码」永远到不了卡死的机器（0.3.206 死等/锁目录类事故无人能救）。
@@ -627,13 +745,19 @@ function healRootLauncher(ctx: UpdaterCtx): void {
     if (process.platform !== 'win32') return;
     const rootExe = path.join(ctx.packRoot, 'qqqide.exe');
     if (!fs.existsSync(rootExe)) return;   // dev 实例无绿色包结构
-    const src = path.join(ctx.packRoot, 'gh555.com-next', 'launcher-next.exe');
+    // 冻结期的暂存树叫 .frozen（延迟换名已登记）——两处都找，防「修复通道在冻结期失效」
+    let stageRoot = path.join(ctx.packRoot, 'gh555.com-next');
+    if (!fs.existsSync(path.join(stageRoot, 'launcher-next.exe'))) {
+      const frozen = path.join(ctx.packRoot, 'gh555.com-next.frozen');
+      if (fs.existsSync(path.join(frozen, 'launcher-next.exe'))) stageRoot = frozen;
+    }
+    const src = path.join(stageRoot, 'launcher-next.exe');
     if (!fs.existsSync(src)) return;
 
     // 版本守卫: 暂存树清单 launcher 字段 vs 根侧记 .launcher-ver（修复版启动器开机写入）
     let targetLauncher = '';
     try {
-      const v = JSON.parse(fs.readFileSync(path.join(ctx.packRoot, 'gh555.com-next', 'versions.json'), 'utf8'));
+      const v = JSON.parse(fs.readFileSync(path.join(stageRoot, 'versions.json'), 'utf8'));
       targetLauncher = (v && typeof v.launcher === 'string') ? v.launcher : '';
     } catch (_) { }
     let cur = '';
@@ -840,6 +964,8 @@ function ts(): string {
 export async function remoteForceFull(): Promise<{ ok: boolean; detail: string }> {
   if (!_ctx) return { ok: false, detail: 'updater not active (dev/unpackaged)' };
   if (_runBusy) return { ok: false, detail: 'update already running' };
+  // 冻结期（延迟换名已登记）→ 暂存树归重启所有，强制全量也只能等重启（如实回执）
+  if (pendingArmed(_ctx)) return { ok: false, detail: 'pending reboot (staging frozen) — restart Windows to finish' };
   // 增量状态是可疑链节：清掉本地单元状态 → 下次自然走全量（本次也强制全量）
   try { fs.rmSync(path.join(_ctx.dataDir, 'units.json'), { force: true }); } catch (_) { }
   log(_ctx, 'remote cmd: force_full (units state dropped, full path forced)');
@@ -871,7 +997,11 @@ export function remoteClearFails(): { ok: boolean; detail: string } {
 export function remoteHealLauncher(): { ok: boolean; detail: string } {
   if (!_ctx) return { ok: false, detail: 'updater not active' };
   try {
-    const src = path.join(_ctx.packRoot, 'gh555.com-next', 'launcher-next.exe');
+    let src = path.join(_ctx.packRoot, 'gh555.com-next', 'launcher-next.exe');
+    if (!fs.existsSync(src)) {
+      const frozenSrc = path.join(_ctx.packRoot, 'gh555.com-next.frozen', 'launcher-next.exe');
+      if (fs.existsSync(frozenSrc)) src = frozenSrc;
+    }
     const hSrc = sha256File(src);
     if (!hSrc) return { ok: false, detail: 'no launcher-next staged (nothing to heal with)' };
     healRootLauncher(_ctx);

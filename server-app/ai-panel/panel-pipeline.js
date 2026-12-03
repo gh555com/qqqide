@@ -1669,6 +1669,29 @@ async function _executeSend(intent) {
             if ($queueBtn) $queueBtn.disabled = true;
         }
     } finally {
+        // ★ 未送达引导交还用户（禁静默丢失）：agent 在楼层收口时若把未消费引导挂成 _guideUndelivered，
+        //   原文回填编辑条 + 显式提示。归属校验：仅当本面板正显示该 quest 时回填（防跨 quest 污染）；
+        //   不匹配则保留在该 agent 上，等它自己所属面板下次收口时再交付。
+        try {
+            if (agent && agent._guideUndelivered) {
+                var _gd = agent._guideUndelivered;
+                if (qid && qid === questActiveId) {
+                    agent._guideUndelivered = null;
+                    if (_gd.text && typeof $input !== 'undefined' && $input && !$input.value.trim()) {
+                        $input.value = _gd.text;
+                        if (typeof autoResizeInput === 'function') { try { autoResizeInput(); } catch (_ar) { } }
+                        try { if ($input._resetUndo) $input._resetUndo(); } catch (_u) { }
+                        try { $input.focus(); } catch (_f) { }
+                        if (typeof _scheduleDraftSave === 'function') { try { _scheduleDraftSave(true); } catch (_sd) { } }
+                    }
+                    try {
+                        if (window.parent && window.parent.qqqideQoast) {
+                            window.parent.qqqideQoast.show(_qq('ai.guideFloorEnded', '楼层已结束，本次引导未送达'), { type: 'warning', duration: 6000 });
+                        }
+                    } catch (_o) { }
+                }
+            }
+        } catch (_gu) { }
         // ★ 楼层尘埃落定音效：主链唯一汇聚出口——正常建完（_floorCompletedCleanly）→ ok endfloor；
         //   异常/用户停止/静默终止 → bad endfloor；_sendTerminated（停滞看门狗已响 bad）跳过防双响
         try { _chimeTrace('finally cleanly=' + !!(agent && agent._floorCompletedCleanly) + ' term=' + !!(agent && agent._sendTerminated)); } catch (_) { }

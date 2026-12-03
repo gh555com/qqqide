@@ -895,7 +895,7 @@ async function _refreshServerCity(ag) {
     try {
         var _ctrl = new AbortController();
         var _tid = setTimeout(function () { _ctrl.abort(); }, 5000);
-        var resp = await fetch('https://gh555.com/api/geo', { signal: _ctrl.signal });
+        var resp = await fetch('https://www.gh555.com/api/geo', { signal: _ctrl.signal });
         clearTimeout(_tid);
         if (resp && resp.ok) {
             var data = await resp.json();

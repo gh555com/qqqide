@@ -1,6 +1,6 @@
 {
   "name": "qqqide",
-  "version": "0.4.96",
+  "version": "0.4.100",
   "description": "qqqide — portable AI-powered IDE. Win7+ compatible, zero C-drive write.",
   "private": true,
   "main": "shell-out/bootstrap.js",
@@ -12,8 +12,9 @@
     "dev:server": "node shell-build/dev-server.js",
     "dev:shell": "npm run build && electron . --dev",
     "dev": "node shell-build/dev-launch.js",
-    "check": "npm run check:syntax && npm run check:types && npm run check:eflow && npm test",
+    "check": "npm run check:syntax && npm run check:silent-catch && npm run check:types && npm run check:eflow && npm test",
     "check:syntax": "node ci/check-syntax.js",
+    "check:silent-catch": "node ci/check-silent-catch.js",
     "check:types": "tsc --noEmit",
     "test": "node ci/tests/run.js",
     "lint": "eslint server-app",

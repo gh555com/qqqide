@@ -35,7 +35,7 @@
     function _validUrl(v) {
         if (typeof v !== 'string' || !v) return null;
         try {
-            var u = new URL(v, 'https://gh555.com/');
+            var u = new URL(v, 'https://www.gh555.com/');
             return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : null;
         } catch (e) { return null; }
     }

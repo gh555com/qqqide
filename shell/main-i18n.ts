@@ -130,6 +130,14 @@ const EN_MINI: Record<string, string> = {
     'main.boot.retrying': 'Retrying…',
     'main.boot.stillFail': 'Still unable to connect. Please try again later…',
     'main.boot.retryFail': 'Retry failed: {e}',
+    // 托盘（shell/tray.ts；词条全缺时的兜底——其余语言由翻译链自动补齐，缺则回落英文）
+    'main.tray.tooltip': 'qd (qqqide) · v{v} · {n} window(s)',
+    'main.tray.showAll': 'Show All Windows',
+    'main.tray.newWindow': 'New Window',
+    'main.tray.updateReady': 'Update ready · takes effect after quit',
+    'main.tray.quit': 'Quit qd (qqqide)',
+    'main.tray.balloonTitle': 'qd (qqqide) is still running',
+    'main.tray.balloonBody': 'Windows moved to the tray. Click the tray icon to bring them back, right-click to quit.',
     // 受控浏览器起始页（browser-host.ts；词条全缺时的兜底）
     'main.browserHost.title': 'qd (qqqide) Browser',
     'main.browserHost.startHosted': 'This window is managed by qqqide: the AI operates web pages through it.',

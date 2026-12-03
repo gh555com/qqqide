@@ -42,24 +42,92 @@ var _kk = function (key, fb) { var s = window._i ? window._i(key, fb) : fb; for 
 // ---- main roam logic ----
 'use strict';
 
-// ---- RPC helper: call parent bridge methods via postMessage ----
+// ---- RPC 协议层（唯一入口）：超时分档 + 读类重试一次 + 写类超时 = 未知 ----
+//   三档：视觉 3s（先亮「仍在处理」） / 读硬顶 15s×2 / 写硬顶 30s
+//   写类超时永不自动重试（写非幂等，重试可能二次落地）——改为返回 state:'unknown' + opId，
+//   由调用方用磁盘三态探针（还在 / 已消失 / 探不清）对账后才下结论。
+//   写类超时后挂起项再保留 5 分钟：迟到回执到 = 磁盘已落定（唯一真相），由失败机器记账并通知界面刷新。
+var RPC_SLOW_MS = 3000;
+var RPC_READ_HARD_MS = 15000;
+var RPC_WRITE_HARD_MS = 30000;
+var RPC_READ_RETRY = 1;
+var RPC_WRITE_GRACE_MS = 300000;
+// 长写（复制/转存）：业务本身可合法跑很久——硬顶与进程硬超时同量级，且不亮「慢」提示
+// （进度由 ioast 任务卡自带，再叠一层提示 = 噪声；取消通道 = fs.cancelCopy 独立存在）
+var RPC_LONG_WRITE_MS = 2 * 60 * 60 * 1000;
+var _RPC_LONG_METHODS = { 'fs.copyFile': 1 };
+var _RPC_WRITE_METHODS = {
+	'fs.write': 1, 'fs.writeBase64': 1, 'fs.mkdir': 1, 'fs.mkdirExclusive': 1, 'fs.remove': 1, 'fs.trashItem': 1,
+	'fs.rename': 1, 'fs.copyFile': 1, 'fs.cancelCopy': 1, 'fs.copyTxEnd': 1,
+	'clipboard.writeText': 1, 'clipboard.writeFiles': 1,
+	'store.set': 1, 'store.setLocal': 1, 'roam.set': 1, 'roam.watchMark': 1,
+	'shell.openPath': 1, 'shell.openTerminal': 1, 'shell.openRecycleBin': 1, 'shell.openExternal': 1
+};
+function _rpcClass(method) { return _RPC_WRITE_METHODS[method] ? 'write' : 'read'; }
+function _failMachine() { return window.qqqRoamFail || null; }
+
 let _rpcId = 0;
 const _rpcPending = {};
-function rpc(method, params) {
+
+function _rpcOnce(method, params, cls, opId) {
 	return new Promise((ok, fail) => {
 		const id = 'q2-' + (++_rpcId);
-		_rpcPending[id] = { ok, fail };
-		parent.postMessage({ type: 'qqq-rpc', qood: 'q2', method, id, params }, '*');
-		setTimeout(() => { if (_rpcPending[id]) { delete _rpcPending[id]; fail(new Error('RPC timeout')); } }, 15000);
+		const isLong = !!_RPC_LONG_METHODS[method];
+		const hard = cls === 'write' ? (isLong ? RPC_LONG_WRITE_MS : RPC_WRITE_HARD_MS) : RPC_READ_HARD_MS;
+		const entry = { cls: cls, method: method, opId: opId || null, settled: false, slowTimer: null, hardTimer: null };
+		const clearTimers = function () {
+			if (entry.slowTimer) { clearTimeout(entry.slowTimer); entry.slowTimer = null; }
+			if (entry.hardTimer) { clearTimeout(entry.hardTimer); entry.hardTimer = null; }
+		};
+		entry.ok = (v) => { if (entry.settled) return; entry.settled = true; clearTimers(); delete _rpcPending[id]; ok(v); };
+		entry.fail = (e) => { if (entry.settled) return; entry.settled = true; clearTimers(); delete _rpcPending[id]; fail(e); };
+		_rpcPending[id] = entry;
+		if (!isLong) entry.slowTimer = setTimeout(() => { if (entry.settled) return; const F = _failMachine(); if (F) F.slowHint(method); }, Math.min(RPC_SLOW_MS, hard - 1));
+		entry.hardTimer = setTimeout(() => {
+			if (entry.settled) return;
+			entry.settled = true; clearTimers();
+			const F = _failMachine();
+			if (cls === 'write') {
+				setTimeout(() => { delete _rpcPending[id]; }, RPC_WRITE_GRACE_MS);
+				fail(F ? F.make('ROAM_E_TIMEOUT_UNKNOWN', { method: method, opId: opId }) : new Error('timeout:unknown'));
+			} else {
+				delete _rpcPending[id];
+				fail(F ? F.make('ROAM_E_TIMEOUT', { method: method, opId: opId }) : new Error('timeout'));
+			}
+		}, hard);
+		parent.postMessage({ type: 'qqq-rpc', qood: 'q2', method: method, id: id, params: params, opId: opId || undefined }, '*');
 	});
+}
+
+function rpc(method, params, opts) {
+	opts = opts || {};
+	const cls = opts.cls || _rpcClass(method);
+	const opId = opts.opId || null;
+	function attempt(left) {
+		return _rpcOnce(method, params, cls, opId).catch((err) => {
+			if (cls === 'read' && left > 0 && err && err.code === 'ROAM_E_TIMEOUT') return attempt(left - 1);
+			throw err;
+		});
+	}
+	return attempt(cls === 'read' ? RPC_READ_RETRY : 0);
 }
 window.addEventListener('message', function(e) {
 	if (!e.data) return;
 	if (e.data.type === 'qqq-rpc-reply' && _rpcPending[e.data.id]) {
 		const p = _rpcPending[e.data.id];
-		delete _rpcPending[e.data.id];
-		if (e.data.error) p.fail(new Error(e.data.error.message));
-		else p.ok(e.data.result);
+		if (p.settled) {
+			// 写类迟到回执：结果未知态的唯一真相来源 —— 记账 + 通知界面刷新（禁静默丢弃）
+			const F = _failMachine();
+			if (F) F.lateSettle(p.method, p.opId, e.data.result, e.data.error);
+			delete _rpcPending[e.data.id];
+			return;
+		}
+		if (e.data.error) {
+			const F = _failMachine();
+			p.fail(F ? F.normalize(e.data.error, { method: p.method, opId: p.opId }) : new Error(e.data.error.message));
+		} else {
+			p.ok(e.data.result);
+		}
 		return;
 	}
     // 主题同步（来自父窗口 qqq-theme.js 唯一真理配色机器）
@@ -154,7 +222,8 @@ function _roamSet(key, value) {
 // Single args pass directly; multi-args use { __spread: true, args: [...] }
 var bridge = {
 	fs: {
-		list: (p) => rpc('fs.list', p),
+		// opts.strict = true → 非 ENOENT 错误如实抛出（默认旧行为：失败当空目录，禁无意识消费）
+		list: (p, o) => o ? rpc('fs.list', { __spread: true, args: [p, o] }) : rpc('fs.list', p),
 		read: (p) => rpc('fs.read', p),
 		readBase64: (p) => rpc('fs.readBase64', p),
 		write: (p, c) => rpc('fs.write', { __spread: true, args: [p, c] }),
@@ -166,7 +235,8 @@ var bridge = {
 		remove: (p) => rpc('fs.remove', p),
 		trashItem: (p) => rpc('fs.trashItem', p),
 		rename: (o, n) => rpc('fs.rename', { __spread: true, args: [o, n] }),
-		stat: (p) => rpc('fs.stat', p),
+		// opts.strict = true → 仅 ENOENT 返回 null，其余错误抛出（三态探针用）
+		stat: (p, o) => o ? rpc('fs.stat', { __spread: true, args: [p, o] }) : rpc('fs.stat', p),
 		exists: (p) => rpc('fs.exists', p),
 		// ★ streamId 必须透传：粘贴取消（ioast 取消钮）靠它向主进程发信号；旧代理把它吞了 → 取消永不生效
 		copyFile: (src, dest, _onProgress, streamId) => rpc('fs.copyFile', { __spread: true, args: streamId ? [src, dest, streamId] : [src, dest] }),
@@ -1213,7 +1283,8 @@ async function loadFileList(p) {
 		frag.appendChild(buildFileItem(parentEntry, parentDir));
 		}
 
-		var entries = await bridge.fs.list(p);
+		// ★ strict：目录不可读（权限/占用/断链）必须报错——旧行为返回 [] 会让用户看到「空目录」假象
+		var entries = await bridge.fs.list(p, { strict: true });
 		if (_seq !== _loadListSeq) return; // ★ 迟到响应丢弃：更新的加载已接管（防旧目录刷回新目录之上）
 		_sortEntries(entries, sortBy, filesOnTop);
 		// ★ 2026-08-09 防幻影闪烁: 先构建 + diff 签名 → 无变化零重建零闪烁;
@@ -1236,7 +1307,17 @@ async function loadFileList(p) {
 		fileList.replaceChildren(frag); // ★ 原子换入，单次 layout，无空白帧
 	} catch(err) {
 		if (_seq !== _loadListSeq) return; // ★ 迟到错误同样丢弃（防旧目录红字盖新目录内容）
-		fileList.innerHTML = '<div style="padding:17px;color:var(--red);">' + escHtml(String(err)) + '</div>';
+		var F = window.qqqRoamFail;
+		var _f = F ? F.normalize(err, { method: 'fs.list', target: p }) : null;
+		var _human = _f ? F.humanOf(_f.code) : String(err);
+		// ★ 分类人话在上 + 路径/错误码/原文在下（小灰字、可选中）——永不把英文异常直接当结论甩给用户
+		fileList.innerHTML = '<div class="roam-list-fail" style="padding:17px;color:var(--red);">'
+			+ escHtml(_human)
+			+ '<div style="margin-top:6px;color:var(--tx3);font-size:12px;word-break:break-all;user-select:text;">'
+			+ escHtml(String(p || '')) + (_f ? ' · ' + escHtml(_f.code) : '')
+			+ (_f && _f.raw ? '<br>' + escHtml(String(_f.raw).slice(0, 200)) : '')
+			+ '</div></div>';
+		if (_f) F.record(_f);
 	}
 }
 
@@ -1463,22 +1544,51 @@ function cleanupRenameHandlers() {
 	if (_renameMidClickHandler) { document.removeEventListener('auxclick', _renameMidClickHandler, true); _renameMidClickHandler = null; }
 }
 
-function commitRename(itemEl, oldPath, itemType, newName) {
+async function commitRename(itemEl, oldPath, itemType, newName) {
 	var input = itemEl.querySelector('.rename-input');
 	if (!input) return;
 	cleanupRenameHandlers();
-	var oldName = itemEl.dataset.name;
-	if (newName && newName !== oldName) {
-		var dir = oldPath.substring(0, oldPath.length - oldName.length);
-		bridge.fs.rename(oldPath, pathJoin(dir, newName)).then(function() {
-			_vigBump('roam', { fc: 1 });   // 老 recordRoamFileOp(1,0)：重命名
-			recordDirHistory(currentPath);
-			if (currentPath) loadFileList(currentPath);
-		}).catch(function() {
+	var oldName = itemEl.dataset.name || baseName(oldPath);
+	if (!newName || newName === oldName) { cancelRename(itemEl, itemEl.dataset.originalContent); return; }
+	var dir = oldPath.substring(0, oldPath.length - oldName.length);
+	var newPath = pathJoin(dir, newName);
+	// ★ 覆盖保护（不可逆）：rename 在 Windows 上会静默替换同名目标——先探存。
+	//   仅大小写变化 = 同一文件改名（必须放行），其余同名目标一律拒绡。
+	var caseOnly = newName.toLowerCase() === oldName.toLowerCase();
+	if (!caseOnly) {
+		var exists = await _roamProbePath(newPath);
+		if (exists === true) {
 			cancelRename(itemEl, itemEl.dataset.originalContent);
-		});
-	} else {
+			var fe = qqqRoamFail.make('ROAM_E_EXISTS', { method: 'fs.rename', target: newPath });
+			qqqRoamFail.show(fe, { text: _kk('goods.roam.err.renameExists', '目标名已存在：{0}（未覆盖）', newName) });
+			return;
+		}
+	}
+	var opId = qqqRoamFail.ledger.begin('rename', oldPath);
+	try {
+		await bridge.fs.rename(oldPath, newPath);
+		qqqRoamFail.ledger.settle(opId, 'done');
+		_vigBump('roam', { fc: 1 });   // 老 recordRoamFileOp(1,0)：重命名
+		recordDirHistory(currentPath);
+		if (currentPath) loadFileList(currentPath);
+	} catch (err) {
+		var f = qqqRoamFail.normalize(err, { method: 'fs.rename', target: oldPath, opId: opId });
+		if (f.state === 'unknown') {
+			// 三态对账：新路径在 = 已生效；旧路径在 = 未生效；都探不清 = 未知
+			var both = await Promise.all([_roamProbePath(newPath), _roamProbePath(oldPath)]);
+			var newAlive = both[0], oldAlive = both[1];
+			if (newAlive === true && oldAlive === false) {
+				qqqRoamFail.ledger.settle(opId, 'done');
+				if (currentPath) loadFileList(currentPath);
+				return;
+			}
+			if (oldAlive === true && newAlive === false) f = qqqRoamFail.make('ROAM_E_NOT_APPLIED', { method: 'fs.rename', target: oldPath, opId: opId, raw: f.raw });
+			else f = qqqRoamFail.make('ROAM_E_UNKNOWN_STATE', { method: 'fs.rename', target: oldPath, opId: opId, raw: f.raw });
+		}
+		qqqRoamFail.ledger.settle(opId, f.state === 'unknown' ? 'unknown' : 'failed');
 		cancelRename(itemEl, itemEl.dataset.originalContent);
+		qqqRoamFail.show(f, { text: _kk('goods.roam.err.renameOne', '重命名未完成：{0}（{1}）', oldName, qqqRoamFail.humanOf(f.code)) });
+		if (currentPath) loadFileList(currentPath);
 	}
 }
 
@@ -1565,7 +1675,7 @@ function _openQqqideWindowForFolder(folderPath) {
 		var pb = parent && parent.qqqideBridge;
 		if (!pb || !pb.window || !pb.window.new) {
 			// 兜底：无主窗口 bridge（不应发生）→ 系统资源管理器打开
-			bridge.shell.openPath(folderPath).catch(function(){});
+			_openPathVisible(folderPath, baseName(folderPath));
 			return;
 		}
 		// 写入最近文件夹（与菜单 "开新窗口" 下拉共享同一 key）
@@ -1635,7 +1745,7 @@ function _openQqqideWindowForFolder(folderPath) {
 		}).catch(function(e) { console.error('[roam] window.new failed:', e); });
 	} catch (e) {
 		console.error('[roam] open window error:', e);
-		bridge.shell.openPath(folderPath).catch(function(){});
+		_openPathVisible(folderPath, baseName(folderPath));
 	}
 }
 
@@ -1751,7 +1861,7 @@ function performOpenAction(item) {
 	if (item.name === '..') return;
 	if (item.type === 'folder') {
 		// W 键唯一职责（文件夹）：在系统资源管理器打开
-		bridge.shell.openPath(item.path).catch(function(){});
+		_openPathVisible(item.path, item.name);
 		_playSfx('enter');
 		return;
 	}
@@ -1767,19 +1877,19 @@ function performOpenAction(item) {
 				bridge.fs.stat(target).then(function(st) {
 					if (_lnkEpoch !== _navEpoch) return;   // ★ stat 等待期间同上
 					if (st && st.isDir) { navigateTo(target); lnkJumpFromPath = srcDir; }
-					else { bridge.shell.openPath(lnkPath).catch(function(){}); }
+					else { _openPathVisible(lnkPath, item.name); }
 				}).catch(function() {
 					if (_lnkEpoch !== _navEpoch) return;
-					bridge.shell.openPath(lnkPath).catch(function(){});
+					_openPathVisible(lnkPath, item.name);
 				});
 			} else {
-				bridge.shell.openPath(lnkPath).catch(function(){});
+				_openPathVisible(lnkPath, item.name);
 			}
 		});
 	} else {
 	// W 键唯一职责：用操作系统默认程序打开文件
 	// 不 fallback 到编辑器（与 Q 键职责彻底分离）
-	bridge.shell.openPath(item.path).catch(function(){});
+	_openPathVisible(item.path, item.name);
 }
 // ★ q3 百分百移植：W 键只记录当前工作目录（parent dir），不记录文件本身
 // Q=编辑（recordFileHistory 记录文件+父目录），W=系统打开（recordDirHistory 仅记录父目录）
@@ -1801,17 +1911,17 @@ function performOpenAllSelected() {
 	var files = [], folders = [];
 	targets.forEach(function(t) { (t.type === 'folder' ? folders : files).push(t); });
 	// 文件夹：逐个系统打开（= 资源管理器多选文件夹 N 个窗口）
-	folders.forEach(function(t) { bridge.shell.openPath(t.path).catch(function(){}); });
+	folders.forEach(function(t) { _openPathVisible(t.path, t.name, { quiet: true }); });
 	if (files.length === 0) return;
 	// ① 首文件：系统默认打开（立即起播）
-	bridge.shell.openPath(files[0].path).catch(function(){});
+	_openPathVisible(files[0].path, files[0].name);
 	var rest = files.slice(1);
 	if (rest.length === 0) return;
 	// ② 其余文件：Enqueue 入列管线（qz 桥不可用 → 逐个默认打开兜底）
 	var qz = null;
 	try { if (parent && parent.qqqideBridge && parent.qqqideBridge.qz && parent.qqqideBridge.qz.spawn) qz = parent.qqqideBridge.qz; } catch (e) {}
 	if (!qz) {
-		rest.forEach(function(t) { bridge.shell.openPath(t.path).catch(function(){}); });
+		rest.forEach(function(t) { _openPathVisible(t.path, t.name, { quiet: true }); });
 		return;
 	}
 	var quoted = rest.map(function(t) { return "'" + String(t.path).replace(/'/g, "''") + "'"; }).join(',');
@@ -1824,8 +1934,8 @@ function performOpenAllSelected() {
 		"catch{ if($_.Exception.Message -match 'rejected|busy|RPC'){ Start-Sleep -Milliseconds 400 } else { $noEnq[$ext]=$true; break } } } " +
 		"if($ok){ Start-Sleep -Milliseconds 350 } } " +
 		"if(-not $ok){ try{ $psi=New-Object System.Diagnostics.ProcessStartInfo; $psi.FileName=$f; $psi.UseShellExecute=$true; $null=[System.Diagnostics.Process]::Start($psi) }catch{}; Start-Sleep -Milliseconds 150 } }";
-	qz.spawn({ cmd: 'powershell', args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], cwd: '', timeout: 120000, shell: false }).catch(function() {
-		rest.forEach(function(t) { bridge.shell.openPath(t.path).catch(function(){}); });
+	qz.spawn({ cmd: 'powershell', args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], cwd: '', timeout: 120000, shell: false 	}).catch(function() {
+		rest.forEach(function(t) { _openPathVisible(t.path, t.name, { quiet: true }); });
 	});
 }
 // ★ 壳层能力探测（缓存，2026-09-19）：父窗口 preload 桥是否已支持 fs.trashItem
@@ -1840,32 +1950,141 @@ function _roamShellHasTrash() {
 	} catch (e) { _roamShellTrashable = false; }
 	return _roamShellTrashable;
 }
+// ★ 系统打开唯一出口（W 键 / 右键打开 / 打开所在文件夹）：失败必须可见
+//   旧实现一律 .catch(function(){}) → 无关联/被占用/目标已消失 = 用户只看到「点了没反应」
+var _quietOpenFails = [];
+var _quietOpenTimer = null;
+function _flushQuietOpenFails() {
+	_quietOpenTimer = null;
+	var n = _quietOpenFails.length;
+	if (!n) return;
+	var first = _quietOpenFails[0];
+	_quietOpenFails = [];
+	qqqRoamFail.showRaw(_kk('goods.roam.err.openManyFail', '{0} 个文件打开失败（首个：{1} — {2}）', n, first.label || baseName(first.path), qqqRoamFail.humanOf(first.code)), [first.f]);
+}
+function _openPathVisible(p, label, opts) {
+	if (!p) return Promise.resolve(false);
+	opts = opts || {};
+	return bridge.shell.openPath(p).then(function () { return true; }, function (err) {
+		var f = qqqRoamFail.normalize(err, { method: 'shell.openPath', target: p });
+		if (opts.quiet) {
+			// 批量场景：合并成一条汇总（逐个弹 = 刷屏），但仍必上报
+			_quietOpenFails.push({ path: p, label: label, code: f.code, f: f });
+			if (!_quietOpenTimer) _quietOpenTimer = setTimeout(_flushQuietOpenFails, 400);
+			return false;
+		}
+		qqqRoamFail.show(f, { text: _kk('goods.roam.err.openFail', '打开失败：{0}（{1}）', label || baseName(p), qqqRoamFail.humanOf(f.code)) });
+		return false;
+	});
+}
+
+// ★ 三态探针（对账唯一入口）：true=还在 / false=已消失 / null=探不清
+//   strict 模式：仅 ENOENT 返回 null，其余错误抛出 → 权限/占用再也不会被误判成「已删除」
+async function _roamProbePath(p) {
+	try {
+		var st = await bridge.fs.stat(p, { strict: true });
+		return st ? true : false;
+	} catch (e) {
+		return null;
+	}
+}
+
+// ★ 删除机器（唯一入口：d 键 / 右键删除 / Shift+Delete 全走这里）
+//   不变量：① 不可逆操作先写意图台账 ② 失败必上屏 ③ 超时不当失败——探针与迟到回执裁决
+//   ④ 失败项外观必须复原（旧实现 fade 后不复原 = 幽灵半透明条目 + 用户以为删了）
+async function _roamDelete(targets, opts) {
+	opts = opts || {};
+	if (!window.qqqRoamFail) {
+		// 失败机器缺席（脚本未加载/被裁剪）：宁可拒绝动手，也不做无记账的不可逆操作
+		try { if (parent && parent.qqqideQoast) parent.qqqideQoast.show(_kk('goods.roam.err.machineMissing', '文件操作组件未加载，操作已取消'), { duration: 6000, type: 'error' }); } catch (e) { /* silent-ok: 父窗不可用则仅控制台 */ }
+		console.error('[roam] qqqRoamFail missing — delete refused');
+		return { ok: 0, fails: [] };
+	}
+	try {
+		return await _roamDeleteRun(targets, opts);
+	} catch (e) {
+		// 兜底：删除机器自身出错也必须上屏（禁 unhandled rejection 静默消失）
+		qqqRoamFail.show(qqqRoamFail.normalize(e, { method: (opts.permanent ? 'fs.remove' : 'fs.trashItem'), target: '' }));
+		return { ok: 0, fails: [] };
+	}
+}
+
+async function _roamDeleteRun(targets, opts) {
+	var permanent = !!opts.permanent;
+	var useTrash = !permanent && _roamShellHasTrash();
+	var methodName = useTrash ? 'fs.trashItem' : 'fs.remove';
+	var ledgerKind = useTrash ? 'trash' : 'purge';
+	var results = await Promise.all(targets.map(function (t) {
+		return _roamDeleteOne(t, useTrash, methodName, ledgerKind);
+	}));
+	var okN = 0, fails = [];
+	for (var i = 0; i < results.length; i++) {
+		if (results[i] && results[i].ok) okN++; else if (results[i]) fails.push(results[i]);
+	}
+	if (okN > 0) _vigBump('roam', { fc: okN });
+	fails.forEach(function (f) {
+		var el = findItemByPath(f.path);
+		if (el) { el.style.opacity = ''; el.style.pointerEvents = ''; }
+	});
+	recordDirHistory(currentPath);
+	if (currentPath) loadFileList(currentPath);
+	_playSfx(fails.length ? 'error' : (useTrash ? 'delete' : 'purge'));
+	if (fails.length) _roamFailReportDelete(fails);
+	return { ok: okN, fails: fails };
+}
+
+async function _roamDeleteOne(t, useTrash, methodName, ledgerKind) {
+	var opId = qqqRoamFail.ledger.begin(ledgerKind, t.path);
+	try {
+		if (useTrash) await bridge.fs.trashItem(t.path);
+		else await bridge.fs.remove(t.path);
+		qqqRoamFail.ledger.settle(opId, 'done');
+		return { ok: true, opId: opId, path: t.path, name: t.name };
+	} catch (err) {
+		var f = qqqRoamFail.normalize(err, { method: methodName, target: t.path, opId: opId });
+		if (f.state === 'unknown') {
+			// 超时 ≠ 失败：磁盘三态对账（还在 / 已消失 / 探不清）
+			var alive = await _roamProbePath(t.path);
+			if (alive === false) { qqqRoamFail.ledger.settle(opId, 'done'); return { ok: true, opId: opId, path: t.path, name: t.name, late: true }; }
+			if (alive === true) { qqqRoamFail.ledger.settle(opId, 'not-applied'); return { ok: false, opId: opId, path: t.path, name: t.name, code: 'ROAM_E_NOT_APPLIED', raw: f.raw }; }
+			qqqRoamFail.ledger.settle(opId, 'unknown');
+			return { ok: false, opId: opId, path: t.path, name: t.name, code: 'ROAM_E_UNKNOWN_STATE', raw: f.raw };
+		}
+		qqqRoamFail.ledger.settle(opId, 'failed');
+		return { ok: false, opId: opId, path: t.path, name: t.name, code: f.code, raw: f.raw };
+	}
+}
+
+function _roamFailReportDelete(fails) {
+	var first = fails[0] || {};
+	var nm = first.name || baseName(first.path || '');
+	var F = qqqRoamFail;
+	if (fails.length === 1) {
+		F.showRaw(_kk('goods.roam.err.deleteOne', '删除未完成：{0}（{1}）', nm, F.humanOf(first.code)), fails);
+	} else {
+		F.showRaw(_kk('goods.roam.err.deleteMany', '{0} 项删除未完成（首个：{1} — {2}）', fails.length, nm, F.humanOf(first.code)), fails);
+	}
+}
+
+// 写类迟到回执（操作最终落定）→ 界面跟着磁盘刷新（禁把已落定留在旧画面）
+window.addEventListener('qqq-roam-op-late', function () { if (currentPath) reloadCurrentDir(); });
+
 function performDeleteAction(item) {
 	if (!item) return;
 	if (item.name === '..') return;
 	// Multi-select delete
 	var targets = selectedItems.length > 1
-		? selectedItems.filter(function(s) { return s.name !== '..'; })
+		? selectedItems.filter(function(s) { return s && s.name !== '..'; })
 		: [item];
 	if (targets.length === 0) return;
-	// Fade items without confirmation (from q3)
+	// 先盖半透明（进行中）——失败项由删除机器复原
 	targets.forEach(function(t) {
 		var el = findItemByPath(t.path);
 		if (el) { el.style.opacity = '0.5'; el.style.pointerEvents = 'none'; }
 	});
-	// ★ 2026-09-19: 删除到系统回收站（q3 原语义：无确认弹窗、有提示音，可还原）
+	// ★ 删除到系统回收站（q3 原语义：无确认弹窗、有提示音，可还原）
 	//   fs.trashItem（系统回收站/废纸篓）；旧壳层未重启 → 回退历史行为 fs.remove（能力探测见 _roamShellHasTrash）
-	// ★ VIG：删除成功数计入 fc（老 recordRoamFileOp(result.deleted,0) 语义）
-	Promise.all(targets.map(function(t) {
-		var op = _roamShellHasTrash() ? bridge.fs.trashItem(t.path) : bridge.fs.remove(t.path);
-		return op.then(function() { return 1; }).catch(function() { return 0; });
-	}))
-		.then(function(rs) {
-			var dc = 0; for (var i = 0; i < rs.length; i++) { dc += rs[i]; }
-			if (dc > 0) { _vigBump('roam', { fc: dc }); }
-			recordDirHistory(currentPath); if (currentPath) loadFileList(currentPath);
-		});
-	_playSfx('delete');
+	_roamDelete(targets, { permanent: false });
 	if (selectedItems.length > 1) { selectedItem = null; selectedItems = []; }
 	else selectedItem = null;
 }
@@ -2104,7 +2323,7 @@ if (emptyCtxMenu) {
 			hideAllContextMenus();
 			if (act === 'feedFolderToAi') { _feedFolderToAi(); }
 			else if (act === 'copyFolderPath') { if (currentPath) { _copyPathText(currentPath); _playSfx('enter'); } }
-			else if (act === 'openFolder') { if (currentPath) { bridge.shell.openPath(currentPath).catch(function(){}); _playSfx('enter'); } }
+			else if (act === 'openFolder') { if (currentPath) { _openPathVisible(currentPath); _playSfx('enter'); } }
 			else if (act === 'openKmd') { _openKmdAt(currentPath); }
 	                   else if (act === 'openAdminCmd') { bridge.shell.openTerminal(currentPath, 'cmd').catch(function(){}); _playSfx('terminal'); }
                    else if (act === 'openAdminPowershell') { bridge.shell.openTerminal(currentPath, 'powershell').catch(function(){}); _playSfx('terminal'); }

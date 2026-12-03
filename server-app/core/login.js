@@ -49,7 +49,7 @@
 
   // ★ F40: 与主进程统一走 gh555.com 主域——部分客户网络对 direct-cn 灰云域名不通（502），
   //   余额/LV 拉取与登录页同域，能打开登录页就能拉到余额。
-  var API_BASE = 'https://gh555.com/api';
+  var API_BASE = 'https://www.gh555.com/api';
   // ★ 2026-08-07: 双线路 failover — CF Worker(gh555.com 橙云) 跨境回源间歇 503 时自动降级
   //   direct-cn 国内直连; 仅 5xx/网络错误触发, 4xx 鉴权响应原样返回 (F40 主域保证不破坏)
   var API_BASE_FALLBACK = 'https://direct-cn.gh555.com/api';
@@ -1391,7 +1391,7 @@
         _cleanupPhoneDD();
         try {
           if (window.qqqideBridge && window.qqqideBridge.shell && window.qqqideBridge.shell.openExternal) {
-            window.qqqideBridge.shell.openExternal('https://gh555.com/viewer/geflow');
+            window.qqqideBridge.shell.openExternal('https://www.gh555.com/viewer/geflow');
           }
         } catch (_) { }
       });

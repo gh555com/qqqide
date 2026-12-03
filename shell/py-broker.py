@@ -755,21 +755,25 @@ def _normalize_key(key):
 def _activate_window(hwnd):
     """还原最小化 + 绕过前台锁置前 + 聚焦
     ★ 只置前不改窗口状态（2026-10-02 q319）：SW_RESTORE 仅在最小化时——无条件 SW_RESTORE 会把
-      最大化窗口还原成普通尺寸（召回 ≠ 改变窗口形态；目标已是前台时 _squad_summon 早已提前跳过）。"""
+      最大化窗口还原成普通尺寸（召回 ≠ 改变窗口形态；目标已是前台时 _squad_summon 早已提前跳过）。
+    ★ 返回 "hidden" = 该窗在 OS 层面不可见（宿主 hide 遗留；Win32 收托盘 minimize → 走下面 SW_RESTORE）：
+      本进程绝不 ShowWindow——外部把 Chromium 已标隐藏的窗弄可见会绕过其可见性状态机 → 能看不能点。"""
     import ctypes
     user32 = ctypes.windll.user32
     if not user32.IsWindow(hwnd):
-        return
+        return "gone"
+    # ★ 可见性判定必须在 IsIconic 之前：最小化窗仍算 visible，隐藏（托盘）窗才是 false
+    if not user32.IsWindowVisible(hwnd):
+        _log(f"[Squad] activate {hwnd} hidden(tray) -> hand back to host")
+        return "hidden"
     if user32.IsIconic(hwnd):
         user32.ShowWindow(hwnd, 9)  # SW_RESTORE（仅最小化窗口）
         _log(f"[Squad] activate {hwnd} iconic->restore")
-    elif not user32.IsWindowVisible(hwnd):
-        user32.ShowWindow(hwnd, 5)  # SW_SHOW（隐藏窗口显示；最大化态不动）
-        _log(f"[Squad] activate {hwnd} hidden->show")
     user32.keybd_event(0x12, 0, 0, 0)  # Alt down (bypass foreground lock)
     user32.SetForegroundWindow(hwnd)
     user32.keybd_event(0x12, 0, 2, 0)  # Alt up
     user32.BringWindowToTop(hwnd)
+    return "ok"
 
 
 def _is_window_alive(hwnd, pid):
@@ -1087,8 +1091,12 @@ def _squad_summon(slot):
     if user32.GetForegroundWindow() == hwnd:
         _log(f"[Squad] summon {slot} already-foreground")
         return {"ok": False, "folder": folder, "already": True}
-    _activate_window(hwnd)
-    _log(f"[Squad] summon {slot} hwnd={hwnd} folder={folder}")
+    state = _activate_window(hwnd)
+    if state == "hidden":
+        # ★ 托盘隐藏窗：本进程只报案，真正唤醒由宿主在进程内做（revealWindow 唯一入口）
+        _log(f"[Squad] summon {slot} hwnd={hwnd} hidden->host folder={folder}")
+        return {"ok": True, "hidden": True, "folder": folder, "title": title}
+    _log(f"[Squad] summon {slot} hwnd={hwnd} state={state} folder={folder}")
     return {"ok": True, "folder": folder, "title": title}
 
 
@@ -1141,7 +1149,7 @@ def _fire_squad_summon(ch):
     _log(f"[Squad] hotkey fired: space+{ch}")  # ★ 现场取证: 触发已到达（与召回结果行分离）
     r = _squad_summon(ch)
     try:
-        sys.stdout.write(json.dumps({"type": "event", "event": "summon", "squad": ch, "ok": r.get("ok", False), "folder": r.get("folder", "")}, ensure_ascii=False) + "\n")
+        sys.stdout.write(json.dumps({"type": "event", "event": "summon", "squad": ch, "ok": r.get("ok", False), "hidden": bool(r.get("hidden", False)), "folder": r.get("folder", "")}, ensure_ascii=False) + "\n")
         sys.stdout.flush()
     except Exception:
         pass

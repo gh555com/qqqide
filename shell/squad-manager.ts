@@ -27,6 +27,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { getOsBaseDir } from './portable-paths';
+import { isWindowHiddenInTray, revealWindow } from './tray';
 
 export const SQUAD_ORDER = ['1', '2', 'q', 'w', 'a', 's', 'z', 'x'];
 
@@ -244,9 +245,10 @@ export function getSquadOf(winId: number): string | null {
     return null;
 }
 
-/** ★ mac 召回兜底（2026-09-16）: pynput 热键召回的 NSRunningApplication 激活无法还原
- *  最小化窗口 → 事件回传后由本函数在进程内 restore/show/focus（winId+pid 双条件匹配，
- *  他实例窗口不碰）。Windows 不走此路径（py-broker SetForegroundWindow 已覆盖）。 */
+/** 编队热键在进程内的唤醒环节（winId+pid 双条件匹配，他实例窗口不碰）。
+ *  ★ mac：NSRunningApplication 激活无法还原最小化窗口 → 本函数 restore/show/focus。
+ *  ★ Windows：隐藏（收进托盘）窗一律交 revealWindow（唯一唤醒入口）；
+ *    绝不在 broker 侧从外部 ShowWindow——那会让 Chromium 与 OS 可见性脱节，窗口能看不能点。 */
 export function focusWindowBySlot(slot: string): boolean {
     try {
         const reg = _loadFresh();
@@ -254,7 +256,11 @@ export function focusWindowBySlot(slot: string): boolean {
         if (!e || e.pid !== process.pid) { return false; }
         const win = BrowserWindow.fromId(e.winId);
         if (!win || win.isDestroyed()) { return false; }
+        // ★ 已收进托盘 → 唯一唤醒入口（钳屏 / 还原最大化全屏 / 解节流 / 同步撤图标 全在那边）
+        if (isWindowHiddenInTray(win)) { return revealWindow(win); }
         try { if (win.isMinimized()) { win.restore(); } } catch { /* ignore */ }
+        // ★ 禁 hide()+show() 同拍（实测：会造出「能看不能点」的假死态——OS 可见而渲染层仍 hidden）
+
         try { win.show(); } catch { /* ignore */ }
         try { win.focus(); } catch { /* ignore */ }
         return true;

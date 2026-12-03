@@ -58,7 +58,7 @@ import * as fs from 'fs';
 import { loadBootConfig, extractFlags, bootSequence, getWebappBaseUrl, ensureLocalWebapp, onUiReady, scheduleOldSlotCleanup, BootMode, BootConfig } from './boot';
 import { initMainI18n, refreshMainI18nLang, mi } from './main-i18n';
 import { APP_VERSION, checkForcedUpdate } from './version';
-import { editorFontSize, setEditorFontSize, createWindow, _windowProjectMap, _projectWindowMap, recordWindowOpen, setPackRoot, packWsKey } from './window-manager';
+import { editorFontSize, setEditorFontSize, createWindow, _windowProjectMap, _projectWindowMap, recordWindowOpen, setPackRoot, packWsKey, quitAllApp, bypassCloseConfirm } from './window-manager';
 import { claimProject, registerProjectLockIpc } from './project-lock';
 import { initAssetProtocol, hydrateAssetRootsFromState } from './asset-protocol';
 import { registerFsIpc } from './ipc-fs';
@@ -101,6 +101,7 @@ import { registerKmdIpc } from './ipc-kmd';
 import { registerQmdIpc } from './ipc-qmd';
 import { registerSysPyIpc } from './ipc-syspy';
 import { initUiZoom, registerUiZoomIpc } from './ui-zoom';
+import { initTray, revealMostRecentWindow, revealAllWindows, revealWindow, isWindowHiddenInTray } from './tray';
 
 import { setAuthPhone, setAuthToken } from './auth-state';
 import { startWqPing, stopWqPing, notifyAuthReady, setCurrentlyPlaying, triggerPlayingPing, setWqPingStateStore } from './wq-ping';
@@ -280,9 +281,17 @@ app.on('second-instance', (_event, argv) => {
     const _openFiles = parseMarkerFiles((argv || []) as string[], '--qqqide-open');
     if (_openFiles.length) {
         try { routeExternalOpen(_openFiles); } catch (e: any) { console.warn('[fa-open] second-instance err: ' + ((e && e.message) || e)); }
-    } else if (mainWindow) {
-        if (mainWindow.isMinimized()) mainWindow.restore();
-        mainWindow.focus();
+    } else {
+        // ★ 唤回（可能全部在托盘）：优先最近窗；主窗已关则走「任一存活主窗」
+        try {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+                // ★ 已收进托盘的窗一律走 revealWindow：只 restore 不撤 skipTaskbar 会得到
+                //   「窗口回来了、任务栏没按钮、托盘还挂着」的分裂状态
+                if (isWindowHiddenInTray(mainWindow)) { revealWindow(mainWindow); }
+                else if (!mainWindow.isVisible()) { revealMostRecentWindow(); }
+                else { if (mainWindow.isMinimized()) { mainWindow.restore(); } mainWindow.focus(); }
+            } else { revealMostRecentWindow(); }
+        } catch { /* ignore */ }
     }
 });
 
@@ -371,6 +380,8 @@ if (process.platform === 'darwin') {
 
 function handleLegacyAuthProtocolUrl(url: string): void {
     console.log('[protocol] handleLegacyAuthProtocolUrl: ' + url);
+    // ★ 登录回调 / 一键继问可能落在隐藏窗口：先亮窗（否则结果看不见）
+    try { if (!BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w.isVisible() && !isWindowHiddenInTray(w))) { revealMostRecentWindow(); } } catch { /* ignore */ }
     try {
         const parsed = new URL(url);
         if (parsed.hostname === 'auth') {
@@ -391,15 +402,19 @@ function handleLegacyAuthProtocolUrl(url: string): void {
             const shareId = ((parsed.pathname || '').replace(/^\/+/, '') || parsed.searchParams.get('id') || '').toLowerCase();
             console.log('[protocol] share deep link, id=' + (shareId || 'MISSING'));
             if (/^[a-z0-9]{12}$/.test(shareId)) {
+                try { if (!BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w.isVisible() && !isWindowHiddenInTray(w))) { revealMostRecentWindow(); } } catch { /* ignore */ }
                 for (const w of BrowserWindow.getAllWindows()) {
                     if (w.isDestroyed() || w.webContents.isDestroyed()) { continue; }
                     try { w.webContents.send('qqqide:sync:message', 'share-open', { id: shareId }); } catch { /* ignore */ }
                 }
                 try {
                     if (mainWindow && !mainWindow.isDestroyed()) {
-                        if (mainWindow.isMinimized()) { mainWindow.restore(); }
-                        mainWindow.show();
-                        mainWindow.focus();
+                        if (isWindowHiddenInTray(mainWindow)) { revealWindow(mainWindow); }
+                        else {
+                            if (mainWindow.isMinimized()) { mainWindow.restore(); }
+                            mainWindow.show();
+                            mainWindow.focus();
+                        }
                     }
                 } catch { /* ignore */ }
             }
@@ -926,16 +941,16 @@ app.whenReady().then(async () => {
     // ★ 编队热键事件（py-broker 常驻 pynput 监听 Space+key）→ 召回成功播放 kj3 音效
     setPyBrokerEventHandler((ev: any) => {
         if (!ev || ev.event !== 'summon') { return; }
-        try { console.log('[squad] summon', ev.squad, ev.ok ? 'OK' : 'miss', ev.folder || ''); } catch { /* ignore */ }
+        try { console.log('[squad] summon', ev.squad, ev.ok ? 'OK' : 'miss', ev.hidden ? 'tray-hidden' : '', ev.folder || ''); } catch { /* ignore */ }
         if (ev.ok) {
             // ★ 编队履历: 召回成功记一次（槽位独立计数 → vig.json → wq-ping 搭便车上报）
             try { vigSquadSummon(String(ev.squad || '')); } catch { /* ignore */ }
             try { playSfxFile(audioEngine, portable.root, 'yz:kj3.mp3'); } catch (e) {}
-            // ★ mac 兜底: NSRunningApplication 激活无法还原最小化窗口 →
-            //   本实例窗口直接 restore/show/focus（winId+pid 双条件，他实例不碰）
-            if (process.platform === 'darwin') {
-                try { focusWindowBySlot(String(ev.squad || '')); } catch { /* ignore */ }
-            }
+            // ★ 进程内唤醒环节（幂等，winId+pid 双条件，他实例不碰）：
+            //   mac = NSRunningApplication 激活还原不了最小化窗；Windows = 托盘隐藏窗（ev.hidden）
+            //   ——后者 broker 侧只报案不动手（外部 ShowWindow 会让窗口能看不能点），
+            //   一律由 focusWindowBySlot 转 revealWindow 完成真唤醒。
+            try { focusWindowBySlot(String(ev.squad || '')); } catch { /* ignore */ }
         }
     });
 
@@ -980,6 +995,27 @@ app.whenReady().then(async () => {
     // ★ 窗口拦截加固必须先于任何窗口创建：否则主窗口 webContents 无 setWindowOpenHandler，
     //   target=_blank 链接点击会弹裸窗口（2026-08-21 事故：overlay 链接双开浏览器+空窗口）
     hardenWebContents(bootConfig);
+
+    // ★ 托盘域（关闭按钮 = 收进托盘 / 唤回 / 真退出）——必须在任何窗口可关之前就位：
+    //   设置值真源在主进程（stateStore），启动即恢复；托盘建不起来则设置自动回滚为关。
+    try {
+        await initTray({
+            root: portable.root,
+            appVersion: APP_VERSION,
+            store: stateStore,
+            getMainWindow: () => mainWindow,
+            onNewWindow: () => {
+                try {
+                    const w = createWindow(portable.root, portable.cache, APP_VERSION, downloadService, stateStore);
+                    const baseUrl = getWebappBaseUrl(portable.root, bootConfig, isDevFlag);
+                    w.loadURL(baseUrl + '?fresh=1&_v=' + encodeURIComponent(APP_VERSION)).then(() => {
+                        if (!w.isDestroyed()) { w.show(); }
+                    }).catch((err: any) => { console.warn('[tray] new window loadURL failed: ' + ((err && err.message) || err)); });
+                } catch (e: any) { console.warn('[tray] new window failed: ' + ((e && e.message) || e)); }
+            },
+            onQuitAll: () => { quitAllApp(stateStore); },
+        });
+    } catch (e: any) { console.warn('[tray] init failed: ' + ((e && e.message) || e)); }
 
     // Create main windowdow
     mainWindow = createWindow(
@@ -1173,6 +1209,8 @@ app.whenReady().then(async () => {
                         // ★ 清理地图条目，否则陈旧条目会阻止合法的后续还原
                         _windowProjectMap.delete(newWin.id);
                         _projectWindowMap.delete(normalized);
+                        // ★ 真关（不走托盘收盘）：还原失败的空窗不得变成一只看不见的托盘幽灵
+                        try { bypassCloseConfirm(newWin); } catch (_) { }
                         try { newWin.close(); } catch (_) { }
                     });
                     restored++;
@@ -1246,8 +1284,12 @@ app.whenReady().then(async () => {
     // ★ 2026-08-20 语义索引改为完全按需（懒加载 + 用完即焚，ghrun 同款语义）：
     //   启动零索引零内存；首次 search_smart 才按窗口主文件夹构建/读盘。此处不再 init()。
 
-    // macOS: re-activate → recreate window
+    // macOS: re-activate → recreate window / 亮回全部隐藏窗
     app.on('activate', () => {
+        try {
+            const alive = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
+            if (alive.length > 0 && !alive.some((w) => w.isVisible() && !w.isMinimized())) { revealAllWindows(); }
+        } catch { /* ignore */ }
         if (BrowserWindow.getAllWindows().length === 0) {
             mainWindow = createWindow(
                 portable.root, portable.cache, APP_VERSION,

@@ -283,6 +283,8 @@ async function manualAssemble() {
   }
   cpFile('shell-out');
   cpFile('shell/boot-fallback.html');
+  // ★ 托盘图标（与 exe 图标同源）：托盘按帧取像读它（shell/tray.ts 的 _icoPath）
+  cpFile('shell/icon.ico');
   // ★ mac/linux target: skip win python/git bulk here — swapEnginesFor*
   //   replaces them with the cross trees anyway (saves ~450MB of pointless copying).
   if (target.startsWith('mac-') || target.startsWith('linux-')) {
@@ -682,9 +684,10 @@ function injectLauncher(unpacked) {
 function buildVersionsJson() {
   let launcherVersion = 'unknown';
   try {
-    const lc = fs.readFileSync(path.join(ROOT, 'launcher', 'launcher.c'), 'utf8');
-    const lm = lc.match(/#define LAUNCHER_VERSION\s+"(\S+)"/);
-    if (lm) launcherVersion = lm[1];
+    // ★ 编译常量位 = launcher/launcher.h（启动器已拆成多 TU，版本与公钥都在共享头）
+    const lc = fs.readFileSync(path.join(ROOT, 'launcher', 'launcher.h'), 'utf8');
+    const lv = require('./launcher-meta').readLauncherVersion(lc);
+    if (lv) launcherVersion = lv;
   } catch { }
   const rankSnapshot = {};
   try {
@@ -2086,11 +2089,17 @@ function compileLauncher() {
   let gcc = null;
   for (const c of gccCandidates) { if (fs.existsSync(c)) { gcc = c; break; } }
   if (!gcc) { console.warn('[pack] gcc not found, using existing launcher binary'); return; }
-  const src = path.join(ROOT, 'launcher', 'launcher.c');
-  const exe = path.join(ROOT, 'launcher', 'qqqide.exe');
-  if (!fs.existsSync(src)) { console.warn('[pack] launcher.c not found'); return; }
-  console.log('[pack] compiling launcher...');
-  const r = cp.spawnSync(gcc, ['-mwindows', '-O2', '-s', '-o', exe, src, '-lcomctl32', '-lwinhttp', '-lrstrtmgr'],
+  const srcDir = path.join(ROOT, 'launcher');
+  const srcList = path.join(srcDir, 'sources.txt');
+  const exe = path.join(srcDir, 'qqqide.exe');
+  const src = path.join(srcDir, 'launcher.h');   // 常量/公钥所在（公钥一致性闸门用）
+  if (!fs.existsSync(srcList)) { console.warn('[pack] launcher/sources.txt not found'); return; }
+  const srcFiles = fs.readFileSync(srcList, 'utf8').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+    .map((f) => path.join(srcDir, f));
+  const lack = srcFiles.filter((f) => !fs.existsSync(f));
+  if (!srcFiles.length || lack.length) throw new Error('launcher sources incomplete: ' + lack.join(', '));
+  console.log('[pack] compiling launcher (' + srcFiles.length + ' TUs)...');
+  const r = cp.spawnSync(gcc, ['-mwindows', '-O2', '-s', '-o', exe, ...srcFiles, '-lcomctl32', '-lwinhttp', '-lrstrtmgr'],
     { stdio: 'inherit' });
   if (r.status !== 0) throw new Error('gcc compile failed');
   console.log('[pack] launcher compiled:', exe, '(' + fs.statSync(exe).size + 'B)');
@@ -2108,20 +2117,19 @@ function compileLauncher() {
   }
 
   // ★ 公钥一致性（2026-08-31）: 壳层 auto-updater.ts 的 AUTO_UPDATE_PUBKEY_HEX 必须与
-  //   launcher.c 的 SIGN_PUBKEY 逐字节一致——否则壳层验签公钥与启动器二次验签公钥分裂
+  //   launcher/launcher.h 的 SIGN_PUBKEY 逐字节一致——否则壳层验签公钥与启动器二次验签公钥分裂
   //   （改任一侧不同步 = 更新链路静默失效，构建即拒绝）
   try {
     const csrc = fs.readFileSync(src, 'utf8');
-    const m1 = csrc.match(/SIGN_PUBKEY\[32\] = \{([\s\S]*?)\};/);
-    if (m1) {
-      const chex = m1[1].replace(/0x/g, '').replace(/[,\s]/g, '').toLowerCase();
-      if (chex.length !== 64) throw new Error('PUBKEY PARSE FAIL: launcher.c SIGN_PUBKEY');
+    // 公钥解析唯一入口（shell-build/launcher-meta.js；注释里的同名字样不得被当成公钥）
+    const chex = require('./launcher-meta').readSignPubkey(csrc);
+    {
       const tsrc = fs.readFileSync(path.join(ROOT, 'shell', 'auto-updater.ts'), 'utf8');
       const m2 = tsrc.match(/AUTO_UPDATE_PUBKEY_HEX = '([0-9a-f]{64})'/);
       if (!m2 || m2[1] !== chex) {
-        throw new Error('PUBKEY MISMATCH: launcher.c SIGN_PUBKEY != shell/auto-updater.ts AUTO_UPDATE_PUBKEY_HEX');
+        throw new Error('PUBKEY MISMATCH: launcher/launcher.h SIGN_PUBKEY != shell/auto-updater.ts AUTO_UPDATE_PUBKEY_HEX');
       }
-      console.log('[pack] pubkey consistency OK (launcher.c == auto-updater.ts)');
+      console.log('[pack] pubkey consistency OK (launcher.h == auto-updater.ts)');
     }
   } catch (e) { throw e; }
 

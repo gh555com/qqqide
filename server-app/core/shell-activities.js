@@ -16,7 +16,8 @@
 //    点击 → 活动弹窗（余额 + 免费结束倒计时 + 距离下次免费 + 时段说明）
 // ④ 美丽滴眼睛（qqq-act-eye）：清爽达标（总消费≥10ge）才显示，位置紧跟最右已完成豆腐块
 //    点击 → 弹窗（介绍文案一字不变 + 已入累计金额，数据源 eye_paid_yuan 运营手动录入）
-// ★ 已完成活动精简：清爽/原料满格后豆腐块只显示 活动名+✓（进度条/数字/图标隐藏，外边框不变）
+// ★ 已完成活动精简：清爽满格后豆腐块只显示 活动名+✓（进度条/数字/图标隐藏，外边框不变）
+//   原料与基本权利例外：满格后保留 图标+名称+满格进度条 并追加 ✓（50 ge 目标进度恒可见）
 //
 // 数据源: GET  /api/qqqide/activity             （登录）
 //         POST /api/qqqide/activity/swap        （赞助双倍：额外补一笔等额，终身一次）
@@ -27,7 +28,7 @@ function bootActivities(boot) {
   'use strict';
 
   // F40: 与登录页同域（能打开登录页就能拉到数据）
-  var API_BASE = 'https://gh555.com/api';
+  var API_BASE = 'https://www.gh555.com/api';
   // ★ 2026-08-07: 双线路 failover — 5xx/网络错误时降级 direct-cn 国内直连
   var API_BASE_FALLBACK = 'https://direct-cn.gh555.com/api';
   async function _apiFetch(path, opts) {
@@ -619,7 +620,7 @@ function bootActivities(boot) {
       if (!bills.length) {
         // 无赞助 → 直接弹赞助卡片（浏览器打开 geflow 直开卡）+ qoast，与网站同款
         // ★ recharge 放第一个参数：旧壳层 openExternal 走 cmd start 通道会截断 & 后半段（新壳层已修复转义）
-        var spUrl = 'https://gh555.com/viewer/geflow?recharge=open&lang=zh';
+        var spUrl = 'https://www.gh555.com/viewer/geflow?recharge=open&lang=zh';
         if (window.qqqideBridge && window.qqqideBridge.shell && window.qqqideBridge.shell.openExternal) {
           window.qqqideBridge.shell.openExternal(spUrl);
         } else {
@@ -718,7 +719,7 @@ function bootActivities(boot) {
     var $task3 = _overlay.querySelector('#qqq-act-task-recharge');
     if ($task3) {
       $task3.addEventListener('click', function () {
-        var url = 'https://gh555.com/viewer/geflow?recharge=' + reqYuan + '&lang=zh';
+        var url = 'https://www.gh555.com/viewer/geflow?recharge=' + reqYuan + '&lang=zh';
         if (window.qqqideBridge && window.qqqideBridge.shell && window.qqqideBridge.shell.openExternal) {
           window.qqqideBridge.shell.openExternal(url);
         } else {

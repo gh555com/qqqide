@@ -13,12 +13,13 @@ import { prepareDevToolsOpen, titleDevToolsForWindow, forgetDevToolsWindow, setD
 import { claimSquad, releaseSquad, broadcastSquadState } from './squad-manager';
 import { releaseProject } from './project-lock';
 import { getDataDir } from './portable-paths';
-import { SimpleWebSocket } from './cdp-sniffer';import { crashNetLog, crashNetSnapshot } from './crash-net';
+import { SimpleWebSocket } from './cdp-sniffer';import { crashNetLog, crashNetSnapshot, crashNetNoteQuitSource } from './crash-net';
 import { DownloadService } from './download-service';
 import { StateStore } from './state-sqlite';
 import { wsStateGetKey, wsStateSetKey } from './ipc-ws-state';
 import { extractFlags } from './boot';
-import { getUiZoom, addUiZoomListener, handleUiZoomShortcut } from './ui-zoom';
+import { getUiZoom, addUiZoomListener, handleUiZoomShortcut } from './ui-zoom';
+import { trayHandleClose, markAppQuitting } from './tray';
 
 // ── 控制台全量 buffer（所有窗口共用，供 DevTools 复制/另存为按钮） ──
 export const _consoleBuffer: string[] = [];
@@ -366,6 +367,19 @@ export function bypassCloseConfirm(win: BrowserWindow): void {
     (win as any).__qqqCloseBypass = true;
 }
 
+/** ★ 真退出唯一路径（应用内菜单退出 / 托盘「退出」共用）：
+ *  托盘先标记放行 → 整组快照写死 → 全窗打旁路 → app.quit()。
+ *  禁在别处再写第二套「打旁路 + 快照 + quit」序列。 */
+export function quitAllApp(stateStore: StateStore): void {
+    try { crashNetNoteQuitSource('quit-all'); } catch { /* ignore */ }
+    markAppQuitting('quit-all');
+    try { beginQuitAllBatch(stateStore); } catch { /* ignore */ }
+    for (const w of BrowserWindow.getAllWindows()) {
+        try { if (!w.isDestroyed()) { bypassCloseConfirm(w); } } catch { /* ignore */ }
+    }
+    try { app.quit(); } catch { /* ignore */ }
+}
+
 // ---- 缩放快捷键（附属窗口统一挂载）----
 // 主窗口（createWindow）自带内联挂载；时间线 diff / git diff / 播放器窗口由本钩子覆盖——
 // 一键组：界面缩放 Ctrl/Cmd + = / - / 0 ＋ 编辑器字号 Ctrl/Cmd + Alt + = / - / 0（两组互斥）
@@ -519,7 +533,12 @@ export function openDevToolsTracked(win: BrowserWindow): void {
     });
 
     // ★ 关闭确认：Alt+F4 / 右上角 X → 通知 renderer 弹自定义确认框；菜单退出 → 跳过
+    //   ★ 托盘优先（设置开 → 收进托盘，不弹确认）：隐藏不销毁，真退出只走托盘/菜单两条显式入口
     win.on('close', (e) => {
+        if (!(win as any).__qqqCloseBypass && trayHandleClose(win)) {
+            e.preventDefault();
+            return;
+        }
         if ((win as any).__qqqCloseBypass) {
             // ★ 窗口即将销毁（X 关闭/确认退出路径）— 立即捕获最终 bounds + 窗口列表（2026-08-09 修复:
             //   旧实现依赖 before-quit saveAllOpenWindows, 但 X 关闭时窗口已销毁 → open_windows 永不保存）
@@ -599,6 +618,10 @@ export function openDevToolsTracked(win: BrowserWindow): void {
             }, 300);
         }
     });
+
+    // ★ 系统关机/注销（Windows）：先标记真退出，close 到达时绝不再收进托盘（否则关机卡住 + 丢落盘）
+    //   Electron 22 上该事件挂在 webContents（win32），不在 BrowserWindow/app
+    try { win.webContents.on('session-end' as any, () => { markAppQuitting('session-end'); }); } catch { /* ignore */ }
 
     // 渲染进程卡死(JS 长任务/GC 停顿) — 只记录, 不杀(杀会丢未落盘数据)
     win.webContents.on('unresponsive', () => {

@@ -153,7 +153,7 @@
 			if (!p) continue;
 			// 三形态：盘符 E:/ · POSIX /Users · UNC \\\\srv（少了 POSIX 这一支，mac/linux 上 Roam 自己复制的路径行全部不认）
 			if (!/^(?:[a-zA-Z]:[\\/]|\/|\\\\)/.test(p)) continue;
-			try { if (await bridge.fs.exists(p)) out.push(p); } catch (e) { }
+			try { if (await bridge.fs.exists(p)) out.push(p); } catch (e) { }   // silent-ok: 逐行验存探不清即跳过（四路递进自有兜底）
 		}
 		return out;
 	}
@@ -208,6 +208,7 @@
 		var successCount = 0;
 		var failCount = 0;
 		var cancelCount = 0;
+		var firstErr = null;   // 失败首个原因：必须随任务坞摘要可见（禁只落控制台）
 		var lastSubtitle = '';
 		var lastProgress = null;
 
@@ -230,7 +231,7 @@
 				cancelable: true,
 				onCancel: function() {
 					cancelled = true;
-					try { bridge.fs.cancelCopy(streamId); } catch(e) {}
+					try { bridge.fs.cancelCopy(streamId); } catch(e) {}   // silent-ok: 取消信号尽力而为，主进程另有 copy-tx 回滚
 					_ioastPush({ cancelable: false, subtitle: _kk('goods.roam.cancelling', '正在取消…') });
 				}
 			});
@@ -242,7 +243,7 @@
 			if (cancelCount > 0) {
 				ioast.fail(streamId, { summary: _kk('goods.roam.canceledItems', '已取消 · {0} 项完成', successCount) + (failCount > 0 ? _kk('goods.roam.failSuffixItems', '，{0} 失败', failCount) : '') });
 			} else if (failCount > 0) {
-				ioast.fail(streamId, { summary: _kk('goods.roam.itemsResult', '{0} 项成功，{1} 项失败', successCount, failCount) });
+				ioast.fail(streamId, { summary: _kk('goods.roam.itemsResult', '{0} 项成功，{1} 项失败', successCount, failCount) + (firstErr ? ' · ' + qqqRoamFail.humanOf(firstErr.code) : '') });
 			} else {
 				ioast.done(streamId, { summary: _kk('goods.roam.itemsCopied', '{0} 项已复制', successCount) });
 			}
@@ -284,7 +285,12 @@
 					successCount++;
 				} catch(err) {
 					if (cancelled || (err && err.message && err.message.indexOf('cancelled') >= 0)) cancelCount++;
-					else { failCount++; console.warn('[roam] paste copy failed:', src, err && err.message); }
+					else {
+						failCount++;
+						var _f = qqqRoamFail.normalize(err, { method: 'fs.copyFile', target: src });
+						if (!firstErr) firstErr = _f;
+						qqqRoamFail.record(_f);
+					}
 				}
 				lastSubtitle = name;
 				lastProgress = null;
@@ -296,7 +302,7 @@
 
 		// ★ 2026-08-24: 事务终结——主进程 copy-tx 记录（半成品已由引擎清理；
 		//   若进程此刻崩溃，pending 记录由下次启动 _txRecover 兜底精确清理）
-		try { if (bridge.fs && bridge.fs.copyTxEnd) bridge.fs.copyTxEnd(streamId); } catch(e) {}
+		try { if (bridge.fs && bridge.fs.copyTxEnd) bridge.fs.copyTxEnd(streamId); } catch(e) {}   // silent-ok: 事务终结失败 → 主进程 _txRecover 下次启动兑底
 
 		loadFileList(currentPath);
 		_ioastFinish();
@@ -331,6 +337,7 @@
 		var sep = currentPath.indexOf('\\') >= 0 ? '\\' : '/';
 		var successCount = 0;
 		var failCount = 0;
+		var firstErr = null;
 
 		for (var i = 0; i < files.length; i++) {
 			if (cancelled) break;
@@ -361,8 +368,10 @@
 				successCount++;
 				if (tip) tip.textContent = 'Pasting ' + (i + 1) + '/' + files.length + ': ' + f.name;
 			} catch(err) {
-				console.warn('[roam] paste file failed:', f.name, err);
 				failCount++;
+				var _f2 = qqqRoamFail.normalize(err, { method: 'fs.writeBase64', target: dest });
+				if (!firstErr) firstErr = _f2;
+				qqqRoamFail.record(_f2);
 			}
 			if (ioast) {
 				ioast.task(ioastId, { count: { done: successCount + failCount, total: files.length }, subtitle: f.name || '' });
@@ -373,7 +382,7 @@
 
 		if (ioast) {
 			if (cancelled) ioast.fail(ioastId, { summary: _kk('goods.roam.canceledFiles', '已取消 · {0} 个完成', successCount) });
-			else if (failCount > 0) ioast.fail(ioastId, { summary: _kk('goods.roam.filesResult', '{0} 个成功，{1} 个失败', successCount, failCount) });
+			else if (failCount > 0) ioast.fail(ioastId, { summary: _kk('goods.roam.filesResult', '{0} 个成功，{1} 个失败', successCount, failCount) + (firstErr ? ' · ' + qqqRoamFail.humanOf(firstErr.code) : '') });
 			else ioast.done(ioastId, { summary: _kk('goods.roam.filesCopied', '{0} 个已复制', successCount) });
 		}
 
@@ -420,7 +429,7 @@
 	var root = bootInfo.cwd || bootInfo.workingDir || '.';
 	var lastDir = await _roamGet('roam.lastVisitedDir');
 	if (lastDir && typeof lastDir === 'string') {
-		try { await bridge.fs.list(lastDir); root = lastDir; } catch(e) {}
+		try { await bridge.fs.list(lastDir); root = lastDir; } catch(e) {}   // silent-ok: 上次目录不可达 → 回落 cwd（合法降级）
 	}
 
 	await loadDrives();
@@ -428,6 +437,16 @@
 	initQqPanes();
 	renderPinnedDirs();
 	initQqFilter();
+	// ★ 意图台账对账（不可逆操作的重启自愈）：上次删除/重命名若未落地 → 如实告知
+	//   （磁盘 = 唯一真相：目标还在 = 未生效；已消失 = 已生效；探不清 = 未知；30s 内的新台账不插手）
+	if (window.qqqRoamFail) {
+		try {
+			var _rec = await qqqRoamFail.ledger.reconcile(function (p) { return _roamProbePath(p); });
+			qqqRoamFail.reportLedger(_rec);
+		} catch (e) {
+			qqqRoamFail.record(qqqRoamFail.normalize(e, { method: 'ledger.reconcile' }));
+		}
+	}
 	navigateTo(root);
 	updateSCMButtons();
 

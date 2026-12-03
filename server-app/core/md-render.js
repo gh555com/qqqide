@@ -35,6 +35,11 @@ function renderMarkdown(src) {
         );
         return '\x00CB' + idx + '\x00';
     });
+    // ★ 块级 HTML 登记表（2026-11-29）：标题 / 分隔线 / 图片 / 表格 / 引用一律登记成占位符，
+    //   在段落装配处「块裸放、文本各自成段」——块级元素绝不进 <p>（旧写法每个块后面多一个空段落，
+    //   一篇 6 段分享实测 48 个空 <p>）。占位符只含 \x00 + 大写字母 + 数字，不参与任何行内规则。
+    const blocks = [];
+    function _blk(html) { blocks.push(html); return '\x00BLK' + (blocks.length - 1) + '\x00'; }
     // ★ 代码块恢复延后：必须等全部行内规则（inline code/headers/hr/bold/italic/images/links/tables/lists/blockquote）
     //   处理完再恢复，杜绝代码块内文本被行内规则误转（Links 误转实锤）
     // Inline code（同样延迟恢复 + escHtml：`[文字](URL)` 防被 Links 误转，<script> 防 XSS）
@@ -150,12 +155,12 @@ function renderMarkdown(src) {
     //   （f148 2617 字符零换行实锤：ai_html 整段 <h2>…</h2>）。行首标记后内容超限 →
     //   不视为标题，原样回落正文渲染（字号正常，巨字 100% 杜绝）。
     var _HEAD_TITLE_MAX = 80;
-    function _hWrap(m, tag, t) { return t.length > _HEAD_TITLE_MAX ? m : '<' + tag + '>' + t + '</' + tag + '>'; }
+    function _hWrap(m, tag, t) { return t.length > _HEAD_TITLE_MAX ? m : _blk('<' + tag + '>' + t + '</' + tag + '>'); }
     s = s.replace(/^### (.+)$/gm, function (m, t) { return _hWrap(m, 'h3', t); });
     s = s.replace(/^## (.+)$/gm, function (m, t) { return _hWrap(m, 'h2', t); });
     s = s.replace(/^# (.+)$/gm, function (m, t) { return _hWrap(m, 'h1', t); });
     // HR
-    s = s.replace(/^---+$/gm, '<hr>');
+    s = s.replace(/^---+$/gm, function () { return _blk('<hr>'); });
     // Bold, italic
     s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/\*(.+?)\*/g, '<em>$1</em>');
@@ -176,7 +181,7 @@ function renderMarkdown(src) {
         // ★ 本地图片（file:///）额外挂 Roam 按钮：hover 定位到文件所在目录并选中
         var _roamBtn = /^file:\/\//i.test(url) ? '<span class="table-roam-btn">Roam</span>' : '';
         // ★ 性能（2026-10-03）：loading=lazy（视口外不加载）+ decoding=async（解码不阻塞主线程）
-        return '<div class="table-wrap img-wrap"><span class="table-view-btn">View</span>' + _roamBtn + '<span class="img-info"></span><img src="' + url + '" alt="' + alt + '" loading="lazy" decoding="async" style="max-width:100%;display:block;" onerror="this.style.display=\'none\'"></div>';
+        return _blk('<div class="table-wrap img-wrap"><span class="table-view-btn">View</span>' + _roamBtn + '<span class="img-info"></span><img src="' + url + '" alt="' + alt + '" loading="lazy" decoding="async" style="max-width:100%;display:block;" onerror="this.style.display=\'none\'"></div>');
     });
     // Links
     s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function (m, text, url) {
@@ -215,9 +220,9 @@ function renderMarkdown(src) {
             return '<tr>' + tds + '</tr>';
         }).join('');
         var rawTable = '<table><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table>';
-        return '<div class="table-wrap">' +
+        return _blk('<div class="table-wrap">' +
             '<span class="table-view-btn">View</span>' +
-            '<div class="table-inner">' + rawTable + '</div></div>';
+            '<div class="table-inner">' + rawTable + '</div></div>');
     });
     // Lists: 先转 <li>，再用占位符保护整个 <ul>/<ol> 块，防止后续 <br> 和 <p> 破坏列表间距
     // 有序列表（1. 2. 3.）→ <ol>；无序列表（* - +）→ <ul>
@@ -236,15 +241,29 @@ function renderMarkdown(src) {
         return '\x00UL' + idx + '\x00';
     });
     // Blockquote
-    s = s.replace(/^&gt; (.+)$/gm, function (m, t) { return t.length > _LINE_MARK_MAX ? m : '<blockquote>' + t + '</blockquote>'; });
-    // Paragraphs
-    s = s.replace(/\n\n/g, '</p><p>');
-    s = '<p>' + s + '</p>';
-    s = s.replace(/<p><\/p>/g, '');
-    // Line breaks
-    s = s.replace(/\n/g, '<br>');
-    // Restore list blocks（去掉包裹它们的 <p> 标签，<ul> 不能在 <p> 内）
-    s = s.replace(/<p>\x00UL(\d+)\x00<\/p>/g, function (_, i) { return listBlocks[+i]; });
+    s = s.replace(/^&gt; (.+)$/gm, function (m, t) { return t.length > _LINE_MARK_MAX ? m : _blk('<blockquote>' + t + '</blockquote>'); });
+    // ★ 段落装配（2026-11-29）：块级元素禁包 <p>
+    //   旧写法 '<p>' + s + '</p>' 把标题/表格/代码/引用/图片/分隔线全塞进段落：浏览器解析
+    //   <p><h2>…</h2></p> 时先隐式闭合 <p>，再遇到那个孤立 </p> 就地生成一个空段落 ——
+    //   每出现一个块级元素就凭空多一段空白（一篇 6 段分享实测 48 个空 <p>）。
+    //   现在：按块占位符（\x00BLK 标题/表/图/引用/线、\x00UL 列表、\x00CB 代码块）切段，
+    //   块裸放、文本各自成段 —— 结构上不可能再出现「块在 <p> 里」。
+    var _TOKEN = /^\x00(?:BLK|UL|CB)\d+\x00$/;
+    var _pieces = s.split(/(\x00(?:BLK|UL|CB)\d+\x00)/);
+    var _asm = '';
+    for (var _i = 0; _i < _pieces.length; _i++) {
+        var _pc = _pieces[_i];
+        if (!_pc) continue;
+        if (_TOKEN.test(_pc)) { _asm += _pc; continue; }
+        var _segs = _pc.split('\n\n');
+        for (var _j = 0; _j < _segs.length; _j++) {
+            if (!_segs[_j] || !_segs[_j].trim()) continue;
+            _asm += '<p>' + _segs[_j].replace(/\n/g, '<br>') + '</p>';
+        }
+    }
+    s = _asm;
+    // Restore blocks（块已在 <p> 之外；代码块/行内代码/公式最后恢复）
+    s = s.replace(/\x00BLK(\d+)\x00/g, function (_, i) { return blocks[+i]; });
     s = s.replace(/\x00UL(\d+)\x00/g, function (_, i) { return listBlocks[+i]; });
     // ★ 最后恢复代码块 + 行内代码（所有行内规则已处理完；\x00N 还原为 \n）
     s = s.replace(/\x00CB(\d+)\x00/g, function (_, i) { return codeBlocks[+i]; });

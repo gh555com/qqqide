@@ -122,6 +122,8 @@ if sys.platform == 'win32':
     user32.IsZoomed.restype = ctypes.wintypes.BOOL
     user32.ShowWindow.argtypes = [ctypes.wintypes.HWND, ctypes.c_int]
     user32.ShowWindow.restype = ctypes.wintypes.BOOL
+    user32.IsWindowVisible.argtypes = [ctypes.wintypes.HWND]
+    user32.IsWindowVisible.restype = ctypes.wintypes.BOOL
     user32.GetSystemMetrics.argtypes = [ctypes.c_int]
     user32.GetCursorPos.argtypes = [ctypes.POINTER(POINT)]
     user32.WindowFromPoint.argtypes = [POINT]
@@ -234,8 +236,10 @@ if sys.platform == 'win32':
             try:
                 flags = SWP_NOZORDER | SWP_NOACTIVATE
                 x, y, w, h = layout_info['x'], layout_info['y'], layout_info['width'], layout_info['height']
+                # ★ 隐藏窗（宿主收进托盘）禁任何 ShowWindow：外部把它弄可见会绕过 Chromium 的
+                #   可见性状态机 → 窗口能看不能点。位置仍照常 SetWindowPos（隐藏态下无害）。
                 # ★ 最大化/最小化窗口必须先还原普通态：两种状态都会吞掉 SetWindowPos（窗口纹丝不动）
-                if user32.IsIconic(handle) or user32.IsZoomed(handle):
+                if user32.IsWindowVisible(handle) and (user32.IsIconic(handle) or user32.IsZoomed(handle)):
                     user32.ShowWindow(handle, SW_RESTORE)
                     print(f"目标窗口处于最大化/最小化状态，已先还原 (HWND: {handle})")
                 user32.SetWindowPos(handle, None, x, y, w, h, flags)

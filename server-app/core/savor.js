@@ -24,8 +24,7 @@
 
   var RADIO_STATUS_URLS = [
     'https://direct-cn.gh555.com/radio/status',
-    'https://www.gh555.com/radio/status',
-    'https://gh555.com/radio/status'
+    'https://www.gh555.com/radio/status'
   ];
   var RADIO_STREAM_URL = 'https://www.gh555.com/radio/stream';
   var RADIO_M3U8_URL = 'https://www.gh555.com/radio/live.m3u8';

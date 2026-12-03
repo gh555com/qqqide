@@ -379,6 +379,26 @@ else:
 if gui in nameset:
     check('bump_stat' in gui_txt, 'window-there: restore counting wired (ge_2_ui)')
 
+# ── 2026-11-27 批次（0.4.100）：托盘域 / 去 apex / crash-net 主日志 / 引导窗口 ──
+check((EP + 'shell-out/tray-popup-preload.js') in nameset, 'shell-out/tray-popup-preload.js present (tray popup bridge)')
+if mj in nameset:
+    check('qqqide:close-to-tray:set' in mj_txt, 'shell: close-to-tray IPC wired')
+    check('unsupported-platform' in mj_txt, 'shell: tray mac guard (unsupported-platform) present')
+    check('main.log' in mj_txt, 'shell: crash-net console sink -> Data/Logs/main.log')
+    check('guideFloorEnded' in mj_txt or 'guideFloorEnded' in (tf.extractfile(EP + 'webapp/locales/zh.json').read().decode('utf-8', 'replace') if (EP + 'webapp/locales/zh.json') in nameset else ''), 'guide: floor-boundary i18n key present')
+_lg = EP + 'webapp/core/login.js'
+if _lg in nameset:
+    _lt = tf.extractfile(_lg).read().decode('utf-8', 'replace')
+    check("https://gh555.com/api" not in _lt and "https://www.gh555.com/api" in _lt, 'webapp: login API base on www (apex removed)')
+_zh = EP + 'webapp/locales/zh.json'
+if _zh in nameset:
+    _zt = tf.extractfile(_zh).read().decode('utf-8', 'replace')
+    check('"closeToTray"' in _zt and '"guideFloorEnded"' in _zt, 'webapp: zh.json has tray + guide keys')
+if swf in nameset:
+    import re as _re
+    _m = _re.search(r"qqq-shell-v(\d+)", sw_txt)
+    check(bool(_m) and int(_m.group(1)) >= 1339, 'webapp: service-worker cache >= v1339 (got %s)' % (_m.group(1) if _m else '?'))
+
 # ── junk (must be zero) ──
 check(count(QD + 'engines/__pycache__/') == 0, 'no engines/__pycache__')
 check(count(EP + 'shell-out/__pycache__/') == 0, 'no shell-out/__pycache__')

@@ -1556,7 +1556,37 @@
       "canceledFiles": "已取消 · {0} 个完成",
       "filesResult": "{0} 个成功，{1} 个失败",
       "filesCopied": "{0} 个已复制",
-      "pasteReadFail": "粘贴失败：读不到剪贴板里的文件（已记录日志）"
+      "pasteReadFail": "粘贴失败：读不到剪贴板里的文件（已记录日志）",
+      "err": {
+        "timeout": "读取超时（多次尝试仍无响应）",
+        "timeoutUnknown": "操作结果未知（可能仍在后台执行）",
+        "notApplied": "未生效（目标仍在磁盘上）",
+        "unknownState": "无法确认结果（磁盘状态读取失败）",
+        "notFound": "目标不存在",
+        "access": "没有权限（拒绝访问）",
+        "busy": "文件被占用",
+        "noSpace": "磁盘空间不足",
+        "readonly": "只读位置",
+        "tooLong": "路径过长",
+        "exists": "目标已存在",
+        "fail": "操作失败",
+        "slow": "处理较慢，仍在进行…",
+        "deleteOne": "删除未完成：{0}（{1}）",
+        "deleteMany": "{0} 项删除未完成（首个：{1} — {2}）",
+        "ledgerNotApplied": "上次操作未生效：{0}",
+        "ledgerUnknown": "上次操作结果无法确认：{0}",
+        "renameExists": "目标名已存在：{0}（未覆盖）",
+        "renameOne": "重命名未完成：{0}（{1}）",
+        "createFile": "新建文件失败：{0}（{1}）",
+        "createFolder": "新建文件夹失败：{0}（{1}）",
+        "openFail": "打开失败：{0}（{1}）",
+        "openManyFail": "{0} 个文件打开失败（首个：{1} — {2}）",
+        "overwriteAsk": "「{0}」已存在，覆盖？",
+        "overwrite": "覆 盖",
+        "cancel": "取 消",
+        "folderExists": "文件夹「{0}」已存在",
+        "machineMissing": "文件操作组件未加载，操作已取消"
+      }
     },
     "kopea": {
       "offline": "当前面板：kope-a 未启动",
@@ -2188,6 +2218,12 @@
     "shortcut": {
       "label": "自动生成快捷方式"
     },
+    "closeToTray": {
+      "label": "关闭按钮 = 收进托盘",
+      "desc": "关闭窗口时不退出程序，收进系统托盘继续运行；真要退出请用托盘右键菜单或应用内菜单「退出」",
+      "fail": "托盘不可用，已关闭该选项（关闭按钮仍弹确认框）",
+      "noShell": "当前环境不支持托盘（需重启本窗口后可用）"
+    },
     "trackRun": {
       "label": "追踪命令文件变更",
       "desc": "开启后，AI 执行的 shell 命令修改的文件会自动记录到版本时间线。关闭可减少 timeline 快照噪音。"
@@ -2524,6 +2560,15 @@
       "startHosted": "此窗口由 qqqide 托管：AI 通过它执行网页操作。",
       "startMonitor": "任务进行时可在本窗口查看实时进度；需要你时（如扫码登录），AI 会在此等待。",
       "startHint": "关闭本窗口即退出；登录状态会保留到下次使用。"
+    },
+    "tray": {
+      "tooltip": "qd (qqqide) · v{v} · {n} 个窗口",
+      "showAll": "显示全部窗口",
+      "newWindow": "新建窗口",
+      "updateReady": "更新已就绪 · 退出后生效",
+      "quit": "退出 qd (qqqide)",
+      "balloonTitle": "qd (qqqide) 仍在运行",
+      "balloonBody": "窗口已收进托盘。单击托盘图标可唤回，右键可退出。"
     },
     "browser": {
       "openFailTitle": "无法自动打开浏览器 — qd (qqqide)",

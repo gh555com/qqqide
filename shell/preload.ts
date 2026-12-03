@@ -59,9 +59,8 @@ const QQQ = {    // ---- app info ----
         encoding: (p: string) => ipcRenderer.invoke('qqqide:fs:encoding', p), // {enc,bom,pinned} | null
         setFileEncoding: (p: string, enc: string | null) => ipcRenderer.invoke('qqqide:fs:setFileEncoding', p, enc),
         writeBase64: (p: string, base64: string) => ipcRenderer.invoke('qqqide:fs:writeBase64', p, base64),
-        append: (p: string, content: string) => ipcRenderer.invoke('qqqide:fs:append', p, content),
-        list: async (p: string) => {
-            var result: any = await ipcRenderer.invoke('qqqide:fs:list', p, new Error('fs.list caller').stack);
+        append: (p: string, content: string) => ipcRenderer.invoke('qqqide:fs:append', p, content),        list: async (p: string, opts?: { strict?: boolean }) => {
+            var result: any = await ipcRenderer.invoke('qqqide:fs:list', p, new Error('fs.list caller').stack, opts);
             // 新格式（带 stat）：直接返回
             if (Array.isArray(result) && result.length > 0 && typeof result[0] === 'object') return result;
             // 旧兼容（字符串格式）
@@ -73,7 +72,7 @@ const QQQ = {    // ---- app info ----
             }
             return result;
         },
-        stat: (p: string) => ipcRenderer.invoke('qqqide:fs:stat', p),
+        stat: (p: string, opts?: { strict?: boolean }) => ipcRenderer.invoke('qqqide:fs:stat', p, opts),
         fileIcon: (p: string) => ipcRenderer.invoke('qqqide:fs:fileIcon', p),
         // ★ 文件夹体积汇总（codelens 首列「_qqqvault」按钮：体积 + 悬停摘要；主进程扫描不阻塞渲染）
         dirSummary: (p: string) => ipcRenderer.invoke('qqqide:fs:dirSummary', p),
@@ -152,6 +151,14 @@ const QQQ = {    // ---- app info ----
             const h = (_e: unknown, w: any) => { try { cb({ left: !!w.left, right: !!w.right }); } catch (_) {} };
             ipcRenderer.on('qqqide:wing:restore', h);
             return () => ipcRenderer.removeListener('qqqide:wing:restore', h);
+        },
+        // ★ 关闭按钮 = 收进托盘（设置/状态真源在主进程——渲染层只读写镜像，禁另存）
+        getCloseToTray: () => ipcRenderer.invoke('qqqide:close-to-tray:get'),
+        setCloseToTray: (on: boolean) => ipcRenderer.invoke('qqqide:close-to-tray:set', !!on),
+        onCloseToTrayChanged: (cb: (p: { on: boolean; reason?: string }) => void) => {
+            const h = (_e: unknown, p: any) => { try { cb({ on: !!(p && p.on), reason: (p && p.reason) || '' }); } catch (_) {} };
+            ipcRenderer.on('qqqide:close-to-tray:changed', h);
+            return () => ipcRenderer.removeListener('qqqide:close-to-tray:changed', h);
         },
     },
 

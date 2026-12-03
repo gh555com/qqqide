@@ -883,7 +883,8 @@
   box-shadow: 0 0 8px rgba(133, 153, 0, .45);
 }
 
-/* 已完成活动 → 精简豆腐块：只显示活动名 + ✓（进度条/数字/图标隐藏），外边框颜色不变，整体变窄 */
+/* 已完成活动 → 精简豆腐块：只显示活动名 + ✓（进度条/数字/图标隐藏），外边框颜色不变，整体变窄
+   ★ 例外：原料与基本权利达标不精简——见下方 ge50 专属块（目标进度恒可见） */
 .qqq-act-widget.qqq-act-compact {
   padding: 3px 8px;
   gap: 0;
@@ -895,19 +896,36 @@
   display: none;
 }
 
-.qqq-act-widget.qqq-act-compact .qqq-act-head::after {
+/* ✓ 的唯一依据 = 达标（qqq-act-done）；qqq-act-compact 只管「精简」（隐藏进度条/数字/图标）。
+   两者语义分离：未达标恒无 ✓，未来任一状态单独变化也不会出现「没达标却有对勾」 */
+.qqq-act-widget.qqq-act-done .qqq-act-head::after {
   content: "✓";
   margin-left: 3px;
   font-size: 12px;
   font-weight: 900;
 }
 
-.qqq-act-widget.qqq-act-cool.qqq-act-compact .qqq-act-head::after {
+.qqq-act-widget.qqq-act-cool.qqq-act-done .qqq-act-head::after {
   color: #859900;
 }
 
-.qqq-act-widget.qqq-act-ge50.qqq-act-compact .qqq-act-head::after {
+.qqq-act-widget.qqq-act-ge50.qqq-act-done .qqq-act-head::after {
   color: #b58900;
+}
+
+/* ★ 原料与基本权利达标态：保留「图标 + 名称 + 满格进度条」，✓ 仍追加在名称后
+   （50 ge 目标进度恒可见——紧凑精简只对清爽生效；覆盖上面 compact 块的隐藏与收紧） */
+.qqq-act-widget.qqq-act-ge50.qqq-act-compact {
+  padding: 3px 9px 3px 8px;
+  gap: 6px;
+}
+
+.qqq-act-widget.qqq-act-ge50.qqq-act-compact .qqq-act-track {
+  display: inline-block;
+}
+
+.qqq-act-widget.qqq-act-ge50.qqq-act-compact .qqq-act-icon {
+  display: inline;
 }
 
 .qqq-act-widget.qqq-act-vibe:hover {

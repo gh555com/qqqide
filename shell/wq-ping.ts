@@ -42,7 +42,7 @@ import type { StateStore } from './state-sqlite';
 //      旧值 1h 恰等于窗口，一次断网被放大成「离线两小时」；
 //   ② 响应缺字段的兜底必须是「再报一次」量级，不许 12h（= 12 倍窗口的静默黑洞）；
 //   ③ 服务端建议延迟必须有硬上限，且永不越过在线窗口的一半（防时钟/配置漂移自杀）。
-const PING_API_HOSTS = ['direct-cn.gh555.com', 'gh555.com']; // 首选 + 备用（同路由；单线路 DNS/网络故障自动切换）
+const PING_API_HOSTS = ['direct-cn.gh555.com', 'www.gh555.com']; // 首选 + 备用（同路由；单线路 DNS/网络故障自动切换）
 const PING_API_PATH = '/api/wq/ping';
 const GOOD_SLG = 'qqqide';
 const DISTRIBUTION = 'gh555.com';    // 发行渠道（当前唯一，将来可扩展）
@@ -488,8 +488,11 @@ function buildDiag(): string {
         parts.push('la=' + (rf(path.join(packRoot, '.launcher-ver')) || '?'));
         const rootExe = path.join(packRoot, 'qqqide.exe');
         if (fs.existsSync(rootExe)) parts.push('root=' + sha8(rootExe));
+        // 暂存树可能已被冻结（延迟换名在册）→ 契约名消失，真身叫 .frozen（两处都看）
         const nextExe = path.join(packRoot, 'gh555.com-next', 'launcher-next.exe');
-        if (fs.existsSync(nextExe)) parts.push('lnx=' + sha8(nextExe));
+        const nextExeFrozen = path.join(packRoot, 'gh555.com-next.frozen', 'launcher-next.exe');
+        const nextExeHit = fs.existsSync(nextExe) ? nextExe : (fs.existsSync(nextExeFrozen) ? nextExeFrozen : '');
+        if (nextExeHit) parts.push('lnx=' + sha8(nextExeHit));
         const rp = sz(path.join(packRoot, 'r.next'));
         if (rp >= 0) parts.push('rnext=' + Math.round(rp / 1048576) + 'M');
         const rv = rf(path.join(packRoot, '.version-next'));

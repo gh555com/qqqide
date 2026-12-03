@@ -14,7 +14,8 @@ import { BootConfig, getWebappBaseUrl } from './boot';
 import { crashNetNoteQuitSource } from './crash-net';
 import { mi } from './main-i18n';
 import { addAssetRoot, _assetFileWorkspaceRoots, diskFreeBatch } from './asset-protocol';
-import { _windowProjectMap, _projectWindowMap, createWindow, editorFontSize, saveEditorFontSize, setEditorFontSize, broadcastEditorFontSize, bypassCloseConfirm, updateWingMinSize, setWindowWingState, beginQuitAllBatch, recordWindowOpen, openDevToolsTracked } from './window-manager';
+import { _windowProjectMap, _projectWindowMap, createWindow, editorFontSize, saveEditorFontSize, setEditorFontSize, broadcastEditorFontSize, bypassCloseConfirm, updateWingMinSize, setWindowWingState, recordWindowOpen, openDevToolsTracked, quitAllApp } from './window-manager';
+import { revealWindow } from './tray';
 import { StateStore } from './state-sqlite';
 import { DownloadService } from './download-service';
 import { injectDevToolsConsoleButtons } from './devtools-inject';
@@ -646,15 +647,10 @@ if (-not $ok) { throw 'SetFileDropList failed' }
     // ---- app quit (退出全部窗口) — 菜单退出，跳过关闭确认 ——
     ipcMain.handle('qqqide:app:quitAll', async () => {
         try { crashNetNoteQuitSource('quit-all-ipc'); } catch { /* ignore */ }
-        // ★ 整组退出快照先写死 (2026-08-16): 菜单退出 = 整组窗口一次性关闭,
-        //   重启必须还原整组 — 快照在 quitAll 瞬间捕获, 不被后续 close 事件逐步收缩
-        beginQuitAllBatch(stateStore);
-        // ★ 给所有窗口打旁路标签，跳过 close 事件确认框
-        BrowserWindow.getAllWindows().forEach(function (w) {
-            if (!w.isDestroyed()) bypassCloseConfirm(w);
-        });
-        // before-quit handler in shutdown.ts handles saveAllOpenWindows + lock cleanup
-        app.quit();
+        // ★ 唯一实现 = window-manager.quitAllApp（托盘「退出」同源）：整组快照先写死 →
+        //   全窗打旁路 → app.quit()；before-quit (shutdown.ts) 负责快照落盘 + 锁清理
+        quitAllApp(stateStore);
+
     });
 
     // ---- window management ----
@@ -710,8 +706,8 @@ if (-not $ok) { throw 'SetFileDropList failed' }
             if (existingWinId != null) {
                 const existingWin = BrowserWindow.fromId(existingWinId);
                 if (existingWin && !existingWin.isDestroyed()) {
-                    if (existingWin.isMinimized()) existingWin.restore();
-                    existingWin.focus();
+                    // ★ 可能已被收进托盘（隐藏）：只 restore+focus 对隐藏窗无效 → 统一走 revealWindow
+                    revealWindow(existingWin);
                     return { ok: false, locked: true, existingWindowId: existingWinId };
                 }
                 _projectWindowMap.delete(normalized);

@@ -71,7 +71,7 @@
       "srcs": {
         "win32-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/python.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/python.zip",
             "kind": "zip"
           },
           {
@@ -85,19 +85,19 @@
         ],
         "linux-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/python-linux-x64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/python-linux-x64.zip",
             "kind": "zip"
           }
         ],
         "darwin-arm64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/python-darwin-arm64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/python-darwin-arm64.zip",
             "kind": "zip"
           }
         ],
         "darwin-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/python-darwin-x64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/python-darwin-x64.zip",
             "kind": "zip"
           }
         ]
@@ -128,25 +128,25 @@
       "srcs": {
         "win32-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/ffmpeg-win32-x64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/ffmpeg-win32-x64.zip",
             "kind": "zip"
           }
         ],
         "linux-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/ffmpeg-linux-x64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/ffmpeg-linux-x64.zip",
             "kind": "zip"
           }
         ],
         "darwin-arm64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/ffmpeg-darwin-arm64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/ffmpeg-darwin-arm64.zip",
             "kind": "zip"
           }
         ],
         "darwin-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/ffmpeg-darwin-x64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/ffmpeg-darwin-x64.zip",
             "kind": "zip"
           }
         ]
@@ -173,25 +173,25 @@
       "srcs": {
         "win32-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/ffprobe-win32-x64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/ffprobe-win32-x64.zip",
             "kind": "zip"
           }
         ],
         "linux-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/ffprobe-linux-x64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/ffprobe-linux-x64.zip",
             "kind": "zip"
           }
         ],
         "darwin-arm64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/ffprobe-darwin-arm64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/ffprobe-darwin-arm64.zip",
             "kind": "zip"
           }
         ],
         "darwin-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/ffprobe-darwin-x64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/ffprobe-darwin-x64.zip",
             "kind": "zip"
           }
         ]
@@ -378,7 +378,7 @@
       "srcs": {
         "win32-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/PortableGit-2.51.0-64-bit.7z.exe",
+            "url": "https://www.gh555.com/dl/qqqide-up/PortableGit-2.51.0-64-bit.7z.exe",
             "kind": "sfx7z"
           },
           {
@@ -409,7 +409,7 @@
         "_note": "Win7/8 (6.1/6.2/6.3): git 2.47+ 已放弃 Win7/8 支持，客户端自动降级 2.46.0 Portable",
         "win32-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/PortableGit-2.46.0-64-bit.7z.exe",
+            "url": "https://www.gh555.com/dl/qqqide-up/PortableGit-2.46.0-64-bit.7z.exe",
             "kind": "sfx7z"
           },
           {
@@ -486,7 +486,7 @@
       "srcs": {
         "win32-x64": [
           {
-            "url": "https://gh555.com/dl/qqqide-up/vc_runtime-win32-x64.zip",
+            "url": "https://www.gh555.com/dl/qqqide-up/vc_runtime-win32-x64.zip",
             "kind": "zip"
           }
         ]

@@ -503,7 +503,7 @@ async function updateDriveDisplay() {
 			}
 			if (!currentPath) return;
 			if (k === 'z') _copyPathText(currentPath);
-			else bridge.shell.openPath(currentPath).catch(function(){});
+			else _openPathVisible(currentPath);
 			_playSfx('enter');
 			return;
 		}
@@ -532,15 +532,9 @@ async function updateDriveDisplay() {
 				var el = findItemByPath(t.path);
 				if (el) { el.style.opacity = '0.5'; el.style.pointerEvents = 'none'; }
 			});
-			// VIG：永久删除成功数计入 fc（老 recordRoamFileOp(result.deleted,0) 语义）
-			Promise.all(targets.map(function(t) { return bridge.fs.remove(t.path).then(function() { return 1; }).catch(function() { return 0; }); }))
-				.then(function(rs) {
-					var dc = 0; for (var i = 0; i < rs.length; i++) { dc += rs[i]; }
-					if (dc > 0) { _vigBump('roam', { fc: dc }); }
-					if (currentPath) loadFileList(currentPath);
-				});
+			// ★ 永久删除 = 同一台删除机器（意图台账 + 失败必上屏 + 超时三态对账），零旁路
 			cancelSelection();
-			_playSfx('purge');
+			_roamDelete(targets, { permanent: true });
 		}
 	});
 
@@ -713,7 +707,7 @@ async function doCreateFile() {
 	if (!name) { filenameInput.focus(); return; }
 	// Duplicate detection (异步确认，不阻塞渲染线程)
 	if (_nameExists(name)) {
-		var ok = await _confirmAsync('"' + name + '" already exists. Overwrite?');
+		var ok = await _confirmAsync(_kk('goods.roam.err.overwriteAsk', '「{0}」已存在，覆盖？', name), [_kk('goods.roam.err.overwrite', '覆 盖'), _kk('goods.roam.err.cancel', '取 消')]);
 		if (!ok) return;
 	}
 	var fullPath = pathJoin(currentPath, name);
@@ -729,7 +723,8 @@ async function doCreateFile() {
 		filenameInput.blur();
 		parent.postMessage({ type: 'qqq-file-open', path: fullPath }, '*');
 	}).catch(function(err) {
-		_roamQoast('Failed to create file: ' + (err.message || err));
+		var f = qqqRoamFail.normalize(err, { method: 'fs.write', target: fullPath });
+		qqqRoamFail.show(f, { text: _kk('goods.roam.err.createFile', '新建文件失败：{0}（{1}）', name, qqqRoamFail.humanOf(f.code)) });
 	});
 }
 
@@ -738,7 +733,7 @@ function doCreateFolder() {
 	if (!name) { filenameInput.focus(); return; }
 	if (_nameExists(name)) {
 		// 与 q3 一致：重名文件夹不弹覆盖框（mkdir 无法覆盖），仅提示
-		_roamQoast('Folder "' + name + '" already exists.');
+		_roamQoast(_kk('goods.roam.err.folderExists', '文件夹「{0}」已存在', name));
 		return;
 	}
 	var fullPath = pathJoin(currentPath, name);
@@ -749,7 +744,8 @@ function doCreateFolder() {
 		recordDirHistory(currentPath);
 		loadFileList(currentPath);
 	}).catch(function(err) {
-		_roamQoast('Failed to create folder: ' + (err.message || err));
+		var f = qqqRoamFail.normalize(err, { method: 'fs.mkdir', target: fullPath });
+		qqqRoamFail.show(f, { text: _kk('goods.roam.err.createFolder', '新建文件夹失败：{0}（{1}）', name, qqqRoamFail.humanOf(f.code)) });
 	});
 }
 
@@ -768,7 +764,7 @@ else console.error('[q2-roam] btnNewFile missing — HTML 结构损坏');
 if (_btnNewFolder) _btnNewFolder.addEventListener('click', doCreateFolder);
 else console.error('[q2-roam] btnNewFolder missing — HTML 结构损坏');
 if (_openFolderBtn) _openFolderBtn.addEventListener('click', function() {
-	bridge.shell.openPath(currentPath).catch(function(){});
+	_openPathVisible(currentPath);
 	_playSfx('enter');
 });
 else console.error('[q2-roam] openFolderBtn missing — HTML 结构损坏');

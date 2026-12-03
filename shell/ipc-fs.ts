@@ -578,7 +578,14 @@ export function registerFsIpc(cacheStore?: CacheStore): void {
         return true;
     });
 
-    ipcMain.handle('qqqide:fs:list', async (_e, p: string, callerStack?: string) => {
+    // ★ 文件域错误必须带码上屏（IPC 跨进程仅保 message —— 自定义属性可能丢，故码前置进 message）
+    function _fsFail(e: any, fallback: string): Error {
+        const code = (e && e.code) || 'EFAIL';
+        const msg = (e && e.message) || fallback;
+        return new Error(String(code) + ': ' + String(msg));
+    }
+
+    ipcMain.handle('qqqide:fs:list', async (_e, p: string, callerStack?: string, opts?: { strict?: boolean }) => {
         // 高频调用（扫盘/索引/建楼），不打印正常路径日志，仅 FAILED 时告警
         const MAX = 3000;
         try {
@@ -607,6 +614,9 @@ export function registerFsIpc(cacheStore?: CacheStore): void {
             if (e?.code !== 'ENOENT' && callerStack) {
                 console.warn('[fs:list] FAILED:', p, '\n' + callerStack, e?.message);
             }
+            // ★ strict（文件操作域）：非 ENOENT 的失败必须如实抛出——返回 [] 会让用户看到「空目录」假象
+            //   默认（全仓既有调用方）保持旧行为：零行为变化
+            if (opts && opts.strict && e?.code !== 'ENOENT') throw _fsFail(e, 'list failed');
             return [];
         }
     });
@@ -662,12 +672,16 @@ export function registerFsIpc(cacheStore?: CacheStore): void {
         }
     });
 
-    ipcMain.handle('qqqide:fs:stat', async (_e, p: string) => {
+    ipcMain.handle('qqqide:fs:stat', async (_e, p: string, opts?: { strict?: boolean }) => {
         try {
             const s = await fs.promises.stat(p);
             // birthtimeMs 追加：codelens 信息行 tooltip「创建/修改」用（老 codelens 同口径；纯增字段）
             return { size: s.size, mtimeMs: s.mtimeMs, birthtimeMs: s.birthtimeMs, isDir: s.isDirectory(), isFile: s.isFile() };
-        } catch { return null; }
+        } catch (e: any) {
+            // ★ strict（三态探针唯一底层）：仅 ENOENT → null（确实不存在）；其余错误抛出（=探不清，禁当「已删除」）
+            if (opts && opts.strict && e && e.code !== 'ENOENT') throw _fsFail(e, 'stat failed');
+            return null;
+        }
     });
 
     // ★ 文件夹体积汇总（codelens 首列「_qqqvault」按钮：体积 + 悬停摘要）

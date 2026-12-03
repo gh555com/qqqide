@@ -18,6 +18,7 @@ import { _windowProjectMap, snapshotOpenWindows, packWsKey } from './window-mana
 import { releaseAllProjectLocks } from './project-lock';
 import { wsStateSetKey } from './ipc-ws-state';
 import { crashNetMarkCleanQuit, crashNetNoteQuitSource } from './crash-net';
+import { shutdownTray } from './tray';
 
 // ── 自动版本递增 ──────────────────────────────────────────────────────────
 const AUTO_VERSION_TOGGLE_OFF = 'auto-version-off';
@@ -201,6 +202,8 @@ export function registerExitHandlers(
         if (_flushedOnce) return;
         _flushedOnce = true;
         event.preventDefault();
+        // ★ 托盘域：真退出开闸（此后任何 close 一律放行，绝不再收进托盘）+ 销毁图标
+        try { shutdownTray(); } catch { /* ignore */ }
 
         // ① stop python broker
         try {

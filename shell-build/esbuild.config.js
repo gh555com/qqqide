@@ -31,6 +31,7 @@ const entries = [
   path.join(SRC, 'main.ts'),
   path.join(SRC, 'preload.ts'),
   path.join(SRC, 'login-preload.ts'),
+  path.join(SRC, 'tray-popup-preload.ts'),
 ];
 
 const baseOpts = {
