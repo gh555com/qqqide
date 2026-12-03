@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability (private)
+    url: https://github.com/gh555com/qqqide/blob/qq/SECURITY.md
+    about: Please do not open a public issue for a security problem — this page explains the private channel.
+  - name: Question, idea, or a "how do I…" that is not a bug
+    url: https://github.com/gh555com/qqqide/discussions
+    about: Discussions is the right place for open-ended questions and general feedback.
+  - name: Download the app / documentation
+    url: https://gh555.com/qd
+    about: Builds, release notes and the manual live on the website.

@@ -1,0 +1,77 @@
+name: Bug report
+description: Something is broken, crashes, or behaves differently from what the docs say.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Two things decide whether this can be fixed at all:
+        **the exact version** and **the steps**. Screenshots help; a screen recording helps more.
+
+        Security problems do **not** belong here — see [SECURITY.md](https://github.com/gh555com/qqqide/blob/qq/SECURITY.md) for the private channel.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Bottom-left corner of the app window — exactly as shown, e.g. `0.4.100`.
+      placeholder: "0.4.100"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 7 SP1 (x64)
+        - Windows 8.1 (x64)
+        - Windows 10 (x64)
+        - Windows 11 (x64)
+        - macOS (Intel)
+        - macOS (Apple Silicon)
+        - Other (tell us anyway)
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered, starting from a cold start of the app. If it only happens sometimes, say roughly how often.
+      placeholder: |
+        1. Open the app on a folder with …
+        2. Paste a 2 MB PNG into a .md file
+        3. Switch to another tab
+        4. …
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. actual
+      description: What you expected to happen, and what actually happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: extras
+    attributes:
+      label: Logs, screenshots, crash dumps
+      description: |
+        Anything you have. `Data/Logs/` next to the executable usually holds the useful part.
+        Drag images straight into this box.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I reproduced this on the version above, not on an older build.
+          required: false

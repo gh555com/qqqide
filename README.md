@@ -11,6 +11,8 @@
 
 > **What this repository is.** The client runtime source of qqqide: the Electron shell, the IDE payload, the Rust process-runner sources, the component manifest and the build scripts — published so the code can be read and audited (see `LICENSE`; source-available, not open source).
 >
+> **Contributions are welcome** — bug reports, fixes, docs, tests, translations. See `CONTRIBUTING.md`; maintainers and their areas are listed in `TEAM.md`.
+>
 > The **VS Code / Code-OSS / VSCodium sibling** — paste-everything and rich-media inside the VS Code family, with roadmap discussions — lives at **[gh555com/qqq](https://github.com/gh555com/qqq)**. Same idea base, two different products: an extension for editors you already run, and a standalone IDE.
 
 ## Highlights
@@ -89,7 +91,9 @@ Security reports are genuinely welcome: see `SECURITY.md` for the private channe
 
 ## Contributing
 
-This is not a community project — we are not accepting external pull requests at this time. Bug reports and security reports are welcome; see `CONTRIBUTING.md`.
+**External pull requests are open.** Bug reports, fixes, documentation, tests and translation corrections are all welcome; PRs against `qq` are reviewed within 3 working days. Start with `CONTRIBUTING.md`, and see `TEAM.md` for who maintains which area.
+
+Security reports go through the private channel in `SECURITY.md` — please do not open a public issue for those.
 
 New to the terminology (`floor`, `house`, `goods`, `qgs`, …)? See `docs/GLOSSARY.md`. For the module-level map of the payload and its global integration points, see `docs/MODULE-MAP.md`.
 
@@ -100,7 +104,7 @@ New to the terminology (`floor`, `house`, `goods`, `qgs`, …)? See `docs/GLOSSA
 ## Contact 
 
 - Official site: <https://www.gh555.com/qd> · Downloads: <https://gh555.com/dl/qqqide>
-- Discussions / roadmap: <https://github.com/gh555com/qqq/discussions>
+- Discussions: <https://github.com/gh555com/qqqide/discussions> · extension roadmap: <https://github.com/gh555com/qqq/discussions>
 - Email: **ky@gh555.com** (general) · **29492511@qq.com** (security)
 
 <p align="center">

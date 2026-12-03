@@ -1,0 +1,42 @@
+name: Feature request
+description: An idea, a missing capability, or a workflow that is more painful than it should be.
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem before the solution. "I want X" is much easier to
+        evaluate when we know what you were trying to get done.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and where does it hurt today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you have in mind
+      description: Optional. If you already know how it should work, describe it here.
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do instead right now
+      description: The workaround you use today — that tells us how much the missing feature really costs.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: I understand this is a request, not a commitment, and that scope decisions are made by the maintainers.
+          required: true
