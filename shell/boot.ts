@@ -190,8 +190,8 @@ export function healthCheck(urlStr: string, timeoutMs: number, isOffline: boolea
             return resolve(false);
         }
         const lib = healthUrl.startsWith('https') ? https : http;
+        // TLS 证书校验保持开启：健康检查不应成为可被中间人伪造的信道。
         const opts: any = { timeout: timeoutMs };
-        if (healthUrl.startsWith('https')) { opts.rejectUnauthorized = false; }
         const req = lib.get(healthUrl, opts, res => {
             const ok = !!(res.statusCode && res.statusCode >= 200 && res.statusCode < 400);
             res.resume();
