@@ -273,7 +273,7 @@ app.on('second-instance', (_event, argv) => {
     }
     console.log('[protocol] second-instance fired, argv count=' + argv.length);
     const url = argv.find((a: string) => a.startsWith('qqqide://'));
-    console.log('[protocol] second-instance url=' + (url || 'NONE'));
+    console.log('[protocol] second-instance url=' + _redactAuthUrl(url || 'NONE'));
     if (url) handleLegacyAuthProtocolUrl(url);
     // ★ 外部打开（--qqqide-open）：双击文本/代码文件（文件关联）→ 按扩展分流投递
     //   投递目标在现场捕获（用户当时正在操作滴主窗）——此处禁再抢焦点到 mainWindow：
@@ -378,8 +378,15 @@ if (process.platform === 'darwin') {
     });
 }
 
+// ★ 日志脱敏：深链里的 token 只保留前 8 字符（与下方 parsed 日志的 slice 纪律一致）
+function _redactAuthUrl(u: string): string {
+    try {
+        return String(u || '').replace(/([?&]token=)([^&\s]+)/g, (_m, p, t) => p + String(t).slice(0, 8) + '...');
+    } catch { return ''; }
+}
+
 function handleLegacyAuthProtocolUrl(url: string): void {
-    console.log('[protocol] handleLegacyAuthProtocolUrl: ' + url);
+    console.log('[protocol] handleLegacyAuthProtocolUrl: ' + _redactAuthUrl(url));
     // ★ 登录回调 / 一键继问可能落在隐藏窗口：先亮窗（否则结果看不见）
     try { if (!BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w.isVisible() && !isWindowHiddenInTray(w))) { revealMostRecentWindow(); } } catch { /* ignore */ }
     try {
@@ -428,7 +435,7 @@ function handleLegacyAuthProtocolUrl(url: string): void {
 
 function checkStartupAuthUrl(): void {
     const url = process.argv.find((a: string) => a.startsWith('qqqide://'));
-    console.log('[protocol] checkStartupAuthUrl: ' + (url || 'none'));
+    console.log('[protocol] checkStartupAuthUrl: ' + _redactAuthUrl(url || 'none'));
     if (url) handleLegacyAuthProtocolUrl(url);
 }
 
