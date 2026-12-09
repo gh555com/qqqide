@@ -595,6 +595,11 @@ var AgentLoop = (function () {
         // ★ V15: compress 楼层标记（不进饼干，facts 进 fx 区）
         if (self._compressFloor) { userMsg._compressFloor = true; }
         self.conversation.push(userMsg);
+        // ★ 系统代写的一行说明（客户端代执行的结论等）：进会话、不出气泡、不算「用户原话」
+        //   （_system 消息被 _eflowUserTruth / byok 净化 / 渲染白名单统一跳过，不会污染真话）
+        if (opts && opts.sysNote) {
+            self.conversation.push({ role: 'user', content: String(opts.sysNote), _system: true, _floor: self._ctx.totalFloors });
+        }
 
         // ★ 2026-09-07 aq 楼层闭环：权威开局采样——userMsg 推入后 conversation 已含全部注入
         //   （guard 甲壳 / Z rules / biscuit / fx / vision / 图片路径提示），与 ctx 按钮/背包图解同尺 localTotal。

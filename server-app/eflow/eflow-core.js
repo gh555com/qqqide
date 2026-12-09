@@ -168,7 +168,11 @@
         var out = [];
         var ext = suffixes || DEF.suffixes;
         var lst = await safeList(io, p);
-        if (lst) {
+        // ★ 空数组必须当「没列出」处理：不同 IO 适配器对「路径是文件」的回应不一样
+        //   （fs.readdir 报错 → null；壳层 fs.list 可能回 []）——旧实现只判真值，
+        //   [] 会让单文件布局条目（layout.l2 里的 do/拓扑/总纲.txt）被静默丢掉，
+        //   于是命令行与面板算出两张不同的路由表，互相判对方「不同步」。
+        if (lst && lst.length) {
             lst.forEach(function (e) {
                 if (e.isDir) return;
                 var n = e.name || '';
@@ -1304,6 +1308,9 @@
             out.push('E-Flow v' + VER + ' · 全局接管：' + (on ? '开' : '关'));
             out.push('  开关文件   ' + gp + (cur ? '' : '（还没建 = 关）'));
             out.push('  规则块     ' + (docHas ? '在 ' + dp : '不在 ' + dp + '（全局规则文件里没有接管规则）'));
+            if (cur && cur.lastRun && cur.lastRun.at) {
+                out.push('  最近动作   ' + cur.lastRun.at + ' ' + (cur.lastRun.act === 'off' ? '取消接管' : '开启接管') + '（来源 ' + (cur.lastRun.via || '?') + '）');
+            }
             if (on !== docHas) {
                 out.push('  ⚠ 漂移     ' + (on
                     ? '开关是开的，但 global.txt 里没有规则块 → action=repair 补回'
@@ -1332,6 +1339,23 @@
             if (act === 'off' && !on) {
                 return { ok: true, text: 'E-Flow v' + VER + ' · 全局接管本来就是关着的——不用再确认。', data: { on: false, already: true } };
             }
+            // ★ 幂等：同一任务、同一方向、30 分钟内重复 ask 复用同一个 nonce 与同一句话术。
+            //   旧实现每次都铸新 nonce 并覆盖 pending —— 用户在上一层看到的那句问话当场作废，
+            //   他回的那个 1 永远对不上号。模型「没记住令牌 → 再问一次」是常态，这条就是那个死循环的入口。
+            var _p0 = (cur && cur.pending) || null;
+            var _p0fresh = !!(_p0 && _p0.nonce && _p0.at && (Date.now() - Date.parse(_p0.at)) < PENDING_TTL_MS);
+            var _p0same = _p0fresh && (String(_p0.act || 'on') === act) && (String(_p0.qid || '') === String(opts.questId || ''));
+            if (_p0same) {
+                var say0 = (act === 'on') ? SAY_ON : SAY_OFF;
+                return {
+                    ok: true,
+                    text: 'E-Flow v' + VER + ' · 确认请求还在有效期内（没有刷新令牌，此刻什么都没改）\n' +
+                        '  · 把下面 say 一字不改地说给用户，说完就停（禁自己补解释、禁再追问一遍）\n' +
+                        '  · 他回 1 → 调 eflow op=global action=' + act + '（token 可省：工具层自己核对会话原话）\n' +
+                        '  · 这一句已经问过了：他还没回就什么都别做，别换个说法再问',
+                    data: { on: on, token: _p0.nonce, act: act, say: say0, sayKey: SAY_KEYS[act], needAnswer: true, reused: true }
+                };
+            }
             var nonce = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
             var body0 = {};
             Object.keys(cur || {}).forEach(function (k) { body0[k] = cur[k]; });
@@ -1356,8 +1380,8 @@
                 ok: true,
                 text: 'E-Flow v' + VER + ' · 已发出确认请求（此刻什么都没改）\n' +
                     '  · 把下面 say 一字不改地说给用户，说完就停（禁自己补解释、禁自己往下做、禁再追问一遍）\n' +
-                    '  · 他回 1（必须是他本人新发的一条消息）→ 调 eflow op=global action=' + act + ' token=' + nonce + '\n' +
-                    '  · 他回别的一切（含「确定」「好」「取消」）→ 什么都不调、也不要再问（令牌 30 分钟内有效，他改口回 1 仍然认）\n' +
+                    '  · 他回 1（必须是他本人新发的一条消息）→ 调 eflow op=global action=' + act + '（token 可省；带上也行：' + nonce + '）\n' +
+                    '  · 他回别的一切（含「确定」「好」「取消」）→ 什么都不调、也不要再问（30 分钟内有效，他改口回 1 仍然认）\n' +
                     '  · 禁自己替他答：confirm 由工具层从会话真相里取，你写的字没有任何作用',
                 data: { on: on, token: nonce, act: act, say: say, sayKey: SAY_KEYS[act], needAnswer: true }
             };
@@ -1392,16 +1416,22 @@
             return { ok: true, text: 'E-Flow v' + VER + ' · 全局接管本来就是' + (nextOn ? '开' : '关') + '的，没有重复写入。', data: { on: on, doc: docHas, already: true } };
         }
 
-        // ③ 人点头闸门（设置面板里人直接点的走 via=ui：有 UI 二次确认，不走 AI 令牌）
-        var viaUi = (String(opts.via || 'ai') === 'ui');
+        // ③ 人点头闸门（三种来源各一条路，但都得先有「一条新鲜 pending」）
+        //   ① via=ui   = 人在设置面板里点的（面板自己二次确认）
+        //   ② via=user = 人在对话里打的「1」，渲染层在发送管线里直接执行（不经模型搬运）
+        //   ③ 其余（AI 工具）= 令牌只作提示；真正的凭证是「会话真相 + 位置锚点」
+        //      —— 旧实现要求令牌逐字相等，而令牌只能由模型跨楼层搬运：上下文一压缩就丢，
+        //         丢了就重新 ask（新 nonce 又把上一句问话作废）→ 用户回 1 也永远对不上号。
+        var viaRaw = String(opts.via || 'ai');
+        var viaUi = (viaRaw === 'ui');
+        var viaUser = (viaRaw === 'user');
         if (!viaUi) {
             var pend = (cur && cur.pending) || null;
-            var tokOk = !!(pend && pend.nonce && opts.token && String(pend.nonce) === String(opts.token));
-            var fresh = !!(tokOk && pend.at && (Date.now() - Date.parse(pend.at)) < PENDING_TTL_MS);
+            var fresh = !!(pend && pend.nonce && pend.at && (Date.now() - Date.parse(pend.at)) < PENDING_TTL_MS);
             if (!fresh) {
                 return {
                     ok: false,
-                    text: 'E-Flow v' + VER + ' · 这次确认已过期或对不上号（令牌 30 分钟、一次一用）——什么都不改。\n' +
+                    text: 'E-Flow v' + VER + ' · 没有待确认的问话（或已经过了 30 分钟）——什么都不改。\n' +
                         '  · 重新 action=ask 拿一句新话术，再问一遍。',
                     data: { on: on, needAsk: true, say: SAY_ON, sayKey: SAY_KEYS.on }
                 };
@@ -1414,6 +1444,19 @@
                     data: { on: on, needAsk: true, say: SAY_ON, sayKey: SAY_KEYS.on }
                 };
             }
+            if (viaUser) {
+                // 人自己打的那条 1：位置前进由「这条消息本身就是新发的一条」保证（渲染层在发送管线里判定），
+                //   这里只再核对一件事——问话是同一个任务里发出的。
+                var _pq0 = String(pend.qid || '');
+                var _cq0 = String(opts.questId || '');
+                if (_pq0 && _cq0 && _pq0 !== _cq0) {
+                    return {
+                        ok: false,
+                        text: 'E-Flow v' + VER + ' · 这句确认是在另一个任务里问的（' + _pq0 + ' ≠ ' + _cq0 + '）——什么都不改。',
+                        data: { on: on, needAsk: true, say: SAY_ON, sayKey: SAY_KEYS.on }
+                    };
+                }
+            } else {
             // ★★ 原话必须来自「会话真相」：工具层把用户真实消息喂进来（不是模型自述的 confirm）。
             //   三道机器闸：① 他那条消息必须比发问时更新（= 他确实在发问之后又说了话）
             //              ② 逐字就是 1  ③ 同一个任务（禁跳任务复用令牌）
@@ -1427,16 +1470,16 @@
                 };
             }
             var pSeq = (typeof pend.seq === 'number') ? pend.seq : -1;
-            if (pSeq < 0) {
+            var pFloor = (typeof pend.floor === 'number') ? pend.floor : 0;
+            var uFloor = (typeof opts.userFloor === 'number') ? opts.userFloor : 0;
+            if (pSeq < 0 && !(pFloor > 0)) {
                 return {
                     ok: false,
-                    text: 'E-Flow v' + VER + ' · 手里的令牌是旧格式（没有会话锚点）——什么都不改。\n' +
+                    text: 'E-Flow v' + VER + ' · 手里的 pending 是旧格式（没有会话锚点）——什么都不改。\n' +
                         '  · 重新 action=ask 拿一句新话术，再问一遍。',
                     data: { on: on, needAsk: true, say: SAY_ON }
                 };
             }
-            var pFloor = (typeof pend.floor === 'number') ? pend.floor : 0;
-            var uFloor = (typeof opts.userFloor === 'number') ? opts.userFloor : 0;
             if (!(uSeq > pSeq) && !(pFloor > 0 && uFloor > pFloor)) {
                 return {
                     ok: false,
@@ -1464,6 +1507,7 @@
                     data: { on: on, needConfirm: true }
                 };
             }
+            }
         }
 
         var prevJson = (await safeRead(io, gp)) || '';
@@ -1473,7 +1517,9 @@
             since: nextOn ? ((cur && cur.global && cur.since) || new Date().toISOString()) : ((cur && cur.since) || ''),
             offAt: nextOn ? '' : new Date().toISOString(),
             ver: VER,
-            pending: null
+            pending: null,
+            // 留痕：谁把开关拨过来的（ai / user / ui）——「为什么没写进去」这个问题只靠这个能查
+            lastRun: { at: new Date().toISOString(), act: nextOn ? 'on' : 'off', via: viaUi ? 'ui' : (viaUser ? 'user' : 'ai') }
         };
         try {
             if (io.mkdir) { try { await io.mkdir(dr + '/alphal'); } catch (_) { } }
