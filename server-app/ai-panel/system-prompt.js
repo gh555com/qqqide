@@ -4,14 +4,35 @@
 // system-prompt.js — 网关常量 + tier 定义 + 规则加载 + 时间上下文
 // ============================================================================
 
-// ★ GATEWAY_URL — 保留向后兼容，实际 fetch 已全部经 AiGateway 统一代理
-//    AiGateway 内部持有 URL 唯一真理（ai-gateway.js）
-const GATEWAY_URL_PRIMARY = 'https://direct-cn.gh555.com/api/v3/ai/chat';
-const GATEWAY_URL_FALLBACK = 'https://direct.gh555.com/api/v3/ai/chat';
+// ★ GATEWAY_URL 家族 = AI 对话线路表（agent-gateway 的 fetch 与下方切换机全读这里）
+//    主机名禁令：本文件禁写死主机——基址一律取自 net-base.js（= 壳层线路判定机的结论）：
+//      域名档 = 首个可达子域 + 备用子域；判定机改档时基址随之改（由 net-base 订阅下发）
+//    ★ 主/备两条线必须与 AiGateway._URLS 同值（同源），否则「线路切换」会切到另一台机器上。
+const GW_CHAT_PATH = '/api/v3/ai/chat';
+var GATEWAY_URL_PRIMARY = 'https://direct-cn.gh555.com' + GW_CHAT_PATH;
+var GATEWAY_URL_FALLBACK = 'https://cnk.gh555.com' + GW_CHAT_PATH;
 var GATEWAY_URL = GATEWAY_URL_PRIMARY;
 var _gwUsingFallback = false;
 var _gwFallbackAt = 0;
 var _GW_FALLBACK_RETRY_MS = 5 * 60 * 1000;
+
+// 基址跟随：只换主机不换路径；当前站在哪条线保持（切线路状态不被基址变化抹掉）
+function _gwApplyBase(base, alt) {
+    var b = (typeof base === 'string' && base) ? base : '';
+    if (!b) return;
+    var a = (typeof alt === 'string' && alt) ? alt : b;
+    var p = b + GW_CHAT_PATH;
+    var f = a + GW_CHAT_PATH;
+    if (p !== GATEWAY_URL_PRIMARY || f !== GATEWAY_URL_FALLBACK) {
+        GATEWAY_URL_PRIMARY = p;
+        GATEWAY_URL_FALLBACK = f;
+        GATEWAY_URL = _gwUsingFallback ? GATEWAY_URL_FALLBACK : GATEWAY_URL_PRIMARY;
+    }
+    // 兼容常量（仅导出/排障用）：同源跟随，禁自成一套
+    VISION_URL = b + '/api/v3/ai/vision';
+    IMAGE_GEN_URL = b + '/api/v3/ai/generate-image';
+    SEARCH_WEB_URL = b + '/api/v3/search/web';
+}
 
 // 切线路 + qoast 提示
 function _gwSwitch(toFallback) {
@@ -55,11 +76,17 @@ function _addToolWgeCost(wgeCost) {
     } catch (_) { }
 }
 
-// ★ VISION_URL / IMAGE_GEN_URL / SEARCH_WEB_URL — 保留向后兼容
-//    实际调用已经 AiGateway 统一代理
-const VISION_URL = 'https://direct-cn.gh555.com/api/v3/ai/vision';
-const IMAGE_GEN_URL = 'https://direct-cn.gh555.com/api/v3/ai/generate-image';
-const SEARCH_WEB_URL = 'https://direct-cn.gh555.com/api/v3/search/web';
+// ★ VISION_URL / IMAGE_GEN_URL / SEARCH_WEB_URL — 保留向后兼容（实际调用经 AiGateway）
+//    var 而非 const：随基址在 _gwApplyBase 里同步（禁第二份写死的主机名）
+var VISION_URL = 'https://direct-cn.gh555.com/api/v3/ai/vision';
+var IMAGE_GEN_URL = 'https://direct-cn.gh555.com/api/v3/ai/generate-image';
+var SEARCH_WEB_URL = 'https://direct-cn.gh555.com/api/v3/search/web';
+
+// ★ 基址订阅必须落在上述兼容常量声明之后：onChange 注册时会同步回调一次，
+//   若注册在声明之前，回调里对 VISION_URL 等的赋值会被随后的 var 初始化覆盖回写死值。
+try {
+    if (window.qqqNetBase) { window.qqqNetBase.onChange(_gwApplyBase); }
+} catch (_) { }
 
 // ★ SYSTEM_PROMPT 已移至服务端 gaea/guard/system-prompt.txt
 //   Go 侧 guard.GuardMessage() 在 handlers_ai_chat.go §6 自动 prepend 到 messages[0]

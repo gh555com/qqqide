@@ -160,6 +160,18 @@ test('search-ui.html: run/focus 仅显式消息触发（恢复只回填）', () 
     assert.ok(!/if\(Q\.value\)trg\(\);Q\.focus\(\)/.test(html), '旧无条件重搜行必须不存在（跨卡重搜根因）');
 });
 
+// ── search-ui 结果区滚动语义静态卫生（2026-12-09 定案：滚动位置归用户——结果展示恒回顶，流式追加禁自动跟随） ──
+test('search-ui.html: 结果区滚动位置归用户（禁底部跟随 + 终态/排序恒回顶）', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'server-app', 'goods', 'search', 'search-ui.html'), 'utf8');
+    assert.ok(html.indexOf('overflow-anchor:none') !== -1, '.rs 必须关闭滚动锚定（分组重排时浏览器不得自行挪视口）');
+    assert.ok(!/RC\.scrollTop\s*=\s*RC\.scrollHeight/.test(html), '禁令：底部跟随（流式追加不得移动视口）');
+    assert.ok(html.indexOf('var stick=') === -1, '底部跟随变量必须彻底删除');
+    const sort = html.slice(html.indexOf('function _applySort'), html.indexOf('function hlm'));
+    assert.ok(sort.length > 0 && /RC\.scrollTop\s*=\s*0/.test(sort), '_applySort 收尾必须回顶（done / meta 补排 / 切换排序 三处同源）');
+    const done = html.slice(html.indexOf('function _finishDone'), html.indexOf('function _cancelLocal'));
+    assert.ok(done.length > 0 && /RC\.scrollTop\s*=\s*0/.test(done), '_finishDone 必须回顶（排序延后至 meta 的窗口期也守）');
+});
+
 // ── 实机 rg 加固（有二进制才跑；公开 CI 无 rg 自动跳过）──
 const RG = path.join(ROOT, 'engines', 'ripgrep', process.platform === 'win32' ? 'rg.exe' : 'rg');
 test('live ripgrep: --null --column --stats 帧解析（实机）', { skip: !fs.existsSync(RG) }, () => {

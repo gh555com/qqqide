@@ -91,3 +91,47 @@ test('空输入与纯空白不出任何段落', () => {
   assert.strictEqual(render(''), '');
   assert.ok(!/<p>/.test(render('   \n\n  ')));
 });
+
+// ── 表格：GFM 宽松行语义（2026-12-09 q517 实锤）──────────────────────────────
+// 守的是什么：旧实现要求每行都以 | 开头且以 | 结尾。AI 写「文件名 | 说明」（只有内部竖线）时
+// body 零匹配 → 渲染出只有表头的空表格（th=2 td=0），正文被甩成表格下方的普通段落。
+// GFM 明文规定 leading/trailing pipe 可选，所以这里钉三件事：
+//   ① 只有内部竖线的行必须是合法表格行 ② 无前导/尾随竖线的表头也成立
+//   ③ 纯分隔线 --- / :---: 永不能被吞成表格（这是宽松化最容易撞的副作用）
+test('表格：GFM 宽松行（只有内部竖线 / 无首尾竖线）必须渲染成真表格', () => {
+  const render = load();
+
+  const buggy = [
+    '| 文件 | 改动 |',
+    '|---|---|',
+    '`a.js` | 说明 A',
+    '`b.js` | 说明 B',
+  ].join('\n');
+  let html = render(buggy);
+  assert.strictEqual((html.match(/<th>/g) || []).length, 2, '表头两列');
+  assert.strictEqual((html.match(/<td>/g) || []).length, 4, '两行 body 共 4 个单元格（旧实现为 0）');
+  assert.ok(plain(html).includes('说明 B'), 'body 正文不得被甩到表格外');
+
+  const looseHeader = '文件 | 改动\n--- | ---\n`a.js` | 说明 A';
+  html = render(looseHeader);
+  assert.strictEqual((html.match(/<th>/g) || []).length, 2, '无首尾竖线的表头也成立');
+  assert.strictEqual((html.match(/<td>/g) || []).length, 2, '无首尾竖线的 body 也成立');
+
+  // 标准全竖线形态行为不变
+  html = render('| A | B |\n|---|---|\n| 1 | 2 |');
+  assert.strictEqual((html.match(/<th>/g) || []).length, 2);
+  assert.strictEqual((html.match(/<td>/g) || []).length, 2);
+});
+
+test('表格：分隔行判定不误吞分隔线 / 尊重 \\| 转义', () => {
+  const render = load();
+
+  assert.ok(!/<table>/.test(render('上。\n\n---\n\n下。')), '纯 --- 是分隔线，不是表格');
+  assert.ok(/<hr>/.test(render('上。\n\n---\n\n下。')), '纯 --- 必须仍是 <hr>');
+  assert.ok(!/<table>/.test(render('上。\n\n:---:\n\n下。')), '居中分隔线也不得变表格');
+
+  // 转义竖线：一个单元格内的 \| 不得拆列
+  const html = render('| a | b |\n| --- | --- |\n| x \\| y | z |');
+  assert.strictEqual((html.match(/<td>/g) || []).length, 2, '\\| 是字面竖线，不增加列数');
+  assert.ok(plain(html).includes('x | y'), '转义竖线内容必须保留');
+});

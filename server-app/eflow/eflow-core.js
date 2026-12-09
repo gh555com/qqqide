@@ -164,26 +164,29 @@
     }
     async function docList(io, root, rel, suffixes) {
         // rel 可以是目录（取其下文件）或单个文件
+        // ★ 「是文件还是目录」必须由路径自身判定，禁看 list() 的返回形状——
+        //   各 IO 适配器对「路径是文件」的回应不一致（fs.readdir 抛 ENOTDIR → null；
+        //   壳层 fs.list 回 []；另一些回一条自身条目）——判据一旦依赖它，
+        //   命令行与面板就会算出两张不同的路由表，互相判对方「不同步」。
+        //   判据 = 布局条目本身带文档后缀（.md / .txt）⇒ 单文件；否则当目录。
         var p = joinp(root, rel);
         var out = [];
         var ext = suffixes || DEF.suffixes;
-        var lst = await safeList(io, p);
-        // ★ 空数组必须当「没列出」处理：不同 IO 适配器对「路径是文件」的回应不一样
-        //   （fs.readdir 报错 → null；壳层 fs.list 可能回 []）——旧实现只判真值，
-        //   [] 会让单文件布局条目（layout.l2 里的 do/拓扑/总纲.txt）被静默丢掉，
-        //   于是命令行与面板算出两张不同的路由表，互相判对方「不同步」。
-        if (lst && lst.length) {
-            lst.forEach(function (e) {
-                if (e.isDir) return;
-                var n = e.name || '';
-                var ok = ext.some(function (x) { return n.toLowerCase().slice(-x.length) === x; });
-                if (ok) out.push({ rel: rel + '/' + n, name: n, size: e.size || 0 });
-            });
-        } else {
-            // 当作单文件
+        var relLow = String(rel).toLowerCase();
+        var isDocFile = ext.some(function (x) { return relLow.slice(-x.length) === x; });
+        if (isDocFile) {
             var t = await safeRead(io, p);
             if (t != null && t !== '') out.push({ rel: norm(rel), name: base(rel), size: t.length });
+            return out;
         }
+        var lst = await safeList(io, p);
+        if (!lst) return out;
+        lst.forEach(function (e) {
+            if (e.isDir) return;
+            var n = e.name || '';
+            var ok = ext.some(function (x) { return n.toLowerCase().slice(-x.length) === x; });
+            if (ok) out.push({ rel: rel + '/' + n, name: n, size: e.size || 0 });
+        });
         return out;
     }
 

@@ -45,7 +45,8 @@ input,select{-webkit-user-select:text;user-select:text}
 .hdd>div:hover{background:var(--bg2)}.hdd>div.sel{background:var(--blu);color:#1e1e1e}
 .st{padding:3px 10px;border-bottom:1px solid var(--bd);font-size:11px;color:var(--tx2);flex-shrink:0;min-height:20px;display:flex;align-items:center;gap:6px}
 .st .n{font-weight:bold;color:var(--tx)}
-.rs{flex:1;overflow-y:auto;overflow-x:hidden;padding:2px 0}
+/* ★ 结果区滚动位置归用户：关滚动锚定——分组重排（_applySort）时浏览器不得自行挪视口，回顶由 _applySort 显式执行 */
+.rs{flex:1;overflow-y:auto;overflow-x:hidden;padding:2px 0;overflow-anchor:none}
 .rs::-webkit-scrollbar{width:5px}.rs::-webkit-scrollbar-thumb{background:var(--tx3);border-radius:2px}
 .fg{margin-bottom:1px}
 .fh{display:flex;align-items:center;padding:3px 10px;cursor:pointer;font-size:12px;gap:5px;background:var(--bg);user-select:none}
@@ -367,6 +368,7 @@ function _finishDone(d){
   if(!_rowsTotal)_empShow('',_kk('goods.search.noResult','无匹配结果'));
   // ★ 排序数据（fileStats）经 meta 恒晚于本消息异步补发——有文件时等 meta 落定再排（单次到位零闪烁）
   if(_metaArrived||!(d.files>0))_applySort();
+  RC.scrollTop=0;   // ★ 终态恒回顶（含「排序延后至 meta」的窗口期）——默认 修改时间↓ 时最近修改的匹配必在视野首屏
 }
 
 function _cancelLocal(){
@@ -497,7 +499,7 @@ function _wireStream(){
 }
 window.addEventListener('pagehide',function(){try{if(bri&&bri.search&&bri.search.cancel){var p=bri.search.cancel({clientId:_clientId});if(p&&p.catch)p.catch(function(){})}}catch(_){}});
 // ── 结果区增量渲染（流式先到先显；done 后整体重排分组）──
-function _resetResults(){_groups=new Map();_rowsTotal=0;_mCount=0;_fileStats={};_preview=[];_metaArrived=false;_lastDone=null;_displayReqId=null;RC.innerHTML='';RC.appendChild(EM);EM.style.display='';}
+function _resetResults(){_groups=new Map();_rowsTotal=0;_mCount=0;_fileStats={};_preview=[];_metaArrived=false;_lastDone=null;_displayReqId=null;RC.innerHTML='';RC.appendChild(EM);EM.style.display='';RC.scrollTop=0;}
 function _empShow(kind,text){
   EM.innerHTML='';
   var ic=document.createElement('span');
@@ -525,7 +527,7 @@ function _ensureGroup(file){
 function _appendRows(rows){
   if(!rows||!rows.length)return;
   EM.style.display='none';
-  var stick=(RC.scrollTop+RC.clientHeight>=RC.scrollHeight-30);   // 底部跟随
+  // ★ 流式追加绝不移动视口（旧「底部跟随」已废）——滚动位置只归用户；终态回顶由 _applySort/_finishDone 显式执行
   for(var i=0;i<rows.length;i++){
     var row=rows[i];if(!row||row.k==='c')continue;
     var g=_ensureGroup(row.f);
@@ -540,7 +542,6 @@ function _appendRows(rows){
     _rowsTotal++;
     if(_preview.length<8)_preview.push({f:row.f,l:row.l,t:row.t});
   }
-  if(stick)RC.scrollTop=RC.scrollHeight;
 }
 function _applySort(){
   if(!_groups||_groups.size===0)return;
@@ -556,6 +557,7 @@ function _applySort(){
     return(fs[b[0]]&&fs[b[0]].mtime||0)-(fs[a[0]]&&fs[a[0]].mtime||0)||a[0].localeCompare(b[0]);
   });
   for(var i=0;i<sg.length;i++)RC.appendChild(sg[i][1].fg);
+  RC.scrollTop=0;   // ★ 顶部恒 ≡ 排序首位（done / meta 补排 / 用户切排序 三处同源）：任何排序下首行都是该排序的「最近/最前」一项
 }
 function hlm(t){if(!_hl)return eh(t);try{_hl.lastIndex=0;var p=[],li=0,m;while((m=_hl.exec(t))!==null){if(m.index>li)p.push(eh(t.slice(li,m.index)));p.push('<span class="hl">'+eh(m[0])+'</span>');li=m.index+m[0].length;if(m[0].length===0)_hl.lastIndex++}if(li<t.length)p.push(eh(t.slice(li)));return p.join('')}catch(_){return eh(t)}}
 function eh(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}

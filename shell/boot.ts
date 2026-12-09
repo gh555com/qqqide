@@ -148,21 +148,30 @@ async function _cleanOldSlots(portableRoot: string): Promise<void> {
 //   子域不受影响 → 部署根一律走 www（铁律：禁任何文件再写死 apex）。
 export const PRODUCTION_URL = 'https://www.gh555.com/qqqide/';
 
+/** 部署根候选（顺序即探活顺序）：主源不可达时依次尝试。禁回写 apex（见上）。
+ *  三个宿主同源同路由（/qqqide/health 实测一致），只有 DNS 线路不同。 */
+export const PRODUCTION_URL_FALLBACKS = [
+    'https://cnk.gh555.com/qqqide/',
+    'https://direct-cn.gh555.com/qqqide/',
+];
+
 // ----------------------------------------------------------------------------
 // Boot configuration
 // ----------------------------------------------------------------------------
 export interface BootConfig {
     url: string;
     healthTimeoutMs: number;
+    /** 用户显式覆盖（--url= / QQQIDE_URL）→ 禁被候选轮换改写 */
+    urlLocked?: boolean;
 }
 
 export function loadBootConfig(_portableRoot: string): BootConfig {
     let cfg: BootConfig = { url: PRODUCTION_URL, healthTimeoutMs: 3000 };
     // env override (qz can set this)
-    if (process.env.QQQIDE_URL) { cfg.url = process.env.QQQIDE_URL; }
+    if (process.env.QQQIDE_URL) { cfg.url = process.env.QQQIDE_URL; cfg.urlLocked = true; }
     // CLI override --url=... — highest precedence
     for (const arg of process.argv.slice(1)) {
-        if (arg.startsWith("--url=")) { cfg.url = arg.slice(6); }
+        if (arg.startsWith("--url=")) { cfg.url = arg.slice(6); cfg.urlLocked = true; }
     }
     return cfg;
 }
@@ -201,6 +210,26 @@ export function healthCheck(urlStr: string, timeoutMs: number, isOffline: boolea
         req.on('error', (err) => { bootLog('health: FAIL — ' + (err && (err as any).message || String(err))); resolve(false); });
         req.on('timeout', () => { bootLog('health: FAIL — timeout ' + timeoutMs + 'ms'); req.destroy(); resolve(false); });
     });
+}
+
+/** 依次探活部署根候选（主源在首位），命中即写回 bootConfig.url。
+ *  全部不可达 → false 且保持原 url（与单源旧行为一致：留在 fallback 页）。
+ *  用户显式覆盖（--url= / QQQIDE_URL）只探它自己，禁被候选顶替。 */
+async function resolveReachableBase(bootConfig: BootConfig, isOffline: boolean): Promise<boolean> {
+    const cands: string[] = [bootConfig.url];
+    if (!bootConfig.urlLocked) {
+        for (const u of PRODUCTION_URL_FALLBACKS) { if (cands.indexOf(u) < 0) { cands.push(u); } }
+    }
+    for (const u of cands) {
+        if (await healthCheck(u, bootConfig.healthTimeoutMs, isOffline)) {
+            if (u !== bootConfig.url) {
+                bootLog('health: base switch ' + bootConfig.url + ' → ' + u);
+                bootConfig.url = u;
+            }
+            return true;
+        }
+    }
+    return false;
 }
 
 // ═══ 启动进度诊断文件 ═══
@@ -861,12 +890,6 @@ export async function bootSequence(
     }
     const isLocal = effectiveUrl.startsWith(WEBAPP_PROTOCOL);
 
-    // ── 缓存破坏: 每次启动带上清单编号（versions.json id），确保加载最新资源 ──
-    const bootVersion = readManifestId(portableRoot);
-    const sep = effectiveUrl.includes('?') ? '&' : '?';
-    effectiveUrl = effectiveUrl + sep + '_v=' + encodeURIComponent(bootVersion);
-    bootLog('cache-bust: version=' + bootVersion);
-
     // 1) Show fallback — skip if local (instant boot, no "connecting…" needed)
     if (!isLocal) {
         try {
@@ -879,8 +902,21 @@ export async function bootSequence(
         bootLog('local: skipping fallback (instant boot)');
     }
 
-    // 2) Health check — skip if local (local files don't need server)
-    const healthy = isLocal ? false : isDev ? true : await healthCheck(bootConfig.url, bootConfig.healthTimeoutMs, isOffline);
+    // 2) 部署根探活 + 候选轮换 — skip if local (local files don't need server)
+    //    ★ 主源恒 www；主源不可达（DNS 处置 / 线路故障）→ cnk → direct-cn 依次探活，命中即切。
+    let healthy = false;
+    if (!isLocal) {
+        healthy = isDev ? true : await resolveReachableBase(bootConfig, isOffline);
+        effectiveUrl = bootConfig.url;   // 命中候选即生效；全败保持主源（走 fallback，与旧行为一致）
+    }
+
+    // ── 缓存破坏: 每次启动带上清单编号（versions.json id），确保加载最新资源 ──
+    //    必须在部署根定下来之后做 —— 否则切候选会把 _v 丢掉
+    const bootVersion = readManifestId(portableRoot);
+    const sep = effectiveUrl.includes('?') ? '&' : '?';
+    effectiveUrl = effectiveUrl + sep + '_v=' + encodeURIComponent(bootVersion);
+    bootLog('cache-bust: version=' + bootVersion);
+
     if (isLocal) {
         bootLog('seq: local boot, skipping health check');
     } else if (healthy) {

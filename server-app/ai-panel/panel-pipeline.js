@@ -1570,7 +1570,14 @@ async function _executeSend(intent) {
                 // ★ 每层完工后保存 quest 元数据（currentFloorNum / passbyBase 等），
                 //   防重启时元数据缺失导致 _restoreAgentFromStore 无法正确恢复基线
                 // ★ 落盘目标 = 本楼层自己的 agent/楼层号（面板全局指针在后台任务并行时不可信）
-                if (typeof saveQuestData === 'function') saveQuestData(agent, floorNum).catch(function () { });
+                if (typeof saveQuestData === 'function') {
+                    // ★ 禁静默：元数据落盘失败必须留痕（旧实现 .catch(()=>{}) 全吞）
+                    saveQuestData(agent, floorNum).catch(function (_sdErr) {
+                        var _sdMsg = (_sdErr && _sdErr.message) || String(_sdErr);
+                        try { if (agent && typeof agent._writeFileLog === 'function') agent._writeFileLog('⚠ quest meta save failed q=' + qid + ' f=' + floorNum + ': ' + _sdMsg); } catch (_) { }
+                        try { if (window.__crashNet) window.__crashNet.log({ kind: 'quest-meta-save-failed', q: qid, f: floorNum, err: _sdMsg }); } catch (_) { }
+                    });
+                }
                 if (typeof _unregisterBuilding === 'function') _unregisterBuilding(qid);
                 if (typeof updateQueueBtn === 'function') updateQueueBtn();
                 if (typeof updateGuideBtn === 'function') updateGuideBtn();
@@ -1663,9 +1670,10 @@ async function _executeSend(intent) {
                         _error: true,
                         _floor: agent._ctx.totalFloors
                     });
-                }
-                if (qid && typeof _saveAgentQuestData === 'function') {
-                    _saveAgentQuestData(qid, agent, agent._currentFloorNum).catch(function () { });
+                }                if (qid && typeof _saveAgentQuestData === 'function') {
+                    _saveAgentQuestData(qid, agent, agent._currentFloorNum).catch(function (_feErr) {
+                        try { if (typeof agent._writeFileLog === 'function') agent._writeFileLog('⚠ send-fail save failed q=' + qid + ' f=' + (agent._currentFloorNum || 0) + ': ' + ((_feErr && _feErr.message) || _feErr)); } catch (_) { }
+                    });
                 }
             }
             if ($guideBtn) $guideBtn.disabled = true;
@@ -1709,8 +1717,9 @@ async function _executeSend(intent) {
             agent._capLease = null;
             agent._capSendToken = null;
         }
-        if (agent && qid && agent._floorCompletedCleanly) {
-            try { await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { }
+        if (agent && qid && agent._floorCompletedCleanly) {
+            // ★ 终局落盘 + 读回校验（all.json 不在盘 = 整层楼隐形，见 panel-quest-persist._saveFloorVerified）
+            try { if (typeof _saveFloorVerified === 'function') await _saveFloorVerified(qid, agent, agent._currentFloorNum); else await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { }
             // ★ V12: 楼层完结 → 自动重组背包（原地追加饼干 + DE，零 splice，前缀缓存命中）
             //    必须在 _saveAgentQuestData 之后运行！压缩会从 conversation 中删除原楼层消息，
             //    若先压缩再保存 → all.json 丢失全部 assistant 消息 → search_quest 显示 (no answer)
@@ -1736,8 +1745,8 @@ async function _executeSend(intent) {
                 }
             } catch (_) { }
         }
-        if (agent && qid && !agent._floorCompletedCleanly && (agent._stopState === 'sending' || agent._floorFatal)) {
-            try { await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { }
+        if (agent && qid && !agent._floorCompletedCleanly && (agent._stopState === 'sending' || agent._floorFatal)) {
+            try { if (typeof _saveFloorVerified === 'function') await _saveFloorVerified(qid, agent, agent._currentFloorNum); else await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { }
         }
         if (typeof _stopAllTxtStream === 'function') _stopAllTxtStream(agent);
         if (agent && agent._floorTimerId) { clearInterval(agent._floorTimerId); agent._floorTimerId = null; }
@@ -1749,7 +1758,7 @@ async function _executeSend(intent) {
             agent._streaming = false;
             agent.setStopState('idle');
             setStreaming(false, agent);
-            if (qid) { try { await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { } }
+            if (qid) { try { if (typeof _saveFloorVerified === 'function') await _saveFloorVerified(qid, agent, agent._currentFloorNum); else await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { } }
             agent._stopCtrl = null;
         }
         if (agent) {

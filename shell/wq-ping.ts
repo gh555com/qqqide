@@ -13,14 +13,14 @@
 // 铁律：
 //   - 不阻塞启动，不阻塞渲染进程
 //   - 网络错误静默处理（不影响 IDE 功能）
-//   - 使用 Node.js https 模块（Electron 主进程可用，零依赖）
+//   - 一切请求经 net-link.requestVia（连接方式由线路判定机决定；部件缺席 = 普通 https）
 // ============================================================================
 
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import * as crypto from 'crypto';
-import * as https from 'https';
+
 import { app, powerMonitor, safeStorage } from 'electron';
 import { APP_VERSION } from './version';
 import { getDataDir, getAppRoot } from './portable-paths';
@@ -31,6 +31,7 @@ import { vigSnapshot, vigSet, winthereExternal } from './vig';
 import { playerHostVigExternal, mergePlayerVig } from './player-vig';
 import { crashNetSummary } from './crash-net';
 import * as remoteCmd from './remote-cmd'; // ★ 2026-09-28 设备级指令通道（执行/回执/诊断）
+import { getVerifiedIpHosts, requestVia } from './net-link';   // 网络基址端口（主机候选 / 连接方式）
 import * as syspyReport from './syspy-report'; // ★ 2026-10-02 系统解释器失败遥测（pending 搭车 upd_diag）
 import { kopeStatsSync, kopeWarmup } from './ipc-kope';
 import { getMainLang } from './main-i18n';
@@ -43,6 +44,17 @@ import type { StateStore } from './state-sqlite';
 //   ② 响应缺字段的兜底必须是「再报一次」量级，不许 12h（= 12 倍窗口的静默黑洞）；
 //   ③ 服务端建议延迟必须有硬上限，且永不越过在线窗口的一半（防时钟/配置漂移自杀）。
 const PING_API_HOSTS = ['direct-cn.gh555.com', 'www.gh555.com']; // 首选 + 备用（同路由；单线路 DNS/网络故障自动切换）
+// ★ 候选表运行时拼装 = 域名两条 + 判定机给的已自证主机（平时为空 → 零影响）；
+//   只在域名两条都网络层失败后才轮到后者。
+function _pingHosts(): string[] {
+    const list = PING_API_HOSTS.slice();
+    try {
+        for (const ip of getVerifiedIpHosts()) {
+            if (list.indexOf(ip) === -1) { list.push(ip); }
+        }
+    } catch { /* 判定机未就绪 → 只走域名 */ }
+    return list;
+}
 const PING_API_PATH = '/api/wq/ping';
 const GOOD_SLG = 'qqqide';
 const DISTRIBUTION = 'gh555.com';    // 发行渠道（当前唯一，将来可扩展）
@@ -522,9 +534,8 @@ type PingResult = {
 
 function sendPingTo(host: string, bodyStr: string): Promise<PingResult> {
     return new Promise((resolve) => {
-        const req = https.request({
-            hostname: host,
-            port: 443,
+        // ★ 一律经 net-link.requestVia：连接方式由线路判定机决定（部件缺席 = 普通 https）
+        const req = requestVia('https://' + host, {
             path: PING_API_PATH,
             method: 'POST',
             headers: {
@@ -532,7 +543,7 @@ function sendPingTo(host: string, bodyStr: string): Promise<PingResult> {
                 'Content-Length': Buffer.byteLength(bodyStr),
             },
             timeout: 10_000,
-        }, (res) => {
+        }, (res: any) => {
             let data = '';
             res.on('data', (chunk: Buffer) => { data += chunk.toString(); });
             res.on('end', () => {
@@ -575,13 +586,14 @@ function sendPingTo(host: string, bodyStr: string): Promise<PingResult> {
 async function sendPing(): Promise<PingResult> {
     const bodyStr = await collectPingBody();
     let last: PingResult = { ok: false, error: 'no_host' };
-    for (let i = 0; i < PING_API_HOSTS.length; i++) {
-        const host = PING_API_HOSTS[i];
+    const hosts = _pingHosts();
+    for (let i = 0; i < hosts.length; i++) {
+        const host = hosts[i];
         pingLog('sendPing START host=' + host);
         const r = await sendPingTo(host, bodyStr);
         if (r.ok || !r.retryable) return r;      // 成功 / 业务性失败（4xx）= 不换线路
         last = r;
-        if (i + 1 < PING_API_HOSTS.length) pingLog('sendPing switch → ' + PING_API_HOSTS[i + 1]);
+        if (i + 1 < hosts.length) pingLog('sendPing switch → ' + hosts[i + 1]);
     }
     return last;
 }

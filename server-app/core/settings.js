@@ -151,6 +151,9 @@
       key: 'desktop.shortcut',
       label: '自动生成快捷方式',
       labelKey: 'settings.shortcut.label',
+      // ★ 开关真值 = OS 级账本（跨绿色包/跨实例一致）；本机只做镜像 + 触发对账
+      desc: '桌面上恒保留恰好一个 qd 快捷方式（桌面在 C 盘/D 盘/OneDrive 都按系统真值走；多余的旧图标收进回收站，可恢复）。关闭会收走我们创建的那个。',
+      descKey: 'settings.shortcut.desc',
       type: 'bool',
       tab: 'general',
       defaultValue: _D['desktop.shortcut'] !== undefined ? String(_D['desktop.shortcut']) : 'true'
@@ -2076,12 +2079,63 @@
     }
   }
 
-  // ── 桌面快捷方式同步 ──
+  // ── 桌面快捷方式（唯一机器 = 壳层 desktop-shortcut.ts；开关真值 = OS 级账本）──
+  //   ① 启动只读账本（每窗 init 各写一次 = 多份图标的放大器，已拆）
+  //   ② 账本还没写过（老版本升上来）→ 把本包历史选择迁进账本一次
+  //   ③ 用户改开关 → 写账本 + 对账（on = 恰好 1 个 / off = 0 个，多余的进回收站）
+  var _scBusy = false;
+  var _scAdopting = false;
+  function _scBridge() {
+    var b = window.qqqideBridge;
+    return (b && b.desktop && b.desktop.syncShortcut) ? b.desktop : null;
+  }
+  function _scLocal() {
+    var v = get('desktop.shortcut', 'true');
+    return (v === true || v === 'true');
+  }
+  function _scToast(msg, type) {
+    try {
+      if (window.qqqideQoast && window.qqqideQoast.show) { window.qqqideQoast.show(msg, { type: type || 'info', duration: 9000 }); }
+    } catch (e) { /* ignore */ }
+  }
   function _syncDesktopShortcut() {
-    if (window.qqqideBridge && window.qqqideBridge.desktop && window.qqqideBridge.desktop.syncShortcut) {
-      var enabled = get('desktop.shortcut', 'true');
-      window.qqqideBridge.desktop.syncShortcut(enabled === true || enabled === 'true');
-    }
+    var br = _scBridge();
+    if (!br || _scBusy) return;
+    _scBusy = true;
+    var done = function () { _scBusy = false; };
+    try {
+      var p = br.syncShortcut(_scLocal());
+      if (p && typeof p.then === 'function') {
+        p.then(function (r) {
+          done();
+          if (r && r.ok === false && r.error && r.error !== 'dev') {
+            _scToast(_i('settings.shortcut.fail', '桌面快捷方式处理失败：') + r.error, 'error');
+          }
+        }, function () { done(); });
+      } else { done(); }
+    } catch (e) { done(); }
+  }
+  // 启动：以 OS 账本为准（多包/多实例同一份真值）；账本未写过 → 迁移写入一次
+  function _adoptDesktopShortcut() {
+    var br = _scBridge();
+    if (!br || !br.shortcutState) { _syncDesktopShortcut(); return; }
+    try {
+      var p = br.shortcutState();
+      if (!p || typeof p.then !== 'function') return;
+      p.then(function (st) {
+        if (!st || st.ok !== true) return;
+        if (st.enabled === true || st.enabled === false) {
+          if (_scLocal() !== st.enabled) {
+            _scAdopting = true;
+            set('desktop.shortcut', st.enabled ? 'true' : 'false');
+            _scAdopting = false;
+            _rerenderIfOpen();
+          }
+          return;
+        }
+        _syncDesktopShortcut();
+      }, function () { /* ignore */ });
+    } catch (e) { /* ignore */ }
   }
 
   // ── 初始化 ──
@@ -2098,9 +2152,9 @@
         _syncTheme();
       });
     }
-    // 桌面快捷方式：初始同步 + 变更监听
-    setTimeout(function () { _syncDesktopShortcut(); }, 2000);
-    onChange('desktop.shortcut', function () { _syncDesktopShortcut(); });
+    // 桌面快捷方式：启动只读账本（不写盘）+ 变更监听
+    setTimeout(function () { _adoptDesktopShortcut(); }, 2000);
+    onChange('desktop.shortcut', function () { if (!_scAdopting) _syncDesktopShortcut(); });
     // ★ 语言切换 → 打开中的面板/弹窗即时按新语言重渲染（i18n.setLang 广播 qqq-lang-change）
     window.addEventListener('qqq-lang-change', function () {
       if (_$overlay && _$overlay.style.display !== 'none') _renderPanel();

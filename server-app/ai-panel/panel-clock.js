@@ -38,11 +38,9 @@ function _saveAgentFloor(ag, questId, force) {
         if (ag._lastAutoSaveLen && convLen <= ag._lastAutoSaveLen) return;
         ag._lastAutoSaveLen = convLen;
     }
-    var payload;
-    if (typeof window._a4BuildCompleteFloorPayload === 'function') {
-        payload = window._a4BuildCompleteFloorPayload(ag, floorNum, { skipDomFlush: true });
-    } else {
-        payload = {
+    // ★ payload 构建走防炸入口（builder 抛错 = 整层楼不落盘；炸了就退最小 payload）
+    var _fallbackFloorPayload = function () {
+        return {
             question: (ag._lastUserInput && ag._lastUserInput.text) || '',
             conversation: ag.conversation ? ag.conversation.slice() : [],
             houses: (ag._houses || []).slice(),
@@ -55,6 +53,13 @@ function _saveAgentFloor(ag, questId, force) {
             passbyCity: ag._serverCity || '',
             createdAt: Date.now()
         };
+    };
+    var payload;
+    if (typeof _safeBuildFloorPayload === 'function') {
+        payload = _safeBuildFloorPayload(ag, floorNum, { skipDomFlush: true }, _fallbackFloorPayload);
+    } else {
+        try { payload = (typeof window._a4BuildCompleteFloorPayload === 'function') ? window._a4BuildCompleteFloorPayload(ag, floorNum, { skipDomFlush: true }) : null; } catch (_pbErr) { payload = null; }
+        if (!payload) payload = _fallbackFloorPayload();
     }
     questStore.saveFloor(questId, floorNum, payload).then(function (_autoOk) {
         // ★ 拒写（false）= 楼层目录已不在磁盘 → 只留痕（终局保存那边会给用户可见提示）
@@ -1241,8 +1246,18 @@ async function updateQuestTofu() {
                 _tofuMissRetry++;
                 updateQuestTofu();
             }, _tofuMissRetry === 0 ? 400 : 1500);
+            return;   // 重试窗内先不动 DOM（瞬时窗口常在这几拍内自愈）
         }
-        return;   // 不动 DOM：前缀/标题/时钟维持现状（重试或后续事件到达时自然修正）
+        // ★ 重试用尽仍缺项 → 磁盘兜底（见 _tofuResolveFromDisk）。解析不到目录才退回「保持现状」。
+        var _diskFix = await _tofuResolveFromDisk(questActiveId);
+        if (_diskFix) {
+            if (prefixEl) prefixEl.textContent = 'q' + _diskFix.num + '.\u00a0 ';
+            textEl.textContent = _diskFix.title || '';
+            textEl.parentElement.classList.remove('quest-tofu-new');
+            if (pen) pen.style.display = '';
+            _tofuMissRetry = 0;   // 复位：索引真值回来时下一次事件就校正（磁盘值与索引值同源，不会来回跳）
+        }
+        return;
     }
     if (_tofuMissTimer) { clearTimeout(_tofuMissTimer); _tofuMissTimer = null; }
     _tofuMissRetry = 0;

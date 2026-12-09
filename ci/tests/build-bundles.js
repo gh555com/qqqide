@@ -22,7 +22,9 @@ const ENTRIES = [
   { name: 'paste-fetch', src: path.join(ROOT, 'shell', 'paste-fetch.ts') },
   { name: 'tmp-machine', src: path.join(ROOT, 'shell', 'tmp-machine.ts') },
   { name: 'timeline-store', src: path.join(ROOT, 'shell', 'timeline-store.ts') },
+  { name: 'desktop-shortcut', src: path.join(ROOT, 'shell', 'desktop-shortcut.ts') },
   { name: 'task-ops', src: path.join(ROOT, 'shell', 'task-ops.ts') },
+  { name: 'state-sqlite', src: path.join(ROOT, 'shell', 'state-sqlite.ts') },
 ];
 
 async function buildAll() {

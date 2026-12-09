@@ -137,12 +137,7 @@
     return hex;
   }
 
-  function _setAuthData(token, phone, countryIso2, purchased) {
-    _authData = { token: token, phone: phone, device_name: _buildDeviceName(), ts: Date.now() };
-    if (countryIso2) _authData.countryIso2 = countryIso2;
-    if (purchased) _authData.purchased = true;
-    _persistAuthAsync();
-  }
+
 
   function _clearAuthData() {
     _authData = null;
@@ -155,17 +150,7 @@
     } catch (e) { }
   }
 
-  function _persistAuthAsync() {
-    if (!_authData) return;
-    try {
-      var br = window.qqqideBridge && window.qqqideBridge.auth;
-      if (br) {
-        // ★ 轻量：先同步 phone 到主进程共享内存（不依赖 safeStorage，保证 wq-ping 能读到）
-        if (br.setPhone && _authData.phone) br.setPhone(_authData.phone);
-        if (br.saveAuth) br.saveAuth({ token: _authData.token, phone: _authData.phone, device_name: _authData.device_name, country_iso2: _authData.countryIso2 || '', purchased: !!_authData.purchased });
-      }
-    } catch (e) { }
-  }
+
 
   // ★ 2026-07-31 T3：从中心大脑恢复登录态（主进程 safeStorage → 所有窗口秒级同步）
   async function _restoreAuth() {
@@ -173,6 +158,10 @@
     try {
       if (window.qqqideBridge && window.qqqideBridge.auth && window.qqqideBridge.auth.getState) {
         var state = await window.qqqideBridge.auth.getState();
+        // ★ 身份链 B+：窗口重载/新窗打开时，待确认账号同样要上屏（否则确认屏只弹一次就永久丢）
+        if (state && state.pending) _setPending(state.pending);
+        // ★ 主进程一次性通知（凭据失效 / 无法落盘）—— 新窗/重载也要看得到
+        _handleAuthNotice(state);
         if (state && state.loggedIn && state.phone) {
           _authData = {
             token: state.token || '', phone: state.phone, device_name: _buildDeviceName(), ts: Date.now(),
@@ -1044,7 +1033,173 @@
     document.body.appendChild(_$ldrOverlay);
   }
 
-  // ── 登录流程（外部浏览器主通道 + OS协议回调 + 主进程轮询兜底）──
+  // ── ★ 身份链 B+：显式授权屏（账号落盘的唯一入口）──
+  //   浏览器里已登录的是谁，不再由浏览器静默决定：尾号/设备/来源先摆在人眼前，
+  //   【就是它】才落盘；【换账号】= 丢弃 + 服务端吊销 + 强制验证码。
+  var _confirmOverlay = null;
+  var _confirmOpenTs = 0;
+  var _lastPending = null;
+  // ★ 一次性门：两个钮都只能被真正点一次（双击 = 第二次拿到 false 会误报「已失效」）
+  var _confirmBusy = false;
+  // ★ 键盘：Enter=就是它 / Esc=只收起（不吊销、不作废 —— 吊销是一次不可逆的服务端动作，误触代价太高）
+  var _confirmKeyHandler = null;
+  // ★ 已被用户主动收起的那一批 pending 时刻（同一批不再自动弹回；新的一批照常弹）
+  var _confirmDismissedTs = 0;
+
+  function _closeConfirmPanel() {
+    if (_confirmKeyHandler) {
+      try { document.removeEventListener('keydown', _confirmKeyHandler, true); } catch (e) { }
+      _confirmKeyHandler = null;
+    }
+    if (_confirmOverlay) { try { _confirmOverlay.remove(); } catch (e) { } _confirmOverlay = null; }
+    _confirmOpenTs = 0;
+  }
+
+  // Esc = 只拆屏：待确认仍在主进程手里（再点登录即开新的一批），绝不在这里替用户吊销凭据
+  function _dismissConfirmPanel() {
+    if (_lastPending) _confirmDismissedTs = _lastPending.ts;
+    _closeConfirmPanel();
+  }
+
+  // 收口：任何来源的 pending 变更都走这里（true 弹屏，false 拆屏）
+  function _setPending(p) {
+    _confirmBusy = false;
+    _lastPending = p || null;
+    if (!p) { _confirmDismissedTs = 0; _closeConfirmPanel(); return; }
+    if (_confirmDismissedTs === p.ts) return;   // 这批已被用户收起 → 不再自动弹（等新一批 / 点登录重新发起）
+    _showConfirmPanel(p);
+  }
+
+  function _showConfirmPanel(p) {
+    if (!p) return;
+    if (_confirmOverlay && _confirmOpenTs === p.ts) return;   // 幂等：同一批 pending 不反复弹
+    // 多窗口：只在发起登录的窗 / 正在看的窗里弹，其余窗口不重叠打扰
+    if (!_loginActive && !document.hasFocus()) return;
+    _closeConfirmPanel();
+
+    var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    var bg = isDark ? '#1e1e1e' : '#fdf6e3';
+    var border = isDark ? '#333' : '#d3c6aa';
+    var clr = isDark ? '#dcd8d0' : '#656360';
+    var dim = isDark ? '#8a8a8a' : '#8b8680';
+    var tail = p.phoneTail || (p.phone ? String(p.phone).slice(-4) : '');
+    var rowCss = 'display:flex;justify-content:space-between;align-items:baseline;gap:18px;padding:8px 0;border-bottom:1px dashed ' + border + ';font-size:13px;';
+    var kCss = 'color:' + dim + ';flex:0 0 auto;';
+    var vCss = 'color:' + clr + ';text-align:right;word-break:break-all;';
+
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:10050;';
+    var pn = document.createElement('div');
+    pn.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:420px;max-width:92vw;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,0.35);background:' + bg + ';border:1px solid ' + border + ';padding:18px 20px 16px;font-family:inherit;';
+    pn.innerHTML =
+      '<div style="font-size:15px;font-weight:600;color:' + clr + ';margin-bottom:2px;">' + _i18('login.confirm.title', '确认要登录这个账号吗？') + '</div>' +
+      '<div style="font-size:12px;color:' + dim + ';margin-bottom:12px;">' + _i18('login.confirm.sub', '浏览器里已登录的不是你？现在就能换。') + '</div>' +
+      '<div style="' + rowCss + '"><span style="' + kCss + '">' + _i18('login.confirm.account', '账号') + '</span><span style="' + vCss + '">' + (tail ? '尾号 ' + tail : '—') + '</span></div>' +
+      '<div style="' + rowCss + '"><span style="' + kCss + '">' + _i18('login.confirm.device', '设备') + '</span><span style="' + vCss + '">' + (p.deviceName || '—') + ' ' + _i18('login.confirm.thisMachine', '（本机）') + '</span></div>' +
+      '<div style="' + rowCss + 'border-bottom:none;"><span style="' + kCss + '">' + _i18('login.confirm.origin', '来源') + '</span><span style="' + vCss + '">' + (p.origin || '—') + '</span></div>' +
+      '<div style="font-size:11.5px;color:' + dim + ';line-height:1.6;margin:10px 0 14px;">' + _i18('login.confirm.note', '换账号将吊销本次这个账号并可重新输入验证码登录。') + '</div>' +
+      '<div style="display:flex;justify-content:flex-end;gap:10px;">' +
+      '<button data-act="reject" style="padding:8px 16px;font-size:13px;border-radius:3px;cursor:pointer;border:1px solid ' + border + ';background:transparent;color:' + clr + ';">' + _i18('login.confirm.reject', '不是它，换账号') + '</button>' +
+      '<button data-act="confirm" style="padding:8px 20px;font-size:13px;border-radius:3px;cursor:pointer;border:1px solid #e8a100;background:#e8a100;color:#fff;font-weight:600;">' + _i18('login.confirm.ok', '就是它') + '</button>' +
+      '</div>';
+    ov.appendChild(pn);
+    document.body.appendChild(ov);
+    _confirmOverlay = ov;
+    _confirmOpenTs = p.ts;
+
+    var br = window.qqqideBridge && window.qqqideBridge.auth;
+    var _btnOk = pn.querySelector('[data-act="confirm"]');
+    var _btnNo = pn.querySelector('[data-act="reject"]');
+    // ★ 键盘：Enter=确认 / Esc=收起 / Tab 在两钮间循环（焦点不跑出弹框）
+    _confirmKeyHandler = function (e) {
+      if (!_confirmOverlay) return;
+      var k = e.key;
+      if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); _dismissConfirmPanel(); return; }
+      if (k === 'Enter') {
+        // 焦点在按钮上时浏览器自己会发 click（别重复触发）；否则 Enter 等价于点「就是它」
+        if (document.activeElement === _btnOk || document.activeElement === _btnNo) return;
+        e.preventDefault(); e.stopPropagation();
+        if (!_confirmBusy) _btnOk.click();
+        return;
+      }
+      if (k === 'Tab') {
+        e.preventDefault(); e.stopPropagation();
+        if (document.activeElement === _btnOk) _btnNo.focus(); else _btnOk.focus();
+      }
+    };
+    document.addEventListener('keydown', _confirmKeyHandler, true);
+    try { _btnOk.focus(); } catch (e) { }
+    _btnOk.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (_confirmBusy) return;
+      _confirmBusy = true;
+      _closeConfirmPanel();
+      if (!br || !br.confirmPending) return;
+      br.confirmPending().then(function (ok) {
+        if (!ok) {
+          // ★ 死人待确认：主进程已经没了这份凭据——本地也必须清，否则下次窗口获焦会把幽灵屏又弹出来
+          _lastPending = null;
+          if (window.qqqideQoast) window.qqqideQoast.show(_i18('login.confirm.gone', '登录信息已失效，请重新登录'), { duration: 4000, type: 'error' });
+        }
+      }).catch(function () { });
+    });
+    _btnNo.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (_confirmBusy) return;
+      _confirmBusy = true;
+      _closeConfirmPanel();
+      if (!br || !br.rejectPending) return;
+      br.rejectPending().then(function (ok) {
+        // ★ 同上：false = 主进程已无待确认（换账号没发出）——禁留幽灵屏
+        if (!ok) _lastPending = null;
+      }).catch(function () { _lastPending = null; });
+    });
+  }
+
+  // 窗口拿到焦点后补弹（启动那一瞬可能还没焦点；已被 Esc 收起的同一批不再弹回）
+  window.addEventListener('focus', function () {
+    if (_lastPending && _lastPending.ts !== _confirmDismissedTs) _showConfirmPanel(_lastPending);
+  });
+
+  // ── 登录态通知（主进程一次性提示，按 ts 去重）──
+  //   sessionExpired = 服务端判凭据已死（设备被吊销 / token 无效）→ 必须重新登录
+  //   persistFailed  = 登录态写不进本机安全存储（钥匙串不可用）→ 重启后会掉登录
+  var _lastNoticeTs = 0;
+  var _expiredShownAt = 0;
+  var _expiredQoast = null;
+  function _promptSessionExpired() {
+    // ★ 先告知主进程（唯一状态真相）——本地登出由它执行，渲染层只当信使
+    try {
+      var _brA = window.qqqideBridge && window.qqqideBridge.auth;
+      if (_brA && _brA.invalidate) { var _p = _brA.invalidate(); if (_p && _p.catch) _p.catch(function () { }); }
+    } catch (e) { }
+    var now = Date.now();
+    if (now - _expiredShownAt < 60000) return;   // 60s 防抖：401 风暴雨点不漏、也不刷屏
+    _expiredShownAt = now;
+    if (_expiredQoast) { try { _expiredQoast.dismiss(); } catch (e) { } _expiredQoast = null; }
+    if (!window.qqqideQoast) return;
+    _expiredQoast = window.qqqideQoast.show(_i18('login.sessionExpired', '本机登录凭证已失效，请重新登录'), {
+      duration: 0,
+      type: 'error',
+      action: {
+        label: _i18('login.sessionExpiredBtn', '重新登录'),
+        onClick: function () { _expiredQoast = null; _doLogin().catch(function () { }); }
+      }
+    });
+  }
+  function _handleAuthNotice(snap) {
+    var n = snap && snap.notice;
+    if (!n || !n.ts || n.ts === _lastNoticeTs) return;
+    _lastNoticeTs = n.ts;
+    if (n.code === 'sessionExpired') { _promptSessionExpired(); return; }
+    if (n.code === 'persistFailed' && window.qqqideQoast) {
+      window.qqqideQoast.show(
+        _i18('login.persistFailed', '登录状态无法保存到本机（系统安全存储不可用），重启后需要重新登录'),
+        { duration: 8000, type: 'error' });
+    }
+  }
+
+  // ── 登录流程（外部浏览器主通道 + 主进程轮询回执 + OS协议回调兼底）──
   // ★ 2026-07-31 F34 简化：砍掉渲染层轮询（主进程 auth-brain 已有轮询），
   //   砍掉 BrowserWindow 分支。唯二通道：OS 协议回调 + 主进程轮询。
   var _loginActive = false;
@@ -1082,8 +1237,17 @@
     }
     _loginCleanup = _finishLogin;
 
-    // ★ 监听主进程广播 → 登录成功
+    // ★ 监听主进程广播 → 待确认 / 已登录
     var _authUnsub = bridge.onAuthChanged(function (snap) {
+      if (snap && snap.pending) {
+        // ★ 身份链 B+：拿到账号 ≠ 登录完成——先把人拉进确认屏，本窗的等待态当场结束
+        console.log('[login] auth changed → pending confirmation');
+        if (_qoast) { _qoast.dismiss(); _qoast = null; }
+        if (typeof _authUnsub === 'function') _authUnsub();
+        _finishLogin();
+        _setPending(snap.pending);
+        return;
+      }
       if (snap && snap.loggedIn) {
         console.log('[login] auth changed → logged in');
         if (_qoast) { _qoast.dismiss(); _qoast = null; }
@@ -1521,7 +1685,13 @@
       if (window.qqqideBridge && window.qqqideBridge.auth && window.qqqideBridge.auth.onAuthChanged) {
         _authSyncUnsub = window.qqqideBridge.auth.onAuthChanged(function (snap) {
           if (!snap) return;
+          // ★ 身份链 B+：待确认账号唯一上屏入口（取消/已登入时自动拆屏）
+          _setPending(snap.pending || null);
+          // ★ 主进程一次性通知（凭据失效 / 无法落盘）
+          _handleAuthNotice(snap);
           if (snap.loggedIn && snap.phone) {
+            // 登录成功（或新账号落定）→ 收掉「请重新登录」的常驻提示
+            if (_expiredQoast) { try { _expiredQoast.dismiss(); } catch (e) { } _expiredQoast = null; }
             // 中心大脑推送登录态 → 更新本地
             if (!_authData || _authData.phone !== snap.phone) {
               // ★ 国旗竞态根治：重建时 countryIso2 仅在 snap 非空时覆盖，空推送不得清空已知国旗
@@ -1638,10 +1808,29 @@
     logout: function () {
       _clearAuthData();
       _notifyStateChange();
-      // ★ T3：中心大脑退出登录 → 广播所有窗口
-      try { if (window.qqqideBridge && window.qqqideBridge.auth && window.qqqideBridge.auth.logout) window.qqqideBridge.auth.logout(); }
-      catch (e) { if (window.qqqideBridge && window.qqqideBridge.auth && window.qqqideBridge.auth.clearAuth) window.qqqideBridge.auth.clearAuth(); }
-      if (window.qqqideQoast) window.qqqideQoast.show(_i18('login.loggedOut', '已退出登录'), { duration: 3000 });
+      // ★ 身份链 B+：退出 = 三处同时断开（本机 / 服务端设备记录 / 浏览器不再是决定者）。
+      //   主进程返回 revoked=false 表示服务端那一处没断成（离线）——必须如实上屏，
+      //   不能让用户以为已经退了而服务端还持着一份 10 年有效的设备凭证。
+      var br = window.qqqideBridge && window.qqqideBridge.auth;
+      var job = null;
+      try {
+        if (br && br.logout) job = br.logout();
+        else if (br && br.clearAuth) job = br.clearAuth();
+      } catch (e) { job = null; }
+      function _toast(msg, type, dur) {
+        if (window.qqqideQoast) window.qqqideQoast.show(msg, { duration: dur, type: type || 'info' });
+      }
+      if (job && typeof job.then === 'function') {
+        job.then(function (r) {
+          // ★ 两种返回形状都要认：clear 通道回 boolean（revoked），logout 通道回 {revoked}
+          if (r === false || (r && r.revoked === false)) _toast(_i18('login.logoutPartial', '本机已退出；服务端设备注销未完成（网络不通），联网后再点一次退出'), 'error', 0);
+          else _toast(_i18('login.loggedOut', '已退出登录'), 'info', 3000);
+        }, function () {
+          _toast(_i18('login.logoutPartial', '本机已退出；服务端设备注销未完成（网络不通），联网后再点一次退出'), 'error', 0);
+        });
+      } else {
+        _toast(_i18('login.loggedOut', '已退出登录'), 'info', 3000);
+      }
     },
     onStateChange: function (fn) {
       _stateListeners.push(fn);
@@ -1698,8 +1887,15 @@
             var ct = (resp.headers.get('content-type') || '');
             if (ct.indexOf('application/json') >= 0) {
               resp.clone().json().then(function (body) {
-                if (body && (body.code === 'SECOND_AUTH_REQUIRED' || body.error === 'SECOND_AUTH_REQUIRED')) {
+                if (!body) return;
+                if (body.code === 'SECOND_AUTH_REQUIRED' || body.error === 'SECOND_AUTH_REQUIRED') {
                   _promptSecondAuth();
+                  return;
+                }
+                // ★ 设备被吊销（换号 / 在别处下线 / 长期无活动回收）→ 当场告诉人，
+                //   禁让 AI 调用、钱包、上传静默失败
+                if (body.code === 'DEVICE_REVOKED' || body.error === 'DEVICE_REVOKED') {
+                  _promptSessionExpired();
                 }
               }).catch(function () {});
             }

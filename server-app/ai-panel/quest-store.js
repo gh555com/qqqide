@@ -18,6 +18,8 @@
 //   ④ 计数器自愈 — setup 时从 all.json 文件重建索引
 //   ⑤ quest 目录名含标题（q{n}.{title}），方便人类阅读；改名不影响数据
 //   ⑥ 双向对账 — 启动时磁盘 ↔ sq3 索引同步（发现新目录 + 清除幽灵条目）
+//      幽灵条目只在「扫盘可信」时才清：quests/ 根 strict 探针两次说不在 = 可信；
+//      「目录在而扫空」= 扫描不可信 → 本轮不清（否则一次坏扫盘会抹掉真索引）
 //   ⑦ 彻底删除 — deleteQuest 同时清理 sq3 条目 + 文件系统目录
 //   ⑧ 路径缓存预热 — rebuildIndexFromFiles / _syncIndexFromFs 扫描时填充缓存
 //   ⑨ 元数据自愈 — sq3 缺失时从 all.json 重建 totalCostGe / floorTimings
@@ -179,21 +181,86 @@ var QuestStore = (function () {
     // ★ 中心大脑：共享 quest 索引（同窗口三面板读同一引用，零拷贝）★
     // ═══════════════════════════════════════════════════════════════
 
+    // ★ 索引归属比较（路径归一 + Windows 大小写不敏感变体）
+    function _sameRoot(a, b) {
+        if (!a || !b) return false;
+        var x = String(a).replace(/\\/g, '/').replace(/\/$/, '');
+        var y = String(b).replace(/\\/g, '/').replace(/\/$/, '');
+        return x.toLowerCase() === y.toLowerCase();
+    }
+
     function _idx() {
         try {
             if (parent && Array.isArray(parent.__qqq_questIndex)) {
+                // ★ 索引项目归属（唯一判定点在 setProjectRoot 与这里）：共享数组住在顶层 window，
+                //   换主文件夹只重载面板 iframe（顶层不重载）→ 旧项目残留数组会冒充本项目索引：
+                //   任务列表串项目、create() 与陌生编号连撞 5 次恒抛 cannot allocate free quest id、
+                //   写盘时把旧项目整份索引灌进本项目 quest.sq3。无归属戳的旧数组一律不可用。
+                if (_rootDir && !_sameRoot(parent.__qqq_questIndexRoot, _rootDir)) return null;
                 return parent.__qqq_questIndex;
             }
         } catch (_) { }
         return null;
     }
 
+    // ═══════════════════════════════════════════════════════════
+    // ★ 新条目寄存（q519 实锤）：create() 把新 quest 推进共享索引后，落盘若被瞬时锁挡下（EPERM），
+    //   任何一次兄弟面板触发的 invalidateIndex（quest-created / quest-renamed 广播）都会用 sq3
+    //   旧副本**整体覆盖**共享数组 → 新 quest 当场从索引消失（卡片/楼层/磁盘目录全在，
+    //   只有任务列表与 q2 豆腐块当它不存在）。
+    //   对策：作废旧数组前先寄存，重建时把「刚建出来（10 分钟内）」且缺项的条目并回去。
+    //   删除不受影响（删除走显式 splice + deleteQuest，旧数组里本来就没它）；
+    //   窗口外的旧条目一律不并（宁可缺也不造幽灵条目，幽灵由扫盘对账处理）。
+    // ═══════════════════════════════════════════════════════════
+    var _CARRY_TTL_MS = 10 * 60 * 1000;
+    function _stashIndexForCarry() {
+        try {
+            if (!parent || !Array.isArray(parent.__qqq_questIndex) || !parent.__qqq_questIndex.length) return;
+            var now = Date.now();
+            var prev = parent.__qqq_questIndexCarry;
+            var arr = parent.__qqq_questIndex.slice();
+            // ★ 叠加寄存：短时间连续两次失效（自己的 + 兄弟面板的）不得把上一次的寄存件覆盖掉
+            if (prev && Array.isArray(prev.arr) && _sameRoot(prev.root, _rootDir) && prev.at && (now - prev.at) <= _CARRY_TTL_MS) {
+                var have = {};
+                for (var i = 0; i < arr.length; i++) { if (arr[i] && arr[i].id) have[arr[i].id] = 1; }
+                for (var j = 0; j < prev.arr.length; j++) {
+                    var e = prev.arr[j];
+                    if (e && e.id && !have[e.id]) { arr.push(e); have[e.id] = 1; }
+                }
+            }
+            parent.__qqq_questIndexCarry = { arr: arr, root: _rootDir || null, at: now };
+        } catch (_) { }
+    }
+    // 把寄存的「刚建出来的」条目并回 arr（原地）。返回并入条数。
+    function _carryIndexInto(arr) {
+        if (!Array.isArray(arr)) return 0;
+        try {
+            var c = parent && parent.__qqq_questIndexCarry;
+            if (!c || !Array.isArray(c.arr) || !_sameRoot(c.root, _rootDir)) return 0;
+            var now = Date.now();
+            if (!c.at || (now - c.at) > _CARRY_TTL_MS) { parent.__qqq_questIndexCarry = null; return 0; }
+            var have = {};
+            for (var i = 0; i < arr.length; i++) { if (arr[i] && arr[i].id) have[arr[i].id] = 1; }
+            var n = 0;
+            for (var j = 0; j < c.arr.length; j++) {
+                var e = c.arr[j];
+                if (!e || !e.id || have[e.id]) continue;
+                if (!e.createdAt || (now - e.createdAt) > _CARRY_TTL_MS) continue;   // 只救刚建出来的
+                arr.push(e); have[e.id] = 1; n++;
+            }
+            if (n) console.warn('[quest-store] index carry-over: restored ' + n + ' freshly created quest(s) dropped by a stale reload');
+            return n;
+        } catch (_) { return 0; }
+    }
+
     function _setIdx(arr) {
         try {
             // ★ null 始终允许（invalidateIndex 清空用）；
             //   数组仅在共享索引为空时写入（第一写者胜，防侧面板覆盖主面板结果）
+            if (arr === null) _stashIndexForCarry();
             if (arr === null || !parent.__qqq_questIndex || parent.__qqq_questIndex.length === 0) {
                 parent.__qqq_questIndex = arr;
+                parent.__qqq_questIndexRoot = _rootDir || null;   // ★ 归属戳随数组同生
                 return true;
             }
             return false;
@@ -215,14 +282,28 @@ var QuestStore = (function () {
 
     QuestStore.prototype.setProjectRoot = function (rootDir) {
         if (rootDir && typeof rootDir === 'string') {
-            _rootDir = rootDir.replace(/\\/g, '/').replace(/\/$/, '');
+            var _newRoot = rootDir.replace(/\\/g, '/').replace(/\/$/, '');
+            // ★ 换根即弃旧索引：本窗口共享数组属于上一个项目 → 必须先作废（_idx 的归属闸同判），
+            //   否则重载后的面板直接 early-return 到旧数组，磁盘对账（_syncIndexFromFs）永远不跑
+            try {
+                if (parent && parent.__qqq_questIndex && !_sameRoot(parent.__qqq_questIndexRoot, _newRoot)) {
+                    console.warn('[quest-store] setProjectRoot: dropping shared index of ' + (parent.__qqq_questIndexRoot || '(unknown)') + ' (' + parent.__qqq_questIndex.length + ' entries) for root ' + _newRoot);
+                    parent.__qqq_questIndex = null;
+                    parent.__qqq_questIndexRoot = null;
+                    parent.__qqq_questIndexCarry = null;   // ★ 换项目 = 寄存件作废（跨项目并条目 = 串项目）
+                }
+            } catch (_) { }
+            _rootDir = _newRoot;
             _qgs = null;
             _questDirCache = {};
             _floorDirCache = {};
             _floorManifest = {};
             // [silent] setProjectRoot
         } else if (rootDir === null) {
-            // ★ workspace 拆卸时清空
+            // ★ workspace 拆卸时清空（共享索引一并作废：它属于已拆掉的那个项目）
+            try {
+                if (parent) { parent.__qqq_questIndex = null; parent.__qqq_questIndexRoot = null; parent.__qqq_questIndexCarry = null; }
+            } catch (_) { }
             _rootDir = null;
             _qgs = null;
             _questDirCache = {};
@@ -275,6 +356,52 @@ var QuestStore = (function () {
         this._onChangeCbs = [];
     };
 
+    // ═══════════════════════════════════════════════════════════════
+    // ★ 用户改名意图（活过索引重载）—— q490 实锤：IDE 里改任务名「改了没反应」
+    //   索引 blob 是 pendingRename 的唯一落盘载体。那一次写盘没落地（EPERM / 桥调用失败 /
+    //   旧副本回写），标记就跟着一起没了；此后任何一次索引重载（跨面板 quest-renamed 广播
+    //   → invalidateIndex、切项目、恢复）都会在 _syncIndexFromFs 里把 title 直接对齐到
+    //   磁盘旧目录名（惰性改名还没跑），用户刚改的名字当场被打回，且零日志零提示。
+    //   意图必须活在索引之外：parent 级（同窗口三面板共享）、重载时优先于磁盘旧名。
+    //   失效条件 = 磁盘名追上（lazyRenameScan 成功）/ 用户再改一次（覆盖）/ 过期 24h。
+    // ═══════════════════════════════════════════════════════════════
+    var _INTENT_TTL_MS = 24 * 60 * 60 * 1000;
+    function _intentBox() {
+        try {
+            if (!parent) return null;
+            if (!parent.__qqq_renameIntent) parent.__qqq_renameIntent = {};
+            return parent.__qqq_renameIntent;
+        } catch (_) { return null; }
+    }
+    function _intentSet(id, title) {
+        var box = _intentBox();
+        if (!box || !id || !title) return;
+        box[id] = { title: String(title), at: Date.now() };
+    }
+    function _intentGet(id) {
+        var box = _intentBox();
+        if (!box || !id) return null;
+        var it = box[id];
+        if (!it || typeof it.title !== 'string' || !it.title) return null;
+        if (!it.at || (Date.now() - it.at) > _INTENT_TTL_MS) { delete box[id]; return null; }
+        return it;
+    }
+    function _intentClear(id) {
+        var box = _intentBox();
+        if (box && id && box[id]) delete box[id];
+    }
+    // ★ 写后自证：索引 blob 里这条标题是否真的进去了（禁假成功）
+    async function _indexTitlePersisted(id, title) {
+        var raw = await _get(INDEX_KEY);
+        if (!Array.isArray(raw)) return false;
+        for (var i = 0; i < raw.length; i++) {
+            if (raw[i] && raw[i].id === id) {
+                return raw[i].title === title && raw[i].pendingRename === true;
+            }
+        }
+        return false;
+    }
+
     function _notify(store, type, questId, extra) {
         if (!store._onChangeCbs.length) return;
         var payload = { type: type, questId: questId };
@@ -319,6 +446,7 @@ var QuestStore = (function () {
             // ★ 超时（8s）：主面板未响应 → 自己读 sq3 应急（不写共享索引）
             var raw = await _get(INDEX_KEY);
             if (raw && Array.isArray(raw) && raw.length > 0) {
+                _carryIndexInto(raw);   // ★ 刚建出来的条目并回（见 _carryIndexInto），防应急重建也把它冲掉
                 _setIdx(raw);
             }
             return;
@@ -340,6 +468,8 @@ var QuestStore = (function () {
                 } else {
                     _setIdx(idx);
                 }
+                // ★ 寄存条目并回（见 _carryIndexInto）+ 当场落盘：不落盘的话下一次旧副本回写又把它冲掉
+                if (_carryIndexInto(_idx()) > 0) await _saveIndex();
                 await _healIndex();
                 await this._syncIndexFromFs();
                 // ★ 加固（2026-06-25）：最终保险 — 确保 counter ≥ 索引最大 ID
@@ -400,7 +530,8 @@ var QuestStore = (function () {
             try {
                 var qDirName = _questDirCache[e.id] || await _resolveQuestDirName(e.id);
                 if (!qDirName) continue;
-                var entries = await _safeList(_rootDir + '/_qqq/quests/' + qDirName);
+                //   strict：列目录真失败（权限/占用/杀软）必须招错，禁把「列不出来」当成「零楼层目录」
+                var entries = await _safeList(_rootDir + '/_qqq/quests/' + qDirName, true);
                 var maxN = 0;
                 var _seenNums = {};
                 for (var j = 0; j < entries.length; j++) {
@@ -419,7 +550,7 @@ var QuestStore = (function () {
                     // ★ 复核闸（2026-10-14）：单次列表禁作「空壳」唯一证据（扫盘瞬时坏结果会把真 quest 归档走）——
                     //   复扫一次：复扫失败或见到 f{n} 目录 → 本轮跳过归档（下轮扫盘再收敛）
                     var _recheck = null;
-                    try { _recheck = await _safeList(_rootDir + '/_qqq/quests/' + qDirName); } catch (_) { _recheck = null; }
+                    try { _recheck = await _safeList(_rootDir + '/_qqq/quests/' + qDirName, true); } catch (_) { _recheck = null; }
                     if (!_recheck) {
                         console.warn('[quest-store] _healFloorCounters: recheck scan failed — empty-shell archive skipped for ' + e.id);
                         continue;
@@ -594,9 +725,11 @@ var QuestStore = (function () {
                 // ★ 信任闸（2026-10-14）：单次磁盘列表禁作「判死」唯一证据——扫盘可能给瞬时坏结果
                 //   （壳层 fs.list 出错恒回空数组、无错误信号；空/缺项列表会把真 quest 误判已删，
                 //   索引里减掉它们 → 各面板豆腐块闪「新 quest」，下一轮扫盘才发现又加回）。
-                //   三重闸：空列表而索引有超龄条目 → 本轮不做减法；候选先 stat 复核目录名（在场=不踢）；
-                //   再对整目录二次复扫，两扫都缺才踢出（并照旧清理 sq3 数据）
+                //   闸门：候选先 stat 复核目录名（在场=不踢）→ 再对整目录二次复扫，两扫都缺才踢出
+                //   （并照旧清理 sq3 数据）；空列表而索引有超龄条目时，只有 quests/ 根 strict 探针
+                //   两次都说「不存在」才当可信空扫描（见下方两义分流），探不清/目录仍在 = 本轮不做减法
                 var stale = [];
+                var _rootGoneIds = {};   // ★ 目录级消失（quests/ 根不在）→ 只拆索引，保留 sq3 行
                 var _now = Date.now();
                 var _suspects = [];
                 for (var k = 0; k < idx.length; k++) {
@@ -608,8 +741,26 @@ var QuestStore = (function () {
                 }
                 if (_suspects.length) {
                     if (!diskIds.length) {
-                        console.warn('[quest-store] _syncIndexFromFs: disk scan returned EMPTY while index holds ' + _suspects.length + ' aged entr(ies) — prune aborted (suspect transient scan result)');
-                        try { if (window.__crashNet) window.__crashNet.throttled('qidx-scan-empty', 30000, { kind: 'qidx-anomaly', what: 'empty-scan-prune-aborted', n: _suspects.length }); } catch (_) { }
+                        // ★ 空扫描两义分流：空列表可能是 ①扫盘瞬时坏结果 ②quests/ 目录整个不在了。
+                        //   旧实现把两者当同一件事（一律放弃裁剪）→ 目录级丢失后索引永不收敛：
+                        //   任务列表恒挂着打开全空白的幽灵任务（列表非空、点进去没内容 = 明显 bug）。
+                        //   唯一客观区分 = quests/ 根 strict 探针：两次都说「不在」→ 空扫描可信，照常裁剪；
+                        //   探不清 / 目录仍在 → 维持旧保护（宁可留幽灵，不可误删活索引）。
+                        var _qsState = await _probeQuestsRoot();
+                        if (_qsState === 'missing' || _qsState === 'notdir') {
+                            console.warn('[quest-store] _syncIndexFromFs: quests/ root is ' + (_qsState === 'missing' ? 'MISSING' : 'NOT A DIR') + ' — pruning ' + _suspects.length + ' orphan entr(ies) (disk provably absent)');
+                            try { if (window.__crashNet) window.__crashNet.throttled('qidx-quests-root-gone', 60000, { kind: 'qidx-anomaly', what: 'quests-root-' + _qsState, n: _suspects.length }); } catch (_) { }
+                            // ★ 只拆索引、保留 sq3 里的 quest/floor 行：目录级消失多为外部删/未完成还原，
+                            //   目录哪天拷回来，编号与元数据（totalCostGe/serverDrift/floors）原地接上（零损失恢复）；
+                            //   留在 sq3 的孤儿行无害（不参与任何读路径，编号由 counter/hwm 单调占位，不会二次分配）
+                            for (var sxs = 0; sxs < _suspects.length; sxs++) {
+                                stale.push(_suspects[sxs]);
+                                _rootGoneIds[_suspects[sxs]] = true;
+                            }
+                        } else {
+                            console.warn('[quest-store] _syncIndexFromFs: disk scan returned EMPTY while index holds ' + _suspects.length + ' aged entr(ies) — prune aborted (suspect transient scan result)');
+                            try { if (window.__crashNet) window.__crashNet.throttled('qidx-scan-empty', 30000, { kind: 'qidx-anomaly', what: 'empty-scan-prune-aborted', n: _suspects.length }); } catch (_) { }
+                        }
                     } else {
                         // 复核一：stat 索引记录的目录名 —— 目录仍在 = 一次坏结果，绝不踢
                         var _miss = [];
@@ -645,15 +796,20 @@ var QuestStore = (function () {
                                     console.warn('[quest-store] _syncIndexFromFs: kept ' + _kept + ' entr(ies) missing from first scan (present on recheck)');
                                     try { if (window.__crashNet) window.__crashNet.throttled('qidx-recheck-kept', 30000, { kind: 'qidx-anomaly', what: 'recheck-kept', kept: _kept }); } catch (_) { }
                                 }
-                                if (stale.length) {
-                                    var _staleSet = {};
-                                    for (var sx2 = 0; sx2 < stale.length; sx2++) _staleSet[stale[sx2]] = true;
-                                    for (var kx2 = idx.length - 1; kx2 >= 0; kx2--) {
-                                        if (_staleSet[idx[kx2].id]) idx.splice(kx2, 1);
-                                    }
-                                }
                             }
                         }
+                    }
+                }
+
+                // ★ 减法落地（两路共用：复扫判决 + quests 根缺失判决）
+                if (stale.length) {
+                    var _staleSet = {};
+                    for (var sx2 = 0; sx2 < stale.length; sx2++) {
+                        _staleSet[stale[sx2]] = true;
+                        _invalidatePathCache(stale[sx2]);
+                    }
+                    for (var kx2 = idx.length - 1; kx2 >= 0; kx2--) {
+                        if (_staleSet[idx[kx2].id]) idx.splice(kx2, 1);
                     }
                 }
 
@@ -692,9 +848,22 @@ var QuestStore = (function () {
                         // ★ 磁盘 title 真理（2026-08-09 根因修复）：非用户重命名（pendingRename）时
                         //   title 与磁盘对齐。防 stale title（repair/备份还原残留）驱动 lazyRenameScan
                         //   把磁盘目录名改回去 → 与 repairDuplicateIds 互搏、每次启动 churn（q168/q171 事故实锤）
-                        if (!ue.pendingRename && ue.title !== diskById[ue.id][0].title) {
+                        // ★ 用户改名意图优先于一切磁盘对齐（重载/广播/备份还原都得让它）——
+                        //   索引 blob 丢了 pendingRename 时（写盘未落地），标题不得被旧目录名打回（q490 实锤）。
+                        //   ★ 判定与磁盘旧名是否相同无关：丢失现场里 DB 标题跟磁盘旧名一模一样。
+                        var _ri = _intentGet(ue.id);
+                        if (_ri && ue.title !== _ri.title) {
+                            ue.title = _ri.title;
+                            ue.pendingRename = true;   // 标记补回：lazyRenameScan 仍会去改磁盘名
+                            _dirNamesUpdated = true;
+                            console.warn('[quest-store] _syncIndexFromFs: restore rename intent ' + ue.id + ' → "' + _ri.title + '" (disk dir still "' + diskById[ue.id][0].name + '")');
+                        } else if (!ue.pendingRename && ue.title !== diskById[ue.id][0].title) {
+                            // ★ 磁盘 title 真理（2026-08-09 根因修复）：非用户重命名（pendingRename）时
+                            //   title 与磁盘对齐。防 stale title（repair/备份还原残留）驱动 lazyRenameScan
+                            //   把磁盘目录名改回去 → 与 repairDuplicateIds 互搏、每次启动 churn（q168/q171 实锤）
                             ue.title = diskById[ue.id][0].title;
                             _dirNamesUpdated = true;
+                            console.warn('[quest-store] _syncIndexFromFs: title aligned to disk dir ' + ue.id + ' → "' + ue.title + '"');
                         }
                         // ★ 缓存必须与索引一致（否则 _resolveQuestDirName prefix scan 可能返回错误目录）
                         if (_questDirCache[ue.id] !== diskName) _questDirCache[ue.id] = diskName;
@@ -707,6 +876,7 @@ var QuestStore = (function () {
                 var b = _bridge();
                 for (var si = 0; si < stale.length; si++) {
                     var sid = stale[si];
+                    if (_rootGoneIds[sid]) continue;   // ★ 目录级消失：索引已拆，数据留着等目录拷回
                     try {
                         var qData = await _get(QUEST_NS + '.' + sid);
                         var floors = (qData && qData.floors) || [];
@@ -730,12 +900,17 @@ var QuestStore = (function () {
                         } catch (_) { }
                     }
                 }
-                await _saveIndex();
+                await _saveIndexReconciled();
                 // ★ 广播发现/移除的 quest，让侧面板同步更新
                 for (var _ai = 0; _ai < added.length; _ai++) { _notify(this, 'quest-created', added[_ai]); }
                 for (var _si = 0; _si < stale.length; _si++) { _notify(this, 'quest-deleted', stale[_si]); }
                 if (added.length) console.log('[quest-store] _syncIndexFromFs: discovered ' + added.length + ' new quest(s) from filesystem');
-                if (stale.length) console.log('[quest-store] _syncIndexFromFs: removed ' + stale.length + ' stale quest(s) from index');
+                if (stale.length) {
+                    var _nGone = 0;
+                    for (var _gi = 0; _gi < stale.length; _gi++) { if (_rootGoneIds[stale[_gi]]) _nGone++; }
+                    console.log('[quest-store] _syncIndexFromFs: removed ' + stale.length + ' stale quest(s) from index'
+                        + (_nGone ? (' (' + _nGone + ' = quests/ root gone → sq3 rows kept for restore)') : ''));
+                }
             } finally {
                 _syncLock = null;
             }
@@ -1021,6 +1196,17 @@ var QuestStore = (function () {
         return _repairLock;
     };
 
+    // ★ 对账结果强制落盘（2026-12-04）：_syncIndexFromFs 的结果——包括「裁到空」——必须写进 sq3。
+    //   _saveIndex 的占位窗口防呆（重载期空占位不写）不适用于这里：那几行的防的是
+    //   「尚未与磁盘对账就拿着空占位落盘」，而对账产出本身已是磁盘真相。
+    //   若不落盘：幽灵条目会每次启动重跑一次裁剪（内存干净、sq3 仍脏），
+    //   且侧面板 8s 超时兜底会直接从 sq3 读回脏索引 → 列表再次幽灵化。
+    async function _saveIndexReconciled() {
+        var idx = _idx();
+        if (!idx) return;
+        await _setNow(INDEX_KEY, idx);
+    }
+
     async function _saveIndex() {
         var idx = _idx();
         if (!idx) return;
@@ -1129,7 +1315,22 @@ var QuestStore = (function () {
             //   quest 执行磁盘改名；其余一切情况磁盘目录名为唯一真理（防 stale title 驱动改名 churn）
             entry.pendingRename = true;
             if (typeof numericId === 'number') entry.numericId = numericId;
+            // ★ 意图先记账（内存，早于写盘）：这次写盘万一没落地，重载时靠它把标题钉住
+            _intentSet(id, title);
             await _saveIndex();
+            var _persisted = await _indexTitlePersisted(id, title);
+            if (!_persisted) {
+                // 重试一次：写盘失败多为瞬时锁（EPERM/EBUSY）
+                await _saveIndex();
+                _persisted = await _indexTitlePersisted(id, title);
+            }
+            if (!_persisted) {
+                // 禁假成功：如实上报（调用方负责让用户看见）—— 内存标题保留（意图在，重载不回退）
+                console.error('[quest-store] rename NOT persisted: ' + id + ' → "' + title + '"');
+                _scheduleRenameRetry(this, id, title);
+                _notify(this, 'quest-rename-unsaved', id, { title: title });
+                return false;
+            }
             // ★ 标题变了 → 目录名变了 → 失效路径缓存，下次走 list 重新解析
             _invalidatePathCache(id);
             _notify(this, 'quest-renamed', id, { title: title });
@@ -1137,6 +1338,28 @@ var QuestStore = (function () {
         }
         return false;
     };
+
+    // ★ 改名写盘未落地 → 3s 后补写一次（瞬时锁通常已释放）。只补一次，不循环。
+    function _scheduleRenameRetry(store, id, title) {
+        try {
+            setTimeout(function () {
+                (async function () {
+                    try {
+                        var box = _intentBox();
+                        if (box && box[id] && box[id].title !== title) return;   // 期间又改了名 → 让新那次负责
+                        await _saveIndex();
+                        if (await _indexTitlePersisted(id, title)) {
+                            console.log('[quest-store] rename retry OK: ' + id + ' → "' + title + '"');
+                            _invalidatePathCache(id);
+                            _notify(store, 'quest-renamed', id, { title: title });
+                        } else {
+                            console.warn('[quest-store] rename retry still NOT persisted: ' + id);
+                        }
+                    } catch (_) { /* 静默留给下一次写盘 */ }
+                })();
+            }, 3000);
+        } catch (_) { }
+    }
 
     QuestStore.prototype.deleteQuest = async function (id) {
         await this._ensureIndex();
@@ -1246,13 +1469,15 @@ var QuestStore = (function () {
 
     // ★ 模块级 fs.list 互斥锁：Windows 上 readdir 底层仍是 FindFirstFile，并发会冲突
     var _fsListLock = null;
-    async function _safeList(dirPath) {
+    //   strict=true → 非 ENOENT 的真失败（权限/占用/杀软）如实抛出，空数组只代表「确实空 / 不存在」
+    //   —— 这是「空扫描可信与否」唯一可用的区分信号（默认档吞错回空数组，两者永远无法区分）
+    async function _safeList(dirPath, strict) {
         while (_fsListLock) { await _fsListLock; }
         _fsListLock = (async () => {
             try {
                 var bf = _bridgeFs();
                 if (!bf) return [];
-                return await bf.list(dirPath);
+                return await bf.list(dirPath, strict ? { strict: true } : undefined);
             } finally {
                 _fsListLock = null;
             }
@@ -1363,21 +1588,64 @@ var QuestStore = (function () {
         return best ? best.path : entry.path;
     }
 
-    // ★ quests/ 目录扫描（带可信标记）：空结果只有「quests/ 目录本身不存在（全新项目）」才算可信。
-    //   壳层 fs.list 出错恒返空数组（无错误信号）——空结果若被当成「目录不存在」，
-    //   materializeFloor 就会据此新建第二个 q{n} 目录（楼层分裂落进两处 = 整 quest 合并事故）。
-    //   宁拒一次发送（如实报错 + 内容回填），绝不盲建。
+    // ★ quests/ 目录扫描（带可信标记）：空结果的判决只看「列目录这次调用本身成不成功」。
+    //   ① 列目录成功（strict）→ 空就是真空（全新项目 / 用户清空过任务）→ 可信
+    //   ② 列目录真失败 → 独立 strict 探针兜底：根确实不在/不是目录 → 可信；根在/探不清 → 不可信
+    //      （不可信 = 禁凭它新建 q{n} 目录：扫不出目录名时盲建 = 同号第二个 q{n}，楼层分裂两处）
+    //   ★ 禁再用「根在不在」反推可信：旧版把「根在 + 空列表」判成扫描不可信，于是**一个合法的
+    //     空 quests/ 目录**（外部拷来的项目骨架 / 早期失败残留 / 用户手工清空）会让新建任务
+    //     永久卡死在 “scan unreliable — refuse to create dir”，空白项目第一次发送就废。
+    //     空目录不是坏扫描——只有「列不出来」才是。
     async function _scanQuestDirList() {
-        var bf = _bridgeFs();
-        var list = null;
+        var list = null, _listFailed = false;
         for (var t = 0; t < 3; t++) {
-            try { list = await _safeList(_rootDir + '/_qqq/quests'); } catch (_) { list = null; }
-            if (list && list.length) return { list: list, trusted: true };
+            try {
+                list = await _safeList(_rootDir + '/_qqq/quests', true) || [];
+                _listFailed = false;
+                if (list.length) return { list: list, trusted: true };
+            } catch (_) { list = null; _listFailed = true; }
             if (t < 2) await new Promise(function (r) { setTimeout(r, 60); });
         }
+        if (!_listFailed) {
+            // 列目录「成功但空」→ 要一条对照：已知非空目录（项目根 / _qqq）也列得出东西，
+            //   才证明「列目录」这功能真在跑；空目录才是真空。老壳层/权限问题下两处都空 → 分不清。
+            if (await _listProbeWorks()) return { list: [], trusted: true };
+            console.warn('[quest-store] quests/ is empty AND control listing is empty too — cannot tell 真空 from 列不出来');
+        }
+        var _qs = await _probeQuestsRoot();
+        var _ok = (_qs === 'missing' || _qs === 'notdir');
+        if (!_ok) console.warn('[quest-store] quests/ listing unreliable and root is ' + _qs + ' — scan treated as UNRELIABLE');
+        return { list: [], trusted: _ok };
+    }
+
+    // ★ 列目录对照探针：项目根 / _qqq 任一处列得出东西 = 列目录功能在跑（与 quests/ 空结果无关）
+    async function _listProbeWorks() {
+        var ctl = [_rootDir, _rootDir + '/_qqq'];
+        for (var i = 0; i < ctl.length; i++) {
+            try { var l = await _safeList(ctl[i]); if (l && l.length) return true; } catch (_) { }
+        }
+        return false;
+    }
+
+    // ★ quests/ 根三态探针（空扫描判决的唯一客观依据）：
+    //   'missing' = strict stat 返回 null（= ENOENT：目录确实不在）｜'notdir' = 该路径已不是目录
+    //   'present' = 目录在（此时空列表 = 扫描不可信，禁据此判死索引）
+    //   'unknown' = 探不清（strict 抛非 ENOENT 错误 / 无 fs 桥）→ 一律按「不可信」处理
+    //   两次探针（间隔 150ms）须给出同一结论才算数——与「两扫都缺」同性质。
+    async function _probeQuestsRoot() {
+        var bf = _bridgeFs();
+        if (!bf || !_rootDir) return 'unknown';
+        var _first = await _probeQuestsRootOnce(bf);
+        if (_first !== 'missing' && _first !== 'notdir') return _first;
+        await new Promise(function (r) { setTimeout(r, 150); });
+        var _second = await _probeQuestsRootOnce(bf);
+        return (_second === _first) ? _first : 'unknown';
+    }
+    async function _probeQuestsRootOnce(bf) {
         var st = null;
-        try { st = bf ? await bf.stat(_rootDir + '/_qqq/quests') : null; } catch (_) { st = null; }
-        return { list: list || [], trusted: !st };
+        try { st = await bf.stat(_rootDir + '/_qqq/quests', { strict: true }); } catch (_) { return 'unknown'; }
+        if (!st) return 'missing';
+        return (st.isDir === false) ? 'notdir' : 'present';
     }
 
     // ★ 解析 quest 目录名 — 永远从磁盘编号匹配（sq3 的 dirName 只是给 UI 看的摘要，不参与路径解析）
@@ -1656,6 +1924,18 @@ var QuestStore = (function () {
         return n;
     };
 
+    // ★ 磁盘最大楼层号（只读，零写入，一次目录 list）——显示层「陈旧卡对账」的唯一数据源
+    //   为什么需要：卡片池的卡一旦加载过就不再回盘（card.totalFloors===0 才加载），
+    //   别的面板/窗口后来建的楼层在本面板的旧卡里永远不可见（磁盘 all.json 完好）。
+    //   这里只回答「磁盘上现在最大到第几层」，不做任何读写副作用（不落 hwm、不建目录）。
+    //   force 重扫：清单缓存不过期，靠它才能看见跨面板新增的目录。
+    QuestStore.prototype.peekFloorMax = async function (questId) {
+        try {
+            var mf = await _mfEnsure(questId, true);
+            return (mf && mf.maxNum) ? mf.maxNum : 0;
+        } catch (_) { return 0; }
+    };
+
     // ★ 落号（单调 max 语义）：counter + floor_hwm 同步只增不减
     QuestStore.prototype.commitFloorNum = async function (questId, n) {
         if (!(n > 0)) return;
@@ -1680,7 +1960,7 @@ var QuestStore = (function () {
         var n = await _resolveQuestDirName(questId);
         if (n) return n;
         var _scan = await _scanQuestDirList();
-        if (!_scan.trusted) throw new Error('quest-store: quests scan unreliable — refuse to create dir for ' + questId);
+        if (!_scan.trusted) throw new Error('quest-store: quests scan unreliable — refuse to create dir for ' + questId + ' (无法列出 _qqq/quests 目录内容)');
         var idx = _idx() || [];
         for (var i = 0; i < idx.length; i++) {
             if (idx[i].id !== questId) continue;
@@ -2238,7 +2518,13 @@ var QuestStore = (function () {
                 // ★ 仅用户显式重命名（pendingRename）才改磁盘名（2026-08-09 根因修复）：
                 //   磁盘目录名其余情况一律为唯一真理 —— 防 stale title（repair/备份还原残留）
                 //   驱动改名 → 与 repairDuplicateIds 互搏（q168/q171 事故：改走又改回，每次启动 churn）
-                if (!e.pendingRename) continue;
+                // ★ 意图补位：索引丢了 pendingRename，但本会话用户确实改过名 → 照样改磁盘
+                if (!e.pendingRename) {
+                    var _li = _intentGet(e.id);
+                    if (!_li) continue;
+                    e.title = _li.title;
+                    e.pendingRename = true;
+                }
 
                 if (matches.length === 1) currentName = matches[0];
                 if (!currentName) { result.skipped++; continue; }
@@ -2265,6 +2551,7 @@ var QuestStore = (function () {
                     _questDirCache[e.id] = expectedName;
                     if (e.dirName) e.dirName = expectedName;
                     e.pendingRename = false;
+                    _intentClear(e.id);   // 磁盘名追上了 → 意图退休
                     await _saveIndex();
                     result.fixed++;
                 } catch (err) {

@@ -14,6 +14,7 @@
 
 import { safeStorage, BrowserWindow, ipcMain, shell } from 'electron';
 import { waitMainWindowShown } from './ipc-secure';
+import { getApiBase, isIpMode, requestVia } from './net-link';
 import * as crypto from 'crypto';
 import * as https from 'https';
 import * as fs from 'fs';
@@ -32,6 +33,37 @@ export interface AuthSnapshot {
     purchased: boolean;
     balanceGe: number | null;
     lvData: LvData | null;
+    /** ★ 身份链 B+：等待用户显式授权的账号（拿到即显示确认屏，禁静默落盘） */
+    pending: AuthPendingPublic | null;
+    /** ★ 一次性登录态通知（UI 按 ts 去重上屏；null = 无） */
+    notice: AuthNotice | null;
+}
+
+/** 登录态通知
+ *  sessionExpired = 服务端判本机凭据已死（设备被吊销 / token 无效）→ 必须重新登录
+ *  persistFailed  = 登录态写不进本机安全存储（钥匙串不可用）→ 重启后会掉登录 */
+export interface AuthNotice {
+    code: 'sessionExpired' | 'persistFailed';
+    ts: number;
+}
+
+/** 待确认账号（对外投影：不含 token） */
+export interface AuthPendingPublic {
+    phone: string;
+    phoneTail: string;
+    countryIso2: string;
+    purchased: boolean;
+    deviceName: string;
+    origin: string;
+    ts: number;
+}
+
+/** 待确认账号（主进程内持有，含一次性 token） */
+interface AuthPending extends AuthPendingPublic {
+    token: string;
+    session: string;
+    /** 回执通道（诊断用：poll / protocol） */
+    source: string;
 }
 
 export interface LvData {
@@ -59,6 +91,11 @@ export function getAuthBrain(): AuthBrain {
     return _instance;
 }
 
+// ★ 身份链 B+：待确认账号出现/消失的一次性 UI 钩子（唯一注册点 = main.ts）
+//   本模块只发「有待确认 / 待确认已清」这一个信号，绝不碰窗口句柄（窗口归 boot.ts / main.ts）。
+let _pendingUiHook: ((pending: boolean) => void) | null = null;
+export function setPendingUiHook(fn: ((pending: boolean) => void) | null): void { _pendingUiHook = fn; }
+
 export function initAuthBrain(userDataPath: string, portableRoot: string, appVersion: string, isDev: boolean): AuthBrain {
     if (_instance) return _instance;
     _instance = new AuthBrain(userDataPath, portableRoot, appVersion, isDev);
@@ -79,7 +116,15 @@ let _hostProbe: Promise<void> | null = null;
 
 function _host(): string { return HOST_CANDIDATES[_hostIdx]; }
 function _origin(): string { return 'https://' + _host(); }
-function _apiUrl(p: string): string { return _origin() + '/api' + p; }
+
+// ★ API 基址（登录页 URL 不跟）：域名档维持既有 www→cnk→direct-cn 轮换；
+//   线路判定机改档后基址随之改（经 net-link 转发）——否则余额/会话/轮询
+//   会一直在同一条已不可达的线上重试。
+function _apiOrigin(): string {
+    try { if (isIpMode()) { return getApiBase(); } } catch { /* 判定机未就绪 → 走域名档 */ }
+    return _origin();
+}
+function _apiUrl(p: string): string { return _apiOrigin() + '/api' + p; }
 
 // 换下一条线（只在确认该线不可用时调用）
 function _rotateHost(reason: string): void {
@@ -106,6 +151,8 @@ function _probeHost(host: string): Promise<boolean> {
 
 // 保证当前主机可用（缓存 5 分钟；全不可用也不阻塞流程，5 分钟后重试）
 async function ensureHost(): Promise<void> {
+    // ★ 判定机已改档（非域名档）：候选域名必然不可达，逐个探活只是白等 3×5s → 跳过
+    try { if (isIpMode()) { _hostAt = Date.now(); return; } } catch { /* ignore */ }
     if (_hostAt > 0 && Date.now() - _hostAt < HOST_TTL_MS) return;
     if (_hostProbe) return _hostProbe;
     _hostProbe = (async () => {
@@ -125,6 +172,12 @@ async function ensureHost(): Promise<void> {
 const BALANCE_INTERVAL = 180_000;
 const LV_INTERVAL = 180_000;
 const SESSION_POLL_MS = 3_000;
+// ★ 落盘失败通知的重复上限：同一类通知最多每 30 分钟打扰一次（禁每条写盘失败都弹一遍）
+const PERSIST_NOTICE_INTERVAL_MS = 30 * 60_000;
+// ★ 身份链 B+：登录发起的轮询寿命硬上限（用户不开浏览器/中途放弃 → 禁无限 3s 空转）
+const SESSION_MAX_MS = 600_000;
+// ★ 身份链 B+：退出登录的服务端吊销预算（三处断开的第二处；超时即如实上报未断开）
+const REVOKE_TIMEOUT_MS = 6_000;
 
 // ★ 2026-10-05: 平台感知设备名（对齐载荷 _buildDeviceName 与服务端 {IDE品类}_{OS}_{arch} 契约）。
 //   旧为硬编码 'qqqide_Win_x64'——mac/linux 上也显示 Win_x64（登录 URL + 设备记录全错）。
@@ -135,11 +188,27 @@ function _deviceName(): string {
     return `qqqide_${plat}_${arch}`;
 }
 
-// ★ HTTP JSON 拉取（GET）：Electron 22.3.27 的 net 模块无 fetch（该版源码仅 request/isOnline）——
+// ★ HTTP JSON 往返：Electron 22.3.27 的 net 模块无 fetch（该版源码仅 request/isOnline）——
 //   统一走 Node https（wq-ping 同款模式）；返回形状对齐 fetch 最小面 { ok, status, data }。
-function _apiGetJson(url: string, init?: { headers?: Record<string, string> }): Promise<{ ok: boolean; status: number; data: any }> {
+// ★ 一律经 net-link.requestVia 发出：连接方式由线路判定机决定（部件缺席 = 普通 https）
+function _apiJson(
+    url: string,
+    opts: { method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; timeout?: number },
+): Promise<{ ok: boolean; status: number; data: any }> {
     return new Promise((resolve, reject) => {
-        const req = https.get(url, { headers: init?.headers, timeout: 15_000 }, (res) => {
+        let origin = '';
+        let pathAndQuery = '';
+        try {
+            const u = new URL(url);
+            origin = u.origin;
+            pathAndQuery = u.pathname + u.search;
+        } catch (e) { reject(e); return; }
+        const req = requestVia(origin, {
+            path: pathAndQuery,
+            method: opts.method,
+            headers: opts.headers,
+            timeout: opts.timeout || 15_000,
+        }, (res: any) => {
             const chunks: Buffer[] = [];
             res.on('data', (c: Buffer) => chunks.push(c));
             res.on('end', () => {
@@ -151,7 +220,22 @@ function _apiGetJson(url: string, init?: { headers?: Record<string, string> }): 
         });
         req.on('timeout', () => { req.destroy(new Error('timeout')); });
         req.on('error', reject);
+        if (opts.body) { try { req.write(opts.body); } catch { /* ignore */ } }
+        req.end();
     });
+}
+
+function _apiGetJson(url: string, init?: { headers?: Record<string, string> }): Promise<{ ok: boolean; status: number; data: any }> {
+    return _apiJson(url, { method: 'GET', headers: init?.headers });
+}
+
+// ★ 401/403 是否等于「这份凭据已经死了」——只有这些码才允许本地登出。
+//   SECOND_AUTH_REQUIRED / banned / spend_verify_required 都不算：凭据本身还有效，
+//   一律登出只会让用户莫名其妙掉登录（旧实现只要 401 就 clearAuth，这是个真 bug）。
+function _isDeadCredential(status: number, data: any): boolean {
+    if (status !== 401) return false;
+    const code = String((data && (data.code || data.error)) || '');
+    return code === 'DEVICE_REVOKED' || code === 'INVALID_TOKEN' || code === 'MISSING_TOKEN' || code === 'UNAUTHORIZED';
 }
 
 // ═══ 实现 ═══
@@ -169,6 +253,15 @@ class AuthBrain {
     private authFile: string;
     private _sessionId: string | null = null;
     private _sessionPollTimer: ReturnType<typeof setInterval> | null = null;
+    // ★ 身份链 B+：登录会话的起点时刻与目标入口（轮询寿命闸 + 确认屏「来源」展示）
+    private _sessionStartedAt = 0;
+    private _sessionHost = '';
+    // ★ 身份链 B+：待确认账号——轮询/协议回执只把账号提上来，落盘一律等用户点头
+    private _pending: AuthPending | null = null;
+    /** 上一次已通知壳层的 pending 时刻（0 = 无）——只在「有↔无」变化时发信号，防高频广播打爆 */
+    private _notifiedPendingTs = 0;
+    /** ★ 登录态通知（凭据失效 / 无法落盘）——随 snapshot 下发给 UI，按 ts 去重上屏 */
+    private _notice: AuthNotice | null = null;
 
     constructor(
         private userDataPath: string,
@@ -199,6 +292,16 @@ class AuthBrain {
 
     // ═══ 认证操作 ═══
 
+    /** ★ 待确认账号的对外投影（无 token） */
+    get pending(): AuthPendingPublic | null {
+        const p = this._pending;
+        if (!p) return null;
+        return {
+            phone: p.phone, phoneTail: p.phoneTail, countryIso2: p.countryIso2,
+            purchased: p.purchased, deviceName: p.deviceName, origin: p.origin, ts: p.ts,
+        };
+    }
+
     async setAuth(token: string, phone: string, countryIso2?: string, purchased?: boolean): Promise<void> {
         this.authData = {
             token, phone,
@@ -207,6 +310,7 @@ class AuthBrain {
             device_name: _deviceName(),
             ts: Date.now(),
         };
+        this._notice = null;   // 新登录成功 → 旧的一切通知作废
         await this._persist();
         this._startPolling();
         this._stopSessionPoll();
@@ -216,16 +320,47 @@ class AuthBrain {
         notifyAuthReady();
     }
 
-    async clearAuth(): Promise<void> {
+    // ★ 身份链 B+：退出 = 三处同时断开
+    //   ① 本机（auth.enc 与内存、余额/LV 缓存）  ② 服务端设备记录（device 行吊销）
+    //   ③ 浏览器（自 B+ 起不再是身份决定者：浏览器副本只用于一次性授权，不参与日常身份）
+    //   服务端那一处必须真断：删本地文件不等于失效（10 年有效期的 token 仍能调 API）。
+    //   网络不通时不阻断本地退出（用户意图优先），但如实返回 revoked=false 让 UI 说清楚。
+    async clearAuth(): Promise<{ revoked: boolean }> {
+        const tok = this.authData?.token || '';
+        let revoked = true;
+        if (tok) { revoked = await this._revokeToken(tok); }
         this.authData = null;
         this.balanceGe = null;
         this.lvData = null;
+        this._pending = null;
+        this._notice = null;   // 主动退出：不留任何旧状态的提示
         this._stopPolling();
         this._stopSessionPoll();
         setAuthPhone('');
         setAuthToken('');
         try { if (fs.existsSync(this.authFile)) fs.unlinkSync(this.authFile); } catch { /* ignore */ }
         this._broadcast('logout');
+        if (!revoked) { console.warn('[auth-brain] logout: local cleared, server-side revoke FAILED (offline)'); }
+        return { revoked };
+    }
+
+    // ★ 服务端吊销单个设备 token（POST /api/logout 幂等，带该 token 即吊销自己的 device 行）
+    private async _revokeToken(tok: string): Promise<boolean> {
+        if (!tok) return true;
+        try {
+            const resp = await _apiJson(_apiUrl('/logout'), {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json', 'Content-Length': '2' },
+                body: '{}',
+                timeout: REVOKE_TIMEOUT_MS,
+            });
+            if (resp.ok) return true;
+            console.warn('[auth-brain] revoke HTTP ' + resp.status);
+            return false;
+        } catch (e: any) {
+            console.warn('[auth-brain] revoke error: ' + ((e && e.message) || e));
+            return false;
+        }
     }
 
     async restore(): Promise<boolean> {
@@ -285,22 +420,83 @@ class AuthBrain {
     // ★ 走 browser-launcher 健壮 fallback 链（ShellExecuteW → explorer → …），
     //   根治 Win11 Edge Startup Boost 旧 bug。非裸 shell.openExternal。
 
-    async openLoginExternal(): Promise<string> {
+    // ★ 身份链 B+：两个入口语义
+    //   普通登录 = 复用浏览器已有登录态（体验优先，账号由随后的确认屏显露）
+    //   fresh=true = 「换账号」：登录页跳过快速路径并清掉本域存量身份，强制走真实验证码
+    async openLoginExternal(opts?: { fresh?: boolean }): Promise<string> {
         const sessionId = this._genSessionId();
         this._sessionId = sessionId;
+        this._sessionStartedAt = Date.now();
+        // ★ 重开登录 = 旧的待确认作废：必须广播一次，否则确认屏会停在屏幕上指向一份已作废的凭据
+        const hadPending = !!this._pending;
+        this._pending = null;
+        if (hadPending) this._broadcast('pending-cleared');
         // ★ 2026-11-20：先确认一条可用入口线（这是「用户浏览器能不能打开登录页」的唯一决定点）
         await ensureHost();
-        const loginUrl = `${_origin()}/login?from=ide&session=${sessionId}&device_name=${_deviceName()}&goods=qqqide`;
+        this._sessionHost = _host();
+        const fresh = opts?.fresh ? '&fresh=1' : '';
+        const loginUrl = `${_origin()}/login?from=ide&session=${sessionId}&device_name=${_deviceName()}&goods=qqqide${fresh}`;
 
-        console.log('[auth-brain] openLoginExternal: session=' + sessionId.slice(0, 8) + '...');
+        console.log('[auth-brain] openLoginExternal: session=' + sessionId.slice(0, 8) + (opts?.fresh ? ' (fresh)' : '') + '...');
 
-        // ★ 启动轮询（3s 间隔，OS 协议回调到即停止）
+        // ★ 启动轮询（3s 间隔，拿到账号即停并升为待确认）
         this._startSessionPoll();
 
         // ★ 走 browser-launcher 完整 fallback 链
         openUrl(loginUrl);
 
         return loginUrl;
+    }
+
+    // ★ 身份链 B+：待确认账号的唯一入口（轮询与协议回执都汇到这里，保证一个语义）
+    //   禁在这里落盘：拿到 token ≠ 用户授权。账号尾号 / 设备名 / 来源先上去让人看一眼。
+    private _offerPending(p: AuthPending): void {
+        if (!p.token) return;
+        if (this.isLoggedIn) { console.log('[auth-brain] pending ignored: already logged in'); return; }
+        this._pending = p;
+        this._stopSessionPoll();
+        console.log('[auth-brain] pending account offered: phone=' + (p.phoneTail || '') + ' via ' + p.source);
+        this._broadcast('pending');
+    }
+
+    // ★ 身份链 B+：【就是它】= 唯一的落盘入口
+    async confirmPending(): Promise<boolean> {
+        const p = this._pending;
+        if (!p) return false;
+        this._pending = null;
+        console.log('[auth-brain] pending confirmed: phone=' + (p.phoneTail || ''));
+        await this.setAuth(p.token, p.phone, p.countryIso2, p.purchased);
+        return true;
+    }
+
+    // ★ 身份链 B+：【换账号】= 丢弃 + 服务端吊销 + 强制真实登录
+    //   丢弃必须真丢：那个 token 是 10 年有效期的设备凭据，不吊销 = 一个无人持有却能用的身份。
+    async rejectPending(): Promise<boolean> {
+        const p = this._pending;
+        if (!p) return false;
+        this._pending = null;
+        console.log('[auth-brain] pending rejected: phone=' + (p.phoneTail || '') + ' → revoke + fresh login');
+        this._broadcast('pending-cleared');
+        await this._revokeToken(p.token);
+        await this.openLoginExternal({ fresh: true });
+        return true;
+    }
+
+    /** ★ 身份链 B+：协议回执（qqqide://auth）——只当冗余传输，且必须能对上本次发起的 session
+     *  不对上（浏览器历史/旧标签刷新/别人的链接）= 一律丢弃，禁把任何陈年回执变成身份。 */
+    offerFromProtocol(token: string, phone: string, countryIso2: string, purchased: boolean, session: string): boolean {
+        if (!token) return false;
+        if (this.isLoggedIn) { console.log('[auth-brain] protocol auth ignored: already logged in'); return false; }
+        if (!this._sessionId || !session || session !== this._sessionId) {
+            console.log('[auth-brain] protocol auth ignored: stale session (got=' + (session ? session.slice(0, 8) : 'none') + ')');
+            return false;
+        }
+        this._offerPending({
+            token, phone, phoneTail: phone ? phone.slice(-4) : '', countryIso2, purchased,
+            deviceName: _deviceName(), origin: this._sessionHost || _host(),
+            session, ts: Date.now(), source: 'protocol',
+        });
+        return true;
     }
 
     private _genSessionId(): string {
@@ -320,8 +516,15 @@ class AuthBrain {
         if (!this._sessionId) return;
         const sid = this._sessionId;
         this._sessionPollTimer = setInterval(async () => {
-            if (!this._sessionId || this._sessionId !== sid || this.isLoggedIn) {
+            if (!this._sessionId || this._sessionId !== sid || this.isLoggedIn || this._pending) {
                 this._stopSessionPoll();
+                return;
+            }
+            // ★ 寿命硬上限：用户中途放弃 → 禁无限 3s 空转（服务端零负载，也不再白占 session）
+            if (this._sessionStartedAt && Date.now() - this._sessionStartedAt > SESSION_MAX_MS) {
+                console.log('[auth-brain] session poll expired (' + Math.round(SESSION_MAX_MS / 60000) + 'min)');
+                this._stopSessionPoll();
+                this._broadcast('expired');
                 return;
             }
             try {
@@ -333,9 +536,20 @@ class AuthBrain {
                 }
                 const data = resp.data;
                 if (data?.ok && data.token) {
-                    console.log('[auth-brain] poll got token, phone=' + (data.phone || '').slice(-4));
-                    await this.setAuth(data.token, data.phone, data.country_iso2, data.purchased);
-                    this._stopSessionPoll();
+                    console.log('[auth-brain] poll got token, phone=' + (data.phone || '').slice(-4) + ' → await confirmation');
+                    // ★ 身份链 B+：禁在这里 setAuth——拿到 token ≠ 用户授权（静默落盘 = 本次事故的根因）
+                    this._offerPending({
+                        token: data.token,
+                        phone: data.phone || '',
+                        phoneTail: data.phone ? String(data.phone).slice(-4) : '',
+                        countryIso2: data.country_iso2 || '',
+                        purchased: !!data.purchased,
+                        deviceName: _deviceName(),
+                        origin: this._sessionHost || _host(),
+                        session: sid,
+                        ts: Date.now(),
+                        source: 'poll',
+                    });
                 }
             } catch (e: any) {
                 console.warn('[auth-brain] poll fetch error for session=' + sid.slice(0, 8) + ': ' + (e?.message || e));
@@ -363,6 +577,8 @@ class AuthBrain {
             purchased: this.purchased,
             balanceGe: this.balanceGe,
             lvData: this.lvData,
+            pending: this.pending,
+            notice: this._notice,
             token: this.token || undefined,
         };
     }
@@ -370,7 +586,13 @@ class AuthBrain {
     private async _persist(): Promise<void> {
         // ★ 2026-10-05: 与 restore 同门——encrypt（store_sync）同样可能冻结主进程（linux keyring / mac 钥匙串）
         await waitMainWindowShown();
-        if (!this.authData || !safeStorage.isEncryptionAvailable()) return;
+        if (!this.authData) return;
+        if (!safeStorage.isEncryptionAvailable()) {
+            // ★ 禁静默：安全存储不可用 = 这份登录态永远不会落盘（重启即掉登录），必须让人知道
+            console.warn('[auth-brain] persist skipped: safeStorage unavailable');
+            this._raiseNotice('persistFailed');
+            return;
+        }
         try {
             const dir = path.dirname(this.authFile);
             if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -383,11 +605,54 @@ class AuthBrain {
             };
             const encrypted = safeStorage.encryptString(JSON.stringify(payload));
             fs.writeFileSync(this.authFile, new Uint8Array(encrypted));
-        } catch { /* ignore */ }
+        } catch (e: any) {
+            // ★ 禁静默：写盘失败 = 下次启动掉登录，用户有权在当下就知道（而不是重启后疑惑）
+            console.warn('[auth-brain] persist failed: ' + ((e && e.message) || e));
+            this._raiseNotice('persistFailed');
+        }
+    }
+
+    /** ★ 渲染层转达「服务端说这份凭据已死」（401 DEVICE_REVOKED）→ 本地登出 + 上屏。
+     *  登出权留在主进程：渲染层只是信使，不掌握账号状态真值。 */
+    notifyInvalidFromRenderer(): void {
+        this._signOutLocally('sessionExpired');
+    }
+
+    /** 立一条登录态通知并广播（同码 30 分钟内不重复打扰） */
+    private _raiseNotice(code: AuthNotice['code']): void {
+        const now = Date.now();
+        if (this._notice && this._notice.code === code && now - this._notice.ts < PERSIST_NOTICE_INTERVAL_MS) return;
+        this._notice = { code, ts: now };
+        this._broadcast('notice-' + code);
+    }
+
+    /** ★ 服务端判本机凭据已死 → 本地登出 + 如实上屏
+     *  禁走 clearAuth()：那条路会再打一次 /logout（死 token 必失败），UI 只会说「注销未完成」，
+     *  把真正的「凭证已失效，请重新登录」掩盖掉。 */
+    private _signOutLocally(code: AuthNotice['code']): void {
+        if (!this.authData) return;
+        console.warn('[auth-brain] local sign-out: ' + code);
+        this.authData = null;
+        this.balanceGe = null;
+        this.lvData = null;
+        this._pending = null;
+        this._stopPolling();
+        this._stopSessionPoll();
+        setAuthPhone('');
+        setAuthToken('');
+        try { if (fs.existsSync(this.authFile)) fs.unlinkSync(this.authFile); } catch { /* ignore */ }
+        this._notice = { code, ts: Date.now() };
+        this._broadcast('signout-local');
     }
 
     private _broadcast(reason: string): void {
         const snap = this._snapshot();
+        // ★ 身份链 B+：待确认账号首次出现 / 消失 → 通知壳层（把窗口亮到人眼前 / 清任务栏闪烁）
+        const pts = this._pending ? this._pending.ts : 0;
+        if (pts !== this._notifiedPendingTs) {
+            this._notifiedPendingTs = pts;
+            try { if (_pendingUiHook) _pendingUiHook(!!pts); } catch { /* ignore */ }
+        }
         for (const win of BrowserWindow.getAllWindows()) {
             if (win.isDestroyed() || win.webContents.isDestroyed()) continue;
             try { win.webContents.send('qqqide:auth:changed', snap); } catch { /* ignore */ }
@@ -424,7 +689,12 @@ class AuthBrain {
                     this._broadcast('balance-fetch');
                 }
             } else if (resp.status === 401 || resp.status === 403) {
-                this._stopPolling();
+                if (_isDeadCredential(resp.status, resp.data)) {
+                    this._signOutLocally('sessionExpired');
+                } else {
+                    // 二次认证 / 封禁一类：凭据没死，停轮询等用户处理（禁登出）
+                    this._stopPolling();
+                }
             }
         } catch { _rotateHost('balance fetch failed'); }
     }
@@ -459,8 +729,11 @@ class AuthBrain {
                     this._broadcast('lv-fetch');
                 }
             } else if (resp.status === 401 || resp.status === 403) {
-                console.warn('[auth-brain] lv fetch returned ' + resp.status + ', auto-logout');
-                await this.clearAuth();
+                // ★ 只有「凭据已死」才登出；二次认证/封禁/风控登出用户 = 把人赶出去却不知道原因
+                if (_isDeadCredential(resp.status, resp.data)) {
+                    console.warn('[auth-brain] lv fetch ' + resp.status + ' (' + String(resp.data?.code || '') + ') → sign out locally');
+                    this._signOutLocally('sessionExpired');
+                }
             }
         } catch { _rotateHost('lv fetch failed'); }
     }
@@ -487,30 +760,40 @@ class AuthBrain {
 // ═══ IPC 注册 ═══
 
 export function registerAuthBrainIpc(brain: AuthBrain): void {
-    ipcMain.handle('qqqide:auth:open-login-external', async () => {
-        return await brain.openLoginExternal();
+    ipcMain.handle('qqqide:auth:open-login-external', async (_e, opts?: { fresh?: boolean }) => {
+        return await brain.openLoginExternal(opts);
+    });
+
+    // ★ 身份链 B+：确认屏两钮（唯一的落盘 / 丢弃入口）
+    ipcMain.handle('qqqide:auth:confirm-pending', async () => {
+        return await brain.confirmPending();
+    });
+
+    ipcMain.handle('qqqide:auth:reject-pending', async () => {
+        return await brain.rejectPending();
     });
 
     ipcMain.handle('qqqide:auth:logout', async () => {
-        await brain.clearAuth();
+        return await brain.clearAuth();
     });
 
     ipcMain.handle('qqqide:auth:get-state', async () => {
         return brain._snapshot();
     });
 
+    // ★ 渲染层收到 DEVICE_REVOKED 的转达口：本地登出由主进程执行（状态真相只在主进程）
+    ipcMain.handle('qqqide:auth:invalidate', async () => {
+        brain.notifyInvalidFromRenderer();
+        return true;
+    });
+
+
     ipcMain.on('qqqide:auth:billing', (_e, costWge: number) => {
         brain.onBillingEvent(costWge);
     });
 
-    ipcMain.handle('qqqide:auth:save', async (_e, auth: any) => {
-        if (auth?.token && auth?.phone) {
-            await brain.setAuth(auth.token, auth.phone, auth.country_iso2, auth.purchased);
-            return true;
-        }
-        return false;
-    });
-
+    // ★ 身份链 B+：身份只能在主进程里产生（轮询/协议回执 → confirmPending），
+    //   渲染层无任何「把一份 token 写进去」的入口——旧的 qqqide:auth:save 是第二个落盘权，已拆除。
     ipcMain.handle('qqqide:auth:load', async () => {
         if (brain.isLoggedIn) {
             return { token: brain.token, phone: brain.phone, country_iso2: brain.countryIso2, purchased: brain.purchased };
@@ -519,11 +802,7 @@ export function registerAuthBrainIpc(brain: AuthBrain): void {
     });
 
     ipcMain.handle('qqqide:auth:clear', async () => {
-        await brain.clearAuth();
-        return true;
-    });
-
-    ipcMain.handle('qqqide:auth:set-phone', async (_e, phone: string) => {
-        return true;
+        const r = await brain.clearAuth();
+        return r.revoked;
     });
 }

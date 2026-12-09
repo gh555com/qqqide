@@ -495,11 +495,26 @@ function _playSfx(name) {
 }
 
 // ---- Utility ----
+// ★ 路径分隔符判定唯一机（跨平台）：POSIX 上反斜杠是**合法的文件名字符**，
+//   旧实现「只要含 \ 就当 Windows」（indexOf('\\') >= 0）在 mac/Linux 上会让父路径里带 \ 的名字
+//   把子项拼错目录。判定顺序固定：起始 / → POSIX；盘符或 UNC → Windows；只含一种 → 按那种；
+//   都没有（裸名）→ 当前平台。禁再写第二套判定（全文件所有拼路径处都过这里）。
+function sepOf(p) {
+	var s = String(p == null ? '' : p);
+	if (s.charAt(0) === '/') return '/';
+	if (/^[A-Za-z]:[\\/]/.test(s) || s.indexOf('\\\\') === 0) return '\\';
+	var hasB = s.indexOf('\\') >= 0, hasF = s.indexOf('/') >= 0;
+	if (hasB) return '\\';
+	if (hasF) return '/';
+	try {
+		if (typeof navigator !== 'undefined' && /^Win/i.test(String(navigator.platform || ''))) return '\\';
+	} catch (e) { /* silent-ok: 取不到平台标识就按 POSIX 处理（路径类无副作用） */ }
+	return '/';
+}
 function pathJoin(a, b) {
 	if (!a) return b;
-	var sep = a.includes('\\') ? '\\' : '/';
-	if (a.endsWith('/') || a.endsWith('\\')) return a + b;
-	return a + sep + b;
+	if (/[\\/]$/.test(a)) return a + b;
+	return a + sepOf(a) + b;
 }
 function baseName(p) {
 	var parts = p.replace(/[\\/]+$/, '').split(/[\\/]/);
@@ -621,9 +636,10 @@ function goUpOneLevel() {
 	var parts = currentPath.replace(/[\\/]+$/, '').split(/[\\/]/);
 	if (parts.length > 1) {
 		parts.pop();
-		var parent = parts.join(currentPath.indexOf('\\') >= 0 ? '\\' : '/');
+		var sep = sepOf(currentPath);
+		var parent = parts.join(sep);
 		// Windows 盘符根目录补反斜杠（如 C: → C:\）
-		if (currentPath.indexOf('\\') >= 0 && parent.length === 2 && parent[1] === ':') parent += '\\';
+		if (sep === '\\' && parent.length === 2 && parent[1] === ':') parent += '\\';
 		navigateTo(parent);
 	}
 }
@@ -946,21 +962,43 @@ function renderQqiqSection() {
 	renderQqPane('files');
 }
 
+// ---- 筛选框模糊匹配唯一机（空格分词 = AND，不区分大小写）----
+//   唯一实现：文件列表筛选框（地址栏右侧）+ qq 文件区 find 框共用；禁第二套匹配逻辑。
+//   语义 = 产品约定「多个筛选词按与逻辑组合」：名字里同时含每个词即命中——「m p4」命中 xxx.mp4。
+//   \s 已覆盖 NBSP / 全角空格（U+3000）—— 只要视觉上是空白就分词，不产出「m p4」这种整串词。
+function qqqFilterTerms(text) {
+	var s = String(text || '').trim().toLowerCase();
+	return s ? s.split(/\s+/).filter(Boolean) : [];
+}
+function qqqFilterHit(hay, terms) {
+	if (!terms || !terms.length) return true;
+	var h = String(hay || '').toLowerCase();
+	for (var i = 0; i < terms.length; i++) { if (h.indexOf(terms[i]) === -1) return false; }
+	return true;
+}
+
+// 文件列表筛选：输入事件与目录重载后重放同走这一处（筛选文本跨目录恒有效——禁「框里有字、列表却全显」）
+function qqqApplyFileListFilter() {
+	var inp = document.getElementById('fileFilterInput');
+	var terms = qqqFilterTerms(inp ? inp.value : '');
+	var items = document.querySelectorAll('#fileList .file-item');
+	for (var i = 0; i < items.length; i++) {
+		var want = qqqFilterHit(items[i].dataset.name || '', terms) ? '' : 'none';
+		if (items[i].style.display !== want) items[i].style.display = want;
+	}
+}
+
 // find 过滤只作用于文件区（上区零反应）；检索池 = 全库文件（含超出滚轮上限的老条目）
 function _qqMarkFileMatches() {
 	var pane = _qqPaneEl('files');
 	if (!pane) return;
 	var items = pane.querySelectorAll('.qq-item');
 	if (!items.length) return;
-	var kw = (_qqFilterText || '').trim().toLowerCase();
-	var terms = kw ? kw.split(/\s+/).filter(Boolean) : [];
+	var terms = qqqFilterTerms(_qqFilterText);
 	for (var i = 0; i < items.length; i++) {
 		var it = items[i];
-		if (!terms.length) { it.setAttribute('data-qq-match', '1'); continue; }
-		var hay = ((it.getAttribute('data-fullpath') || '') + ' ' + (it.textContent || '')).toLowerCase();
-		var ok = true;
-		for (var t = 0; t < terms.length; t++) { if (hay.indexOf(terms[t]) === -1) { ok = false; break; } }
-		it.setAttribute('data-qq-match', ok ? '1' : '0');
+		var hay = (it.getAttribute('data-fullpath') || '') + ' ' + (it.textContent || '');
+		it.setAttribute('data-qq-match', qqqFilterHit(hay, terms) ? '1' : '0');
 	}
 }
 
@@ -1038,13 +1076,13 @@ function buildQqiqItem(item) {
 	el.setAttribute('data-fullpath', item.path);
 	if (item.type === 'file') {
 		var fileName = item.path.replace(/^.*[\\/]/, '');
-		// ★ 文件 tooltip: 黑色背景白色文字，最后反斜杠红色加粗
-		var lastBS = item.path.lastIndexOf('\\');
+		// ★ 文件 tooltip: 黑色背景白色文字，最后一级分隔符红色加粗（POSIX 上是 /，不是 \）
+		var lastSep = Math.max(item.path.lastIndexOf('\\'), item.path.lastIndexOf('/'));
 		var tooltipHtml;
-		if (lastBS !== -1) {
-			tooltipHtml = _escAttr(item.path.substring(0, lastBS))
-				+ ' <span style="font-weight:bold;color:#dc322f;">\\</span> '
-				+ _escAttr(item.path.substring(lastBS + 1));
+		if (lastSep !== -1) {
+			tooltipHtml = _escAttr(item.path.substring(0, lastSep))
+				+ ' <span style="font-weight:bold;color:#dc322f;">' + (item.path.charAt(lastSep) === '\\' ? '\\' : '/') + '</span> '
+				+ _escAttr(item.path.substring(lastSep + 1));
 		} else {
 			tooltipHtml = _escAttr(item.path);
 		}
@@ -1305,6 +1343,7 @@ async function loadFileList(p) {
 		selectedItem = null;
 		lastSelectedItem = null;
 		fileList.replaceChildren(frag); // ★ 原子换入，单次 layout，无空白帧
+		qqqApplyFileListFilter();       // 重载后按筛选框现状重放（不重建 DOM，只改 display）
 	} catch(err) {
 		if (_seq !== _loadListSeq) return; // ★ 迟到错误同样丢弃（防旧目录红字盖新目录内容）
 		var F = window.qqqRoamFail;
@@ -1398,6 +1437,26 @@ if (_fileListEl) {
 }
 
 // ---- Selection system ----
+// ★ 选中真相机：用户看得见的 `.selected` = 唯一真相，selectedItem / selectedItems 只是它的缓存。
+//   旧实现把两者当两份真值——列表后台重建（watcher 刷新）时机器态被清零，而 reloadCurrentDir 只把
+//   `.selected` 类补了回来（注释写着「保留选中」）→ 行看着是选中的、机器以为没选中 → 按 d / Shift+Delete
+//   直接撞上 `if (!selectedItem) return;` 静默无效（用户报障「删不动文件」，而文件根本没被占用）。
+//   三件套：① 全选/区间选只认用户真正看得见的行 ② 重建后复原选中必须连机器态一起复原
+//   ③ 任何动作前按 DOM 回读一次（qqqRoamSyncSelection）——只复原外观的漏网写法再也造不出假选中。
+function _roamSelOfEl(el) {
+	if (!el || !el.dataset || el.dataset.name === '..') return null;
+	return { type: el.dataset.type, path: el.dataset.path, name: el.dataset.name };
+}
+// 可见行 = 未被筛选框隐藏的行（隐藏行用户看不见，绝不能因 Ctrl+A / 区间选被卷进删除）
+function _roamVisibleItems() {
+	var all = document.querySelectorAll('#fileList .file-item');
+	var out = [];
+	for (var i = 0; i < all.length; i++) {
+		if (all[i].style.display === 'none') continue;
+		out.push(all[i]);
+	}
+	return out;
+}
 function cancelSelection() {
 	var prev = document.querySelectorAll('#fileList .file-item.selected');
 	prev.forEach(function(el) { el.classList.remove('selected'); });
@@ -1407,7 +1466,7 @@ function cancelSelection() {
 }
 function selectAllFiles() {
 	cancelSelection();
-	var all = document.querySelectorAll('#fileList .file-item');
+	var all = _roamVisibleItems();
 	selectedItems = [];
 	for (var i = 0; i < all.length; i++) {
 		var el = all[i];
@@ -1431,9 +1490,10 @@ function selectFileItem(fileItem, shiftKey) {
 		lastSelectedItem = fileItem;
 	} else {
 		// Shift range select — save lastSelectedItem before clearing selection
+		// ★ 区间只在可见行上算：筛选框隐藏了中间若干行时，按含隐藏行的全表切片 = 选中用户看不见的文件
 		var _last = lastSelectedItem;
 		cancelSelection();
-		var all = Array.from(document.querySelectorAll('#fileList .file-item'));
+		var all = _roamVisibleItems();
 		var si = all.indexOf(_last), ei = all.indexOf(fileItem);
 		if (si === -1 || ei === -1) { selectFileItem(fileItem, false); return; }
 		var start = Math.min(si, ei), end = Math.max(si, ei);
@@ -1452,6 +1512,43 @@ function findItemByPath(p) {
 	var all = document.querySelectorAll('#fileList .file-item');
 	for (var i = 0; i < all.length; i++) { if (all[i].dataset.path === p) return all[i]; }
 	return null;
+}
+// 机器态 ← DOM（收编唯一入口；只在机器态为空时执行，常路零开销）
+function _roamSelFromDom() {
+	var els = document.querySelectorAll('#fileList .file-item.selected');
+	selectedItems = [];
+	selectedItem = null;
+	lastSelectedItem = null;
+	for (var i = 0; i < els.length; i++) {
+		var s = _roamSelOfEl(els[i]);
+		if (!s) continue;
+		selectedItems.push(s);
+		selectedItem = s;
+		lastSelectedItem = els[i];
+	}
+	return selectedItem;
+}
+// 动作前回读（唯一入口）：机器态与界面不允许分家；返回当前选中项（无选中 = null）
+function qqqRoamSyncSelection() {
+	if (selectedItem && selectedItems.length) return selectedItem;
+	return _roamSelFromDom();
+}
+// 列表重建后的选中复原（唯一入口）：外观 + 机器态同批复原——禁只补 .selected 类（那就成了假选中）
+function _roamApplySelection(paths, lastPath) {
+	var keep = [], pick = null, lastEl = null;
+	for (var i = 0; i < (paths || []).length; i++) {
+		var el = findItemByPath(paths[i]);
+		if (!el) continue;
+		el.classList.add('selected');
+		var s = _roamSelOfEl(el);
+		if (!s) continue;
+		keep.push(s);
+		if (paths[i] === lastPath) { pick = s; lastEl = el; }
+	}
+	selectedItems = keep;
+	selectedItem = pick || (keep.length ? keep[keep.length - 1] : null);
+	lastSelectedItem = lastEl || (selectedItem ? findItemByPath(selectedItem.path) : null);
+	if (!keep.length) cancelSelection();
 }
 
 // ---- Inline rename -------
@@ -1608,19 +1705,13 @@ function reloadCurrentDir() {
 	if (!currentPath) return;
 	var selPaths = selectedItems.map(function(s) { return s.path; });
 	var lastPath = lastSelectedItem ? lastSelectedItem.dataset.path : null;
-	loadFileList(currentPath);
-	// Restore selection after DOM update (defer)
-	setTimeout(function() {
-		var restored = false, newLast = null;
-		selPaths.forEach(function(sp) {
-			var el = findItemByPath(sp);
-			if (el) { el.classList.add('selected'); restored = true; }
-			if (sp === lastPath && el) newLast = el;
-		});
-		if (restored) {
-			if (newLast) lastSelectedItem = newLast;
-		} else { cancelSelection(); }
-	}, 50);
+	var seq0 = _loadListSeq;
+	// ★ 等列表真换入再复原（旧实现固定 setTimeout 50ms：大目录/慢盘时列表还没换 → 复原落空）
+	//   复原内容 = 外观 + 机器态（详 _roamApplySelection）
+	Promise.resolve(loadFileList(currentPath)).then(function () {
+		if (_loadListSeq !== seq0 + 1) return;   // 期间已有更新的加载接管 → 本次复原作废（禁覆盖新目录）
+		_roamApplySelection(selPaths, lastPath);
+	});
 }
 
 // ---- Context menu ----
@@ -2082,11 +2173,12 @@ function performDeleteAction(item) {
 		var el = findItemByPath(t.path);
 		if (el) { el.style.opacity = '0.5'; el.style.pointerEvents = 'none'; }
 	});
+	// ★ 删除在途期立即清选中（DOM + 机器态同批）：否则新加的「DOM 真相机」会把刚发出的删除目标
+	//   又回读成选中项（连按两下 d = 对同一文件发起第二次删除）
+	cancelSelection();
 	// ★ 删除到系统回收站（q3 原语义：无确认弹窗、有提示音，可还原）
 	//   fs.trashItem（系统回收站/废纸篓）；旧壳层未重启 → 回退历史行为 fs.remove（能力探测见 _roamShellHasTrash）
 	_roamDelete(targets, { permanent: false });
-	if (selectedItems.length > 1) { selectedItem = null; selectedItems = []; }
-	else selectedItem = null;
 }
 function performEditAction(item) {
 	if (!item) return;

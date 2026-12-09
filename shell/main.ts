@@ -21,7 +21,7 @@ process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';
 //   shutdown.ts        安全加固 / 退出处理器 / 崩溃兜底
 // ============================================================================
 
-import { applyPortablePaths, getAppRoot } from './portable-paths';
+import { applyPortablePaths, getAppRoot, getDataDir } from './portable-paths';
 // ★ 播放器宿主域（--qqqide-play）：独立 userData（Data/player-host）→ 独立 SingletonLock，
 //   与 IDE 域互不夺锁（双击媒体/IDE 转发均可直启；详 shell/player-host.ts）
 const _playHostMode = process.argv.some((a: string) => a === '--qqqide-play' || a.indexOf('--qqqide-play=') === 0);
@@ -67,6 +67,7 @@ import { registerAiToolsIpc } from './ipc-ai-tools';
 import { registerSearchIpc } from './ipc-search';
 import { registerEditIpc } from './ipc-edit';
 import { registerMiscIpc } from './ipc-misc';
+import { initNetOrigin, startNetOrigin, allowPinnedIpUrl } from './net-link';
 import { registerMediaIpc } from './ipc-media';
 import { registerPlayerIpc, kickPlayerHostForRestore, noteHostAllWindowsClosed } from './ipc-player';
 import { parsePlayFiles, parseMarkerFiles, ingestExternalFiles, injectHostRuntimePath, registerHostShellIpc, startIdeKeepalive, filesToItems, queuePlayerRequest, ensureIdeInstance, spawnIdeOpen, startIdeRevealWatch } from './player-host';
@@ -92,7 +93,8 @@ import { registerVigIpc } from './ipc-vig';
 import { vigFlush, vigSquadSummon, vigStartFloorsSeed } from './vig';
 import { registerPlayerVigIpc, playerVigFlush } from './player-vig';
 import { registerTmpMachineIpc, startTmpMachine } from './tmp-machine';
-import { registerTaskOpsIpc, desktopDirsForShortcut, createShortcuts, resolveDesktopDirSync } from './task-ops';
+import { registerTaskOpsIpc } from './task-ops';
+import { registerDesktopShortcutIpc, reconcileQdShortcut, readShortcutLedger } from './desktop-shortcut';
 import { registerRoamIpc } from './ipc-roam';
 import { registerAiStateIpc } from './ipc-ai-state';
 import { registerWsStateIpc, wsStateGetKey } from './ipc-ws-state';
@@ -105,7 +107,7 @@ import { initTray, revealMostRecentWindow, revealAllWindows, revealWindow, isWin
 
 import { setAuthPhone, setAuthToken } from './auth-state';
 import { startWqPing, stopWqPing, notifyAuthReady, setCurrentlyPlaying, triggerPlayingPing, setWqPingStateStore } from './wq-ping';
-import { initAuthBrain, registerAuthBrainIpc, getAuthBrain } from './auth-brain';
+import { initAuthBrain, registerAuthBrainIpc, getAuthBrain, setPendingUiHook } from './auth-brain';
 import { startAutoUpdater } from './auto-updater';
 import { registerUpdateHealthIpc } from './update-health';
 import { startMacUpdater, registerMacUpdateIpc, maybeAutoApplyOnQuit } from './mac-updater';
@@ -208,9 +210,15 @@ if (_playHostMode || _browserHostMode) {
 } else if (process.argv.includes('--smoke')) {
     // ★ 冒烟测试: 零注册表写入（CI 完整性；常规 dev 分支不变）
     console.log('[protocol] smoke: skip setAsDefaultProtocolClient');
+} else if (!process.argv.includes('--register-protocol')) {
+    // ★ 协议关联 = Windows 全局独占资源（HKCU\Software\Classes\qqqide 只有一份），
+    //   而身份是每实例独立的。dev 写入 = 把绿色包的登录回调劫到 electron.exe
+    //   （浏览器按钮变成「打开 Electron」+ 从源码新开一个窗，且会抢同一把项目锁）。
+    //   dev 默认绝不写注册表；确需在开发版上测协议（分享继问 / 文件打开）时显式加 --register-protocol。
+    console.log('[protocol] dev: skip setAsDefaultProtocolClient (pass --register-protocol to opt in)');
 } else {
     const ok = app.setAsDefaultProtocolClient('qqqide', process.execPath, [app.getAppPath()]);
-    console.log('[protocol] setAsDefaultProtocolClient (dev, execPath=' + process.execPath + ') → ' + (ok ? 'OK' : 'FAILED'));
+    console.log('[protocol] setAsDefaultProtocolClient (dev opt-in, execPath=' + process.execPath + ') → ' + (ok ? 'OK' : 'FAILED'));
 }
 const gotTheLock = app.requestSingleInstanceLock();
 let _shouldQuitEarly = false;
@@ -245,6 +253,12 @@ app.on('certificate-error', (event, _webContents, _url, _error, certificate, cal
     } else if (_url.includes('gh555.com')) {
         // gh555.com / cnk.gh555.com — Cloudflare 证书，但也可能在 dev 环境
         // 被 sp_tunnel 代理拦截导致 CN 不匹配，统一放行
+        event.preventDefault();
+        callback(true);
+    } else if (allowPinnedIpUrl(_url, certificate)) {
+        // ★ 网络基址（net-link）：线路判定机已自证的主机 → 放行。
+        //   放行条件全部由判定机给出，本处只做转交；判定机缺席时它恒返回 false，
+        //   本分支永不进入 → 其余一切照旧拒绝（不是对主机会一律放行）。
         event.preventDefault();
         callback(true);
     } else {
@@ -385,18 +399,16 @@ function handleLegacyAuthProtocolUrl(url: string): void {
     try {
         const parsed = new URL(url);
         if (parsed.hostname === 'auth') {
-            const token = parsed.searchParams.get('token');
+            const token = parsed.searchParams.get('token') || '';
             const phone = parsed.searchParams.get('phone') || '';
             const countryISO2 = parsed.searchParams.get('country_iso2') || '';
             const purchased = parsed.searchParams.get('purchased') === '1';
-            console.log('[protocol] parsed: token=' + (token ? token.slice(0, 8) + '...' : 'MISSING') + ' phone=' + phone.slice(-4));
-            if (token) {
-                authBrain.setAuth(token, phone, countryISO2, purchased);
-                setAuthPhone(phone);
-                setAuthToken(token);
-                notifyAuthReady();
-                console.log('[protocol] auth saved via legacy path, phone=' + phone.slice(-4));
-            }
+            const session = parsed.searchParams.get('session') || '';
+            console.log('[protocol] auth callback: token=' + (token ? token.slice(0, 8) + '...' : 'MISSING') + ' session=' + (session ? session.slice(0, 8) : 'MISSING'));
+            // ★ 身份链 B+：协议不再是登录主通道——只当本次发起的冗余传输，
+            //   且与轮询同一条管线（提为待确认，绝不直接落盘）；session 对不上就丢弃。
+            const accepted = authBrain.offerFromProtocol(token, phone, countryISO2, purchased, session);
+            console.log('[protocol] auth callback ' + (accepted ? 'offered for confirmation' : 'IGNORED'));
         } else if (parsed.hostname === 'share') {
             // 分享一键继问：qqqide://share/{id} → 所有窗口广播 share-open（AI 三面板各自认领，只一个落地）
             const shareId = ((parsed.pathname || '').replace(/^\/+/, '') || parsed.searchParams.get('id') || '').toLowerCase();
@@ -467,6 +479,8 @@ const authBrain = initAuthBrain(portable.userData, portable.root, APP_VERSION, i
 
 // ── 主窗口引用 ──
 let mainWindow: BrowserWindow | null = null;
+// ★ 身份链 B+：待确认账号的任务栏闪烁定时器（自动停，禁无限闪）
+let _pendingFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
 // ── 启动模式跟踪 ──
 let lastBootMode: BootMode = 'fallback';
@@ -515,6 +529,9 @@ stateStore.on('changed', (msg: any) => {
 
 // ── 注册所有 IPC ──
 function registerAllIpc(): void {
+    // ★ 网络基址机（经 net-link，可选部件）：同步读缓存 + 注册 qqqide:net:origin:get；
+    //   首个判定在 UI 就绪后延迟开跑（见 onUiReady），启动关键路径零网络等待。
+    try { initNetOrigin({ dataDir: getDataDir() }); } catch (e) { console.warn('[net-link] init fail:', e); }
     registerFsIpc(cacheStore);
     registerAiToolsIpc();
     registerSearchIpc();
@@ -557,7 +574,32 @@ function registerAllIpc(): void {
     registerPlayerIpc(portable.root, bootConfig.url, APP_VERSION);   // 独立悬浮播放器窗（2026-09-26 q319 v4）
     registerExportIpc(exportService);
     registerAuthBrainIpc(getAuthBrain());
-    registerDesktopShortcutIpc();
+    // ★ 身份链 B+：待确认账号/待确认收紧 → 把窗口亮到人眼前（浏览器把人留在登录页，客户端必须自己回来）
+    //   浏览器那边不再跳 qqqide:// 深链（协议关联是全局独占资源，构上就不能承载每实例身份），
+    //   所以「回到客户端」这件事必须由壳层自己完成：还原最小化 → 聚焦 → 任务栏闪烁兑底（20s 自动停）。
+    setPendingUiHook((pending: boolean) => {
+        try {
+            if (!mainWindow || mainWindow.isDestroyed()) { return; }
+            if (_pendingFlashTimer) { clearTimeout(_pendingFlashTimer); _pendingFlashTimer = null; }
+            if (pending) {
+                if (isWindowHiddenInTray(mainWindow)) { revealWindow(mainWindow); }
+                else {
+                    if (mainWindow.isMinimized()) { mainWindow.restore(); }
+                    // 亮相只走 boot 通道：窗口未可见时这里不越权 show()
+                    if (!mainWindow.isVisible()) { return; }
+                    try { mainWindow.focus(); } catch { /* ignore */ }
+                }
+                try { mainWindow.flashFrame(true); } catch { /* ignore */ }
+                _pendingFlashTimer = setTimeout(() => {
+                    _pendingFlashTimer = null;
+                    try { if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.flashFrame(false); } } catch { /* ignore */ }
+                }, 20_000);
+            } else {
+                try { mainWindow.flashFrame(false); } catch { /* ignore */ }
+            }
+        } catch { /* ignore */ }
+    });
+    registerDesktopShortcutIpc(portable.root);   // 桌面快捷方式：所有权对账（开关真值 = OS 账本）
     registerFileAssocIpc(portable.root);   // 文件关联（播放器域 apply/settings——设置行 partial 兜底按钮复用同链）
     registerEditorFileAssocIpc();          // 文件关联（编辑器域〔设为默认〕，2026-10-07）
     registerSysPyIpc(portable.root);
@@ -582,65 +624,7 @@ function registerWqPlayingIpc(): void {
     });
 }
 
-// ── 桌面快捷方式 IPC — PowerShell COM 创建/删除 .lnk（2026-07-28 v2 修复路径） ──
-function registerDesktopShortcutIpc(): void {
-    ipcMain.handle('qqqide:desktop:sync-shortcut', async (_e, enabled: boolean) => {
-        if (process.platform !== 'win32') return { ok: true, skipped: true };
-        try {
-            // ★ 双位置：桌面 + 开始菜单（Win11 无桌面图标用户走开始菜单）
-            // ★ 桌面目录恒读系统真值（不能用 homedir/Desktop 拼——客户把桌面重定向到 D 盘/OneDrive 是常态，
-            //   拼出来的路径往往不存在 → 快捷方式静默不出现）。唯一源 = task-ops.desktopDirsForShortcut。
-            // ★ 桌面目录清单含「系统真值桌面 + C 盘用户桌面 + 公共桌面」（task-ops 唯一源）
-            const lnkPaths: string[] = [];
-            desktopDirsForShortcut().forEach(d => { lnkPaths.push(path.join(d, 'qqqide.lnk')); });
-            const progDir = path.join((process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')),
-                'Microsoft', 'Windows', 'Start Menu', 'Programs');
-            if (progDir) lnkPaths.push(path.join(progDir, 'qqqide.lnk'));
 
-            // ★ portable.root 在打包模式下 = gh555.com/，qqqide.exe 在上层
-            //    开发模式下 portable.root = 项目根，qqqide.exe 就在下面
-            let targetExe = path.join(portable.root, 'qqqide.exe');
-            let rootDir = portable.root;
-            if (!fs.existsSync(targetExe)) {
-                // 打包模式：往上找
-                rootDir = path.dirname(portable.root);
-                targetExe = path.join(rootDir, 'qqqide.exe');
-            }
-            if (!fs.existsSync(targetExe)) return { ok: true, skipped: true, reason: 'no-qqqide-exe' };
-
-            // ★ 图标：优先用 joker.exe,0（electron-builder 保证有图标）
-            //    开发模式 fallback → shell/icon.ico → targetExe 自身
-            let iconLocation = '';
-            const jokerExe = path.join(portable.root, 'joker.exe');
-            if (fs.existsSync(jokerExe)) {
-                iconLocation = jokerExe + ',0';
-            } else {
-                const icoPath = path.join(portable.root, 'shell', 'icon.ico');
-                if (fs.existsSync(icoPath)) {
-                    iconLocation = icoPath;
-                } else {
-                    iconLocation = targetExe + ',0';
-                }
-            }
-
-            if (enabled) {
-                // 创建/更新快捷方式（桌面族 + 开始菜单 Programs 根 = Win11「所有应用」最显著层）
-                // ★ 唯一实现 = task-ops.createShortcuts（单次 PowerShell、回读真实落盘；禁再写第二套 PS）
-                const r = createShortcuts(lnkPaths.map(lnk => ({
-                    lnk, target: targetExe, workDir: rootDir, icon: iconLocation, desc: 'qd (qqqide)'
-                })));
-                // 失败必须可见（禁假成功）：一个也没落盘 = 如实报错
-                if (!r.ok || !r.made.length) return { ok: false, error: r.error || 'no-shortcut-created', desktop: resolveDesktopDirSync() };
-                return { ok: true, action: 'created', paths: r.made, desktop: resolveDesktopDirSync() };
-            } else {
-                // 关闭时不删除 — 用户可自行手动删除
-                return { ok: true, action: 'skipped' };
-            }
-        } catch (e: any) {
-            return { ok: false, error: e && e.message };
-        }
-    });
-}
 
 // ── Gaea Process IPC — 通用 gaea process-type goods 进程管理 ──
 /** 出厂默认自动启动映射（首次安装时生效，用户勾选后持久化覆盖） */
@@ -914,6 +898,8 @@ app.whenReady().then(async () => {
     onUiReady(() => {
         // ★ 冒烟测试: 组件自检（后台下载）与旧槽清理（扫描包根父目录）在 CI 无意义 → 跳过
         if (isSmokeFlag) { return; }
+        // ★ 网络基址判定（经 net-link，可选部件）：就绪后开跑，之后按判定机自己的节拍刷新
+        try { startNetOrigin(); } catch (e) { console.warn('[net-link] start fail:', e); }
         setTimeout(() => { try { checkRank0Components(portable.root); } catch { /* ignore */ } }, 1500);
         // 旧槽异步清理: 交换后 gh555.com-old* 由启动器交换期同步删改为壳层就绪后台删
         scheduleOldSlotCleanup(portable.root);
@@ -921,6 +907,14 @@ app.whenReady().then(async () => {
         try { startTmpMachine(stateStore); } catch { /* ignore */ }
         // ★ 文本/代码文件关联启动自愈（2026-10-07）：后台静默重注册（状态键未变 → 纯读快路径）
         try { startEditorAssocHeal(); } catch { /* ignore */ }
+        // ★ 桌面快捷方式对账（唯一一次）：开关真值在 OS 账本里；账本还没写过就交给渲染层首启迁移写入
+        setTimeout(() => {
+            try {
+                const led = readShortcutLedger();
+                if (led.enabled === null) { return; }
+                reconcileQdShortcut({ root: portable.root, enabled: led.enabled, reason: 'boot' });
+            } catch (e) { console.warn('[shortcut] boot reconcile fail:', e); }
+        }, 3000);
     });
 
     // ★ 时序修复（2026-09-16）：webapp 运行副本先就位，再 spawn 任何 stdio 组件与 process goods——

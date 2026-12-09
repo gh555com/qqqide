@@ -884,7 +884,7 @@
 }
 
 /* 已完成活动 → 精简豆腐块：只显示活动名 + ✓（进度条/数字/图标隐藏），外边框颜色不变，整体变窄
-   ★ 例外：原料与基本权利达标不精简——见下方 ge50 专属块（目标进度恒可见） */
+   ★ 全场统一：任一活动达标即精简（原料与基本权利同样不再显示满格条） */
 .qqq-act-widget.qqq-act-compact {
   padding: 3px 8px;
   gap: 0;
@@ -913,20 +913,6 @@
   color: #b58900;
 }
 
-/* ★ 原料与基本权利达标态：保留「图标 + 名称 + 满格进度条」，✓ 仍追加在名称后
-   （50 ge 目标进度恒可见——紧凑精简只对清爽生效；覆盖上面 compact 块的隐藏与收紧） */
-.qqq-act-widget.qqq-act-ge50.qqq-act-compact {
-  padding: 3px 9px 3px 8px;
-  gap: 6px;
-}
-
-.qqq-act-widget.qqq-act-ge50.qqq-act-compact .qqq-act-track {
-  display: inline-block;
-}
-
-.qqq-act-widget.qqq-act-ge50.qqq-act-compact .qqq-act-icon {
-  display: inline;
-}
 
 .qqq-act-widget.qqq-act-vibe:hover {
   border-color: #3f96d8;
@@ -1001,14 +987,13 @@
   box-shadow: 0 0 8px rgba(181, 137, 0, .5);
 }
 
-/* 满格渐变归清爽（绿黄高亮），vibe 满格保持蓝渐变（同正常态，靠发光+✓区分） */
+/* 满格渐变归清爽（绿黄高亮），vibe 满格保持蓝渐变（同正常态，靠发光+✓区分）
+   注：达标即精简（进度条隐藏），故 ge50 不再需要满格填充色规则 */
 .qqq-act-widget.qqq-act-cool.qqq-act-done .qqq-act-fill {
   background: linear-gradient(90deg, #859900, #b58900);
 }
 
-.qqq-act-widget.qqq-act-ge50.qqq-act-done .qqq-act-fill {
-  background: #b58900;
-}
+
 
 /* vibe 倒计时前缀文字（「剩/距下次」）— 与赞助商文字 100% 同外观：
    无 font-family（继承 body 默认 UI 字体，不落父级等宽）+ 11px + 次级色（赞助商同款） */
