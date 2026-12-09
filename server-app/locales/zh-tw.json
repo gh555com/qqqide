@@ -1562,8 +1562,6 @@
             "newFolder": "新增資料夾",
             "pasted": "已貼上",
             "feedAi": "餵給 AI",
-            "feedAiL": "餵給 AI",
-            "feedAiR": "餵給 AI→",
             "pasteTitle": "貼上 {0} 項",
             "pasteTitleFiles": "貼上 {0} 個檔案",
             "cancelling": "正在取消…",
@@ -1614,7 +1612,8 @@
                 "overwrite": "覆 蓋",
                 "cancel": "取 消",
                 "folderExists": "資料夾「{0}」已存在",
-                "machineMissing": "檔案操作元件未載入，作業已取消"
+                "machineMissing": "檔案操作元件未載入，作業已取消",
+                "noTerminal": "找不到可用的終端機程式"
             }
         },
         "kopea": {

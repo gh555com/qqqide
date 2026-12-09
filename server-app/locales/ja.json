@@ -1562,8 +1562,6 @@
             "newFolder": "新規フォルダー",
             "pasted": "貼り付け完了",
             "feedAi": "AI に送信",
-            "feedAiL": "AI に送信",
-            "feedAiR": "AI に送信→",
             "pasteTitle": "{0} 項目を貼り付け",
             "pasteTitleFiles": "{0} 個のファイルを貼り付け",
             "cancelling": "キャンセル中…",
@@ -1614,7 +1612,8 @@
                 "overwrite": "上書き",
                 "cancel": "キャンセル",
                 "folderExists": "フォルダー「{0}」は既に存在します",
-                "machineMissing": "ファイル操作コンポーネントが読み込まれていません。操作はキャンセルされました。"
+                "machineMissing": "ファイル操作コンポーネントが読み込まれていません。操作はキャンセルされました。",
+                "noTerminal": "利用可能なターミナルプログラムが見つかりません"
             }
         },
         "kopea": {

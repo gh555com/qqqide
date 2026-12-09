@@ -465,44 +465,79 @@ if (-not $ok) { throw 'SetFileDropList failed' }
         return true;
     });
 
+    // ★ 终端启动探测（唯一机）：只有真起来（'spawn' 事件）才算成功。
+    //   ENOENT 是异步 'error' 事件——try/catch 抓不到；旧实现因此有两个病：
+    //   ① 找不到命令时 spawned 已被置 true → xterm 兜底永远走不到；
+    //   ② 没有 'error' 监听 → 主进程未捕获异常（能带走整个 IDE）。
+    //   返回 boolean，调用方按真值决定是否试下一个 / 如实报错（禁静默失败）。
+    function _spawnProbe(cmd: string, args: string[], opts: any): Promise<boolean> {
+        return new Promise<boolean>((resolve) => {
+            let child: any;
+            try { child = cp.spawn(cmd, args, opts); } catch { resolve(false); return; }
+            let settled = false;
+            const settle = (okv: boolean) => { if (settled) { return; } settled = true; resolve(okv); };
+            child.once('error', () => settle(false));
+            child.once('spawn', () => { settle(true); try { child.unref(); } catch { /* detached 失败不影响已起来的终端 */ } });
+            // 迟到/后续错误恒有人接（无监听 = uncaught）
+            child.on('error', (err: any) => { console.warn('[openTerminal] child:', err && err.message); });
+            // 极端情况既无 spawn 也无 error → 别把用户卡在探测里
+            setTimeout(() => settle(true), 1200);
+        });
+    }
+
+    // ★ 终端唯一入口（键 m/p + Roam 空白区右键共用）：
+    //   win32 = 管理员 CMD / PowerShell（UAC 提权）；
+    //   darwin/linux = 系统终端，普通权限（禁提权：终端必须是用户自己的壳，不是我们的 root 代理）。
+    //   返回诚实体 { ok, terminal?, error? }：一条都起不来必须能让界面报出来。
     ipcMain.handle('qqqide:shell:openTerminal', async (_e, p: string, termType: string) => {
         const absPath = path.resolve(p);
-        const safePath = absPath.replace(/'/g, "''");
-        if (process.platform === 'win32') {
-            if (termType === 'cmd') {
+        try {
+            if (process.platform === 'win32') {
+                const safePath = absPath.replace(/'/g, "''");
+                if (termType === 'powershell') {
+                    const psScript = `Start-Process powershell.exe -ArgumentList '-NoExit','-Command',"Set-Location -LiteralPath '${safePath}'" -Verb RunAs`;
+                    const okPs = await _spawnProbe('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
+                    return okPs ? { ok: true, terminal: 'powershell' } : { ok: false, error: 'spawn-failed' };
+                }
                 const psScript = `Start-Process cmd.exe -ArgumentList '/k','cd /d """${safePath}"""' -Verb RunAs`;
-                cp.spawn('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
-            } else {
-                const psScript = `Start-Process powershell.exe -ArgumentList '-NoExit','-Command',"Set-Location -LiteralPath '${safePath}'" -Verb RunAs`;
-                cp.spawn('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
+                const okCmd = await _spawnProbe('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
+                return okCmd ? { ok: true, terminal: 'cmd' } : { ok: false, error: 'spawn-failed' };
             }
-        } else if (process.platform === 'darwin') {
-            const escapedPath = absPath.replace(/'/g, "'\\''");
-            const script = `tell application "Terminal" to do script "cd '${escapedPath}' && sudo -s"`;
-            cp.spawn('osascript', ['-e', script], { detached: true }).unref();
-        } else {
-            const escapedPath = absPath.replace(/'/g, "'\"'\"'");
-            const cdCmd = `cd '${escapedPath}'`;
+            if (process.platform === 'darwin') {
+                // 普通权限 + 已 cd；AppleScript 字面量里 \ 与 " 必须转义（shell 层用单引号）
+                const shPath = absPath.replace(/'/g, "'\\''");
+                const asLit = (`cd '${shPath}'`).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                const okTerm = await _spawnProbe('osascript', [
+                    '-e', `tell application "Terminal" to do script "${asLit}"`,
+                    '-e', 'tell application "Terminal" to activate',
+                ], { stdio: 'ignore', detached: true });
+                if (okTerm) { return { ok: true, terminal: 'Terminal' }; }
+                // 兜底：Terminal.app 拒绝 AppleScript（极罕见）→ 直接开一个窗口（无 cd，但可用）
+                const okOpen = await _spawnProbe('open', ['-a', 'Terminal', absPath], { stdio: 'ignore', detached: true });
+                return okOpen ? { ok: true, terminal: 'Terminal' } : { ok: false, error: 'no-terminal' };
+            }
+            // linux / 其它 POSIX：按常见终端逐个探测（异步 error 才判失败，禁提前置真）
             const terminals = [
                 { cmd: 'gnome-terminal', args: ['--working-directory=' + absPath] },
                 { cmd: 'konsole', args: ['--workdir', absPath] },
                 { cmd: 'xfce4-terminal', args: ['--working-directory=' + absPath] },
+                { cmd: 'mate-terminal', args: ['--working-directory=' + absPath] },
+                { cmd: 'tilix', args: ['--working-directory=' + absPath] },
+                { cmd: 'lxterminal', args: ['--working-directory=' + absPath] },
                 { cmd: 'x-terminal-emulator', args: [] },
             ];
-            var spawned = false;
-            for (var _i = 0; _i < terminals.length; _i++) {
-                var t = terminals[_i];
-                try {
-                    cp.spawn(t.cmd, t.args, { cwd: absPath, detached: true }).unref();
-                    spawned = true;
-                    break;
-                } catch (_e2) { /* try next */ }
+            for (const t of terminals) {
+                if (await _spawnProbe(t.cmd, t.args, { cwd: absPath, detached: true, stdio: 'ignore' })) {
+                    return { ok: true, terminal: t.cmd };
+                }
             }
-            if (!spawned) {
-                cp.spawn('xterm', ['-e', 'bash -c "' + cdCmd + '; exec bash"'], { cwd: absPath, detached: true }).unref();
-            }
+            const xPath = absPath.replace(/'/g, "'\"'\"'");
+            const okX = await _spawnProbe('xterm', ['-e', 'bash', '-c', `cd '${xPath}' ; exec bash`], { cwd: absPath, detached: true, stdio: 'ignore' });
+            return okX ? { ok: true, terminal: 'xterm' } : { ok: false, error: 'no-terminal' };
+        } catch (e: any) {
+            console.warn('[openTerminal]', e && e.message);
+            return { ok: false, error: 'spawn-failed' };
         }
-        return true;
     });
 
     // ---- drives / diskFree ----

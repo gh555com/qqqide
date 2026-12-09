@@ -1562,8 +1562,6 @@
             "newFolder": "New Folder",
             "pasted": "Pasted",
             "feedAi": "Feed to AI",
-            "feedAiL": "Feed to AI",
-            "feedAiR": "Feed to AI →",
             "pasteTitle": "Paste {0} items",
             "pasteTitleFiles": "Paste {0} files",
             "cancelling": "Cancelling…",
@@ -1614,7 +1612,8 @@
                 "overwrite": "Overwrite",
                 "cancel": "Cancel",
                 "folderExists": "Folder \"{0}\" already exists",
-                "machineMissing": "File operation component not loaded, operation canceled"
+                "machineMissing": "File operation component not loaded, operation canceled",
+                "noTerminal": "No available terminal program found"
             }
         },
         "kopea": {

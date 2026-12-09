@@ -92,7 +92,8 @@ filterInput.addEventListener('keydown', function(e) {
 // ★ POSIX 适配（2026-09-23 mac 初版 / 2026-10-05 Linux 并入）：根盘（'/'）标签 / Desktop
 //   路径解析（Linux 桌面名本地化——以 kp_bridge 的 XDG 解析为准）/ 回收站命名。
 //   非 Windows 统一走 POSIX 分支（Windows 行为保持原样）。
-var _RUI_WIN = /Win/i.test(String(navigator.platform || ''));
+// ★ 平台真值唯一源 = q2-roam.js 的 _ROAM_WIN（加载序：q2-roam.js → 本文件）；禁在这里再判一次
+var _RUI_WIN = _ROAM_WIN;
 var _RUI_POSIX = !_RUI_WIN;
 var _driveList = [];
 var _deskPath = ''; // kp_bridge 解析出的真实桌面路径（Linux XDG 本地化名下唯一可靠来源）
@@ -475,22 +476,22 @@ async function updateDriveDisplay() {
 			_xArm(currentPath, fn);
 			return;
 		}
-	            if (k === 'm') {
-                    if (_RUI_POSIX) return;   // cmd = Windows 专有（mac/Linux 不接管这个键）
-                    e.preventDefault();
-                    _vigBump('roam', { x: 1 });
-                    bridge.shell.openTerminal(currentPath, 'cmd').catch(function(){});
-                    _playSfx('terminal');
-                    return;
-            }
-            if (k === 'p') {
-                    if (_RUI_POSIX) return;   // powershell = Windows 专有
-                    e.preventDefault();
-                    _vigBump('roam', { x: 1 });
-                    bridge.shell.openTerminal(currentPath, 'powershell').catch(function(){});
-                    _playSfx('terminal');
-                    return;
-            }
+		// ★ m = 终端（全平台）：Windows 管理员 CMD；mac/Linux 系统终端（普通权限）
+		//   键与右键菜单同走 _roamOpenTerminal（失败必上屏），禁在这里直调 bridge
+		if (k === 'm') {
+			e.preventDefault();
+			_vigBump('roam', { x: 1 });
+			_roamOpenTerminal('m');
+			return;
+		}
+		// ★ p = PowerShell（仅 Windows；mac/Linux 是空键，不吞事件也不装样子）
+		if (k === 'p') {
+			if (_RUI_POSIX) return;
+			e.preventDefault();
+			_vigBump('roam', { x: 1 });
+			_roamOpenTerminal('p');
+			return;
+		}
 		// ★ 无有效选中（含仅 '..'）时 z/w 作用于当前文件夹本身：z → 复制当前文件夹路径 / w → 系统资源管理器打开
 		if (k === 'z' || k === 'w') {
 			e.preventDefault();

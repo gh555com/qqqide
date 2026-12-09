@@ -1562,8 +1562,6 @@
             "newFolder": "새 폴더",
             "pasted": "붙여넣기 완료",
             "feedAi": "AI에게 제공",
-            "feedAiL": "AI에게 제공",
-            "feedAiR": "AI에게 제공→",
             "pasteTitle": "{0}개 항목 붙여넣기",
             "pasteTitleFiles": "{0}개 파일 붙여넣기",
             "cancelling": "취소 중…",
@@ -1614,7 +1612,8 @@
                 "overwrite": "덮어쓰기",
                 "cancel": "취소",
                 "folderExists": "폴더 「{0}」이 이미 존재합니다",
-                "machineMissing": "파일 작업 구성 요소가 로드되지 않아 작업이 취소되었습니다."
+                "machineMissing": "파일 작업 구성 요소가 로드되지 않아 작업이 취소되었습니다.",
+                "noTerminal": "사용 가능한 터미널 프로그램을 찾을 수 없습니다"
             }
         },
         "kopea": {

@@ -1562,8 +1562,6 @@
             "newFolder": "Nova pasta",
             "pasted": "Colado",
             "feedAi": "Enviar para IA",
-            "feedAiL": "Enviar para IA",
-            "feedAiR": "Enviar para IA→",
             "pasteTitle": "Colar {0} itens",
             "pasteTitleFiles": "Colar {0} arquivos",
             "cancelling": "Cancelando…",
@@ -1614,7 +1612,8 @@
                 "overwrite": "Substituir",
                 "cancel": "Cancelar",
                 "folderExists": "A pasta \"{0}\" já existe",
-                "machineMissing": "Componente de operação de arquivos não carregado, operação cancelada"
+                "machineMissing": "Componente de operação de arquivos não carregado, operação cancelada",
+                "noTerminal": "Nenhum programa de terminal disponível encontrado"
             }
         },
         "kopea": {

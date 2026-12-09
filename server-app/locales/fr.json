@@ -1562,8 +1562,6 @@
             "newFolder": "Nouveau dossier",
             "pasted": "Collé",
             "feedAi": "Alimenter l'IA",
-            "feedAiL": "Alimenter l'IA",
-            "feedAiR": "Alimenter l'IA →",
             "pasteTitle": "Coller {0} élément(s)",
             "pasteTitleFiles": "Coller {0} fichier(s)",
             "cancelling": "Annulation en cours…",
@@ -1614,7 +1612,8 @@
                 "overwrite": "Écraser",
                 "cancel": "Annuler",
                 "folderExists": "Le dossier « {0} » existe déjà",
-                "machineMissing": "Le composant d'opération de fichier n'est pas chargé, l'opération a été annulée"
+                "machineMissing": "Le composant d'opération de fichier n'est pas chargé, l'opération a été annulée",
+                "noTerminal": "Aucun programme terminal disponible trouvé"
             }
         },
         "kopea": {

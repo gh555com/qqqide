@@ -1562,8 +1562,6 @@
             "newFolder": "Tạo thư mục mới",
             "pasted": "Đã dán",
             "feedAi": "Cung cấp cho AI",
-            "feedAiL": "Cung cấp cho AI",
-            "feedAiR": "Cung cấp cho AI→",
             "pasteTitle": "Dán {0} mục",
             "pasteTitleFiles": "Dán {0} tệp",
             "cancelling": "Đang hủy…",
@@ -1614,7 +1612,8 @@
                 "overwrite": "Ghi đè",
                 "cancel": "Hủy",
                 "folderExists": "Thư mục 「{0}」đã tồn tại",
-                "machineMissing": "Thành phần thao tác tệp chưa được tải, thao tác đã bị hủy"
+                "machineMissing": "Thành phần thao tác tệp chưa được tải, thao tác đã bị hủy",
+                "noTerminal": "Không tìm thấy chương trình terminal khả dụng"
             }
         },
         "kopea": {

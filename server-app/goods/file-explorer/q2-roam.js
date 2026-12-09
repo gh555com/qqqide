@@ -15,6 +15,10 @@ var _kk = function (key, fb) { var s = window._i ? window._i(key, fb) : fb; for 
 // roam tooltip 文案：hover 显示时实时翻译（boot 读 data-i18n-tooltip → _kk）；
 // data-tooltip 恒为 HTML 原文（中文回退），禁把译文快照写回属性（快照会把上一语言残留到下一次切换）
 
+// ---- 平台真值唯一源（渲染层）----
+// q2-roam-ui.js 的 _RUI_WIN / _RUI_POSIX 由此派生（禁第二套判定）；本文件先于 ui.js 加载，故在此定义。
+var _ROAM_WIN = /Win/i.test(String((navigator && navigator.platform) || ''));
+
 // ---- 行选中配色机（刻意例外：不接主题系统，goods 唯一私有配色）----
 // 色池恒老版 3 淡色（亮暗主题通用）；禁红禁暗——红底红字不可读、暗系显泥土感。
 // 每窗口掷一次锁存 sessionStorage：窗口内刷新/主题切换/面板重载不重掷，开新窗口才新掷。
@@ -2224,7 +2228,7 @@ function showContextMenu(x, y, path, entry) {
 	ctxTarget = path;
 	ctxEntry = entry;
 	// ★ AI 项标签 = 当前焦点面板（父窗口 __qqq_aiTarget: 0左/1中/2右）
-	//    左: ←AI · 中: AI · 右: AI→ — 让用户清楚喂给哪一个面板
+	//    方向只由箭头图标表达（左箭头 + AI / AI + 右箭头 / 中间裸 AI）——让用户清楚喂给哪一个面板
 	_updateAiMenuItem();
 	// ★ search 行只对文件夹出现（点击打开搜索卡 + 该文件夹为搜索范围）；定位前先定行集——量高度必须含最终可见行
 	var _searchRow = ctxMenu.querySelector('[data-action="search"]');
@@ -2281,9 +2285,24 @@ function _updateAiMenuItem() {
 	var item = ctxMenu.querySelector('[data-action="ai"]');
 	if (!item) return;
 	var t = _getAiTargetPanel();
-	var label = t === 0 ? '←AI' : t === 2 ? 'AI→' : 'AI';
 	var sp = item.querySelector('span');
-	if (sp) sp.textContent = label;
+	if (!sp) return;
+	// ★ 方向只由箭头图标表达，文案恒为「AI」——与空白区「喂给 AI」共用 qqq-icons 的同一对箭头。
+	//   旧写法是把方向嵌进文字（左箭头 + AI / AI + 右箭头）= 同一语义两套形态，已废（禁回潮）。
+	sp.textContent = '';
+	if (t === 0) {
+		var lead = document.createElement('span');
+		lead.className = 'qqi qqi-arrow-left';
+		lead.style.marginRight = '.28em';
+		sp.appendChild(lead);
+	}
+	sp.appendChild(document.createTextNode('AI'));
+	if (t === 2) {
+		var tail = document.createElement('span');
+		tail.className = 'qqi qqi-arrow-right';
+		tail.style.marginLeft = '.28em';
+		sp.appendChild(tail);
+	}
 }
 
 function _feedCurrentToAi() {
@@ -2335,6 +2354,33 @@ function _openKmdAt(p, fileName) {
 function _openQmdAt(p, fileName) {
 	try { window.parent.postMessage({ type: 'qqq-roam-open-qmd', path: p, fileName: fileName || undefined }, '*'); } catch (_) { }
 	_playSfx('terminal');
+}
+
+// ★ 终端唯一入口（键 m / 空白区右键共用一台机器）：
+//   Windows → 管理员 CMD（p = 管理员 PowerShell，仅 Windows）；mac/Linux → 系统终端，普通权限。
+//   壳层返回诚实体 { ok, terminal?, error? }；起不来必须上屏（禁「按了没反应」的静默失败）。
+function _roamOpenTerminal(kind) {
+	if (!currentPath) return;
+	var posix = !_ROAM_WIN;
+	var termType = posix ? 'system' : (kind === 'p' ? 'powershell' : 'cmd');
+	var label = posix ? 'Terminal' : (kind === 'p' ? 'PowerShell' : 'CMD');
+	_playSfx('terminal');
+	var pr = null;
+	try { pr = bridge.shell.openTerminal(currentPath, termType); } catch (_) { pr = null; }
+	if (!pr || typeof pr.then !== 'function') { _roamTermFail(label, ''); return; }
+	pr.then(function (r) {
+		if (r && r.ok === false) {
+			_roamTermFail(label, r.error === 'no-terminal'
+				? _kk('goods.roam.err.noTerminal', '没找到可用的终端程序')
+				: _kk('goods.roam.err.fail', '操作失败'));
+		}
+	}).catch(function (e) {
+		_roamTermFail(label, (e && e.message) || _kk('goods.roam.err.fail', '操作失败'));
+	});
+}
+function _roamTermFail(label, reason) {
+	_roamQoast(_kk('goods.roam.err.openFail', '打开失败：{0}（{1}）', label, reason || _kk('goods.roam.err.fail', '操作失败')), 'error');
+	_playSfx('error');
 }
 
 // ★ 右键「search」专用（文件夹）：打开搜索卡 + 该文件夹为搜索范围
@@ -2417,18 +2463,25 @@ if (emptyCtxMenu) {
 			else if (act === 'copyFolderPath') { if (currentPath) { _copyPathText(currentPath); _playSfx('enter'); } }
 			else if (act === 'openFolder') { if (currentPath) { _openPathVisible(currentPath); _playSfx('enter'); } }
 			else if (act === 'openKmd') { _openKmdAt(currentPath); }
-	                   else if (act === 'openAdminCmd') { bridge.shell.openTerminal(currentPath, 'cmd').catch(function(){}); _playSfx('terminal'); }
-                   else if (act === 'openAdminPowershell') { bridge.shell.openTerminal(currentPath, 'powershell').catch(function(){}); _playSfx('terminal'); }
+	                   // 终端两行／一键恒走同一台机器（平台语义/失败上屏都在 _roamOpenTerminal 内）
+                   else if (act === 'openAdminCmd') { _roamOpenTerminal('m'); }
+                   else if (act === 'openAdminPowershell') { _roamOpenTerminal('p'); }
                    else if (act === 'publishDir') { _deployPublish(currentPath, true); }
            });
    });
-   // 平台门：PowerShell / CMD 是 Windows 专有 shell（mac/Linux 的 kmd 恒 zsh/bash，见 ipc-kmd 平台分支）
-   //   ——非 Windows 直接把这两行拆掉（留着就是点了没反应的静默失败面）
-   if (!/Win/i.test(String((navigator && navigator.platform) || ''))) {
-           emptyCtxMenu.querySelectorAll('[data-action="openAdminCmd"],[data-action="openAdminPowershell"]').forEach(function(el) {
-                   if (el.parentNode) el.parentNode.removeChild(el);
-           });
-   }
+   // 平台门已改为运行时裁定（唯一入口 _syncEmptyCtxPlatform）：Windows = CMD/PowerShell 两行；
+   //   其它平台 = 只留一行「Terminal」（m = 系统终端，普通权限），p 行隐藏（空键不占位）。
+}
+
+// ★ 空白区菜单平台语义（运行时裁定，唯一源 _ROAM_WIN）：
+//   禁在 load 期拆行——那时 q2-roam-ui.js 的平台变量还没定义，且拆了就再也回不来。
+function _syncEmptyCtxPlatform() {
+	if (!emptyCtxMenu) return;
+	var posix = !_ROAM_WIN;
+	var psRow = emptyCtxMenu.querySelector('[data-action="openAdminPowershell"]');
+	if (psRow) psRow.style.display = posix ? 'none' : '';
+	var cmdLabel = emptyCtxMenu.querySelector('[data-action="openAdminCmd"] span');
+	if (cmdLabel) cmdLabel.textContent = posix ? 'Terminal' : 'CMD';
 }
 
 // Show empty context menu on right-click on empty area of file list
@@ -2443,13 +2496,27 @@ if (emptyCtxMenu) {
 		hideAllContextMenus();
 		var em = document.getElementById('emptyContextMenu');
 		if (!em) return;
-		// ★ 第一行「喂给 AI」按焦点面板方向带左右箭头（同选中项 AI 菜单传统）
+		// ★ 平台语义（CMD/PowerShell/Terminal 行集）—— 必须在摆放前定妥（量高度要用最终行集）
+		_syncEmptyCtxPlatform();
+		// ★ 方向只表达一次（图标）；文案恒用 feedAi，永不带箭头字符
+		//   方向图标 = qqq-icons 的 arrow-left / arrow-right（与文件项菜单同一对，禁在 UI 侧再画一套）；
+		//   旧写法有二：① 文案自带箭头再叠图标 = 同一行两个方向标 ② 尖括号当方向标（2026-12-10 已废，改用箭头）
 		var aiItem = em.querySelector('[data-action="feedFolderToAi"] span');
 		if (aiItem) {
 			var tt = _getAiTargetPanel();
-			var _fiLead = '<span class="qqi qqi-lead qqi-chevron-left"></span>';
-			var _fiTail = '<span class="qqi qqi-chevron-right" style="margin-left:.36em"></span>';
-			aiItem.innerHTML = tt === 0 ? _fiLead + _kk('goods.roam.feedAiL', '喂给 AI') : tt === 2 ? _kk('goods.roam.feedAiR', '喂给 AI') + _fiTail : _kk('goods.roam.feedAi', '喂给 AI');
+			aiItem.textContent = '';
+			if (tt === 0) {
+				var fiLead = document.createElement('span');
+				fiLead.className = 'qqi qqi-lead qqi-arrow-left';
+				aiItem.appendChild(fiLead);
+			}
+			aiItem.appendChild(document.createTextNode(_kk('goods.roam.feedAi', '喂给 AI')));
+			if (tt === 2) {
+				var fiTail = document.createElement('span');
+				fiTail.className = 'qqi qqi-arrow-right';
+				fiTail.style.marginLeft = '.36em';
+				aiItem.appendChild(fiTail);
+			}
 		}
 		_placeFixedMenu(em, e.clientX, e.clientY);
 	});

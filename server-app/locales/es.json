@@ -1562,8 +1562,6 @@
             "newFolder": "Nueva carpeta",
             "pasted": "Pegado",
             "feedAi": "Enviar a IA",
-            "feedAiL": "Enviar a IA",
-            "feedAiR": "Enviar a IA→",
             "pasteTitle": "Pegar {0} elementos",
             "pasteTitleFiles": "Pegar {0} archivos",
             "cancelling": "Cancelando…",
@@ -1614,7 +1612,8 @@
                 "overwrite": "Sobrescribir",
                 "cancel": "Cancelar",
                 "folderExists": "La carpeta «{0}» ya existe",
-                "machineMissing": "El componente de operación de archivos no se ha cargado, la operación ha sido cancelada"
+                "machineMissing": "El componente de operación de archivos no se ha cargado, la operación ha sido cancelada",
+                "noTerminal": "No se encontró ningún programa de terminal disponible"
             }
         },
         "kopea": {

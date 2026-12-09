@@ -1562,8 +1562,6 @@
             "newFolder": "Neuer Ordner",
             "pasted": "Eingefügt",
             "feedAi": "An AI füttern",
-            "feedAiL": "An AI füttern",
-            "feedAiR": "An AI füttern →",
             "pasteTitle": "{0} Elemente einfügen",
             "pasteTitleFiles": "{0} Dateien einfügen",
             "cancelling": "Wird abgebrochen…",
@@ -1614,7 +1612,8 @@
                 "overwrite": "Überschreiben",
                 "cancel": "Abbrechen",
                 "folderExists": "Ordner „{0}“ existiert bereits",
-                "machineMissing": "Dateioperationskomponente nicht geladen, Vorgang abgebrochen"
+                "machineMissing": "Dateioperationskomponente nicht geladen, Vorgang abgebrochen",
+                "noTerminal": "Kein verfügbares Terminalprogramm gefunden"
             }
         },
         "kopea": {

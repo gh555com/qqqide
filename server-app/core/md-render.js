@@ -63,6 +63,14 @@ function renderMarkdown(src) {
             // 向前找等长游程作为闭合定界符（GFM：开闭必须等长，异长游程只算内容）
             var k = j, close = -1;
             while (k < n) {
+                // ★ 行内代码不跨行（与 _scanMath「行内公式不跨行」同款守卫）：缺闭合反引号时，
+                //   向后跨行找等长游程会把表格行的 | 一并吞进 <code> —— 表格在中途截断，
+                //   其后整段正文被一正一反的 code 交替吞掉（一张 7 行表只剩 2 个 tbody 行实锤）。
+                //   不跨行 ⇒ 无闭合走下方字面路径（零吞噬），损坏范围收敛到那一行。
+                //   ★ 这是有意偏离 CommonMark（规范允许 code span 跨行）：写作场景几乎无人写多行
+                //   行内代码，而漏写一个闭合的代价是整段/整表被吞 —— 取「坏一行」不取「坏全篇」。
+                //   ★ 网页镜像 gaea/web/static/docs-md-render.js 同款守卫，改这里必须同改那侧。
+                if (src.charAt(k) === '\n') break;
                 if (src.charAt(k) === '`') {
                     var k2 = k;
                     while (k2 < n && src.charAt(k2) === '`') k2++;

@@ -1562,8 +1562,6 @@
       "newFolder": "新建文件夹",
       "pasted": "已粘贴",
       "feedAi": "喂给 AI",
-      "feedAiL": "喂给 AI",
-      "feedAiR": "喂给 AI→",
       "pasteTitle": "粘贴 {0} 项",
       "pasteTitleFiles": "粘贴 {0} 个文件",
       "cancelling": "正在取消…",
@@ -1614,7 +1612,8 @@
         "overwrite": "覆 盖",
         "cancel": "取 消",
         "folderExists": "文件夹「{0}」已存在",
-        "machineMissing": "文件操作组件未加载，操作已取消"
+        "machineMissing": "文件操作组件未加载，操作已取消",
+        "noTerminal": "没找到可用的终端程序"
       }
     },
     "kopea": {
