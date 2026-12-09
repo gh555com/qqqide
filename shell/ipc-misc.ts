@@ -467,17 +467,23 @@ if (-not $ok) { throw 'SetFileDropList failed' }
 
     ipcMain.handle('qqqide:shell:openTerminal', async (_e, p: string, termType: string) => {
         const absPath = path.resolve(p);
+        // ★ 命令构造安全：合法 NTFS 路径不含双引号/换行；含即拒绝，防止跳出引号上下文。
+        if (/[\r\n"]/.test(absPath)) { return false; }
         const safePath = absPath.replace(/'/g, "''");
         if (process.platform === 'win32') {
             if (termType === 'cmd') {
                 const psScript = `Start-Process cmd.exe -ArgumentList '/k','cd /d """${safePath}"""' -Verb RunAs`;
                 cp.spawn('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
             } else {
-                const psScript = `Start-Process powershell.exe -ArgumentList '-NoExit','-Command',"Set-Location -LiteralPath '${safePath}'" -Verb RunAs`;
+                // ★ 不再把路径插入 PowerShell 双引号串（双引号内 $( ) 会求值 → 命令注入）。
+                //   整条 -Command 用单引号包裹（内部单引号双写），路径作为 PowerShell 字面量。
+                const cmdLine = "Set-Location -LiteralPath '" + safePath + "'";
+                const quotedCmd = "'" + cmdLine.replace(/'/g, "''") + "'";
+                const psScript = `Start-Process powershell.exe -ArgumentList '-NoExit','-Command',${quotedCmd} -Verb RunAs`;
                 cp.spawn('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
             }
         } else if (process.platform === 'darwin') {
-            const escapedPath = absPath.replace(/'/g, "'\\''");
+            const escapedPath = absPath.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/'/g, "'\\''");
             const script = `tell application "Terminal" to do script "cd '${escapedPath}' && sudo -s"`;
             cp.spawn('osascript', ['-e', script], { detached: true }).unref();
         } else {

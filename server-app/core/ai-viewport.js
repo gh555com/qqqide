@@ -182,7 +182,7 @@
       try {
         var cfg = await bridge.qz.spawn({
           cmd: _gitPoll.bin || 'git',
-          args: ['-C', path, 'config', '--get', 'core.untrackedCache'],
+          args: ['-c', 'core.fsmonitor=false', '-C', path, 'config', '--get', 'core.untrackedCache'],
           timeout: 8000
         });
         // 已开过 → 静默（慢是别的原因，别再打扰）
@@ -212,11 +212,11 @@
     }
     function _fail() { _qoast(window._i('gitPoll.ucFail', '该仓库不支持 untracked cache（可能非本地磁盘），未做任何修改'), 'warning', 0); }
     try {
-      var t = await bridge.qz.spawn({ cmd: gitBin, args: ['-C', path, 'update-index', '--test-untracked-cache'], timeout: 20000 });
+      var t = await bridge.qz.spawn({ cmd: gitBin, args: ['-c', 'core.fsmonitor=false', '-C', path, 'update-index', '--test-untracked-cache'], timeout: 20000 });
       if (!t || t.exitCode !== 0) { _fail(); return; }
-      var e1 = await bridge.qz.spawn({ cmd: gitBin, args: ['-C', path, 'update-index', '--untracked-cache'], timeout: 20000 });
+      var e1 = await bridge.qz.spawn({ cmd: gitBin, args: ['-c', 'core.fsmonitor=false', '-C', path, 'update-index', '--untracked-cache'], timeout: 20000 });
       if (!e1 || e1.exitCode !== 0) { _fail(); return; }
-      try { await bridge.qz.spawn({ cmd: gitBin, args: ['-C', path, 'config', 'core.untrackedCache', 'true'], timeout: 8000 }); } catch (_) { }
+      try { await bridge.qz.spawn({ cmd: gitBin, args: ['-c', 'core.fsmonitor=false', '-C', path, 'config', 'core.untrackedCache', 'true'], timeout: 8000 }); } catch (_) { }
       _gitPoll.slowHits[path] = 0;
       _gitPoll.lastDur = 0;   // 下一轮立即重测真实耗时
       _qoast(window._i('gitPoll.ucDone', '✓ 已为 {name} 开启 untracked cache，下次扫描起生效', { name: name }), 'info', 9000);
@@ -237,7 +237,7 @@
       _gitPoll.spawns++;
       var r = await bridge.qz.spawn({
         cmd: _gitPoll.bin,
-        args: ['-C', proj.path, 'status', '--porcelain'],
+        args: ['-c', 'core.fsmonitor=false', '-C', proj.path, 'status', '--porcelain'],
         timeout: 20000   // 8s→20s: 大仓库给它跑完的机会（超时不再常态误判）
       });
       if (!r || r.exitCode !== 0) {
