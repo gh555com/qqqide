@@ -7,9 +7,28 @@ on:
       - main
   workflow_dispatch:
 
+# 两个镜像各自成 job：任一远端不可用都不会拖住另一个，也不会改变主干流水线的结论。
+# Jihulab 目前的令牌需要单独换新，在换上之前按 best-effort 跑（失败只记在本 job 里）。
 jobs:
-  mirror:
+  gitee:
+    name: Gitee
     runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push to Gitee
+        run: |
+          git remote add gitee https://gh555_com:${{ secrets.GITEE_TOKEN }}@gitee.com/gh555_com/qqq-IDE.git
+          git push gitee --all --force
+          git push gitee --tags --force
+
+  jihulab:
+    name: Jihulab (best-effort)
+    runs-on: ubuntu-latest
+    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -21,9 +40,3 @@ jobs:
           git remote add jihulab https://29492511:${{ secrets.JIHULAB_TOKEN }}@jihulab.com/gh555/qqq-IDE.git
           git push jihulab --all --force
           git push jihulab --tags --force
-
-      - name: Push to Gitee
-        run: |
-          git remote add gitee https://gh555_com:${{ secrets.GITEE_TOKEN }}@gitee.com/gh555_com/qqq-IDE.git
-          git push gitee --all --force
-          git push gitee --tags --force
