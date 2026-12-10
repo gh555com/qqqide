@@ -857,6 +857,14 @@ var QuestStore = (function () {
                             ue.pendingRename = true;   // 标记补回：lazyRenameScan 仍会去改磁盘名
                             _dirNamesUpdated = true;
                             console.warn('[quest-store] _syncIndexFromFs: restore rename intent ' + ue.id + ' → "' + _ri.title + '" (disk dir still "' + diskById[ue.id][0].name + '")');
+                        } else if (!ue.pendingRename && ue.titleTouchedAt && (Date.now() - ue.titleTouchedAt) < _INTENT_TTL_MS && ue.title !== diskById[ue.id][0].title) {
+                            // ★ 持久化意图优先于磁盘对齐（q490 二次实锤）：标记被旧副本/写盘失败冲掉，
+                            //   但索引里留着「用户刚改过名」的时间戳 → 视同改名意图：标题保留 + 标记补回。
+                            //   与「备份还原残留的 stale title」区别在于：titleTouchedAt 只由 rename() 写，
+                            //   磁盘/repair 路径造不出来 ⇒ 不会把 q168/q171 那种改名 churn 放回来。
+                            ue.pendingRename = true;
+                            _dirNamesUpdated = true;
+                            console.warn('[quest-store] _syncIndexFromFs: restore persisted rename intent ' + ue.id + ' → "' + ue.title + '" (pendingRename was lost)');
                         } else if (!ue.pendingRename && ue.title !== diskById[ue.id][0].title) {
                             // ★ 磁盘 title 真理（2026-08-09 根因修复）：非用户重命名（pendingRename）时
                             //   title 与磁盘对齐。防 stale title（repair/备份还原残留）驱动 lazyRenameScan
@@ -1310,7 +1318,14 @@ var QuestStore = (function () {
             }
         }
         if (entry) {
+            // ★ 幂等闸（q490 二次实锤）：标题相同 **且** 标记已在索引里 = 真无事可做。
+            //   标题相同但 pendingRename 不在 ≠ 已落盘——界面层可能已把共享条目的 title 先改脏
+            //   （豆腐块旧实现直接赋值 _tofuEntry.title），早退 = 名字只活在内存，重启就打回。
+            if (entry.title === title && entry.pendingRename === true) return true;
             entry.title = title;
+            // ★ 意图时间戳随索引落盘：pendingRename 被旧副本/写盘失败冲掉时，重载仍能凭它认出
+            //   「这是用户刚改的名」，不再依赖内存意图（重启即失）。
+            entry.titleTouchedAt = Date.now();
             // ★ 用户显式重命名（2026-08-09）：打 pendingRename 标记 —— lazyRenameScan 仅对带标记的
             //   quest 执行磁盘改名；其余一切情况磁盘目录名为唯一真理（防 stale title 驱动改名 churn）
             entry.pendingRename = true;
@@ -2551,6 +2566,7 @@ var QuestStore = (function () {
                     _questDirCache[e.id] = expectedName;
                     if (e.dirName) e.dirName = expectedName;
                     e.pendingRename = false;
+                    e.titleTouchedAt = 0;   // 磁盘名追上了 → 意图退休（时间戳一并清零）
                     _intentClear(e.id);   // 磁盘名追上了 → 意图退休
                     await _saveIndex();
                     result.fixed++;

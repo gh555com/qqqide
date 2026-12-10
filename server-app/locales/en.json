@@ -356,6 +356,7 @@
         },
         "gp": {
             "stop": "Stop",
+            "bg": "Running in background {t}",
             "start": "Start",
             "autoStart": "Auto-start",
             "runStop": "Start/Stop"
@@ -431,6 +432,11 @@
             "cacheMeta": "{n} items · Hit rate {p}%",
             "cacheMetaNoHit": "{n} items",
             "cacheBroken": "Circuit broken {n}",
+      "cacheClean": "Clean",
+      "cacheCleanArmed": "Confirm clean ({size})",
+      "cacheCleanDone": "Cleaned: freed {size}",
+      "cacheCleanNone": "Cache is already empty",
+      "cacheCleanFail": "Clean failed: {e}",
             "reset": "Reset",
             "resetDone": "wq statistics reset"
         },
@@ -582,6 +588,11 @@
         "btn": "Log In",
         "loggingIn": "Logging in",
         "loggingInTip": "Logging in, click to reopen browser",
+        "rightClickTip": "Left click: sign in with your default browser · Right click: copy the sign-in link (pick your own browser)",
+        "manualCopied": "Sign-in link copied — paste it into the browser you want; this window will wait",
+        "manualCopyFail": "Couldn't copy automatically — use the button below to copy the sign-in link",
+        "manualExpired": "The sign-in link has expired — click sign in again",
+        "copyFail": "Copy failed, please try again",
         "menuTip": "Logged in — Click to open menu",
         "geFlow": "ge Flow",
         "logoutBtn": "Log Out",
@@ -655,6 +666,14 @@
         }
     },
     "ai": {
+    "run": {
+      "stop": "Stop",
+      "stopping": "Stopping…",
+      "running": "Running {t}",
+      "silent": "silent {t}",
+      "bytes": "output {n}",
+      "gone": "This command has already finished"
+    },
         "title": "AI",
         "send": "Send",
         "stop": "Stop",
@@ -875,9 +894,11 @@
         "guideImagesAnalyzed": "📷 {0} images (analyzed)",
         "guideImagesPending": "📷 {0} images (visual analysis incomplete)",
         "guideFloorEnded": "Floor ended; guide not delivered this time.",
+        "guideUserStopped": "Stopped; guide not delivered this time",
         "guideAck": "Guide received",
-        "guideAckFail": "Guide confirmation failed; skipped.",
-        "guideAckTimeout": "Guide confirmation timed out; skipped.",
+        "guideAckFail": "Guide confirmation error; original text added to session",
+        "guideAckTimeout": "Guide confirmation timed out; original text added to session",
+        "guideAckGwFail": "Guide confirmation failed (gateway error); original text added to session",
         "toolsDone": "Tool execution completed",
         "toolsDoneCount": "({0} calls)",
         "roamLocate": "Locate this file in Roam",
@@ -2236,6 +2257,10 @@
         "floorCap": {
             "label": "Show Floor"
         },
+    "runBudget": {
+      "label": "Per-command limit",
+      "desc": "How long a single command may run before control returns to the AI (the command keeps running in the background — it is not killed). After that you can still follow up or stop it; the hard machine limit is always 2 hours."
+    },
         "volume": {
             "label": "Volume",
             "desc": "Volume for IDE windows and all goods (goods with independent volume bypass this control)."
@@ -2460,6 +2485,35 @@
                 "crash": "Crash Network Event Stream",
                 "recovery": "Crash Reconciliation Report"
             }
+        },
+        "storage": {
+            "label": "Storage & Temp Files",
+            "desc": "Real usage per area · who rotates · last rotation",
+            "btn": "View",
+            "loading": "Loading…",
+            "noBridge": "This client does not support the storage report",
+            "noRoot": "No project open: the AI temp area and document assets cannot be measured",
+            "total": "Total {size}",
+            "last": "Last rotation {t}",
+            "missing": "Not present",
+            "trunc": "Scan hit its cap; the figure is understated",
+            "open": "Open",
+            "sweep": "Clean",
+            "sweeping": "Cleaning…",
+            "vaultNote": "Document assets (_qqqvault) are original files and are never deleted automatically; everything else is regenerable cache that rebuilds on next use.",
+            "dPlay": "Transcode cache",
+            "dBucket": "Media cache",
+            "dKv": "Lookup store (kv · hash)",
+            "dTmp": "AI temp area",
+            "dProcTmp": "Process temp (TEMP)",
+            "dChrome": "Browser disk cache",
+            "dVault": "Document assets",
+            "rPool": "Two-pool watermark · 2GB total · 6h sweep",
+            "rLru": "40MB LRU · 10min reconcile",
+            "rCap": "Record-count cap (≤4000)",
+            "rTmp": "30-day age + waterline · 60s first / 6h",
+            "rChrome": "Managed by the built-in engine",
+            "rNone": "No automatic rotation"
         },
         "eflow": {
             "label": "E-Flow",

@@ -1688,8 +1688,10 @@ async function _executeSend(intent) {
                 var _gd = agent._guideUndelivered;
                 if (qid && qid === questActiveId) {
                     agent._guideUndelivered = null;
-                    if (_gd.text && typeof $input !== 'undefined' && $input && !$input.value.trim()) {
-                        $input.value = _gd.text;
+                    // ★ 输入框空着 → 直接回填；已有一半草稿 → 前置（禁静默丢原话，也禁覆盖用户正在写的字）
+                    if (_gd.text && typeof $input !== 'undefined' && $input) {
+                        var _gcDraft = String($input.value || '');
+                        $input.value = _gcDraft.trim() ? (_gd.text + '\n\n' + _gcDraft) : _gd.text;
                         if (typeof autoResizeInput === 'function') { try { autoResizeInput(); } catch (_ar) { } }
                         try { if ($input._resetUndo) $input._resetUndo(); } catch (_u) { }
                         try { $input.focus(); } catch (_f) { }
@@ -1697,7 +1699,10 @@ async function _executeSend(intent) {
                     }
                     try {
                         if (window.parent && window.parent.qqqideQoast) {
-                            window.parent.qqqideQoast.show(_qq('ai.guideFloorEnded', '楼层已结束，本次引导未送达'), { type: 'warning', duration: 6000 });
+                            // 原因随未送达账走：用户点停止 ≠ 楼层自然结束（#5：假原因也算 bug）
+                            var _gqKey = (_gd.reason === 'user_stop') ? 'ai.guideUserStopped' : 'ai.guideFloorEnded';
+                            var _gqFb = (_gd.reason === 'user_stop') ? '已停止，本次引导未送达' : '楼层已结束，本次引导未送达';
+                            window.parent.qqqideQoast.show(_qq(_gqKey, _gqFb), { type: 'warning', duration: 6000 });
                         }
                     } catch (_o) { }
                 }

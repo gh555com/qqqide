@@ -498,7 +498,9 @@ async function renameQuest(id, newTitle) {
     var entry = quests.find(function (q) { return q.id === id; });
     if (!entry) return;
     var oldTitle = entry.title;
-    if (oldTitle === newTitle) return;
+    // ★ 标题相同 ≠ 已落盘（q490 二次实锤）：pendingRename 不在就说明索引里没有改名意图
+    //   （界面层可能已把共享条目的 title 先改脏 / 那次写盘没落地）→ 仍要走 rename() 把标记补上。
+    if (oldTitle === newTitle && entry.pendingRename === true) return true;
     // ★ 真值必须看返回值（禁假成功）：false = 索引写盘没落地（内存标题保留、意图已记，重载不回退）
     var _ok = await questStore.rename(id, newTitle, entry.numericId);
     if (_ok === false) {
@@ -516,6 +518,7 @@ async function renameQuest(id, newTitle) {
         _rebuildSearchQuest(id).catch(function () { });
     }
     await renderTabs();
+    return _ok;   // ★ 调用方（豆腐块）据此决定是否回滚显示
 }
 
 function updateCostDisplay() { }  // no-op — retained for backward compat with panel-quest.js

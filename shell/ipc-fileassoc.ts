@@ -24,13 +24,23 @@ import { playerVigBump, playerVigGauge } from './player-vig';
 
 // 「一切媒体」= 播放器全谱扩展名（与 ipc-player._VIDEO_EXTS / _AUDIO_EXTS 同口径，
 //   media-engine / roam 白名单三方一致；新增可播格式必须四处同改）
+// ★ 2026-12-10：本表 = 「禁得起的默认归属」≠ 「可播全谱」。
+//   tracker/模块音乐（.mod/.xm/.it/.s3m…）刻意不进本表：它们有现实竞争归属（DAW/tracker、
+//   Fortran 的 .mod 编译产物等）——那些文件在 Roam Q 键/拖入/播放列表里照常可播，
+//   但不去夺系统默认打开方式（禁把别人的工程文件默认打开成我们的播放器）。
+//   故本表恒 ⊆ ipc-player._AUDIO_EXTS ∪ _VIDEO_EXTS（子集契约，详 ci/tests/media-exts-sync.test.js）。
 export const MEDIA_ASSOC_EXTS: string[] = [
     // 视频
     '.mp4', '.m4v', '.webm', '.mkv', '.mov', '.ogv', '.avi', '.wmv', '.flv', '.rmvb',
     '.rm', '.mpg', '.mpeg', '.m2ts', '.mts', '.3gp', '.vob', '.asf', '.f4v', '.ogm',
     // 音频
-    '.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.oga', '.opus', '.weba', '.wma',
-    '.aiff', '.aif', '.ape', '.ac3', '.mka', '.amr', '.au',
+    '.mp3', '.wav', '.flac', '.m4a', '.m4b', '.m4r', '.mp2', '.aac', '.ogg', '.oga', '.opus', '.weba',
+    '.wma', '.aiff', '.aif', '.ape', '.ac3', '.mka', '.amr', '.au',
+    // MIDI 乐谱（双击即听：qd 是少数能把 .mid 直接放出声的播放器）
+    '.mid', '.midi', '.rmi', '.kar', '.smf',
+    // 无损/高通/专业容器（归属明确，无竞争应用）
+    '.wv', '.voc', '.dsf', '.dts', '.dtshd', '.mlp', '.thd', '.truehd', '.tta', '.mpc', '.mpp',
+    '.shn', '.caf', '.w64',
 ];
 
 const APP_NAME = 'qd (qqqide) 播放器';

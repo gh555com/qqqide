@@ -356,6 +356,7 @@
         },
         "gp": {
             "stop": "Arrêter",
+            "bg": "En cours en arrière-plan {t}",
             "start": "Démarrer",
             "autoStart": "Démarrage automatique",
             "runStop": "Marche/Arrêt"
@@ -431,6 +432,11 @@
             "cacheMeta": "{n} éléments · Taux de succès {p}%",
             "cacheMetaNoHit": "{n} éléments",
             "cacheBroken": "Disjoncteur activé {n}",
+      "cacheClean": "Nettoyer",
+      "cacheCleanArmed": "Confirmer le nettoyage ({size})",
+      "cacheCleanDone": "Nettoyé : {size} libérés",
+      "cacheCleanNone": "Le cache est déjà vide",
+      "cacheCleanFail": "Échec du nettoyage : {e}",
             "reset": "Réinitialiser",
             "resetDone": "Statistiques wq réinitialisées"
         },
@@ -582,6 +588,11 @@
         "btn": "Connexion",
         "loggingIn": "Connexion en cours",
         "loggingInTip": "Connexion en cours, cliquez pour rouvrir le navigateur",
+        "rightClickTip": "Clic gauche : se connecter avec le navigateur par défaut · Clic droit : copier le lien de connexion (choisir son navigateur)",
+        "manualCopied": "Lien de connexion copié — collez-le dans le navigateur de votre choix ; cette fenêtre attend",
+        "manualCopyFail": "La copie automatique a échoué — utilisez le bouton ci-dessous pour copier le lien",
+        "manualExpired": "Le lien de connexion a expiré — cliquez à nouveau sur se connecter",
+        "copyFail": "Échec de la copie, veuillez réessayer",
         "menuTip": "Connecté — Cliquez pour ouvrir le menu",
         "geFlow": "Flux ge",
         "logoutBtn": "Se déconnecter",
@@ -655,6 +666,14 @@
         }
     },
     "ai": {
+    "run": {
+      "stop": "Arrêter",
+      "stopping": "Arrêt…",
+      "running": "En cours {t}",
+      "silent": "Silencieux {t}",
+      "bytes": "Sortie {n}",
+      "gone": "Cette commande est déjà terminée"
+    },
         "title": "IA",
         "send": "Envoyer",
         "stop": "Arrêter",
@@ -875,9 +894,11 @@
         "guideImagesAnalyzed": "📷 {0} image(s) (analysées)",
         "guideImagesPending": "📷 {0} image(s) (analyse visuelle non terminée)",
         "guideFloorEnded": "L'étage est terminé, le guidage n'a pas été envoyé cette fois",
+        "guideUserStopped": "Arrêté, ce guide n'a pas été livré",
         "guideAck": "Guidage reçu",
-        "guideAckFail": "Anomalie lors de la confirmation du guidage, ignoré",
-        "guideAckTimeout": "Délai de confirmation du guidage dépassé, ignoré",
+        "guideAckFail": "Anomalie lors de la confirmation du guide, le texte original a été ajouté à la conversation",
+        "guideAckTimeout": "Délai d'attente de confirmation du guide dépassé, le texte original a été ajouté à la conversation",
+        "guideAckGwFail": "Échec de la confirmation du guide (erreur de passerelle), le texte original a été ajouté à la conversation",
         "toolsDone": "Exécution des outils terminée",
         "toolsDoneCount": "({0} appel(s))",
         "roamLocate": "Localiser ce fichier dans Roam",
@@ -2236,6 +2257,10 @@
         "floorCap": {
             "label": "Afficher l'étage"
         },
+    "runBudget": {
+      "label": "Limite par commande",
+      "desc": "Durée maximale d'exécution d'une commande avant de rendre la main à l'IA (la commande continue en arrière-plan, elle n'est pas tuée). Ensuite vous pouvez encore la suivre ou l'arrêter ; la limite système reste toujours de 2 heures."
+    },
         "volume": {
             "label": "Volume",
             "desc": "Volume de la fenêtre IDE et de tous les goods (les goods avec volume indépendant contournent ce contrôle)."
@@ -2460,6 +2485,35 @@
                 "crash": "Flux d'événements de plantage",
                 "recovery": "Rapport de réconciliation après plantage"
             }
+        },
+        "storage": {
+            "label": "Stockage et fichiers temporaires",
+            "desc": "Occupation réelle par zone · qui purge · dernière purge",
+            "btn": "Voir",
+            "loading": "Lecture…",
+            "noBridge": "Ce client ne prend pas en charge le rapport de stockage",
+            "noRoot": "Aucun projet ouvert : la zone temporaire IA et les ressources de documents ne sont pas mesurables",
+            "total": "Total {size}",
+            "last": "Dernière purge {t}",
+            "missing": "Absent",
+            "trunc": "Limite de scan atteinte — valeur sous-estimée",
+            "open": "Ouvrir",
+            "sweep": "Nettoyer",
+            "sweeping": "Nettoyage…",
+            "vaultNote": "Les ressources de documents (_qqqvault) sont des fichiers d'origine, jamais supprimés automatiquement ; le reste est un cache régénérable, reconstruit à l'usage.",
+            "dPlay": "Cache de transcodage",
+            "dBucket": "Cache multimédia",
+            "dKv": "Référentiel (kv · hash)",
+            "dTmp": "Zone temporaire IA",
+            "dProcTmp": "Temp du processus (TEMP)",
+            "dChrome": "Cache disque du navigateur",
+            "dVault": "Ressources de documents",
+            "rPool": "Niveau double · 2GB total · purge 6h",
+            "rLru": "LRU 40MB · réconciliation 10min",
+            "rCap": "Plafond d'enregistrements (≤4000)",
+            "rTmp": "Âge 30 j + ligne d'eau · 1er scan 60s / 6h",
+            "rChrome": "Géré par le moteur intégré",
+            "rNone": "Aucune purge automatique"
         },
         "eflow": {
             "label": "E-Flow",

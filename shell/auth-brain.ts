@@ -176,6 +176,9 @@ const SESSION_POLL_MS = 3_000;
 const PERSIST_NOTICE_INTERVAL_MS = 30 * 60_000;
 // ★ 身份链 B+：登录发起的轮询寿命硬上限（用户不开浏览器/中途放弃 → 禁无限 3s 空转）
 const SESSION_MAX_MS = 600_000;
+// ★ 手动登录（复制链接）：同一份会话的复用窗——用户反复右键必须是同一条链接，
+//   否则后一次右键会把前一条（可能已经粘进某个浏览器）当场变成死链。
+const LOGIN_LINK_REUSE_MS = 300_000;
 // ★ 身份链 B+：退出登录的服务端吊销预算（三处断开的第二处；超时即如实上报未断开）
 const REVOKE_TIMEOUT_MS = 6_000;
 
@@ -256,6 +259,8 @@ class AuthBrain {
     // ★ 身份链 B+：登录会话的起点时刻与目标入口（轮询寿命闸 + 确认屏「来源」展示）
     private _sessionStartedAt = 0;
     private _sessionHost = '';
+    /** 本次登录会话的登录页 URL（手动登录要把它交给用户，重复右键必须交出同一条） */
+    private _sessionUrl = '';
     // ★ 身份链 B+：待确认账号——轮询/协议回执只把账号提上来，落盘一律等用户点头
     private _pending: AuthPending | null = null;
     /** 上一次已通知壳层的 pending 时刻（0 = 无）——只在「有↔无」变化时发信号，防高频广播打爆 */
@@ -424,6 +429,33 @@ class AuthBrain {
     //   普通登录 = 复用浏览器已有登录态（体验优先，账号由随后的确认屏显露）
     //   fresh=true = 「换账号」：登录页跳过快速路径并清掉本域存量身份，强制走真实验证码
     async openLoginExternal(opts?: { fresh?: boolean }): Promise<string> {
+        const loginUrl = await this._beginLoginSession(opts);
+        // ★ 走 browser-launcher 完整 fallback 链（用户没有选择权：这就是系统默认浏览器）
+        openUrl(loginUrl);
+        return loginUrl;
+    }
+
+    /** ★ 手动登录（登录钮右键）：只交出一条登录链接，一个浏览器都不打开。
+     *  为什么需要：左键只能交给系统默认浏览器——账号由那个浏览器既有的登录态决定；
+     *  一台机器常有多套浏览器（各自登录着不同账号）时，用户需要自己挑一个浏览器。
+     *  链接与左键完全同构（同一套会话/轮询/确认屏），差别只在「谁来打开」。
+     *  - 已登录 → null（登录钮此时本就隐藏）
+     *  - 已有存活会话 → 原样复用（反复右键 = 同一条链接，禁让手里那份当场作废）
+     *  - 否则新建一次会话（旧的待确认按既有语义作废，与左键一致） */
+    async copyLoginLink(): Promise<string | null> {
+        if (this.isLoggedIn) return null;
+        const alive = !!this._sessionUrl && !!this._sessionId && !!this._sessionStartedAt &&
+            (Date.now() - this._sessionStartedAt) < LOGIN_LINK_REUSE_MS;
+        if (alive && !this._pending) {
+            console.log('[auth-brain] copyLoginLink: reuse session=' + String(this._sessionId).slice(0, 8));
+            this._startSessionPoll();   // 幂等：确保轮询仍在跑
+            return this._sessionUrl;
+        }
+        return await this._beginLoginSession();
+    }
+
+    /** 建立一次登录会话（建会话 + 开始轮询），不打开浏览器——两条入口共用，URL 只在这一处拼装 */
+    private async _beginLoginSession(opts?: { fresh?: boolean }): Promise<string> {
         const sessionId = this._genSessionId();
         this._sessionId = sessionId;
         this._sessionStartedAt = Date.now();
@@ -436,15 +468,12 @@ class AuthBrain {
         this._sessionHost = _host();
         const fresh = opts?.fresh ? '&fresh=1' : '';
         const loginUrl = `${_origin()}/login?from=ide&session=${sessionId}&device_name=${_deviceName()}&goods=qqqide${fresh}`;
+        this._sessionUrl = loginUrl;
 
-        console.log('[auth-brain] openLoginExternal: session=' + sessionId.slice(0, 8) + (opts?.fresh ? ' (fresh)' : '') + '...');
+        console.log('[auth-brain] login session: ' + sessionId.slice(0, 8) + (opts?.fresh ? ' (fresh)' : '') + '...');
 
         // ★ 启动轮询（3s 间隔，拿到账号即停并升为待确认）
         this._startSessionPoll();
-
-        // ★ 走 browser-launcher 完整 fallback 链
-        openUrl(loginUrl);
-
         return loginUrl;
     }
 
@@ -762,6 +791,11 @@ class AuthBrain {
 export function registerAuthBrainIpc(brain: AuthBrain): void {
     ipcMain.handle('qqqide:auth:open-login-external', async (_e, opts?: { fresh?: boolean }) => {
         return await brain.openLoginExternal(opts);
+    });
+
+    // ★ 手动登录（登录钮右键）：只交出链接，不打开任何浏览器（用户自己挑浏览器 = 自己挑账号）
+    ipcMain.handle('qqqide:auth:copy-login-link', async () => {
+        return await brain.copyLoginLink();
     });
 
     // ★ 身份链 B+：确认屏两钮（唯一的落盘 / 丢弃入口）

@@ -103,6 +103,16 @@
       defaultValue: ''
     },
     {
+      key: 'storage.report',
+      label: '存储与临时文件',
+      labelKey: 'settings.storage.label',
+      desc: '各域真实占用 · 谁在轮转 · 上次轮转',
+      descKey: 'settings.storage.desc',
+      type: 'storage',
+      tab: 'advanced',
+      defaultValue: ''
+    },
+    {
       key: 'ai.compressLevel',
       label: '自动压缩 上下文背包',
       labelKey: 'settings.compress.label',
@@ -127,6 +137,19 @@
       showLabel: true,
       stopsLabels: ['16', '32', '64'],
       stops: ['16', '32', '64']
+    },
+    {
+      key: 'ai.runBudgetSec',
+      label: '单条命令上限',
+      labelKey: 'settings.runBudget.label',
+      desc: '一条命令跑多久就把控制权交还给 AI（命令继续在后台跑，不是杀它）。超出后仍可在后台追问/结束，机器硬上限恒为 2 小时。',
+      descKey: 'settings.runBudget.desc',
+      type: 'slider-stepped',
+      tab: 'general',
+      defaultValue: _D['ai.runBudgetSec'] !== undefined ? String(_D['ai.runBudgetSec']) : '120',
+      showLabel: true,
+      stopsLabels: ['1m', '2m', '5m', '10m'],
+      stops: ['60', '120', '300', '600']
     },
     {
       key: 'audio.volume',
@@ -1612,6 +1635,216 @@
     }
   }
 
+  // ══════════════════════════════════════════════════════════════════════
+  // 存储体检（只读；唯一数据源 = 壳层 qqqide:storage:report）
+  //   病根：临时/缓存文件散在 7 个域，轮转规则各不相同且全不在 UI 上——用户只能靠连问。
+  //   口径：面板只「读 + 转发既有清理入口」（media.cleanCache / tmpMachine.sweep），
+  //   绝不自己删文件；展开时才拉一次，关着零开销。
+  // ══════════════════════════════════════════════════════════════════════
+  var _storageOpen = false;
+  var _storageState = null;   // { at, domains, err, noRoot, loading }
+  var _storageBusy = '';      // 正在清理的 domain id
+  var STORAGE_NAME_KEY = {
+    play: 'settings.storage.dPlay',
+    bucket: 'settings.storage.dBucket',
+    kv: 'settings.storage.dKv',
+    tmp: 'settings.storage.dTmp',
+    proctmp: 'settings.storage.dProcTmp',
+    chromecache: 'settings.storage.dChrome',
+    vault: 'settings.storage.dVault'
+  };
+  var STORAGE_ROT_KEY = {
+    pool: 'settings.storage.rPool',
+    lru: 'settings.storage.rLru',
+    cap: 'settings.storage.rCap',
+    tmp: 'settings.storage.rTmp',
+    chromium: 'settings.storage.rChrome',
+    none: 'settings.storage.rNone'
+  };
+
+  function _storageBridge() { try { return window.qqqideBridge || null; } catch (_) { return null; } }
+  function _storageEsc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function _stSize(n) {
+    var v = Number(n) || 0;
+    if (v < 1024) return v + ' B';
+    if (v < 1048576) return (v / 1024).toFixed(1) + ' KB';
+    if (v < 1073741824) return (v / 1048576).toFixed(1) + ' MB';
+    return (v / 1073741824).toFixed(2) + ' GB';
+  }
+  function _stWhen(ts) {
+    var n = Number(ts) || 0;
+    if (!n) return '';
+    try {
+      var d = new Date(n);
+      var p = function (x) { return (x < 10 ? '0' : '') + x; };
+      return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    } catch (_) { return ''; }
+  }
+
+  async function _storageLoad() {
+    var br = _storageBridge();
+    if (!br || !br.storage || typeof br.storage.report !== 'function') {
+      _storageState = { err: _i('settings.storage.noBridge', '当前客户端不支持存储体检'), domains: [] };
+      return _storageState;
+    }
+    var root = _eflowRoot();
+    try {
+      var r = await br.storage.report({ root: root });
+      _storageState = {
+        at: (r && r.at) || Date.now(),
+        domains: (r && r.domains) || [],
+        err: (r && r.ok === false) ? String(r.error || '') : '',
+        noRoot: !root
+      };
+    } catch (e) {
+      _storageState = { err: (e && e.message) || String(e), domains: [] };
+    }
+    return _storageState;
+  }
+
+  function _storageTotal() {
+    var st = _storageState;
+    if (!st || !st.domains) return 0;
+    var t = 0;
+    for (var i = 0; i < st.domains.length; i++) { t += Number(st.domains[i].bytes) || 0; }
+    return t;
+  }
+
+  function _storageCardInner() {
+    var t = _faTheme || {};
+    var accent = t.accent || '#d99325';
+    var border = t.border || '#d3c6aa';
+    var text = t.text || '#656360';
+    var textDim = t.textDim || '#a8a6a2';
+    var red = t.red || '#dc322f';
+    var busy = !!_storageBusy;
+    var st = _storageState;
+    var h = '';
+    if (!st || st.loading) {
+      return '<div style="font-size:11px; color:' + textDim + ';">' + _i('settings.storage.loading', '读取中…') + '</div>';
+    }
+    if (st.err) {
+      return '<div style="font-size:11px; color:' + red + '; line-height:1.5; word-break:break-word;">' + _storageEsc(st.err) + '</div>';
+    }
+    if (st.noRoot) {
+      h += '<div style="font-size:11px; color:' + textDim + '; line-height:1.4; margin-bottom:6px;">' + _i('settings.storage.noRoot', '没有打开的项目：AI 临时区与文档资产无法统计') + '</div>';
+    }
+    h += '<div style="font-size:11px; color:' + text + '; margin-bottom:8px;">' + _i('settings.storage.total', '合计 {size}', { size: _stSize(_storageTotal()) }) + '</div>';
+    var list = st.domains || [];
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i] || {};
+      var nm = _i(STORAGE_NAME_KEY[d.id] || '', d.id || '');
+      var rot = _i(STORAGE_ROT_KEY[d.rotator] || 'settings.storage.rNone', '');
+      var when = d.lastAt ? _i('settings.storage.last', '上次轮转 {t}', { t: _stWhen(d.lastAt) }) : '';
+      var cnt = (d.exists === false) ? _i('settings.storage.missing', '不存在')
+        : _i('shell.wq.cacheMetaNoHit', '{n} 项', { n: String(d.files || 0) });
+      var sub = rot + (when ? ' · ' + when : '');
+      if (d.truncated) sub += ' · ' + _i('settings.storage.trunc', '扫描触顶，读数偏小');
+      h += '<div style="display:flex; align-items:center; gap:8px; padding:6px 0; border-top:' + (i ? '1px solid ' + border : 'none') + ';">';
+      h += '<div style="flex:1 1 0; min-width:0;">';
+      h += '<div style="display:flex; align-items:baseline; gap:8px;"><span style="font-size:12px; color:' + text + '; white-space:nowrap;">' + _storageEsc(nm) + '</span>';
+      h += '<span style="font-size:12px; color:' + accent + '; font-family:Consolas,monospace; white-space:nowrap;">' + _stSize(d.bytes) + '</span>';
+      h += '<span style="font-size:10px; color:' + textDim + '; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="' + _storageEsc(d.dir || '') + '">' + _storageEsc(cnt) + '</span></div>';
+      h += '<div style="font-size:10px; color:' + textDim + '; line-height:1.4; word-break:break-word;">' + _storageEsc(sub) + '</div>';
+      h += '</div>';
+      if (d.dir && d.exists !== false) {
+        h += '<button data-storage-open="' + _storageEsc(d.id) + '" data-storage-dir="' + _storageEsc(d.dir) + '" style="flex-shrink:0; padding:3px 8px; border:1px solid ' + border + '; border-radius:3px; background:transparent; color:' + text + '; font-size:11px; cursor:pointer; white-space:nowrap;">' + _i('settings.storage.open', '打开') + '</button>';
+      }
+      if (d.cleanable) {
+        h += '<button data-storage-clean="' + _storageEsc(d.id) + '" ' + (busy ? 'disabled ' : '') + 'style="flex-shrink:0; padding:3px 8px; border:1px solid ' + (busy ? border : accent) + '; border-radius:3px; background:transparent; color:' + (busy ? textDim : accent) + '; font-size:11px; cursor:pointer; white-space:nowrap;">' + (_storageBusy === d.id ? _i('settings.storage.sweeping', '清理中…') : _i('settings.storage.sweep', '清理')) + '</button>';
+      }
+      h += '</div>';
+    }
+    h += '<div style="font-size:10px; color:' + textDim + '; line-height:1.4; margin-top:8px;">' + _i('settings.storage.vaultNote', '文档资产（_qqqvault）是原始文件，永不自动删；其余都是可再生缓存，删了下次用到即重建。') + '</div>';
+    return h;
+  }
+
+  function _storageRenderCard() {
+    var card = document.getElementById('qqq-storage-card');
+    if (card) { card.innerHTML = _storageCardInner(); _storageBindCard(card); return; }
+    // 卡片不在页面上（首次展开）——直接整面板重绘
+    _renderPanel();
+  }
+
+  function _storageBindCard(card) {
+    if (!card) return;
+    var opens = card.querySelectorAll('[data-storage-open]');
+    for (var i = 0; i < opens.length; i++) {
+      opens[i].addEventListener('click', function () {
+        var dir = this.getAttribute('data-storage-dir') || '';
+        var br = _storageBridge();
+        if (!dir) return;
+        try { if (br && br.shell && br.shell.openPath) { br.shell.openPath(dir); return; } } catch (_) { }
+        try { window.open('file:///' + dir.replace(/\\/g, '/'), '_blank'); } catch (_) { }
+      });
+    }
+    var cleans = card.querySelectorAll('[data-storage-clean]');
+    for (var j = 0; j < cleans.length; j++) {
+      cleans[j].addEventListener('click', function () {
+        if (_storageBusy) return;
+        var id = this.getAttribute('data-storage-clean') || '';
+        _storageClean(id);
+      });
+    }
+  }
+
+  async function _storageClean(id) {
+    var br = _storageBridge();
+    if (!br) return;
+    _storageBusy = id;
+    _storageRenderCard();
+    try {
+      var r = null;
+      if (id === 'tmp') {
+        if (br.tmpMachine && br.tmpMachine.sweep) { r = await br.tmpMachine.sweep(); }
+      } else if (br.media && br.media.cleanCache) {
+        r = await br.media.cleanCache({ bucket: id === 'bucket', play: id === 'play' });
+      }
+      await _storageLoad();
+      _storageBusy = '';
+      var msg = '';
+      if (r && r.ok === false) {
+        // tmp-machine 的「单飞命不中」不是失败——如实说在轮转，不谎报失败
+        msg = r.busy
+          ? _i('shell.tmp.busy', '轮转进行中，请稍候')
+          : _i('shell.wq.cacheCleanFail', '清理失败：{e}', { e: String(r.error || 'unknown') });
+      } else if (r && (r.freedBytes || r.freedMb || r.deleted || r.quarantined)) {
+        var freed = r.freedBytes != null ? _stSize(r.freedBytes) : _stSize((Number(r.freedMb) || 0) * 1048576);
+        msg = _i('shell.wq.cacheCleanDone', '已清理：释放 {size}', { size: freed });
+      } else {
+        msg = _i('shell.wq.cacheCleanNone', '缓存已空');
+      }
+      try { if (window.qqqideQoast && window.qqqideQoast.show) { window.qqqideQoast.show(msg, { duration: 2400 }); } } catch (_) { }
+    } catch (e) {
+      _storageBusy = '';
+      try { if (window.qqqideQoast && window.qqqideQoast.show) { window.qqqideQoast.show(_i('shell.wq.cacheCleanFail', '清理失败：{e}', { e: String((e && e.message) || e) }), { duration: 2600 }); } } catch (_) { }
+    }
+    _storageRenderCard();
+  }
+
+  function _storageBind() {
+    var openBtn = document.getElementById('qqq-storage-open');
+    if (openBtn) openBtn.addEventListener('click', function () {
+      _storageOpen = !_storageOpen;
+      _renderPanel();
+      if (_storageOpen) {
+        _storageState = { loading: true, domains: [] };
+        _storageRenderCard();
+        _storageLoad().then(function () {
+          var hint = document.getElementById('qqq-storage-hint');
+          if (hint && _storageState && !_storageState.err) {
+            hint.textContent = _i('settings.storage.total', '合计 {size}', { size: _stSize(_storageTotal()) });
+          }
+          _storageRenderCard();
+        });
+      }
+    });
+    var card = document.getElementById('qqq-storage-card');
+    if (card) _storageBindCard(card);
+  }
+
   function _renderPanel() {
     if (!_$panel) return;
     // 获取主题色
@@ -1842,6 +2075,22 @@
         if (_eflowOpen) {
           html += '<div id="qqq-eflow-card" style="margin-top:10px; padding:10px 12px; border:1px solid ' + border + '; border-radius:4px; background:' + bg + ';">' + _eflowCardInner() + '</div>';
         }
+      } else if (def.type === 'storage') {
+        // ★ 存储体检（2026-12-10）：行内只有一枚〔查看〕；展开 = 只读子卡片
+        //   （域 · 真实占用 · 轮转口径 · 上次轮转 · 打开/清理）；关着零开销。
+        html += '<div style="display:flex; align-items:center; gap:8px;">';
+        html += '<button id="qqq-storage-open" style="padding:6px 14px; border:1px solid ' + accent + '; border-radius:3px; background:transparent; color:' + accent + '; font-size:13px; font-weight:bold; white-space:nowrap; cursor:pointer;">';
+        html += _i('settings.storage.btn', '查看');
+        html += '</button>';
+        var _stHint = '';
+        var _stRed = false;
+        if (_storageState && _storageState.err) { _stHint = _storageState.err; _stRed = true; }
+        else if (_storageState && _storageState.domains && _storageState.domains.length) { _stHint = _i('settings.storage.total', '合计 {size}', { size: _stSize(_storageTotal()) }); }
+        html += '<span id="qqq-storage-hint" style="font-size:11px; color:' + (_stRed ? red : textDim) + '; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1 1 0; min-width:0;" title="' + _storageEsc(_stHint) + '">' + _storageEsc(_stHint) + '</span>';
+        html += '</div>';
+        if (_storageOpen) {
+          html += '<div id="qqq-storage-card" style="margin-top:10px; padding:10px 12px; border:1px solid ' + border + '; border-radius:4px; background:' + bg + ';">' + _storageCardInner() + '</div>';
+        }
       } else if (def.type === 'fileassoc') {
         // ★ 文件关联行：头行 = 标题 + 说明（自动维护）+ 右侧 1 by 1；此处按钮区 = 〔设为默认〕；
         //   参与族夺默认（72 类文本/代码 − 1 by 1 不参与 − 系统解释器族）；
@@ -1974,6 +2223,9 @@
 
     // ★ E-Flow 管理行（管理按钮开合 + 子卡片动作；唯一内核 = eflow/eflow-core.js）
     _eflowBind();
+
+    // ★ 存储体检行（只读报告 + 打开目录 + 转发既有清理入口）
+    _storageBind();
 
     // ★ 文件关联行〔设为默认〕（文本/代码整族；确认框 → apply-editor → qoast 结果）
     var $faBtn = document.getElementById('qqq-fa-editor-btn');

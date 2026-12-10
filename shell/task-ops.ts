@@ -35,6 +35,7 @@ import * as https from 'https';
 import * as http from 'http';
 import * as crypto from 'crypto';
 import { execFileSync, execSync } from 'child_process';
+import { extractZipToDir } from './zip-read';
 import {
     runPs as _runPs, psQuote as _psQuote,
     resolveShellFolders as _resolveShellFolders,
@@ -316,49 +317,17 @@ function _download(url: string, dest: string, taskId: string, timeout = 180000):
     });
 }
 
-/** 解压 zip 到目标目录（Win: ZipFile → Expand-Archive → Shell COM；其余: unzip） */
+/** 解压 zip 到目标目录 —— 唯一下载/解包内核 = shell/zip-read.ts（零外部程序）
+ *  历史：Win 走 PowerShell 三档（ZipFile → Expand-Archive → Shell COM），其余走 unzip。
+ *  但在 Win7（PS 2.0）上三档全不存在，且系统根本没有 unzip —— 这条路在旧系统上是死路。
+ *  现在统一走纯 JS 实现：只要壳层能跑，解包就能跑。 */
 function _extractZip(zip: string, dest: string): { ok: boolean; error?: string } {
-    try { fs.mkdirSync(dest, { recursive: true }); } catch { /* 下面会如实失败 */ }
-    if (!_isWin()) {
-        try {
-            execFileSync('unzip', ['-o', zip, '-d', dest], { timeout: 180000 });
-            return { ok: true };
-        } catch (e: any) { return { ok: false, error: String((e && e.message) || e) }; }
+    try {
+        const r = extractZipToDir(zip, dest);
+        return r.files > 0 ? { ok: true } : { ok: false, error: 'archive contained no files' };
+    } catch (e: any) {
+        return { ok: false, error: String((e && e.message) || e).slice(0, 300) };
     }
-    const script = [
-        "$ErrorActionPreference = 'SilentlyContinue'",
-        "$zip = '" + _psQuote(zip) + "'",
-        "$dst = '" + _psQuote(dest) + "'",
-        "$ok = $false",
-        "try {",
-        "  Add-Type -AssemblyName System.IO.Compression.FileSystem",
-        "  [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $dst)",
-        "  $ok = $true",
-        "} catch { $ok = $false }",
-        "if (-not $ok) {",
-        "  try { Expand-Archive -Path $zip -DestinationPath $dst -Force; $ok = $true } catch { $ok = $false }",
-        "}",
-        "if (-not $ok) {",
-        "  try {",
-        "    $sh = New-Object -ComObject Shell.Application",
-        "    $z = $sh.NameSpace($zip)",
-        "    $d = $sh.NameSpace($dst)",
-        "    if ($z -and $d) {",
-        "      $n = $z.Items().Count",
-        "      $d.CopyHere($z.Items(), 16)",
-        "      $t0 = Get-Date",
-        "      while (((Get-Date) - $t0).TotalSeconds -lt 120) {",
-        "        if ($d.Items().Count -ge $n) { Start-Sleep -Milliseconds 600; $ok = $true; break }",
-        "        Start-Sleep -Milliseconds 400",
-        "      }",
-        "    }",
-        "  } catch { $ok = $false }",
-        "}",
-        "if ($ok) { exit 0 } else { exit 1 }"
-    ].join('\r\n');
-    const r = _runPs(script, 240000);
-    if (r.ok) return { ok: true };
-    return { ok: false, error: (r.err || 'extract-failed').slice(0, 300) };
 }
 
 function _rmrf(p: string): void {

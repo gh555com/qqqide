@@ -37,6 +37,8 @@ const QQQ = {    // ---- app info ----
     auth: {
         // ★ 外部浏览器登录（唯一通道）；{fresh:true} = 「换账号」——登录页跳过快速路径走真实验证码
         openLoginExternal: (opts?: { fresh?: boolean }) => ipcRenderer.invoke('qqqide:auth:open-login-external', opts),
+        // ★ 手动登录（登录钮右键）：只取一条登录链接，不打开任何浏览器——用户自己粘到想用的浏览器
+        copyLoginLink: () => ipcRenderer.invoke('qqqide:auth:copy-login-link'),
         // ★ 身份链 B+：确认屏两钮 —— 拿到 token 不等于授权，落盘必须经【就是它】
         confirmPending: () => ipcRenderer.invoke('qqqide:auth:confirm-pending'),
         rejectPending: () => ipcRenderer.invoke('qqqide:auth:reject-pending'),
@@ -209,6 +211,11 @@ const QQQ = {    // ---- app info ----
         },
     },
 
+    // ---- storage（存储体检：只读报告 — shell/storage-report.ts）----
+    storage: {
+        report: (opts?: { root?: string }) => ipcRenderer.invoke('qqqide:storage:report', opts),
+    },
+
     // ---- zoom (editor font size; was UI scale — 旧名保留) ----
     zoom: {
         get: () => ipcRenderer.invoke('qqqide:zoom:get'),
@@ -316,9 +323,14 @@ const QQQ = {    // ---- app info ----
     ghrun: {
         exec: (cmd: string, args: string[], opts?: any) => ipcRenderer.invoke('qqqide:ghrun:exec', cmd, args, opts),
         isAlive: () => ipcRenderer.invoke('qqqide:ghrun:isAlive'),
-    },
-
-    // ---- qz unified spawn (canonical entry; ghrun/runner.py/node fallback) ----
+    },    // ---- cap（本机能力矩阵：哪些解释器/工具真能跑 + 画像文本）----
+    cap: {
+        profile: () => ipcRenderer.invoke('qqqide:cap:profile'),
+        text: () => ipcRenderer.invoke('qqqide:cap:text'),
+        reprobe: () => ipcRenderer.invoke('qqqide:cap:reprobe'),
+    },
+
+    // ---- qz unified spawn (canonical entry; ghrun/runner.py/node fallback) ----
     qz: {
         spawn: (brief: any) => ipcRenderer.invoke('qqqide:qz:spawn', brief),
         // Streaming spawn: real-time stdout/stderr via onChunk(channel, data).
@@ -346,6 +358,8 @@ const QQQ = {    // ---- app info ----
             });
         },
         kill: (tag: string) => ipcRenderer.invoke('qqqide:qz:kill', tag),
+        // 后台作业（parked）：status / kill / list —— run_status / run_kill 的唯一底层通道
+        job: (req: { op: 'status' | 'kill' | 'list'; jobId?: string }) => ipcRenderer.invoke('qqqide:qz:job', req),
         which: (cmd: string) => ipcRenderer.invoke('qqqide:qz:which', cmd),
         ghrunAlive: () => ipcRenderer.invoke('qqqide:qz:ghrunAlive'),
         runnerAlive: () => ipcRenderer.invoke('qqqide:qz:runnerAlive'),
@@ -557,6 +571,8 @@ const QQQ = {    // ---- app info ----
         textPreview: (opts: any) => ipcRenderer.invoke('qqqide:media:textPreview', opts),
         // ★ 状态栏 wq 卡片：缓存占用读数（媒体缓存 40MB / 转码缓存 2GB；只读）
         cacheStats: () => ipcRenderer.invoke('qqqide:media:cacheStats'),
+        // ★ 手动清理（唯一入口）：只清可再生派生品（媒体桶 h/ + 转码区 play/），永不碰 _qqqvault
+        cleanCache: (opts?: { bucket?: boolean; play?: boolean }) => ipcRenderer.invoke('qqqide:media:cleanCache', opts),
         // ★ 悬浮层转码兜底（2026-09-21）：avi/psd/prores 等原生不解格式 → ffmpeg 转码可播产物
         playable: (opts: any) => ipcRenderer.invoke('qqqide:media:playable', opts),
         playableCancel: (reqId: string) => ipcRenderer.invoke('qqqide:media:playableCancel', reqId),
@@ -588,13 +604,13 @@ const QQQ = {    // ---- app info ----
             ipcRenderer.on('qqqide:key:global', handler);
             return () => ipcRenderer.removeListener('qqqide:key:global', handler);
         },
-    },
-
-    // ---- download (SmartHttpDownloader via shell/download-service.ts) ----
-    download: {
-        start: (opts: any) => ipcRenderer.invoke('qqqide:download:start', opts),
-        cancel: (id: string) => ipcRenderer.invoke('qqqide:download:cancel', id),
-        list: () => ipcRenderer.invoke('qqqide:download:list'),
+    },    // ---- download (SmartHttpDownloader via shell/download-service.ts) ----
+    // toFile = 程序化取字节（AI 工具/图像资产）——进程内实现，不依赖任何外部程序。
+    download: {
+        start: (opts: any) => ipcRenderer.invoke('qqqide:download:start', opts),
+        cancel: (id: string) => ipcRenderer.invoke('qqqide:download:cancel', id),
+        list: () => ipcRenderer.invoke('qqqide:download:list'),
+        toFile: (req: any) => ipcRenderer.invoke('qqqide:download:toFile', req),
         onProgress: (cb: (entry: any) => void) => {
             const handler = (_e: any, entry: any) => { try { cb(entry); } catch (err) { console.warn('[download.onProgress]', err); } };
             ipcRenderer.on('qqqide:download:progress', handler);

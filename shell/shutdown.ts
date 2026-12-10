@@ -233,6 +233,16 @@ export function registerExitHandlers(
         } catch { /* ignore */ }
 
 
+        // ①d 收口后台命令作业（park 的前提是宿主还在：退出后没人能查/杀/执行 2h 上限）
+        try {
+            const { killAllRunJobs } = require('./qz-spawn');
+            const r = await killAllRunJobs('quit');
+            if (r.total) {
+                console.log('[qz] quit 收口 ' + r.killed + '/' + r.total +
+                    (r.survivors.length ? ' 未杀干净: ' + r.survivors.join(',') : ''));
+            }
+        } catch { /* ignore */ }
+
         // ② flush state (SQLite + qgf FS)
         try { _flushStateSync('before-quit'); } catch { /* ignore */ }
         try { _flushQgfSync('before-quit'); } catch { /* ignore */ }

@@ -285,6 +285,17 @@ window.loadQqqideRules = async function () {
                 ? '[BUILT-IN CAPABILITIES — shipped with this installation, not user rules. Paths are resolved for this machine; ignore any capability you do not need.]\n\n' + _caps.text + '\n\n[END BUILT-IN CAPABILITIES]'
                 : '';
 
+            // ★ 本机能力画像（执行层实测结论）：哪些解释器/工具在这台机器上真能跑。
+            //   为什么必须注入：模型换 house / 上下文压缩就失忆，只有执行层记得住；
+            //   不注入的代价是模型反复写同一条在本机必挂的命令（每次静默等到截止时间）。
+            var _envBlock = '';
+            try {
+                if (bridge.cap && typeof bridge.cap.text === 'function') {
+                    var _et = await bridge.cap.text();
+                    if (_et && String(_et).trim()) { _envBlock = String(_et).trim(); }
+                }
+            } catch (_) { }
+
             var rulesPath = _dr + '/global.txt';
             var text = await bridge.fs.read(rulesPath);
             if (text && _caps.suppress.length) text = _qqqStripSuppressed(text, _caps.suppress);
@@ -293,6 +304,7 @@ window.loadQqqideRules = async function () {
                 _out = '[GLOBAL RULES — Permanent rules set by the user. You only see this message once at the start of the conversation. Remember and follow these rules in every interaction. Do NOT re-state or re-explain them unless asked.]\n\n' + text.trim() + '\n\n[END GLOBAL RULES]';
             }
             if (_capBlock) _out = _out ? (_out + '\n\n' + _capBlock) : _capBlock;
+            if (_envBlock) _out = _out ? (_out + '\n\n' + _envBlock) : _envBlock;
             if (text && text.trim()) {
                 var _pre = await window._injectRuleRefs(text, bridge);
                 if (_pre) _out += _pre;

@@ -234,17 +234,46 @@ var TOOL_DEFINITIONS = [
         type: 'function',
         function: {
             name: 'run_command',
-            description: 'Run a shell command. Returns stdout+stderr. Timeout 2h, stall 15min. Prefer search_text/search_content/find_files for code search. Use fetch_webpage for web content. SSH: base64 auto-escape, write commands naturally.',
+            description: 'Run a shell command. Returns stdout+stderr. Returns control after `timeout` seconds (default 120): if the command is still running it keeps running in the BACKGROUND and you get job_id + log path + output tail — that is NOT a failure and you must NOT rerun it; use run_status / run_kill. timeout: 0 = wait until it exits (hard cap 2h, stall 15min). Prefer search_text/search_content/find_files for code search. Use fetch_webpage for web content. SSH: base64 auto-escape, write commands naturally.',
             parameters: {
                 type: 'object',
                 properties: {
                     command: { type: 'string', description: 'Command to execute. When ssh is set, write as if running directly on the remote host — do NOT add ssh/quoting wrappers yourself.' },
                     cwd: { type: 'string', description: 'Working directory (optional). When ssh is set, applied on remote host.' },
+                    timeout: { type: 'number', description: 'Seconds to keep this tool call open before the process is parked in the background (default 120). 0 = wait until it exits. Declare more (600~1800) only for known-long work (builds / installs); leave default for unknown or hang-prone commands.' },
                     ssh: { type: 'string', description: 'Optional: SSH destination in user@host or user@host:port format. When set, the command runs on this remote host via SSH with automatic base64 escaping (zero quoting hell). Example: "user@server-host" or "user@server-host:port"' },
                     sshJump: { type: 'string', description: 'Optional: SSH jump host (ProxyJump) when the target is behind a bastion. Example: "user@bastion-host". Only meaningful when ssh is also set.' },
                     reason: { type: 'string', description: 'Optional: briefly explain why dedicated tools (search_text/search_content/find_files) cannot do this job. Used only for audit logging.' }
                 },
                 required: ['command']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'run_status',
+            description: 'Check a background job started by run_command (parked command). Returns running/exited state, elapsed and silent time, log path, and the tail of stdout/stderr. Never blocks. job_id="*" lists all jobs.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    job_id: { type: 'string', description: 'job_id returned by run_command, or "*" to list all background jobs' }
+                },
+                required: ['job_id']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'run_kill',
+            description: 'Kill a background job (tree kill) and report whether it really died. Use when the command is no longer needed or is clearly hung.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    job_id: { type: 'string', description: 'job_id returned by run_command' }
+                },
+                required: ['job_id']
             }
         }
     },
@@ -515,11 +544,52 @@ var TOOL_CATEGORY = {
     edit_file: 'WRITE', create_file: 'WRITE', delete_file: 'WRITE', write_file: 'WRITE',
     revert_file: 'WRITE',
     diff_versions: 'READ',
-    run_command: 'EFFECT', run_task: 'EFFECT', eflow: 'EFFECT',
+    run_command: 'EFFECT', run_status: 'EFFECT', run_kill: 'EFFECT', run_task: 'EFFECT', eflow: 'EFFECT',
     generate_image: 'EFFECT', analyze_image: 'EFFECT', remove_background: 'EFFECT', search_web: 'EFFECT',
     sys_python: 'EFFECT',
     sys_node: 'EFFECT'
 };
+
+// ============================================================
+// 资产落盘（唯一下载入口）
+// ============================================================
+// 为什么不再 spawn curl：curl 在 Win7 及更早系统上根本不存在（Win10 1803 才内置），
+// 而 Image/去背/网页兑底都靠它 —— 于是「工具不存在」被上层硬生生读成「URL 可能过期了」，
+// 排查方向完全错。壳层自带传输能力 100% 存在，所以一律走 bridge.download.toFile。
+// 契约：返回结构化结果，失败必须带具体原因（http / empty-body / timeout / net / write / tool-missing），
+// 禁在调用点合并成一句猜测。
+async function _dlToFile(bridge, url, fpath, opts) {
+    var o = opts || {};
+    if (!bridge || !bridge.download || typeof bridge.download.toFile !== 'function') {
+        return { ok: false, code: 'tool-missing', status: 0, message: '壳层下载通道未注册（bridge.download.toFile 不存在）', bytes: 0 };
+    }
+    try {
+        var r = await bridge.download.toFile({
+            url: url,
+            path: fpath,
+            timeoutMs: o.timeoutMs || 60000,
+            maxBytes: o.maxBytes || 0
+        });
+        return r || { ok: false, code: 'net', status: 0, message: 'no result', bytes: 0 };
+    } catch (e) {
+        return { ok: false, code: 'net', status: 0, message: String((e && e.message) || e), bytes: 0 };
+    }
+}
+
+// 失败归因 → 人话（每条都告诉调用方下一步该往哪儿看，禁「可能过期」这种猜测）
+function _dlFailText(r) {
+    var c = (r && r.code) || 'net';
+    var m = (r && r.message) || '';
+    var st = (r && r.status) || 0;
+    if (c === 'tool-missing') return '下载通道不可用（壳层未注册）——这是内部错误，不是网络问题';
+    if (c === 'http') return '服务器回 ' + (st ? 'HTTP ' + st : '空响应') + (m ? '（' + m + '）' : '') + '——链接可能过期或已被删除';
+    if (c === 'empty-body') return '服务器回了 ' + (st ? 'HTTP ' + st : '响应') + ' 但内容为空——产物未生成或链接指向空对象';
+    if (c === 'timeout') return '下载超时' + (m ? '（' + m + '）' : '') + '——网络慢或产物过大，不是链接过期';
+    if (c === 'too-large') return '产物超过体积上限' + (m ? '（' + m + '）' : '');
+    if (c === 'write') return '落盘失败' + (m ? '（' + m + '）' : '') + '——目录不可写或路径非法';
+    if (c === 'bad-url') return '下载链接非法' + (m ? '（' + m + '）' : '');
+    return '网络错误' + (m ? '（' + m + '）' : '') + '——连不上或连接被中断，不是链接过期';
+}
 
 // ---- getTools 兜底 ----
 function getTools() {

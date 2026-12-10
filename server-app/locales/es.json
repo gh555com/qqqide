@@ -356,6 +356,7 @@
         },
         "gp": {
             "stop": "Detener",
+            "bg": "En segundo plano {t}",
             "start": "Iniciar",
             "autoStart": "Inicio automático",
             "runStop": "Iniciar/Detener"
@@ -431,6 +432,11 @@
             "cacheMeta": "{n} elementos · Tasa de acierto {p}%",
             "cacheMetaNoHit": "{n} elementos",
             "cacheBroken": "Interruptor disparado {n}",
+      "cacheClean": "Limpiar",
+      "cacheCleanArmed": "Confirmar limpieza ({size})",
+      "cacheCleanDone": "Limpiado: {size} liberados",
+      "cacheCleanNone": "La caché ya está vacía",
+      "cacheCleanFail": "Error al limpiar: {e}",
             "reset": "Restablecer",
             "resetDone": "Estadísticas de wq restablecidas"
         },
@@ -582,6 +588,11 @@
         "btn": "Iniciar sesión",
         "loggingIn": "Iniciando sesión",
         "loggingInTip": "Iniciando sesión, haga clic para volver a abrir el navegador",
+        "rightClickTip": "Clic izquierdo: iniciar sesión con el navegador predeterminado · Clic derecho: copiar el enlace de inicio de sesión (elige tu navegador)",
+        "manualCopied": "Enlace de inicio de sesión copiado — pégalo en el navegador que quieras; esta ventana esperará",
+        "manualCopyFail": "No se pudo copiar automáticamente — usa el botón de abajo para copiar el enlace",
+        "manualExpired": "El enlace de inicio de sesión ha caducado — vuelve a hacer clic en iniciar sesión",
+        "copyFail": "Error al copiar, inténtalo de nuevo",
         "menuTip": "Sesión iniciada — Haga clic para abrir el menú",
         "geFlow": "Flujo de ge",
         "logoutBtn": "Cerrar sesión",
@@ -655,6 +666,14 @@
         }
     },
     "ai": {
+    "run": {
+      "stop": "Detener",
+      "stopping": "Deteniendo…",
+      "running": "En ejecución {t}",
+      "silent": "Sin salida {t}",
+      "bytes": "Salida {n}",
+      "gone": "Este comando ya ha terminado"
+    },
         "title": "IA",
         "send": "Enviar",
         "stop": "Detener",
@@ -875,9 +894,11 @@
         "guideImagesAnalyzed": "📷 {0} imágenes (analizadas)",
         "guideImagesPending": "📷 {0} imágenes (análisis visual no completado)",
         "guideFloorEnded": "El piso ha finalizado, la guía no se entregó esta vez",
+        "guideUserStopped": "Detenido, la guía actual no se ha entregado",
         "guideAck": "Guía recibida",
-        "guideAckFail": "Excepción en la confirmación de la guía, se omitió",
-        "guideAckTimeout": "Tiempo de espera de confirmación de la guía agotado, se omitió",
+        "guideAckFail": "Error en la confirmación de la guía, el texto original se ha añadido a la conversación",
+        "guideAckTimeout": "Tiempo de espera agotado para la confirmación de la guía, el texto original se ha añadido a la conversación",
+        "guideAckGwFail": "Fallo en la confirmación de la guía (error de puerta de enlace), el texto original se ha añadido a la conversación",
         "toolsDone": "Ejecución de herramientas completada",
         "toolsDoneCount": "({0} llamadas)",
         "roamLocate": "Localizar este archivo en Roam",
@@ -2236,6 +2257,10 @@
         "floorCap": {
             "label": "Mostrar piso"
         },
+    "runBudget": {
+      "label": "Límite por comando",
+      "desc": "Cuánto puede ejecutarse un comando antes de devolver el control a la IA (el comando sigue en segundo plano, no se mata). Después aún puedes consultarlo o detenerlo; el límite del sistema es siempre de 2 horas."
+    },
         "volume": {
             "label": "Volumen",
             "desc": "Volumen de la ventana del IDE y de todos los goods (los goods con volumen independiente pasan por bypass y no se ven afectados por este control)."
@@ -2460,6 +2485,35 @@
                 "crash": "Flujo de eventos de fallos",
                 "recovery": "Informe de conciliación de fallos"
             }
+        },
+        "storage": {
+            "label": "Almacenamiento y archivos temporales",
+            "desc": "Uso real por zona · quién rota · última rotación",
+            "btn": "Ver",
+            "loading": "Leyendo…",
+            "noBridge": "Este cliente no admite el informe de almacenamiento",
+            "noRoot": "No hay proyecto abierto: la zona temporal de IA y los recursos de documentos no se pueden medir",
+            "total": "Total {size}",
+            "last": "Última rotación {t}",
+            "missing": "No existe",
+            "trunc": "Se alcanzó el límite de escaneo (cifra a la baja)",
+            "open": "Abrir",
+            "sweep": "Limpiar",
+            "sweeping": "Limpiando…",
+            "vaultNote": "Los recursos de documentos (_qqqvault) son archivos originales y nunca se borran automáticamente; el resto es caché regenerable que se recrea al usarse.",
+            "dPlay": "Caché de transcodificación",
+            "dBucket": "Caché multimedia",
+            "dKv": "Almacén de aciertos (kv · hash)",
+            "dTmp": "Zona temporal de IA",
+            "dProcTmp": "Temporal del proceso (TEMP)",
+            "dChrome": "Caché de disco del navegador",
+            "dVault": "Recursos de documentos",
+            "rPool": "Nivel de doble grupo · 2GB total · barrido 6h",
+            "rLru": "LRU 40MB · conciliación 10min",
+            "rCap": "Tope de registros (≤4000)",
+            "rTmp": "Edad 30 días + línea de agua · 1er escaneo 60s / 6h",
+            "rChrome": "Gestionado por el motor integrado",
+            "rNone": "Sin rotación automática"
         },
         "eflow": {
             "label": "E-Flow",

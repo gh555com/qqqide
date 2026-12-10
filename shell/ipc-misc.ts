@@ -596,6 +596,7 @@ if (-not $ok) { throw 'SetFileDropList failed' }
     });
 
     // ---- download（用户可见下载：保存对话框/静默直存 + DownloadService 流式落盘/进度/取消）----
+    // ★ 唯一下载机：用户可见下载走 start/cancel/list，程序化取字节走 toFile。禁第二套 HTTP 实现。
     // ★ 2026-09-14：DownloadService 与 preload bridge.download 早已存在，但 IPC 层从未注册（桥悬空）——此处补全。
     // ★ 2026-09-14 v2（目录记忆）：saveAs!==false → 弹保存对话框（defaultPath=dir，记住上次目录）；
     //   saveAs:false + dir 存在 → 静默直存（重名自动「name_1.ext」绝不覆盖——2026-09-26 起 Roam 风格末尾下划线；覆盖仅限对话框路径=用户已确认）；
@@ -658,6 +659,26 @@ if (-not $ok) { throw 'SetFileDropList failed' }
 
     ipcMain.handle('qqqide:download:list', async () => {
         try { return downloadService.list(); } catch { return []; }
+    });
+
+    // ---- download:toFile（AI 工具/图像资产用：进程内取字节，零外部程序）----
+    // ★ 任何「给我把这段 URL 落成文件」的诉求都走这里。禁再 spawn curl。
+    ipcMain.handle('qqqide:download:toFile', async (_e, req: any) => {
+        try {
+            const o = req || {};
+            const url = String(o.url || '');
+            const target = String(o.path || o.filePath || '');
+            if (!url || !target) { return { ok: false, code: 'bad-url', message: 'url and path are required', bytes: 0, status: 0, path: target, elapsedMs: 0 }; }
+            if (!path.isAbsolute(target)) { return { ok: false, code: 'write', message: 'path must be absolute', bytes: 0, status: 0, path: target, elapsedMs: 0 }; }
+            const r = await downloadService.toFile(url, target, {
+                timeoutMs: Number(o.timeoutMs) || 60000,
+                maxBytes: Number(o.maxBytes) || undefined,
+                headers: o.headers && typeof o.headers === 'object' ? o.headers : undefined,
+            });
+            return r;
+        } catch (err: any) {
+            return { ok: false, code: 'net', message: String((err && err.message) || err), bytes: 0, status: 0, path: '', elapsedMs: 0 };
+        }
     });
 
     // ---- asset-roots ----

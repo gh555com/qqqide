@@ -356,6 +356,7 @@
         },
         "gp": {
             "stop": "중지",
+            "bg": "백그라운드에서 실행 중 {t}",
             "start": "시작",
             "autoStart": "자동 시작",
             "runStop": "실행/중지"
@@ -431,6 +432,11 @@
             "cacheMeta": "{n}개 항목 · 히트율 {p}%",
             "cacheMetaNoHit": "{n}개 항목",
             "cacheBroken": "차단됨 {n}",
+      "cacheClean": "정리",
+      "cacheCleanArmed": "정리 확인({size})",
+      "cacheCleanDone": "정리 완료: {size} 확보",
+      "cacheCleanNone": "캐시가 이미 비어 있습니다",
+      "cacheCleanFail": "정리 실패: {e}",
             "reset": "초기화",
             "resetDone": "wq 통계가 초기화되었습니다"
         },
@@ -582,6 +588,11 @@
         "btn": "로그인",
         "loggingIn": "로그인 중",
         "loggingInTip": "로그인 중, 클릭하여 브라우저를 다시 열기",
+        "rightClickTip": "왼쪽 클릭: 기본 브라우저로 로그인 · 오른쪽 클릭: 로그인 링크 복사(브라우저 직접 선택)",
+        "manualCopied": "로그인 링크를 복사했습니다 — 원하는 브라우저에 붙여넣어 로그인하세요. 이 창은 기다립니다",
+        "manualCopyFail": "자동 복사에 실패했습니다 — 아래 버튼으로 로그인 링크를 복사하세요",
+        "manualExpired": "로그인 링크가 만료되었습니다. 다시 로그인을 클릭하세요",
+        "copyFail": "복사에 실패했습니다. 다시 시도하세요",
         "menuTip": "로그인됨 — 클릭하여 메뉴 열기",
         "geFlow": "ge 거래 내역",
         "logoutBtn": "로그아웃",
@@ -655,6 +666,14 @@
         }
     },
     "ai": {
+    "run": {
+      "stop": "종료",
+      "stopping": "종료 중…",
+      "running": "실행 중 {t}",
+      "silent": "무출력 {t}",
+      "bytes": "출력 {n}",
+      "gone": "이 명령은 이미 종료되었습니다"
+    },
         "title": "AI",
         "send": "보내기",
         "stop": "중지",
@@ -875,9 +894,11 @@
         "guideImagesAnalyzed": "📷 {0}장 이미지(분석 완료)",
         "guideImagesPending": "📷 {0}장 이미지(시각 분석 미완료)",
         "guideFloorEnded": "층 작업이 종료되어 이번 안내는 전달되지 않았습니다.",
+        "guideUserStopped": "중단됨, 이번 가이드는 전달되지 않음",
         "guideAck": "안내를 받았습니다.",
-        "guideAckFail": "안내 확인에 예외가 발생하여 건너뛰었습니다.",
-        "guideAckTimeout": "안내 확인 시간이 초과되어 건너뛰었습니다.",
+        "guideAckFail": "가이드 확인 예외 발생, 원문이 대화에 추가됨",
+        "guideAckTimeout": "가이드 확인 시간 초과, 원문이 대화에 추가됨",
+        "guideAckGwFail": "가이드 확인 실패(게이트웨이 오류), 원문이 대화에 추가됨",
         "toolsDone": "도구 실행 완료",
         "toolsDoneCount": "({0}회 호출)",
         "roamLocate": "Roam에서 이 파일 위치 찾기",
@@ -2236,6 +2257,10 @@
         "floorCap": {
             "label": "층 표시"
         },
+    "runBudget": {
+      "label": "명령 1회 제한",
+      "desc": "명령 하나가 실행된 뒤 AI에게 제어를 돌려주기까지의 시간입니다(명령은 백그라운드에서 계속 실행되며 종료되지 않습니다). 이후에도 상태 확인/종료가 가능하며, 시스템 한도는 항상 2시간입니다."
+    },
         "volume": {
             "label": "볼륨",
             "desc": "IDE 창 및 모든 굿즈의 볼륨 (독립 볼륨을 가진 굿즈는 우회되어 이 설정의 영향을 받지 않습니다)."
@@ -2460,6 +2485,35 @@
                 "crash": "충돌 네트워크 이벤트 스트림",
                 "recovery": "충돌 조정 보고서"
             }
+        },
+        "storage": {
+            "label": "저장 공간 및 임시 파일",
+            "desc": "영역별 실제 사용량 · 순환 주체 · 마지막 순환",
+            "btn": "보기",
+            "loading": "읽는 중…",
+            "noBridge": "이 클라이언트는 저장 공간 점검을 지원하지 않습니다",
+            "noRoot": "열린 프로젝트가 없습니다: AI 임시 영역과 문서 자산은 집계할 수 없습니다",
+            "total": "합계 {size}",
+            "last": "마지막 순환 {t}",
+            "missing": "없음",
+            "trunc": "스캔 한도 도달(수치가 작게 표시됨)",
+            "open": "열기",
+            "sweep": "정리",
+            "sweeping": "정리 중…",
+            "vaultNote": "문서 자산(_qqqvault)은 원본 파일이라 자동 삭제되지 않습니다. 나머지는 재생성 가능한 캐시로 다음 사용 시 다시 만들어집니다.",
+            "dPlay": "트랜스코드 캐시",
+            "dBucket": "미디어 캐시",
+            "dKv": "조회 저장소(kv · hash)",
+            "dTmp": "AI 임시 영역",
+            "dProcTmp": "프로세스 임시(TEMP)",
+            "dChrome": "브라우저 디스크 캐시",
+            "dVault": "문서 자산",
+            "rPool": "2풀 워터마크 · 총 2GB · 6h 정리",
+            "rLru": "40MB LRU · 10min 대조",
+            "rCap": "레코드 수 상한(≤4000)",
+            "rTmp": "30일 경과 + 워터라인 · 60s 첫 스캔 / 6h",
+            "rChrome": "내장 엔진이 관리",
+            "rNone": "자동 순환 없음"
         },
         "eflow": {
             "label": "E-Flow",

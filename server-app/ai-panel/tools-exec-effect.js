@@ -315,6 +315,9 @@ async function executeRunCommand(args, ownerAgent) {
             ownerAgent._liveSpawnTags[_spawnTag] = 1;
         } catch (_) { _spawnTag = ''; }
     }
+    // ★ 运行预算与日志（预算到点 park，不杀；日志先落盘 = 证据先行）
+    var _budgetMs = _runBudgetMs(args);
+    var _logPath = _runLogPath();
 
     try {
         // ═══ SSH wrapping: base64-encode remote commands to eliminate quoting hell ═══
@@ -353,13 +356,16 @@ async function executeRunCommand(args, ownerAgent) {
             _sshArgs.push(_sshDest);
             _sshArgs.push('echo ' + _b64 + ' | base64 -d | sh');
 
-            result = await bridge.qz.spawn({
+            result = await runStripSpawn(ownerAgent, {
                 cmd: 'ssh',
                 args: _sshArgs,
                 cwd: '',
                 timeout: 0,
                 stallMs: 900000,
                 tag: _spawnTag,
+                jobId: _spawnTag,
+                budgetMs: _budgetMs,
+                logPath: _logPath,
                 shell: false
             });
         } else {
@@ -393,23 +399,29 @@ async function executeRunCommand(args, ownerAgent) {
                     }
                 }
                 if (_arrOk) {
-                    result = await bridge.qz.spawn({
+                    result = await runStripSpawn(ownerAgent, {
                         cmd: cmd,
                         args: _arrArgs,
                         cwd: args.cwd || '',
                         timeout: 0,
                         stallMs: 900000,
                         tag: _spawnTag,
+                        jobId: _spawnTag,
+                        budgetMs: _budgetMs,
+                        logPath: _logPath,
                         shell: false
                     });
                 } else {
-                    result = await bridge.qz.spawn({
+                    result = await runStripSpawn(ownerAgent, {
                         cmd: cmd,
                         args: [],
                         cwd: args.cwd || '',
                         timeout: 0,
                         stallMs: 900000,
                         tag: _spawnTag,
+                        jobId: _spawnTag,
+                        budgetMs: _budgetMs,
+                        logPath: _logPath,
                         shell: true
                     });
                 }
@@ -426,26 +438,53 @@ async function executeRunCommand(args, ownerAgent) {
                         return s;
                     });
                 }
-                result = await bridge.qz.spawn({
+                result = await runStripSpawn(ownerAgent, {
                     cmd: cmd,
                     args: cmdArgs,
                     cwd: args.cwd || '',
                     timeout: 0,
                     stallMs: 900000,
                     tag: _spawnTag,
+                    jobId: _spawnTag,
+                    budgetMs: _budgetMs,
+                    logPath: _logPath,
                     shell: false
                 });
             }
         }
 
+        // ★ 预算到点 = 命令转后台（没死、没失败）——先落这一条，不进 exitCode 判定
+        if (result && result.status === 'parked') {
+            return _fmtParked(result, _budgetMs);
+        }
+
         // ★ 钩子 Q（_a4WrappedExecuteTool）统一处理 run_command 的扫描+记录
         // 此处不再重复 captureChanged + _a4RecordSnapshot
 
+        // ★ 能力闸：探活已证明这个解释器本机起不来/不退——当场换路，禁重试
+        if (result && result.killReason === 'unavailable') {
+            return '[UNAVAILABLE] 这条命令在本机不可用（探活已证明它在这台机器上起不来/退不掉）。\n' +
+                (result.hint || '') +
+                '\n不要重试同一条命令 —— 直接按上面的建议换一条路。';
+        }
+
+        // ★ 结局注记：被杀要说清是被（谁）杀的；树杀不干净的 pid 必须上屏；毒名单/画像命中带 hint
+        var _kr = (result && result.killReason) || '';
+        var _killText = '';
+        if (_kr === 'stall') { _killText = '\n[KILLED] 命令长时间零输出，已被判死并结束（不是它自己退出的）'; }
+        else if (_kr === 'deadline') { _killText = '\n[KILLED] 到达硬性截止时间，已被结束'; }
+        else if (_kr === 'mem-guard') { _killText = '\n[KILLED] 内存超限，已被结束'; }
+        else if (_kr === 'spawn-error') { _killText = '\n[SPAWN-ERROR] 进程没起来（命令不存在或无法执行）'; }
+        else if (_kr === 'user') { _killText = '\n[STOPPED] 已由用户结束（进程树已杀；上面的输出是它结束前的全部证据）'; }
+        var _surv = (result && result.survivedPids && result.survivedPids.length)
+            ? ('\n⚠ 树杀后仍在运行的 pid: ' + result.survivedPids.join(', ')) : '';
+        var _hintTail = (result && result.hint) ? ('\n' + result.hint) : '';
+
         // ★ 零自截断：统一内容门 ContentGateway.gate() 处理
         if (result.exitCode === 0) {
-            return (result.stdout || '') + (result.stderr || '') || '(no output)';
+            return ((result.stdout || '') + (result.stderr || '') || '(no output)') + _hintTail;
         } else {
-            return 'Command failed (exit ' + result.exitCode + '):\n' + ((result.stdout || '') + (result.stderr || ''));
+            return 'Command failed (exit ' + result.exitCode + '):\n' + ((result.stdout || '') + (result.stderr || '')) + _killText + _surv + _hintTail;
         }
     } catch (err) {
         return 'Error running command: ' + (err.message || err);
@@ -620,24 +659,26 @@ async function executeGenerateImage(args, ownerAgent) {
         var _timeStr = _ts.slice(8, 14);
         var _phash8 = _hashPrompt8(prompt);
 
+        // ★ 落盘走壳层进程内下载通道（不依赖任何外部程序；Win7 没有 curl）
         var dlPromises = result.urls.map(function (url, u) {
             var fname = 'gen_img_' + _dateStr + '_' + _timeStr + '_' + _phash8 + '_' + u + '.png';
             var fpath = outDir.replace(/\\/g, '/').replace(/\/$/, '') + '/' + fname;
-            return bridge.qz.spawn({
-                cmd: 'curl',
-                args: ['-sL', '--max-time', '60', '-o', fpath, url],
-                timeout: 90000
-            }).then(function (dl) {
-                return { path: fpath, ok: dl.exitCode === 0 };
-            }).catch(function () {
-                return { path: fpath, ok: false };
-            });
+            return _dlToFile(bridge, url, fpath, { timeoutMs: 60000, maxBytes: 48 * 1024 * 1024 })
+                .then(function (r) {
+                    return { path: fpath, ok: !!(r && r.ok), code: (r && r.code) || '', message: (r && r.message) || '', status: (r && r.status) || 0 };
+                });
         });
         var dlResults = await Promise.all(dlPromises);
         var paths = dlResults.filter(function (r) { return r.ok; }).map(function (r) { return r.path; });
 
         if (paths.length === 0) {
-            return 'Image generation failed: could not download images (URLs may have expired)';
+            var _why = _dlFailText(dlResults[0]);
+            return 'Image generation finished on the server but the result could not be saved locally: ' + _why +
+                (result.urls.length > 1 ? '（共 ' + result.urls.length + ' 张全部失败）' : '');
+        }
+        if (paths.length < result.urls.length) {
+            // 部分失败必上屏（禁假成功：用户要能看到少了几张）
+            try { console.warn('[generate_image] partial download: ' + paths.length + '/' + result.urls.length); } catch (_) { }
         }
 
         // ★ 下载成功后才记录费用（防止服务端生成成功但本地下载失败仍扣费）
@@ -1047,13 +1088,9 @@ async function executeRemoveBackground(args, ownerAgent) {
         var fileName = 'remove_bg_' + imgHash + '.png';
         var outPath = outDir + '/' + fileName;
 
-        // curl 下载（★ 2026-08-31：下载失败必须报真错，禁假成功）
-        var dlResult = await bridge.qz.spawn({
-            cmd: 'curl',
-            args: ['-s', '-o', outPath, '-L', segResult.image_url],
-            timeout: 30000
-        });
-        var dlFailed = !dlResult || dlResult.exitCode !== 0;
+        // 落盘走壳层进程内下载通道（下载失败必须报真错，禁假成功）
+        var dlResult = await _dlToFile(bridge, segResult.image_url, outPath, { timeoutMs: 60000, maxBytes: 48 * 1024 * 1024 });
+        var dlFailed = !dlResult || !dlResult.ok;
         if (!dlFailed) {
             try {
                 var _st = await bridge.fs.stat(outPath);
@@ -1061,7 +1098,7 @@ async function executeRemoveBackground(args, ownerAgent) {
             } catch (_) { dlFailed = true; }
         }
         if (dlFailed) {
-            return 'Error removing background: download failed (exit ' + ((dlResult && dlResult.exitCode) || '?') + ') ' + ((dlResult && (dlResult.stderr || dlResult.stdout)) || '').slice(0, 300);
+            return 'Error removing background: could not save result — ' + _dlFailText(dlResult);
         }
 
         return 'Background removed successfully. Output: ![](' + window.qqqFileUrl(outPath) + ')';

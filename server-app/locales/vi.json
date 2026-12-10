@@ -356,6 +356,7 @@
         },
         "gp": {
             "stop": "Tắt",
+            "bg": "Đang chạy nền {t}",
             "start": "Khởi động",
             "autoStart": "Tự động khởi động",
             "runStop": "Bật/Tắt"
@@ -431,6 +432,11 @@
             "cacheMeta": "{n} mục · Tỷ lệ hit {p}%",
             "cacheMetaNoHit": "{n} mục",
             "cacheBroken": "Ngắt mạch {n}",
+      "cacheClean": "Dọn dẹp",
+      "cacheCleanArmed": "Xác nhận dọn dẹp ({size})",
+      "cacheCleanDone": "Đã dọn: giải phóng {size}",
+      "cacheCleanNone": "Bộ nhớ đệm đã trống",
+      "cacheCleanFail": "Dọn dẹp thất bại: {e}",
             "reset": "Đặt lại",
             "resetDone": "Thống kê wq đã được đặt lại"
         },
@@ -582,6 +588,11 @@
         "btn": "Đăng nhập",
         "loggingIn": "Đang đăng nhập",
         "loggingInTip": "Đang đăng nhập, nhấp để mở lại trình duyệt",
+        "rightClickTip": "Nhấp trái: đăng nhập bằng trình duyệt mặc định · Nhấp phải: sao chép liên kết đăng nhập (tự chọn trình duyệt)",
+        "manualCopied": "Đã sao chép liên kết đăng nhập — dán vào trình duyệt bạn muốn; cửa sổ này sẽ chờ",
+        "manualCopyFail": "Tự động sao chép không thành công — dùng nút bên dưới để sao chép liên kết",
+        "manualExpired": "Liên kết đăng nhập đã hết hạn — hãy nhấp đăng nhập lại",
+        "copyFail": "Sao chép thất bại, vui lòng thử lại",
         "menuTip": "Đã đăng nhập — nhấp để mở menu",
         "geFlow": "Lưu lượng ge",
         "logoutBtn": "Đăng xuất",
@@ -655,6 +666,14 @@
         }
     },
     "ai": {
+    "run": {
+      "stop": "Dừng",
+      "stopping": "Đang dừng…",
+      "running": "Đang chạy {t}",
+      "silent": "Im lặng {t}",
+      "bytes": "Đầu ra {n}",
+      "gone": "Lệnh này đã kết thúc"
+    },
         "title": "AI",
         "send": "Gửi",
         "stop": "Dừng",
@@ -875,9 +894,11 @@
         "guideImagesAnalyzed": "📷 {0} hình ảnh (đã phân tích)",
         "guideImagesPending": "📷 {0} hình ảnh (chưa hoàn thành phân tích hình ảnh)",
         "guideFloorEnded": "Tầng đã kết thúc, hướng dẫn lần này không được gửi",
+        "guideUserStopped": "Đã dừng, hướng dẫn lần này chưa được gửi",
         "guideAck": "Đã nhận hướng dẫn",
-        "guideAckFail": "Xác nhận hướng dẫn gặp sự cố, đã bỏ qua",
-        "guideAckTimeout": "Xác nhận hướng dẫn hết thời gian chờ, đã bỏ qua",
+        "guideAckFail": "Lỗi xác nhận hướng dẫn, văn bản gốc đã được thêm vào cuộc trò chuyện",
+        "guideAckTimeout": "Hết thời gian chờ xác nhận hướng dẫn, văn bản gốc đã được thêm vào cuộc trò chuyện",
+        "guideAckGwFail": "Xác nhận hướng dẫn thất bại (lỗi cổng), văn bản gốc đã được thêm vào cuộc trò chuyện",
         "toolsDone": "Thực thi công cụ hoàn tất",
         "toolsDoneCount": "({0} lần gọi)",
         "roamLocate": "Định vị tệp này trong Roam",
@@ -2236,6 +2257,10 @@
         "floorCap": {
             "label": "Hiển thị tầng"
         },
+    "runBudget": {
+      "label": "Giới hạn mỗi lệnh",
+      "desc": "Một lệnh được chạy bao lâu trước khi trả quyền điều khiển cho AI (lệnh vẫn tiếp tục chạy nền, không bị kill). Sau đó vẫn có thể theo dõi hoặc dừng; giới hạn cứng của máy luôn là 2 giờ."
+    },
         "volume": {
             "label": "Âm lượng",
             "desc": "Âm lượng cho cửa sổ IDE và tất cả goods (goods có âm lượng riêng sẽ đi đường bypass, không bị kiểm soát bởi cài đặt này)."
@@ -2460,6 +2485,35 @@
                 "crash": "Luồng sự kiện mạng sập",
                 "recovery": "Báo cáo đối chiếu sập"
             }
+        },
+        "storage": {
+            "label": "Lưu trữ và tệp tạm",
+            "desc": "Dung lượng thực từng vùng · ai luân chuyển · lần luân chuyển trước",
+            "btn": "Xem",
+            "loading": "Đang đọc…",
+            "noBridge": "Ứng dụng này không hỗ trợ báo cáo lưu trữ",
+            "noRoot": "Chưa mở dự án: không thể đo vùng tạm AI và tài nguyên tài liệu",
+            "total": "Tổng {size}",
+            "last": "Luân chuyển trước {t}",
+            "missing": "Không tồn tại",
+            "trunc": "Đã chạm giới hạn quét (số liệu thấp hơn thực tế)",
+            "open": "Mở",
+            "sweep": "Dọn",
+            "sweeping": "Đang dọn…",
+            "vaultNote": "Tài nguyên tài liệu (_qqqvault) là tệp gốc, không bao giờ tự động xóa; phần còn lại là bộ nhớ đệm có thể tái tạo khi dùng lại.",
+            "dPlay": "Bộ nhớ đệm chuyển mã",
+            "dBucket": "Bộ nhớ đệm media",
+            "dKv": "Kho tra cứu (kv · hash)",
+            "dTmp": "Vùng tạm AI",
+            "dProcTmp": "Tạm tiến trình (TEMP)",
+            "dChrome": "Bộ nhớ đệm đĩa trình duyệt",
+            "dVault": "Tài nguyên tài liệu",
+            "rPool": "Mức hai bể · tổng 2GB · dọn 6h",
+            "rLru": "LRU 40MB · đối chiếu 10 phút",
+            "rCap": "Giới hạn bản ghi (≤4000)",
+            "rTmp": "Tuổi 30 ngày + vạch nước · quét đầu 60s / 6h",
+            "rChrome": "Do nhân tích hợp tự quản",
+            "rNone": "Không tự luân chuyển"
         },
         "eflow": {
             "label": "E-Flow",

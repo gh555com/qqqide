@@ -47,6 +47,17 @@ export interface DownloadEntry {
 
 type ProgressSender = (entry: DownloadEntry) => void;
 
+/** 「取一段字节」的结果 —— 结构化归因，禁合并成一句话（详见 toFile 注释） */
+export interface ToFileResult {
+  ok: boolean;
+  path: string;
+  bytes: number;
+  status: number;              // HTTP 状态码；0 = 没拿到响应
+  code: '' | 'bad-url' | 'http' | 'empty-body' | 'timeout' | 'net' | 'write' | 'too-large';
+  message: string;
+  elapsedMs: number;
+}
+
 export class DownloadService {
   private _cacheDir: string;
   private _active = new Map<string, { controller: AbortController; entry: DownloadEntry }>();
@@ -100,6 +111,154 @@ export class DownloadService {
     // Remove from active map when done
     this._emit(entry);
     return entry;
+  }
+
+  /**
+   * 取一段字节到指定文件（**进程内**，零外部程序）。
+   *
+   * 为什么必须有它（第一性原理）：
+   *   旧实现用外部 curl 下载图片 —— curl 在 Win7 及更早系统上根本不存在
+   *   （Win10 1803 才内置），于是「下载失败」被上层误判成「URL 过期」，
+   *   排查方向全错。任何「必须先有外部程序」的能力在客户机上都是概率性的。
+   *   壳层自带的 Node http/https 是 100% 存在的传输能力 → 资产下载走这里。
+   *
+   * 契约：
+   *   · 原子落盘（.part → rename），半截文件永不冒充成品；
+   *   · 硬超时 + 体积上限 → 任何 await 都有出口；
+   *   · 重定向自跟随（≤5 跳）；
+   *   · 失败返回结构化 code（http / empty-body / timeout / net / write / too-large），
+   *     由调用方翻译成人话 —— 禁在这一层合并成「可能过期了」这种猜测。
+   */
+  async toFile(
+    url: string,
+    filePath: string,
+    opts?: { timeoutMs?: number; maxBytes?: number; headers?: Record<string, string> },
+  ): Promise<ToFileResult> {
+    const t0 = Date.now();
+    const timeoutMs = Math.max(1000, (opts && opts.timeoutMs) || 60000);
+    const maxBytes = Math.max(1024, (opts && opts.maxBytes) || 64 * 1024 * 1024);
+    const res: ToFileResult = {
+      ok: false, path: filePath, bytes: 0, status: 0, code: 'net', message: '', elapsedMs: 0,
+    };
+
+    let parsed: URL;
+    try { parsed = new URL(url); } catch { res.code = 'bad-url'; res.message = 'invalid URL'; res.elapsedMs = Date.now() - t0; return res; }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      res.code = 'bad-url'; res.message = 'unsupported protocol ' + parsed.protocol;
+      res.elapsedMs = Date.now() - t0; return res;
+    }
+
+    const partPath = filePath + '.part';
+    try {
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      try { fs.unlinkSync(partPath); } catch { /* 无残留 */ }
+    } catch (e: any) {
+      res.code = 'write'; res.message = 'cannot prepare dir: ' + (e && e.message || e);
+      res.elapsedMs = Date.now() - t0; return res;
+    }
+
+    const fd = (() => { try { return fs.openSync(partPath, 'w'); } catch { return -1; } })();
+    if (fd < 0) {
+      res.code = 'write'; res.message = 'cannot open ' + partPath;
+      res.elapsedMs = Date.now() - t0; return res;
+    }
+
+    let settled = false;
+    let timer: any = null;
+
+    let hops = 0;
+    let req: any = null;
+
+    return new Promise<ToFileResult>((resolve) => {
+      const finish = (patch: Partial<ToFileResult>) => {
+        if (settled) { return; }
+        settled = true;
+        if (timer) { try { clearTimeout(timer); } catch { /* ignore */ } }
+        Object.assign(res, patch);
+        try { fs.closeSync(fd); } catch { /* ignore */ }
+        if (res.ok) {
+          try { fs.renameSync(partPath, filePath); } catch (e: any) {
+            res.ok = false; res.code = 'write'; res.message = 'rename failed: ' + (e && e.message || e);
+          }
+        } else {
+          try { fs.unlinkSync(partPath); } catch { /* ignore */ }
+        }
+        res.elapsedMs = Date.now() - t0;
+        resolve(res);
+      };
+
+      // 全局硬超时（连接 + 传输都算）——这是「任何 await 必有出口」的落点
+      timer = setTimeout(() => {
+        try { req.destroy(); } catch { /* ignore */ }
+        finish({ code: 'timeout', message: 'no response within ' + Math.round(timeoutMs / 1000) + 's' });
+      }, timeoutMs);
+
+      const start = (target: string) => {
+        const u = new URL(target);
+        const lib = u.protocol === 'https:' ? https : http;
+        req = (lib as typeof http).request({
+          hostname: u.hostname,
+          port: u.port || (u.protocol === 'https:' ? 443 : 80),
+          path: u.pathname + (u.search || ''),
+          method: 'GET',
+          headers: Object.assign(
+            { 'User-Agent': 'qqqide-shell/1.0', 'Accept': '*/*' },
+            (opts && opts.headers) || {},
+          ),
+        }, (r: any) => {
+          const sc = Number(r.statusCode) || 0;
+          if (sc >= 300 && sc < 400 && r.headers.location) {
+            hops++;
+            try { r.resume(); } catch { /* ignore */ }
+            try { req.destroy(); } catch { /* ignore */ }
+            if (hops > 5) { finish({ status: sc, code: 'http', message: 'too many redirects' }); return; }
+            const loc = Array.isArray(r.headers.location) ? r.headers.location[0] : r.headers.location;
+            try { start(new URL(String(loc), target).toString()); } catch { finish({ status: sc, code: 'bad-url', message: 'bad redirect target' }); }
+            return;
+          }
+          res.status = sc;
+          if (sc >= 400 || sc === 0) {
+            try { r.resume(); } catch { /* ignore */ }
+            finish({ status: sc, code: 'http', message: 'HTTP ' + sc });
+            return;
+          }
+          let got = 0;
+          let aborted = false;
+          r.on('data', (chunk: Buffer) => {
+            if (aborted) { return; }
+            got += chunk.length;
+            if (got > maxBytes) {
+              aborted = true;
+              try { req.destroy(); } catch { /* ignore */ }
+              finish({ status: sc, code: 'too-large', message: 'exceeds ' + Math.round(maxBytes / 1024 / 1024) + 'MB cap' });
+              return;
+            }
+            try { fs.writeSync(fd, chunk); } catch (e: any) {
+              aborted = true;
+              try { req.destroy(); } catch { /* ignore */ }
+              finish({ status: sc, code: 'write', message: 'write failed: ' + (e && e.message || e) });
+            }
+          });
+          r.on('end', () => {
+            if (aborted) { return; }
+            if (got === 0) { finish({ status: sc, code: 'empty-body', message: 'HTTP ' + sc + ' with 0 bytes' }); return; }
+            finish({ ok: true, status: sc, code: '', message: '', bytes: got });
+          });
+          r.on('error', (e: any) => {
+            if (aborted) { return; }
+            finish({ status: sc, code: 'net', message: String((e && e.message) || e) });
+          });
+        });
+        req.on('error', (e: any) => {
+          finish({ code: 'net', message: String((e && e.message) || e) });
+        });
+        req.end();
+      };
+
+      try { start(url); } catch (e: any) {
+        finish({ code: 'net', message: String((e && e.message) || e) });
+      }
+    });
   }
 
   cancel(id: string): boolean {

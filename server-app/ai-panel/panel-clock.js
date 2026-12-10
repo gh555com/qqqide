@@ -1312,6 +1312,9 @@ function _tofuStartEdit() {
     editEl.value = _tofuEntry.title || '';
     editEl.focus();
     editEl.select();
+    // ★ 一次性「刚打开」时间戳（配合 mouseup）：用户习惯先点进输入框再打字——那一下就丢掉全选，
+    //   打出来的是「旧名 + 新名」拼接串（真机实锤：库里这条标题成了 '默认 任务 git q'）。
+    try { editEl.__qqqFreshOpen = Date.now(); } catch (_) { }
     if (pen) pen.style.display = 'none';
 }
 function _tofuCommitEdit() {
@@ -1325,9 +1328,16 @@ function _tofuCommitEdit() {
     textEl.style.display = '';
     if (pen && _tofuEntry) pen.style.display = '';
     if (newTitle && _tofuEntry && newTitle !== _tofuEntry.title) {
-        _tofuEntry.title = newTitle;
+        // ★ 禁先改共享索引条目（q490 二次实锤）：_tofuEntry 就是 parent.__qqq_questIndex 里的那一个对象
+        //   （questStore.list() 只 slice 数组，元素同引用）。在这里先赋值，renameQuest 拿到的 oldTitle
+        //   已经等于新名 → 它原有的「同名即无事」守卫直接 return，一次写盘都不发生：名字只活在内存，
+        //   重启 / 索引重载就被磁盘旧目录名打回（用户看到的就是改任务名没反应）。
+        //   标题的唯一写者 = quest-store.rename()（它才会写 pendingRename 并自证落盘）。
         textEl.textContent = newTitle;
-        renameQuest(_tofuEntry.id, newTitle);
+        var _id0 = _tofuEntry.id;
+        Promise.resolve(renameQuest(_id0, newTitle)).then(function (ok) {
+            if (ok === false) { try { updateQuestTofu(); } catch (_) { } }   // 没落盘 → 如实恢复库里的真名
+        }).catch(function () { try { updateQuestTofu(); } catch (_) { } });
     } else {
         // 恢复原标题显示
         if (_tofuEntry) {
@@ -1461,6 +1471,11 @@ function _q2ShowPinHint() {
         });
     }
     if (editEl) {
+        // ★ 刚打开就点进输入框（与打开同一拍）= 仍要全选替换，否则新名字会拼在旧名后面
+        editEl.addEventListener('mouseup', function () {
+            var t0 = editEl.__qqqFreshOpen || 0;
+            if (t0 && (Date.now() - t0) < 600) { editEl.__qqqFreshOpen = 0; try { editEl.select(); } catch (_) { } }
+        });
         editEl.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') { e.preventDefault(); _tofuCommitEdit(); }
             if (e.key === 'Escape') { e.preventDefault(); _tofuCancelEdit(); }

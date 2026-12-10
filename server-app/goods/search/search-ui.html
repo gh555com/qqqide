@@ -41,13 +41,30 @@ input,select{-webkit-user-select:text;user-select:text}
 .iw{position:relative;flex:1;display:flex;min-width:0}
 .iw .inp,.iw .scope{flex:1;min-width:0}
 .hdd{display:none;position:absolute;left:0;top:100%;z-index:9999;background:var(--bg);border:1px solid var(--bd2);box-shadow:0 2px 8px rgba(0,0,0,.18);max-height:240px;overflow-y:auto;overflow-x:hidden;min-width:100%;white-space:nowrap}
-.hdd>div{padding:5px 10px;font:13px Consolas,monospace;color:var(--tx);cursor:pointer;overflow:hidden;text-overflow:ellipsis}
+/* ★ 记忆下拉滚动条 = qd 现代无轨（5px / 轨道透明 / thumb 半透明灰 / 直角 / hover 深一档）——
+   本卡是独立文档，不吃主窗样式表，故就地镜像 shell-base.css「内嵌弹窗统一块」的值（改统一块必须同步这里）；
+   裸滚动区 = Chromium 原生条（开放式轨道），与 qd 风格割裂；本卡滚动块恒直角（禁圆角） */
+.hdd::-webkit-scrollbar{width:5px;height:5px}
+.hdd::-webkit-scrollbar-track{background:transparent}
+.hdd::-webkit-scrollbar-thumb{background:rgba(128,128,128,.35);border-radius:0}
+.hdd::-webkit-scrollbar-thumb:hover{background:rgba(128,128,128,.55)}
+/* ★ 行 = [× 删除][文本]：× 恒在行最左，文本吃满余宽（工厂默认行留空槽占宽——默认值删了也会回来，禁画一个点了没反应的按钮） */
+.hdd>div{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 4px;font:13px Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;color:var(--tx);cursor:pointer;overflow:hidden}
+.hdd>div>.ht{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hdd>div:hover{background:var(--bg2)}.hdd>div.sel{background:var(--blu);color:#1e1e1e}
+/* ★ × 的命中矩形撑满整行高（18px 宽 × 行高，负 margin 吃掉行上下 padding）——光标进矩形即变红，
+   不必精确点在 12px 图标上；红色规则特异性必须高于「行 hover 提亮」那条，否则恒被压成 --tx2 */
+.hdd .hx{width:18px;flex:none;display:flex;align-items:center;justify-content:center;align-self:stretch;margin:-5px 0;color:var(--tx3);border-radius:2px}
+.hdd .hx .qqi{width:12px;height:12px}
+.hdd>div:hover .hx{color:var(--tx2)}
+.hdd>div:hover .hx:hover{color:var(--red)}
+.hdd>div.sel .hx{color:#1e1e1e;opacity:.5}
+.hdd>div.sel .hx:hover{color:var(--red);opacity:1}
 .st{padding:3px 10px;border-bottom:1px solid var(--bd);font-size:11px;color:var(--tx2);flex-shrink:0;min-height:20px;display:flex;align-items:center;gap:6px}
 .st .n{font-weight:bold;color:var(--tx)}
 /* ★ 结果区滚动位置归用户：关滚动锚定——分组重排（_applySort）时浏览器不得自行挪视口，回顶由 _applySort 显式执行 */
 .rs{flex:1;overflow-y:auto;overflow-x:hidden;padding:2px 0;overflow-anchor:none}
-.rs::-webkit-scrollbar{width:5px}.rs::-webkit-scrollbar-thumb{background:var(--tx3);border-radius:2px}
+.rs::-webkit-scrollbar{width:5px}.rs::-webkit-scrollbar-thumb{background:var(--tx3);border-radius:0}
 .fg{margin-bottom:1px}
 .fh{display:flex;align-items:center;padding:3px 10px;cursor:pointer;font-size:12px;gap:5px;background:var(--bg);user-select:none}
 .fh:hover{background:var(--bg2)}.fh .ar{width:12px;font-size:10px;color:var(--tx3);flex-shrink:0}
@@ -213,30 +230,33 @@ function _fuzzyMatch(haystack,needle){
   for(var i=0;i<parts.length;i++){if(low.indexOf(parts[i])===-1)return false}
   return true;
 }
+// ★ 工厂默认值（恒置顶 · 只活在内存 · 不可删——每轮都会被重新 unshift 回来，所以列表里留空槽占宽，不画 ×）
+var _DEFVAL={3:'search_quest.txt',4:'.git/, *.log, *.json'};
 function _show(fid){
   _close();
   if(!_dbLoaded){_ldHist()}
   var inp=INPS[fid],qv=(inp.value||'').trim();
-  var vals=_hist[fid].slice();
-  // Factory defaults always visible on top (in-memory only)
-  // fid=4 exclude: .git/, *.log, *.json
-  if(fid===4){
-    var defEx='.git/, *.log, *.json';
-    vals=vals.filter(function(x){return x!==defEx});
-    vals.unshift(defEx);
-  }
-  // fid=3 include: search_quest.txt
-  if(fid===3){
-    var defIn='search_quest.txt';
-    vals=vals.filter(function(x){return x!==defIn});
-    vals.unshift(defIn);
-  }
+  var vals=_hist[fid].slice(),defv=_DEFVAL[fid]||null;
+  if(defv){vals=vals.filter(function(x){return x!==defv});vals.unshift(defv)}
   if(qv){vals=vals.filter(function(x){return _fuzzyMatch(x,qv)})}else{vals=vals.slice(0,SHOWMAX)}
   if(!vals||!vals.length)return;
   var dd=DDS[fid];dd.innerHTML='';_sel=-1;
   for(var i=0;i<vals.length;i++){
-    var r=document.createElement('div');r.textContent=vals[i].slice(0,120);
-    r.onmousedown=(function(v){return function(e){e.preventDefault();INPS[fid].value=v;_add(fid,v);_close();if(fid===0)dos();else trg()}})(vals[i]);
+    var v=vals[i],r=document.createElement('div');
+    // 行首 × = 删这一条记忆（就地重绘：焦点留在输入框、列表照旧展开）
+    var gx=document.createElement('span');gx.className='hx';
+    if(v!==defv){
+      if(window.qqqIcons&&window.qqqIcons.el)gx.appendChild(window.qqqIcons.el('close'));
+      gx.title=_kk('common.delete','删除');
+      gx.onmousedown=(function(val){return function(e){
+        e.preventDefault();e.stopPropagation();   // 不许变成「选中该条并开搜」，也不许把焦点从输入框抢走
+        _hist[fid]=_hist[fid].filter(function(x){return x!==val});_svHist(fid);
+        _show(fid);
+      }})(v);
+    }
+    r.appendChild(gx);
+    var tx=document.createElement('span');tx.className='ht';tx.textContent=v.slice(0,120);r.appendChild(tx);
+    r.onmousedown=(function(val){return function(e){e.preventDefault();INPS[fid].value=val;_add(fid,val);_close();if(fid===0)dos();else trg()}})(v);
     dd.appendChild(r);
   }
   dd.style.display='block';_openFid=fid;

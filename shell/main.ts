@@ -69,6 +69,7 @@ import { registerEditIpc } from './ipc-edit';
 import { registerMiscIpc } from './ipc-misc';
 import { initNetOrigin, startNetOrigin, allowPinnedIpUrl } from './net-link';
 import { registerMediaIpc } from './ipc-media';
+import { registerStorageIpc } from './storage-report';
 import { registerPlayerIpc, kickPlayerHostForRestore, noteHostAllWindowsClosed } from './ipc-player';
 import { parsePlayFiles, parseMarkerFiles, ingestExternalFiles, injectHostRuntimePath, registerHostShellIpc, startIdeKeepalive, filesToItems, queuePlayerRequest, ensureIdeInstance, spawnIdeOpen, startIdeRevealWatch } from './player-host';
 import { browserHostPreReady, browserHostRun, browserHostReportFailure, browserHostSecondInstance } from './browser-host';
@@ -121,7 +122,7 @@ import { focusWindowBySlot } from './squad-manager';
 import { registerSecureIpc } from './ipc-secure';
 import { applyMenuSchema, MenuSchema } from './menu-builder';
 import { MonacoHost } from './monaco-host';
-import { QzSpawn, registerQzSpawnIpc } from './qz-spawn';
+import { QzSpawn, registerQzSpawnIpc, startCapProbe } from './qz-spawn';
 import { CacheStore } from './cache-store';
 import { HashService } from './hash-service';
 import { MediaService } from './media-service';
@@ -570,6 +571,12 @@ function registerAllIpc(): void {
     registerQmdIpc(portable.root);
     registerGaeaProcessIpc();
     registerMediaIpc(mediaService);
+    // ★ 存储体检（只读；设置 → 高级 那张卡片的唯一数据源）——复用 mediaService 的预算口径
+    registerStorageIpc({
+        cacheRoot: portable.cache,
+        cacheStats: () => mediaService.cacheStats(),
+        lastMaintenanceAt: () => mediaService.lastMaintenanceAt(),
+    });
     registerPasteFetchIpc(portable.root);   // 网页粘贴媒体下载（老 q3 dow.js：安全档位 11 开关 + yt-dlp）
     registerPlayerIpc(portable.root, bootConfig.url, APP_VERSION);   // 独立悬浮播放器窗（2026-09-26 q319 v4）
     registerExportIpc(exportService);
@@ -905,8 +912,18 @@ app.whenReady().then(async () => {
         scheduleOldSlotCleanup(portable.root);
         // ★ tmp 轮转机器（2026-10-05）：_qqq/tmp 唯一守夜人——就绪后 60s 首扫 + 每 6h（详 shell/tmp-machine.ts）
         try { startTmpMachine(stateStore); } catch { /* ignore */ }
+        // ★ 媒体缓存收尾（唯一入口 mediaService.idleMaintenance）：play 双池水位 + h/ 桶对账 + hash 库上限。
+        //   旧实现只在「有新产物落定」时扫 play —— 只播不转的机器永不回收；这里就绪后 45s 跑一次
+        //   （内部 6h 节流 + 全程 await 异步，不占启动关键路径、不挂常驻定时器）。
+        setTimeout(() => { mediaService.idleMaintenance().catch(() => { /* 收尾失败不影响任何播放 */ }); }, 45000);
         // ★ 文本/代码文件关联启动自愈（2026-10-07）：后台静默重注册（状态键未变 → 纯读快路径）
         try { startEditorAssocHeal(); } catch { /* ignore */ }
+        // ★ 本机能力探活（就绪后 1.2s，并行 ≤3s）：哪些解释器/工具在这台机器上真能跑。
+        //   结论落盘并注入 AI 环境画像 —— 模型会失忆，执行层不能失忆。
+        setTimeout(() => {
+            startCapProbe(qzSpawn, { dataDir: getDataDir(), appVersion: APP_VERSION })
+                .catch(() => { /* 探活失败 = 无证据，一切照常执行 */ });
+        }, 1200);
         // ★ 桌面快捷方式对账（唯一一次）：开关真值在 OS 账本里；账本还没写过就交给渲染层首启迁移写入
         setTimeout(() => {
             try {

@@ -124,3 +124,60 @@ test('写盘彻底失败：rename() 必须返回 false（禁假成功）', async
     assert.strictEqual(ok, false, '索引写盘失败伪装成成功 = 用户改名静默丢失');
     fs.rmSync(root, { recursive: true, force: true });
 });
+
+test('界面先把共享条目改脏（标题已等于目标）：rename() 仍必须把标记补上并落盘', async () => {
+    // 真机链（0.4.105）：豆腐块 _tofuCommitEdit 先执行 _tofuEntry.title = newTitle，
+    // 而 _tofuEntry 就是共享索引里的元素对象（list() 只 slice 数组）→ renameQuest 拿到的
+    // oldTitle 已等于 newTitle → 旧守卫直接 return，一次写盘都没发生；名字只活在内存，
+    // 重启被磁盘旧目录名打回。服务端 rename() 必须自己承担幂等判定。
+    const root = seedQuest();
+    const { store, bridge } = loadStore(root);
+    const list = await store.list();
+    const e = list.find(q => q.id === 'q490');
+    e.title = NEW_TITLE;                       // ← 模拟界面层的提前赋值（同引用）
+    const ok = await store.rename('q490', NEW_TITLE);
+    assert.strictEqual(ok, true, '标题相同不等于已落盘' );
+    const inDb = JSON.parse(bridge.kv.get('index')).find(q => q.id === 'q490');
+    assert.strictEqual(inDb.title, NEW_TITLE);
+    assert.strictEqual(inDb.pendingRename, true, 'pendingRename 必须补上（否则磁盘名永远追不平）');
+    fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('意图时间戳随索引落盘：标记被冲掉 + 内存意图已失（重启） → 标题仍不得回退', async () => {
+    const root = seedQuest();
+    const { store, bridge, parentObj } = loadStore(root);
+    await store.list();
+    assert.strictEqual(await store.rename('q490', NEW_TITLE), true);
+
+    // 模拟：旧副本回写把 pendingRename 冲掉；同时整个窗口重启（parent 级内存意图消失）
+    const idx = JSON.parse(bridge.kv.get('index'));
+    const e = idx.find(q => q.id === 'q490');
+    e.pendingRename = false;
+    bridge.kv.set('index', JSON.stringify(idx));
+    parentObj.__qqq_renameIntent = null;
+    parentObj.__qqq_questIndex = null;
+
+    const after = (await store.list()).find(q => q.id === 'q490');
+    assert.strictEqual(after.title, NEW_TITLE, '持久化意图（titleTouchedAt）必须让标题活过重启');
+    assert.strictEqual(after.pendingRename, true, '标记必须补回');
+    fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('源码闸：改名 UI 禁先改共享索引条目（q490 二次根因）', () => {
+    const aiPanel = path.join(__dirname, '..', '..', 'server-app', 'ai-panel');
+    const clock = fs.readFileSync(path.join(aiPanel, 'panel-clock.js'), 'utf8');
+    const a = clock.indexOf('function _tofuCommitEdit');
+    const b = clock.indexOf('function _tofuCancelEdit');
+    assert.ok(a >= 0 && b > a, '找不到 _tofuCommitEdit / _tofuCancelEdit');
+    const body = clock.slice(a, b);
+    assert.ok(!/_tofuEntry\.title\s*=/.test(body),
+        '豆腐块不得自行改写共享索引条目的 title（否则 renameQuest 判成同名而空转）');
+
+    const ui = fs.readFileSync(path.join(aiPanel, 'panel-quest-ui.js'), 'utf8');
+    const c = ui.indexOf('async function renameQuest');
+    const d = ui.indexOf('function updateCostDisplay');
+    assert.ok(c >= 0 && d > c, '找不到 renameQuest');
+    const uiBody = ui.slice(c, d);
+    assert.ok(/oldTitle === newTitle && entry\.pendingRename === true/.test(uiBody),
+        '同名免写必须同时确认 pendingRename 已落盘');
+});

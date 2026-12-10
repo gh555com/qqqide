@@ -251,6 +251,8 @@ async function executeTool(name, args, ownerAgent) {
         case 'get_vision_context': _result = executeGetVisionContext(); break;
         case 'create_file': _result = executeCreateFile(args); break;
         case 'run_command': _result = executeRunCommand(args, ownerAgent); break;
+        case 'run_status': _result = executeRunStatus(args); break;
+        case 'run_kill': _result = executeRunKill(args); break;
         case 'delete_file': _result = executeDeleteFile(args); break;
         case 'find_files': _result = executeFindFiles(args); break;
         case 'fetch_webpage': _result = executeFetchWebpage(args, ownerAgent); break;
@@ -899,19 +901,21 @@ async function executeFetchWebpage(args, ownerAgent) {
         }
     }
 
-    // ═══ 兜底：本地 curl（原有逻辑） ═══
+    // ═══ 兜底：壳层进程内取网页（不依赖任何外部程序；Win7 没有 curl） ═══
     if (!bridge) return 'Error: bridge not available';
     try {
-        var result = await bridge.qz.spawn({
-            cmd: 'curl',
-            args: ['-sL', '--max-time', '15', '-H', 'User-Agent: qqq-ai/1.0', args.url],
-            timeout: 20000,
-            shell: true
-        });
-        if (result.exitCode !== 0) {
-            return 'Fetch error: exit ' + result.exitCode + ' — ' + (result.stderr || result.stdout || '').slice(0, OUTPUT_CAP_FETCH_ERR);
+        var _root = (typeof _getProjectRoot === 'function') ? _getProjectRoot() : '';
+        var _tmpDir = _root ? (_root.replace(/\/$/, '') + '/_qqq/tmp') : '';
+        if (_tmpDir) { try { await bridge.fs.mkdir(_tmpDir); } catch (_) { } }
+        var _tmpFile = (_tmpDir || '.') + '/webfetch-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6) + '.html';
+        var dl = await _dlToFile(bridge, args.url, _tmpFile, { timeoutMs: 20000, maxBytes: 8 * 1024 * 1024 });
+        if (!dl || !dl.ok) {
+            return 'Fetch error: ' + _dlFailText(dl);
         }
-        var html = result.stdout || '';
+        var html = '';
+        try { html = await bridge.fs.read(_tmpFile); } catch (_) { html = ''; }
+        try { await bridge.fs.remove(_tmpFile); } catch (_) { }
+        html = String(html || '');
         if (!html.trim()) return '(empty response)';
         var text = html
             .replace(/<script[\s\S]*?<\/script>/gi, '')

@@ -356,6 +356,7 @@
     },
     "gp": {
       "stop": "关停",
+      "bg": "后台运行中 {t}",
       "start": "启动",
       "autoStart": "自启动",
       "runStop": "启停"
@@ -431,6 +432,11 @@
       "cacheMeta": "{n} 项 · 命中 {p}%",
       "cacheMetaNoHit": "{n} 项",
       "cacheBroken": "熔断 {n}",
+      "cacheClean": "清理",
+      "cacheCleanArmed": "确认清理（{size}）",
+      "cacheCleanDone": "已清理：释放 {size}",
+      "cacheCleanNone": "缓存已空",
+      "cacheCleanFail": "清理失败：{e}",
       "reset": "重置",
       "resetDone": "wq 统计已重置"
     },
@@ -582,6 +588,11 @@
     "btn": "登录",
     "loggingIn": "登录中",
     "loggingInTip": "登录中，点击重新打开浏览器",
+    "rightClickTip": "左键：用默认浏览器登录 · 右键：复制登录链接（自己选浏览器）",
+    "manualCopied": "登录链接已复制 — 粘到你想用的浏览器里完成登录，本窗口会等你",
+    "manualCopyFail": "自动复制没成功 — 点下面的按钮复制登录链接",
+    "manualExpired": "登录链接已过期，请重新点击登录",
+    "copyFail": "复制失败，请再试一次",
     "menuTip": "已登录 — 点击打开菜单",
     "geFlow": "ge 流水",
     "logoutBtn": "退出登录",
@@ -655,6 +666,14 @@
     }
   },
   "ai": {
+    "run": {
+      "stop": "结束",
+      "stopping": "正在结束…",
+      "running": "运行中 {t}",
+      "silent": "静默 {t}",
+      "bytes": "输出 {n}",
+      "gone": "这条命令已经结束了"
+    },
     "title": "AI",
     "send": "发送",
     "stop": "停止",
@@ -875,9 +894,11 @@
     "guideImagesAnalyzed": "📷 {0} 张图片（已分析）",
     "guideImagesPending": "📷 {0} 张图片（视觉分析未完成）",
     "guideFloorEnded": "楼层已结束，本次引导未送达",
+    "guideUserStopped": "已停止，本次引导未送达",
     "guideAck": "已收到引导",
-    "guideAckFail": "引导确认异常，已跳过",
-    "guideAckTimeout": "引导确认超时，已跳过",
+    "guideAckFail": "引导确认异常，原文已入会话",
+    "guideAckTimeout": "引导确认超时，原文已入会话",
+    "guideAckGwFail": "引导确认失败（网关错误），原文已入会话",
     "toolsDone": "工具执行完毕",
     "toolsDoneCount": "（{0} 次调用）",
     "roamLocate": "在 Roam 中定位此文件",
@@ -2236,6 +2257,10 @@
     "floorCap": {
       "label": "显示楼层"
     },
+    "runBudget": {
+      "label": "单条命令上限",
+      "desc": "一条命令跑多久就把控制权交还给 AI（命令继续在后台跑，不是杀它）。超出后仍可在后台追问/结束，机器硬上限恒为 2 小时。"
+    },
     "volume": {
       "label": "音量",
       "desc": "IDE 窗口及所有 goods 的音量（独立音量 goods 走旁路，不受此控制）。"
@@ -2458,6 +2483,35 @@
       "diagF.render": "渲染进程崩溃",
       "diagF.crash": "崩溃网事件流",
       "diagF.recovery": "崩溃对账报告"
+    },
+    "storage": {
+        "label": "存储与临时文件",
+        "desc": "各域真实占用 · 谁在轮转 · 上次轮转",
+        "btn": "查看",
+        "loading": "读取中…",
+        "noBridge": "当前客户端不支持存储体检",
+        "noRoot": "没有打开的项目：AI 临时区与文档资产无法统计",
+        "total": "合计 {size}",
+        "last": "上次轮转 {t}",
+        "missing": "不存在",
+        "trunc": "扫描触顶，读数偏小",
+        "open": "打开",
+        "sweep": "清理",
+        "sweeping": "清理中…",
+        "vaultNote": "文档资产（_qqqvault）是原始文件，永不自动删；其余都是可再生缓存，删了下次用到即重建。",
+        "dPlay": "转码缓存",
+        "dBucket": "媒体缓存",
+        "dKv": "命中库（kv · hash）",
+        "dTmp": "AI 临时区",
+        "dProcTmp": "进程临时（TEMP）",
+        "dChrome": "浏览器盘缓存",
+        "dVault": "文档资产",
+        "rPool": "双池水位 · 总 2GB · 6h 收尾",
+        "rLru": "40MB LRU · 10min 对账",
+        "rCap": "记录数封顶（≤4000）",
+        "rTmp": "30 天年龄 + 水位线 · 60s 首扫 / 6h",
+        "rChrome": "内置浏览器内核自管",
+        "rNone": "不自动轮转"
     },
     "eflow": {
       "label": "E-Flow",

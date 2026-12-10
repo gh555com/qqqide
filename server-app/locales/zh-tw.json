@@ -356,6 +356,7 @@
         },
         "gp": {
             "stop": "關停",
+            "bg": "背景執行中 {t}",
             "start": "啟動",
             "autoStart": "自啟動",
             "runStop": "啟停"
@@ -431,6 +432,11 @@
             "cacheMeta": "{n} 項 · 命中率 {p}%",
             "cacheMetaNoHit": "{n} 項",
             "cacheBroken": "熔斷 {n}",
+      "cacheClean": "清理",
+      "cacheCleanArmed": "確認清理（{size}）",
+      "cacheCleanDone": "已清理：釋放 {size}",
+      "cacheCleanNone": "快取已空",
+      "cacheCleanFail": "清理失敗：{e}",
             "reset": "重設",
             "resetDone": "wq 統計已重設"
         },
@@ -582,6 +588,11 @@
         "btn": "登入",
         "loggingIn": "登入中",
         "loggingInTip": "登入中，點擊以重新開啟瀏覽器",
+        "rightClickTip": "左鍵：用預設瀏覽器登入 · 右鍵：複製登入連結（自己選瀏覽器）",
+        "manualCopied": "登入連結已複製 — 貼到你想用的瀏覽器裡完成登入，本視窗會等你",
+        "manualCopyFail": "自動複製沒成功 — 點下面的按鈕複製登入連結",
+        "manualExpired": "登入連結已過期，請重新點擊登入",
+        "copyFail": "複製失敗，請再試一次",
         "menuTip": "已登入 — 點擊開啟選單",
         "geFlow": "ge 流水",
         "logoutBtn": "登出",
@@ -655,6 +666,14 @@
         }
     },
     "ai": {
+    "run": {
+      "stop": "結束",
+      "stopping": "正在結束…",
+      "running": "執行中 {t}",
+      "silent": "靜默 {t}",
+      "bytes": "輸出 {n}",
+      "gone": "這條命令已經結束了"
+    },
         "title": "AI",
         "send": "傳送",
         "stop": "停止",
@@ -875,9 +894,11 @@
         "guideImagesAnalyzed": "📷 {0} 張圖片（已分析）",
         "guideImagesPending": "📷 {0} 張圖片（視覺分析未完成）",
         "guideFloorEnded": "樓層已結束，本次引導未送達",
+        "guideUserStopped": "已停止，本次引導未送達",
         "guideAck": "已收到引導",
-        "guideAckFail": "引導確認異常，已跳過",
-        "guideAckTimeout": "引導確認逾時，已跳過",
+        "guideAckFail": "引導確認異常，原文已加入對話",
+        "guideAckTimeout": "引導確認逾時，原文已加入對話",
+        "guideAckGwFail": "引導確認失敗（閘道錯誤），原文已加入對話",
         "toolsDone": "工具執行完畢",
         "toolsDoneCount": "（{0} 次呼叫）",
         "roamLocate": "在 Roam 中定位此檔案",
@@ -2236,6 +2257,10 @@
         "floorCap": {
             "label": "顯示樓層"
         },
+    "runBudget": {
+      "label": "單條命令上限",
+      "desc": "一條命令跑多久就把控制權交還給 AI（命令繼續在背景跑，不是殺它）。超出後仍可在背景追問/結束，機器硬上限恆為 2 小時。"
+    },
         "volume": {
             "label": "音量",
             "desc": "IDE 視窗及所有 goods 的音量（獨立音量 goods 採旁路處理，不受此控制）。"
@@ -2460,6 +2485,35 @@
                 "crash": "崩潰網事件流",
                 "recovery": "崩潰對帳報告"
             }
+        },
+        "storage": {
+            "label": "儲存與臨時檔案",
+            "desc": "各域真實佔用 · 誰在輪轉 · 上次輪轉",
+            "btn": "檢視",
+            "loading": "讀取中…",
+            "noBridge": "目前用戶端不支援儲存健檢",
+            "noRoot": "沒有開啟的專案：AI 臨時區與文件資產無法統計",
+            "total": "合計 {size}",
+            "last": "上次輪轉 {t}",
+            "missing": "不存在",
+            "trunc": "掃描觸頂，讀數偏小",
+            "open": "開啟",
+            "sweep": "清理",
+            "sweeping": "清理中…",
+            "vaultNote": "文件資產（_qqqvault）是原始檔案，永不自動刪；其餘都是可再生快取，刪了下次用到即重建。",
+            "dPlay": "轉碼快取",
+            "dBucket": "媒體快取",
+            "dKv": "命中庫（kv · hash）",
+            "dTmp": "AI 臨時區",
+            "dProcTmp": "行程臨時（TEMP）",
+            "dChrome": "瀏覽器磁碟快取",
+            "dVault": "文件資產",
+            "rPool": "雙池水位 · 總 2GB · 6h 收尾",
+            "rLru": "40MB LRU · 10min 對帳",
+            "rCap": "記錄數封頂（≤4000）",
+            "rTmp": "30 天年齡 + 水位線 · 60s 首掃 / 6h",
+            "rChrome": "內建瀏覽器核心自管",
+            "rNone": "不自動輪轉"
         },
         "eflow": {
             "label": "E-Flow",

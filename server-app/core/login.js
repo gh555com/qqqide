@@ -1205,8 +1205,45 @@
   var _loginActive = false;
   var _loginCleanup = null;
   var _loginUrl = '';
-  async function _doLogin() {
+  // ★ 手动登录（登录钮右键）的等待窗 = 一次登录会话的寿命（主进程同档 10min）。
+  //   左键的 120s 不够：用户要切到另一个浏览器、可能要输验证码；且 120s 一收尾就退订广播，
+  //   晚到的待确认会当场变成幽灵（客户端什么也不显示）。
+  var MANUAL_WAIT_MS = 600000;
+
+  // 写剪贴板（唯一入口：手动登录 / 复制链接 qoast 共用）；返回链接是否真的交出去了
+  function _copyText(text) {
+    if (!text) return false;
+    try {
+      var cl = window.qqqideBridge && window.qqqideBridge.clipboard;
+      if (cl && cl.writeText) {
+        var pr = cl.writeText(text);
+        // 壳层拒绝（剪贴板被占/通道异常）也必须上屏——禁假手成功
+        if (pr && pr.catch) {
+          pr.catch(function (e) {
+            console.warn('[login] clipboard write rejected:', e && e.message);
+            window.qqqideQoast && window.qqqideQoast.show(_i18('login.copyFail', '\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u518D\u8BD5\u4E00\u6B21'), { duration: 4000, type: 'error' });
+          });
+        }
+        return true;
+      }
+    } catch (e) { console.warn('[login] clipboard write failed:', e && e.message); }
+    return false;
+  }
+
+  async function _doLogin(opts) {
+    var manual = !!(opts && opts.manual);
     if (_loginActive) {
+      if (manual) {
+        // 已经有一次登录在等：再复制同一条（★ 禁新建会话——那会让用户手里那份链接当场变成死链）
+        console.log('[login] already active → copy the same link again');
+        var _ok = _copyText(_loginUrl);
+        if (window.qqqideQoast) {
+          window.qqqideQoast.show(
+            _ok ? _i18('login.linkCopied', '\u94FE\u63A5\u5DF2\u590D\u5236\uFF0C\u8BF7\u7C98\u8D34\u5230\u6D4F\u89C8\u5668\u5730\u5740\u680F') : _i18('login.copyFail', '\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u518D\u8BD5\u4E00\u6B21'),
+            _ok ? { duration: 3000 } : { duration: 4000, type: 'error' });
+        }
+        return null;
+      }
       console.log('[login] already active, re-opening browser');
       if (window.qqqideBridge && window.qqqideBridge.shell && _loginUrl) {
         window.qqqideBridge.shell.openExternal(_loginUrl);
@@ -1267,10 +1304,10 @@
           action: {
             label: _i18('login.copyLink', '\u590D\u5236\u767B\u5F55\u94FE\u63A5'),
             onClick: function () {
-              if (window.qqqideBridge && window.qqqideBridge.clipboard) {
-                window.qqqideBridge.clipboard.writeText(_loginUrl);
-              }
-              window.qqqideQoast && window.qqqideQoast.show(_i18('login.linkCopied', '\u94FE\u63A5\u5DF2\u590D\u5236\uFF0C\u8BF7\u7C98\u8D34\u5230\u6D4F\u89C8\u5668\u5730\u5740\u680F'), { duration: 3000 });
+              var _ok = _copyText(_loginUrl);
+              window.qqqideQoast && window.qqqideQoast.show(
+                _ok ? _i18('login.linkCopied', '\u94FE\u63A5\u5DF2\u590D\u5236\uFF0C\u8BF7\u7C98\u8D34\u5230\u6D4F\u89C8\u5668\u5730\u5740\u680F') : _i18('login.copyFail', '\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u518D\u8BD5\u4E00\u6B21'),
+                _ok ? { duration: 3000 } : { duration: 4000, type: 'error' });
             }
           }
         }
@@ -1278,6 +1315,40 @@
     }
 
     try {
+      // ═══ 手动登录（右键）：只交出链接，一个浏览器都不开 ═══
+      //   场景：一台机器多套浏览器、各自登录着不同账号——粘到哪个浏览器就绑定那个账号。
+      if (manual) {
+        if (!bridge.copyLoginLink) {
+          console.warn('[login] copyLoginLink bridge not available');
+          if (window.qqqideQoast) window.qqqideQoast.show(_i18('login.unavailable', '\u767B\u5F55\u529F\u80FD\u6682\u65F6\u4E0D\u53EF\u7528\uFF0C\u8BF7\u91CD\u542F IDE'), { duration: 0, type: 'error' });
+          if (typeof _authUnsub === 'function') _authUnsub();
+          _finishLogin();
+          return null;
+        }
+        _loginUrl = await bridge.copyLoginLink() || '';
+        console.log('[login] copyLoginLink returned: ' + (_loginUrl ? _loginUrl.slice(0, 80) + '...' : 'EMPTY'));
+        if (!_loginUrl) {   // 已登录（登录钮本就隐藏）= 没链接可复制，如实收尾
+          if (typeof _authUnsub === 'function') _authUnsub();
+          _finishLogin();
+          return null;
+        }
+        var _copied = _copyText(_loginUrl);
+        _ensureCopyQoast(_copied
+          ? _i18('login.manualCopied', '\u767B\u5F55\u94FE\u63A5\u5DF2\u590D\u5236 \u2014 \u7C98\u5230\u4F60\u60F3\u7528\u7684\u6D4F\u89C8\u5668\u91CC\u5B8C\u6210\u767B\u5F55\uFF0C\u672C\u7A97\u53E3\u4F1A\u7B49\u4F60')
+          : _i18('login.manualCopyFail', '\u81EA\u52A8\u590D\u5236\u6CA1\u6210\u529F \u2014 \u70B9\u4E0B\u9762\u7684\u6309\u94AE\u590D\u5236\u767B\u5F55\u94FE\u63A5'));
+        _loginTimeout = setTimeout(function () {
+          console.warn('[login] manual link window closed');
+          if (!_authData || !_authData.token) {
+            if (_qoast) { _qoast.dismiss(); _qoast = null; }
+            if (window.qqqideQoast) {
+              window.qqqideQoast.show(_i18('login.manualExpired', '\u767B\u5F55\u94FE\u63A5\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u70B9\u51FB\u767B\u5F55'), { duration: 5000, type: 'error' });
+            }
+          }
+          if (typeof _authUnsub === 'function') _authUnsub();
+          _finishLogin();
+        }, MANUAL_WAIT_MS);
+        return null;
+      }
       console.log('[login] opening external browser...');
       if (bridge.openLoginExternal) {
         _loginUrl = await bridge.openLoginExternal() || '';
@@ -1330,7 +1401,8 @@
       _$loginBtn.innerHTML = _qIco('lock') + _i18('login.btn', '\u767B\u5F55');
       _$loginBtn.style.cursor = '';
       _$loginBtn.style.opacity = '';
-      _$loginBtn.title = '';
+      // ★ 右键能力必须可见：否则没人会发现「登录钮右键 = 只复制链接」
+      _$loginBtn.title = _i18('login.rightClickTip', '\u5DE6\u952E\uFF1A\u7528\u9ED8\u8BA4\u6D4F\u89C8\u5668\u767B\u5F55 \u00B7 \u53F3\u952E\uFF1A\u590D\u5236\u767B\u5F55\u94FE\u63A5\uFF08\u81EA\u5DF1\u9009\u6D4F\u89C8\u5668\uFF09');
     }
   }
 
@@ -1519,9 +1591,17 @@
     _$loginBtn.className = 'qqq-login-btn';
     _$loginBtn.innerHTML = _qIco('lock') + _i18('login.btn', '\u767B\u5F55');
     _$loginBtn.style.cssText = NO_DRAG + 'border:1px solid var(--border-color,#444);border-radius:4px;background:transparent;color:var(--text-secondary,#999);cursor:pointer;padding:1px 20px;font-size:13px;';
+    // ★ 右键能力必须可见（首次上屏就走这里，不等一次登录尝试）：左键=默认浏览器 / 右键=只复制链接
+    _$loginBtn.title = _i18('login.rightClickTip', '\u5DE6\u952E\uFF1A\u7528\u9ED8\u8BA4\u6D4F\u89C8\u5668\u767B\u5F55 \u00B7 \u53F3\u952E\uFF1A\u590D\u5236\u767B\u5F55\u94FE\u63A5\uFF08\u81EA\u5DF1\u9009\u6D4F\u89C8\u5668\uFF09');
     _$loginBtn.addEventListener('click', function (e) {
       e.preventDefault();
       _doLogin().catch(function (err) { console.error('[login] error:', err); });
+    });
+    // ★ 右键 = 手动登录：只复制一条登录链接（不开任何浏览器）——多浏览器多账号由用户自己挑
+    _$loginBtn.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      _doLogin({ manual: true }).catch(function (err) { console.error('[login] manual error:', err); });
     });
 
     // 手机号按钮
