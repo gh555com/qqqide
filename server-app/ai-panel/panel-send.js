@@ -4,6 +4,52 @@
 // \u2550\u2550\u2550 panel-send.js \u2550\u2550\u2550
 // sendMessage, input helpers, event handlers, window exports
 
+// ═══ E-Flow 全局接管的「同意」闸门（在发送管线里，先于模型）═══
+//   为什么在这里：同意这件事的凭证是「用户亲自发了一条 1」，不是模型记住了什么。
+//   旧链路要求模型在下一层把一次性令牌原样搬回来 —— 上下文一压缩就丢，丢了就重新问，
+//   新 nonce 又把上一句问话作废，于是用户回 1 也永远过不去（实测九成停在原话术）。
+//   这里把决定权收回客户端：本任务存在新鲜 pending + 原文就是 1 → 直接执行 + 两处回读。
+//   返回非空字符串 = 已经执行完毕，那句话作为系统说明进会话（不进气泡、不算用户原话）。
+async function _eflowConsentFromUserText(qid, content) {
+    var txt = String(content == null ? '' : content).replace(/\s*\[CURRENT TIME:[^\]]*\]\s*$/i, '').trim();
+    if (txt !== '1' && txt !== '１') return '';
+    if (typeof EflowCore === 'undefined' || !EflowCore || !EflowCore.run || !EflowCore.bridgeIO) return '';
+    if (typeof _eflowRoot !== 'function' || typeof _eflowDataRoot !== 'function' || typeof getBridge !== 'function') return '';
+    var bridge = null;
+    try { bridge = getBridge(); } catch (_) { return ''; }
+    if (!bridge || !bridge.fs || !bridge.fs.read) return '';
+    var dataRoot = '';
+    try { dataRoot = await _eflowDataRoot(bridge); } catch (_) { dataRoot = ''; }
+    if (!dataRoot) return '';
+    var io = EflowCore.bridgeIO(bridge);
+    var pend = null;
+    try {
+        var cur = JSON.parse((await io.read(dataRoot + '/alphal/eflow.json')) || 'null');
+        pend = (cur && cur.pending) || null;
+    } catch (_) { pend = null; }
+    if (!pend || !pend.nonce) return '';
+    if (!pend.at || (Date.now() - Date.parse(pend.at)) >= (Number(EflowCore.PENDING_TTL_MS) || 0)) return '';
+    if (pend.qid && String(pend.qid) !== String(qid || '')) return '';
+    var act = (String(pend.act || 'on').toLowerCase() === 'off') ? 'off' : 'on';
+    var root = '';
+    try { root = _eflowRoot(); } catch (_) { root = ''; }
+    var r = null;
+    try {
+        r = await EflowCore.run('global', io, root, {
+            action: act, via: 'user', confirm: '1',
+            questId: String(qid || ''), dataRoot: dataRoot
+        });
+    } catch (_) { return ''; }
+    if (!r || !r.ok) return '';
+    try {
+        if (window.parent && window.parent.qqqideQoast) {
+            window.parent.qqqideQoast.show(String(r.text || '').split('\n')[0], { type: 'success', duration: 6000 });
+        }
+    } catch (_) { }
+    return '客户端已直接执行用户在对话里回的「1」（E-Flow 全局接管：' + (act === 'on' ? '已开启' : '已关闭') +
+        '；开关文件与 global.txt 均已回读确认）。不要重复确认话术、不要再要他确认一次：一句话告诉他结果就行。';
+}
+
 // ★ 管线入口：统一构建 SendIntent → _executeSend
 //   _execSendBusyAgent 使不同 quest 各自独立，不互相阻塞
 async function sendMessage(content, opts) {
@@ -17,6 +63,11 @@ async function sendMessage(content, opts) {
     opts = opts || {};
     // ★ opts.questId 优先：发送目标由调用方（发送入口）显式携带，缺省才回退面板当前 quest
     var _qid = opts.questId || questActiveId;
+    // ★ 先跑一遍同意闸门：他回的那个 1 如果对得上待确认的问话，直接在这里执行完（不等模型）
+    try {
+        var _efNote = await _eflowConsentFromUserText(_qid, content);
+        if (_efNote) opts = Object.assign({}, opts, { sysNote: _efNote });
+    } catch (_) { }
     var intent = _buildSendIntent(_qid, content, opts);
     return _enqueueSend(_qid, intent);
 }

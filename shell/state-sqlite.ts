@@ -29,6 +29,12 @@ import { hasSqliteHeader, hasSqliteHeaderOnDisk, writeFileDurable, writeFileDura
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const initSqlJs = require('sql.js');
 
+/** 同步睡眠（关闭/崩溃刷盘路径专用：重试重命名时必须真的让出时间片，不能空转重试） */
+function _sleepSync(ms: number): void {
+    try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
+    catch { const end = Date.now() + ms; while (Date.now() < end) { /* spin fallback */ } }
+}
+
 // ---------------------------------------------------------------------------
 // Public types (identical to state-store.ts)
 // ---------------------------------------------------------------------------
@@ -121,6 +127,14 @@ export class StateStore extends EventEmitter {
     private _saveRetryTimer: NodeJS.Timeout | null = null;
     private _saveRetryCount = 0;
     private _pendingParked = false;
+    // ★ 落盘单飞闸（2026-12-09）：两次保存并发时自撞 rename-replace
+    //   机制（本机实测 40/40）：.prev 轮换的 copyFile 在 threadpool 里持有主库读句柄，
+    //   与此同时另一次保存 rename(tmp → 主库) 要拿目标文件的删除权限 → Windows 抛 EPERM，
+    //   整轮写盘作废（只剩 park .pending + 2s 重试），索引/计数器随之回退。
+    //   串行化 + 同步轮换后，这个自撞窗口在进程内不存在。
+    private _saveInFlight = false;
+    private _saveAgain = false;
+    private _saveWaiters: Array<() => void> = [];
     // ★ 删除墓碑（2026-11-22）：内存删了但还没落盘时，写前磁盘合并不得把它从磁盘“救”回来
     private _deletedKeys: Set<string> = new Set();
     private _sessionSnapDone = false;
@@ -1058,8 +1072,33 @@ export class StateStore extends EventEmitter {
         }, 50);
     }
 
+    /** ★ 保存唯一入口：单飞串行（并发调用合并成「当前这轮 + 紧随其后一轮」） */
+    private _doSaveDb(): Promise<void> {
+        if (this._saveInFlight) {
+            // 已有保存在进行 → 本轮结束后再跑一轮（导出的是内存全量，一轮即足够）
+            this._saveAgain = true;
+            return new Promise<void>((resolve) => { this._saveWaiters.push(resolve); });
+        }
+        this._saveInFlight = true;
+        return (async () => {
+            try { await this._doSaveDbOnce(); }
+            finally {
+                this._saveInFlight = false;
+                const waiters = this._saveWaiters;
+                this._saveWaiters = [];
+                if (this._saveAgain) {
+                    this._saveAgain = false;
+                    const next = this._doSaveDb();
+                    for (const w of waiters) { next.then(w, w); }
+                } else {
+                    for (const w of waiters) { w(); }
+                }
+            }
+        })();
+    }
+
     // ★ async export — yields to event loop during file I/O, avoids blocking main process
-    private async _doSaveDb(): Promise<void> {
+    private async _doSaveDbOnce(): Promise<void> {
         if (!this._readyOk || !this._db) return;
         this._saveDbPending = false;
         if (this._saveDbTimer) { clearTimeout(this._saveDbTimer); this._saveDbTimer = null; }
@@ -1070,7 +1109,9 @@ export class StateStore extends EventEmitter {
         // ★ 写前 .prev 轮换（项目级库 + 全局库）：保留上一完好版，损坏可回退
         //   ★ 轮换闸门（2026-11-22）：主库本身不是合法 SQLite → 不许覆盖 .prev
         //   （否则「坏主库 → 污染好备份」二次毁灭，丢失链的一环）
-        if (this._prevEnabled && this._hasSqliteHeaderOnDisk(this.dbPath)) { try { await fs.promises.copyFile(this.dbPath, this.dbPath + '.prev'); } catch { /* ignore */ } }
+        // ★ .prev 轮换必须同步（禁 fs.promises.copyFile）：threadpool 的读句柄会活过本轮 JS 调用，
+        //   与随后的 rename(tmp → 主库) 相撞即 EPERM（实测 40/40）。同步复制 = 句柄在 rename 前必已关闭。
+        if (this._prevEnabled && this._hasSqliteHeaderOnDisk(this.dbPath)) { try { fs.copyFileSync(this.dbPath, this.dbPath + '.prev'); } catch { /* ignore */ } }
         const tmp = this.dbPath + '.tmp.' + Date.now() + '.' + process.pid + '.' + (++this._saveSeq);
         try {
             const data = this._db.export();
@@ -1098,10 +1139,13 @@ export class StateStore extends EventEmitter {
             this._saveRetryCount = 0;
             this._deletedKeys.clear();
             this._clearPendingPark();
+            // ★ 落盘后刷新合并签名：磁盘内容已 == 内存内容，下一次保存不必再读一遍自己的 10MB
+            //   （另一实例真写了盘 → mtime/size 变 → 合并照旧生效）
+            try { const st = fs.statSync(this.dbPath); this._mergeSig = st.mtimeMs + ':' + st.size; } catch { /* ignore */ }
             this._maybeSessionSnapshot();
         } catch (e: any) {
             console.warn('[state-sqlite] _doSaveDb failed:', e);
-            this._logSaveError(e);
+            this._logSaveError(e, tmp);
             // ★ 本次导出完好但未落地 → 留成 .pending（下次启动/重试接管），并延迟重试
             this._parkPending(tmp);
             this._scheduleSaveRetry();
@@ -1111,31 +1155,35 @@ export class StateStore extends EventEmitter {
         }
     }
 
-    /** ★ 保存失败日志（节流 1/分钟，防锁持续时刷爆日志本体） */
-    private _logSaveError(e: any): void {
+    /** ★ 保存失败日志（节流 1/分钟，防锁持续时刷爆日志本体）
+     *  必须带库名 + tmp 名 + pid：下次现场只剩一行日志时，能直接分辨是哪个库、哪一轮。 */
+    private _logSaveError(e: any, tmp?: string): void {
         const now = Date.now();
         if (now - this._lastSaveErrLogAt < 60000) return;
         this._lastSaveErrLogAt = now;
-        this._stateLog('SAVE FAILED err=' + String(e && (e.code || e.message)));
+        this._stateLog('SAVE FAILED err=' + String(e && (e.code || e.message)) +
+            ' db=' + path.basename(this.dbPath) +
+            (tmp ? ' tmp=' + path.basename(tmp) : '') +
+            ' pid=' + process.pid);
     }
 
     /** 原子 rename，带重试。绝不原地覆盖（原地 = 先截断后写，写入期掉电/被杀就得到
      *  「长度对但内容全零」的库——本次丢收藏的现场形态就是这个）。 */
     private async _atomicRename(tmp: string, dest: string): Promise<void> {
         let lastErr: any = null;
-        for (let i = 0; i < 4; i++) {
+        // 锁类错误（另一实例/杀软/索引器持句柄）时间窗可达秒级 → 指数退避共 ~2.5s，仍失败才 park
+        for (let i = 0; i < 6; i++) {
             try {
                 await fs.promises.rename(tmp, dest);
                 return;
             } catch (e: any) {
                 lastErr = e;
                 const code = e && e.code;
-                // 锁类错误（另一实例/杀软/索引器持句柄）可重试；其它直接抛
                 if (code !== 'EEXIST' && code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY') throw e;
-                await new Promise(r => setTimeout(r, 40 * (i + 1)));
+                await new Promise(r => setTimeout(r, Math.min(1280, 40 * Math.pow(2, i))));
             }
         }
-        // 四轮均被锁 → 放弃本次落地（绝不原地覆写），交给 .pending + 延迟重试
+        // 全部轮次均被锁 → 放弃本次落地（绝不原地覆写），交给 .pending + 延迟重试
         throw lastErr || new Error('rename failed (locked)');
     }
 
@@ -1213,24 +1261,27 @@ export class StateStore extends EventEmitter {
             const buf = Buffer.from(data);
             try { fs.mkdirSync(path.dirname(this.dbPath), { recursive: true }); } catch { /* ignore */ }
             this._writeFileDurableSync(tmp, buf);
-            // 原子 rename（绝不先删后改；锁类错误短重试，仍失败就留 .pending）
+            // 原子 rename（绝不先删后改；锁类错误带真等待重试，仍失败就留 .pending）
             let renamed = false;
             let lastSyncErr: any = null;
-            for (let i = 0; i < 3 && !renamed; i++) {
+            for (let i = 0; i < 4 && !renamed; i++) {
                 try { fs.renameSync(tmp, this.dbPath); renamed = true; }
                 catch (e: any) {
                     lastSyncErr = e;
                     const code = e && e.code;
-                    if (code !== 'EEXIST' && code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY') throw e;
+                    const lockErr = (code === 'EEXIST' || code === 'EPERM' || code === 'EACCES' || code === 'EBUSY');
+                    if (!lockErr) throw e;
+                    _sleepSync(40 * (i + 1));   // 真等待（空转重试 = 等不到锁窗）
                 }
             }
             if (!renamed) throw lastSyncErr || new Error('rename failed (locked)');
             this._saveRetryCount = 0;
             this._deletedKeys.clear();
             this._clearPendingPark();
+            try { const st = fs.statSync(this.dbPath); this._mergeSig = st.mtimeMs + ':' + st.size; } catch { /* ignore */ }
         } catch (e: any) {
             console.warn('[state-sqlite] _doSaveDb failed:', e);
-            this._logSaveError(e);
+            this._logSaveError(e, tmp);
             this._parkPending(tmp);
         } finally {
             try { fs.unlinkSync(tmp); } catch { /* ignore */ }

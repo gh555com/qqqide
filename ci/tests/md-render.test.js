@@ -91,3 +91,93 @@ test('空输入与纯空白不出任何段落', () => {
   assert.strictEqual(render(''), '');
   assert.ok(!/<p>/.test(render('   \n\n  ')));
 });
+
+// ── 表格：GFM 宽松行语义（2026-12-09 q517 实锤）──────────────────────────────
+// 守的是什么：旧实现要求每行都以 | 开头且以 | 结尾。AI 写「文件名 | 说明」（只有内部竖线）时
+// body 零匹配 → 渲染出只有表头的空表格（th=2 td=0），正文被甩成表格下方的普通段落。
+// GFM 明文规定 leading/trailing pipe 可选，所以这里钉三件事：
+//   ① 只有内部竖线的行必须是合法表格行 ② 无前导/尾随竖线的表头也成立
+//   ③ 纯分隔线 --- / :---: 永不能被吞成表格（这是宽松化最容易撞的副作用）
+test('表格：GFM 宽松行（只有内部竖线 / 无首尾竖线）必须渲染成真表格', () => {
+  const render = load();
+
+  const buggy = [
+    '| 文件 | 改动 |',
+    '|---|---|',
+    '`a.js` | 说明 A',
+    '`b.js` | 说明 B',
+  ].join('\n');
+  let html = render(buggy);
+  assert.strictEqual((html.match(/<th>/g) || []).length, 2, '表头两列');
+  assert.strictEqual((html.match(/<td>/g) || []).length, 4, '两行 body 共 4 个单元格（旧实现为 0）');
+  assert.ok(plain(html).includes('说明 B'), 'body 正文不得被甩到表格外');
+
+  const looseHeader = '文件 | 改动\n--- | ---\n`a.js` | 说明 A';
+  html = render(looseHeader);
+  assert.strictEqual((html.match(/<th>/g) || []).length, 2, '无首尾竖线的表头也成立');
+  assert.strictEqual((html.match(/<td>/g) || []).length, 2, '无首尾竖线的 body 也成立');
+
+  // 标准全竖线形态行为不变
+  html = render('| A | B |\n|---|---|\n| 1 | 2 |');
+  assert.strictEqual((html.match(/<th>/g) || []).length, 2);
+  assert.strictEqual((html.match(/<td>/g) || []).length, 2);
+});
+
+// ── 行内代码不跨行（q520 实锤）──────────────────────────────────────
+// 守的是什么：手写扫描器遇到漏写闭合的反引号时，会向后跨行找等长游程 —— 表格行的 | 被一并
+// 吞进 <code>，表格在中途截断，其后整段正文被一正一反的 code 交替吞掉（一张 7 行表只剩
+// 2 个 tbody 行，表外段落里的 `x` 全变 <code>/</code> 交错）。行内代码不跨行后，损坏范围
+// 收敛到漏写那一行（只多一个可见反引号），表格结构与后续正文永不塌。
+test('行内代码不跨行：漏写闭合反引号不得撕裂表格', () => {
+  const render = load();
+  const md = [
+    '| 项 | 做法 |',
+    '|---|---|',
+    '| 一 | 正常 `code` |',
+    '| 二 | 漏了闭合 `X 区（flex:1）当场吃满 |',
+    '| 三 | 后面还有一行 `y` |',
+    '',
+    '表格之后的段落 `z` 必须还在。',
+  ].join('\n');
+  const html = render(md);
+  assert.strictEqual((html.match(/<th>/g) || []).length, 2, '表头两列');
+  assert.strictEqual((html.match(/<td>/g) || []).length, 6, '三行 body × 2 列，一行都不能丢');
+  const text = plain(html);
+  assert.ok(text.includes('后面还有一行'), '漏写反引号的那行之后的内容不得被吞进 <code>');
+  assert.ok(text.includes('表格之后的段落'), '表格之后的段落不得被吞进 <code>');
+  assert.ok(!/<code>[^<]*\n/.test(html), '不得出现跨行的 <code>');
+});
+
+test('行内代码不跨行：正文里漏写反引号只影响那一行', () => {
+  const render = load();
+  const html = render('第一行漏写 `abc\n第二行 `ok` 正常');
+  assert.strictEqual((html.match(/<code>/g) || []).length, 1, '只应有第二行那个正常行内代码');
+  const text = plain(html);
+  assert.ok(text.includes('第一行漏写'), '漏写行的正文必须照样显示');
+  assert.ok(text.includes('abc'), '漏写行的正文必须照样显示');
+});
+
+// ── 有意偏离 CommonMark：多行 code span 不再成立（q520 定案）──────────────────
+// 规范允许 `…` 内的换行（渲染成空格），但我们取「宁坏一行、不坏全篇」：多行行内代码在聊天 /
+// 文档写作里几乎不存在，而它一旦成立，扫描器就必须跨行 ➔ 漏写闭合时整篇被吞。这条钉住
+// 取舍本身（防日后有人“顺手补回跨行”又带回老 bug）。
+test('行内代码不跨行：多行 code span 按字面显示（有意取舍）', () => {
+  const render = load();
+  const html = render('`foo\nbar`');
+  assert.strictEqual((html.match(/<code>/g) || []).length, 0, '不得产出跨行 <code>');
+  const text = plain(html);
+  assert.ok(text.includes('foo') && text.includes('bar'), '两行内容都必须原样可见');
+});
+
+test('表格：分隔行判定不误吞分隔线 / 尊重 \\| 转义', () => {
+  const render = load();
+
+  assert.ok(!/<table>/.test(render('上。\n\n---\n\n下。')), '纯 --- 是分隔线，不是表格');
+  assert.ok(/<hr>/.test(render('上。\n\n---\n\n下。')), '纯 --- 必须仍是 <hr>');
+  assert.ok(!/<table>/.test(render('上。\n\n:---:\n\n下。')), '居中分隔线也不得变表格');
+
+  // 转义竖线：一个单元格内的 \| 不得拆列
+  const html = render('| a | b |\n| --- | --- |\n| x \\| y | z |');
+  assert.strictEqual((html.match(/<td>/g) || []).length, 2, '\\| 是字面竖线，不增加列数');
+  assert.ok(plain(html).includes('x | y'), '转义竖线内容必须保留');
+});

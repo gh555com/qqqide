@@ -18,6 +18,7 @@ on:
       - 'tsconfig.json'
       - '.eslintrc.js'
       - 'package.json'
+      - '.gitattributes'
       - '.github/workflows/static-checks.yml'
   pull_request:
     paths:
@@ -28,6 +29,7 @@ on:
       - 'tsconfig.json'
       - '.eslintrc.js'
       - 'package.json'
+      - '.gitattributes'
       - '.github/workflows/static-checks.yml'
 
 permissions:

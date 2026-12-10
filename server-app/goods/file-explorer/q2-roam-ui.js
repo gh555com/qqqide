@@ -70,14 +70,9 @@ document.getElementById('filesOnTopBtn').addEventListener('click', function() {
 
 // ---- Filter ----
 var filterInput = document.getElementById('fileFilterInput');
-filterInput.addEventListener('input', function() {
-	var val = filterInput.value.toLowerCase();
-	var items = document.querySelectorAll('#fileList .file-item');
-	items.forEach(function(item) {
-		var name = (item.dataset.name || '').toLowerCase();
-		item.style.display = (!val || name.includes(val)) ? '' : 'none';
-	});
-});
+// 匹配机器唯一源 = q2-roam.js 的 qqqFilterTerms / qqqFilterHit / qqqApplyFileListFilter
+//   （空格分词 = AND：旧实现把整串「m p4」当一个词去做 includes → 恒搜不出 .mp4）
+filterInput.addEventListener('input', function() { qqqApplyFileListFilter(); });
 filterInput.addEventListener('keydown', function(e) {
 	if (e.key === 'Enter') {
 		var v = filterInput.value.trim();
@@ -97,7 +92,8 @@ filterInput.addEventListener('keydown', function(e) {
 // ★ POSIX 适配（2026-09-23 mac 初版 / 2026-10-05 Linux 并入）：根盘（'/'）标签 / Desktop
 //   路径解析（Linux 桌面名本地化——以 kp_bridge 的 XDG 解析为准）/ 回收站命名。
 //   非 Windows 统一走 POSIX 分支（Windows 行为保持原样）。
-var _RUI_WIN = /Win/i.test(String(navigator.platform || ''));
+// ★ 平台真值唯一源 = q2-roam.js 的 _ROAM_WIN（加载序：q2-roam.js → 本文件）；禁在这里再判一次
+var _RUI_WIN = _ROAM_WIN;
 var _RUI_POSIX = !_RUI_WIN;
 var _driveList = [];
 var _deskPath = ''; // kp_bridge 解析出的真实桌面路径（Linux XDG 本地化名下唯一可靠来源）
@@ -394,6 +390,10 @@ async function updateDriveDisplay() {
 		if (window.__qqqOvOpen) return;   // 悬浮预览层打开：Roam 快捷键整体让路
 		if (isInputActive()) return;
 		var k = (e.key || '').toLowerCase();
+		// ★ 选中真相机回读（唯一入口 qqqRoamSyncSelection）：列表后台重建只留下 DOM 高亮时机器态会为空
+		//   → 旧实现下一切选中相关快捷键（d / Shift+Delete / Ctrl+C / z / w…）静默无反应。
+		//   先按用户看得见的选中态对齐，再分派。
+		if (typeof qqqRoamSyncSelection === 'function') qqqRoamSyncSelection();
 
 		// ★ M8.2: Ctrl+C → write CF_HDROP to clipboard (files, not just text paths)
 		if ((e.ctrlKey || e.metaKey) && k === 'c') {
@@ -476,22 +476,22 @@ async function updateDriveDisplay() {
 			_xArm(currentPath, fn);
 			return;
 		}
-	            if (k === 'm') {
-                    if (_RUI_POSIX) return;   // cmd = Windows 专有（mac/Linux 不接管这个键）
-                    e.preventDefault();
-                    _vigBump('roam', { x: 1 });
-                    bridge.shell.openTerminal(currentPath, 'cmd').catch(function(){});
-                    _playSfx('terminal');
-                    return;
-            }
-            if (k === 'p') {
-                    if (_RUI_POSIX) return;   // powershell = Windows 专有
-                    e.preventDefault();
-                    _vigBump('roam', { x: 1 });
-                    bridge.shell.openTerminal(currentPath, 'powershell').catch(function(){});
-                    _playSfx('terminal');
-                    return;
-            }
+		// ★ m = 终端（全平台）：Windows 管理员 CMD；mac/Linux 系统终端（普通权限）
+		//   键与右键菜单同走 _roamOpenTerminal（失败必上屏），禁在这里直调 bridge
+		if (k === 'm') {
+			e.preventDefault();
+			_vigBump('roam', { x: 1 });
+			_roamOpenTerminal('m');
+			return;
+		}
+		// ★ p = PowerShell（仅 Windows；mac/Linux 是空键，不吞事件也不装样子）
+		if (k === 'p') {
+			if (_RUI_POSIX) return;
+			e.preventDefault();
+			_vigBump('roam', { x: 1 });
+			_roamOpenTerminal('p');
+			return;
+		}
 		// ★ 无有效选中（含仅 '..'）时 z/w 作用于当前文件夹本身：z → 复制当前文件夹路径 / w → 系统资源管理器打开
 		if (k === 'z' || k === 'w') {
 			e.preventDefault();

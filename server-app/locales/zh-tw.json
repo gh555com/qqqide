@@ -356,6 +356,7 @@
         },
         "gp": {
             "stop": "關停",
+            "bg": "背景執行中 {t}",
             "start": "啟動",
             "autoStart": "自啟動",
             "runStop": "啟停"
@@ -431,6 +432,11 @@
             "cacheMeta": "{n} 項 · 命中率 {p}%",
             "cacheMetaNoHit": "{n} 項",
             "cacheBroken": "熔斷 {n}",
+      "cacheClean": "清理",
+      "cacheCleanArmed": "確認清理（{size}）",
+      "cacheCleanDone": "已清理：釋放 {size}",
+      "cacheCleanNone": "快取已空",
+      "cacheCleanFail": "清理失敗：{e}",
             "reset": "重設",
             "resetDone": "wq 統計已重設"
         },
@@ -576,9 +582,17 @@
         "success": "登入成功",
         "timeout": "登入逾時，請重試",
         "loggedOut": "已登出",
+        "sessionExpired": "本機登入憑證已失效，請重新登入",
+        "sessionExpiredBtn": "重新登入",
+        "persistFailed": "登入狀態無法儲存到本機（系統安全儲存不可用），重新啟動後需要重新登入",
         "btn": "登入",
         "loggingIn": "登入中",
         "loggingInTip": "登入中，點擊以重新開啟瀏覽器",
+        "rightClickTip": "左鍵：用預設瀏覽器登入 · 右鍵：複製登入連結（自己選瀏覽器）",
+        "manualCopied": "登入連結已複製 — 貼到你想用的瀏覽器裡完成登入，本視窗會等你",
+        "manualCopyFail": "自動複製沒成功 — 點下面的按鈕複製登入連結",
+        "manualExpired": "登入連結已過期，請重新點擊登入",
+        "copyFail": "複製失敗，請再試一次",
         "menuTip": "已登入 — 點擊開啟選單",
         "geFlow": "ge 流水",
         "logoutBtn": "登出",
@@ -589,6 +603,19 @@
         "timeoutRetry": "登入逾時，請檢查網路連線後重試",
         "unavailable": "登入功能暫時無法使用，請重新啟動 IDE",
         "openFail": "無法開啟登入視窗，請檢查網路連線",
+        "logoutPartial": "本機已登出；伺服器裝置註銷未完成（連線後再按一次登出）",
+        "confirm": {
+            "title": "確認要登入這個帳號嗎？",
+            "sub": "瀏覽器裡已登入的不是你？現在就能換。",
+            "account": "帳號",
+            "device": "裝置",
+            "thisMachine": "（本機）",
+            "origin": "來源",
+            "note": "換帳號將註銷本次這個帳號，並可重新輸入驗證碼登入。",
+            "reject": "不是它，換帳號",
+            "ok": "就是它",
+            "gone": "登入資訊已失效，請重新登入"
+        },
         "secondAuthMsg": "需進行二次驗證\n點擊按鈕以進行標準登入流程（與右上角登入一致）",
         "secondAuthBtn": "二次驗證",
         "lvTipParts": "消費 {paid} + 陪伴 {comp}",
@@ -639,6 +666,14 @@
         }
     },
     "ai": {
+    "run": {
+      "stop": "結束",
+      "stopping": "正在結束…",
+      "running": "執行中 {t}",
+      "silent": "靜默 {t}",
+      "bytes": "輸出 {n}",
+      "gone": "這條命令已經結束了"
+    },
         "title": "AI",
         "send": "傳送",
         "stop": "停止",
@@ -804,6 +839,8 @@
             "allocRequeued": "——排隊訊息已保留在佇列中，可重試",
             "allocImgsRestored": "——圖片已放回編輯列，請重試",
             "floorOccupied": "樓層編號已被佔用，本次未發送——請重試",
+            "floorNotPersisted": "樓層未寫入磁碟：這一層重新啟動後會消失，請立刻把內容複製出去",
+            "renameUnsaved": "改名未能寫入磁碟（索引寫盤失敗）：名字已生效，但重啟後可能恢復舊名——請稍後再改一次",
             "saveFloorMissed": "樓層儲存失敗：磁碟上的樓層目錄已不存在（被移走或刪除），本次內容未寫入磁碟",
             "stallAbort": "傳送停滯（超過 20 分鐘無進展）已自動終止",
             "stallAbortQoast": "傳送停滯（超過 20 分鐘無進展）已自動終止，可點擊樓層紅框「繼續任務」恢復",
@@ -857,9 +894,11 @@
         "guideImagesAnalyzed": "📷 {0} 張圖片（已分析）",
         "guideImagesPending": "📷 {0} 張圖片（視覺分析未完成）",
         "guideFloorEnded": "樓層已結束，本次引導未送達",
+        "guideUserStopped": "已停止，本次引導未送達",
         "guideAck": "已收到引導",
-        "guideAckFail": "引導確認異常，已跳過",
-        "guideAckTimeout": "引導確認逾時，已跳過",
+        "guideAckFail": "引導確認異常，原文已加入對話",
+        "guideAckTimeout": "引導確認逾時，原文已加入對話",
+        "guideAckGwFail": "引導確認失敗（閘道錯誤），原文已加入對話",
         "toolsDone": "工具執行完畢",
         "toolsDoneCount": "（{0} 次呼叫）",
         "roamLocate": "在 Roam 中定位此檔案",
@@ -1544,8 +1583,6 @@
             "newFolder": "新增資料夾",
             "pasted": "已貼上",
             "feedAi": "餵給 AI",
-            "feedAiL": "餵給 AI",
-            "feedAiR": "餵給 AI→",
             "pasteTitle": "貼上 {0} 項",
             "pasteTitleFiles": "貼上 {0} 個檔案",
             "cancelling": "正在取消…",
@@ -1557,6 +1594,11 @@
             "filesResult": "{0} 個成功，{1} 個失敗",
             "filesCopied": "{0} 個已複製",
             "pasteReadFail": "貼上失敗：無法讀取剪貼簿中的檔案（已記錄日誌）",
+            "copyPartial": "未完整複製：已複製 {0} 個，{1} 個失敗",
+            "copySkipped": "，已跳過 {0} 項",
+            "copyFirst": " · 首項：{0}",
+            "copyLinksKept": " · 保留 {0} 個連結：{1}",
+            "copyLinksFollowed": " · {0} 個連結已按內容複製",
             "err": {
                 "timeout": "讀取逾時（多次嘗試仍無回應）",
                 "timeoutUnknown": "操作結果未知（可能仍在背景執行）",
@@ -1570,6 +1612,12 @@
                 "tooLong": "路徑過長",
                 "exists": "目標已存在",
                 "fail": "操作失敗",
+                "copySourceGone": "來源檔案在複製過程中消失或被重新命名",
+                "copyNotRegular": "不支援複製符號連結／特殊檔案",
+                "copyLinkFailed": "無法建立連結（目標磁碟不支援連結，或沒有權限）",
+                "copyLinkLoop": "連結指回上層目錄（已略過，避免無限遞迴）",
+                "copyLinkDeep": "連結巢狀過深（已略過）",
+                "copyLinkMissing": "連結指向的目標不存在",
                 "slow": "處理較慢，仍在進行…",
                 "deleteOne": "刪除未完成：{0}（{1}）",
                 "deleteMany": "{0} 項刪除未完成（首個：{1} — {2}）",
@@ -1585,7 +1633,8 @@
                 "overwrite": "覆 蓋",
                 "cancel": "取 消",
                 "folderExists": "資料夾「{0}」已存在",
-                "machineMissing": "檔案操作元件未載入，作業已取消"
+                "machineMissing": "檔案操作元件未載入，作業已取消",
+                "noTerminal": "找不到可用的終端機程式"
             }
         },
         "kopea": {
@@ -2208,6 +2257,10 @@
         "floorCap": {
             "label": "顯示樓層"
         },
+    "runBudget": {
+      "label": "單條命令上限",
+      "desc": "一條命令跑多久就把控制權交還給 AI（命令繼續在背景跑，不是殺它）。超出後仍可在背景追問/結束，機器硬上限恆為 2 小時。"
+    },
         "volume": {
             "label": "音量",
             "desc": "IDE 視窗及所有 goods 的音量（獨立音量 goods 採旁路處理，不受此控制）。"
@@ -2216,7 +2269,9 @@
             "label": "自動開啟 Markdown 預覽"
         },
         "shortcut": {
-            "label": "自動產生捷徑"
+            "label": "自動產生捷徑",
+            "desc": "桌面上恆保留恰好一個 qd 捷徑（桌面在 C 盤 / D 盤 / OneDrive 都依系統真值；多餘的舊圖示收進資源回收筒，可還原）。關閉會收走我們建立的那個。",
+            "fail": "桌面捷徑處理失敗："
         },
         "closeToTray": {
             "label": "關閉按鈕 = 最小化至系統匣",
@@ -2430,6 +2485,35 @@
                 "crash": "崩潰網事件流",
                 "recovery": "崩潰對帳報告"
             }
+        },
+        "storage": {
+            "label": "儲存與臨時檔案",
+            "desc": "各域真實佔用 · 誰在輪轉 · 上次輪轉",
+            "btn": "檢視",
+            "loading": "讀取中…",
+            "noBridge": "目前用戶端不支援儲存健檢",
+            "noRoot": "沒有開啟的專案：AI 臨時區與文件資產無法統計",
+            "total": "合計 {size}",
+            "last": "上次輪轉 {t}",
+            "missing": "不存在",
+            "trunc": "掃描觸頂，讀數偏小",
+            "open": "開啟",
+            "sweep": "清理",
+            "sweeping": "清理中…",
+            "vaultNote": "文件資產（_qqqvault）是原始檔案，永不自動刪；其餘都是可再生快取，刪了下次用到即重建。",
+            "dPlay": "轉碼快取",
+            "dBucket": "媒體快取",
+            "dKv": "命中庫（kv · hash）",
+            "dTmp": "AI 臨時區",
+            "dProcTmp": "行程臨時（TEMP）",
+            "dChrome": "瀏覽器磁碟快取",
+            "dVault": "文件資產",
+            "rPool": "雙池水位 · 總 2GB · 6h 收尾",
+            "rLru": "40MB LRU · 10min 對帳",
+            "rCap": "記錄數封頂（≤4000）",
+            "rTmp": "30 天年齡 + 水位線 · 60s 首掃 / 6h",
+            "rChrome": "內建瀏覽器核心自管",
+            "rNone": "不自動輪轉"
         },
         "eflow": {
             "label": "E-Flow",

@@ -576,6 +576,9 @@
         "success": "登录成功",
         "timeout": "登录超时，请重试",
         "loggedOut": "已退出登录",
+        "sessionExpired": "本机登录凭证已失效，请重新登录",
+        "sessionExpiredBtn": "重新登录",
+        "persistFailed": "登录状态无法保存到本机（系统安全存储不可用），重启后需要重新登录",
         "btn": "登录",
         "loggingIn": "登录中",
         "loggingInTip": "登录中，点击重新打开浏览器",
@@ -589,6 +592,19 @@
         "timeoutRetry": "登录超时，请检查网络连接后重试",
         "unavailable": "登录功能暂时不可用，请重启 IDE",
         "openFail": "登录窗口无法打开，请检查网络连接",
+        "logoutPartial": "本机已退出；服务端设备注销未完成（联网后再点一次退出）",
+        "confirm": {
+            "title": "确认要登录这个账号吗？",
+            "sub": "浏览器里已登录的不是你？现在就能换。",
+            "account": "账号",
+            "device": "设备",
+            "thisMachine": "（本机）",
+            "origin": "来源",
+            "note": "换账号将吊销本次这个账号，并可重新输入验证码登录。",
+            "reject": "不是它，换账号",
+            "ok": "就是它",
+            "gone": "登录信息已失效，请重新登录"
+        },
         "secondAuthMsg": "需进行二次认证\n点击按钮走正常登录流程（与右上角登录一致）",
         "secondAuthBtn": "二次认证",
         "lvTipParts": "消费 {paid} + 陪伴 {comp}",
@@ -804,6 +820,8 @@
             "allocRequeued": "——排队消息已保留在队列中，可重试",
             "allocImgsRestored": "——图片已放回编辑条，请重试",
             "floorOccupied": "楼层编号被占用，本次未发送——请重试",
+            "floorNotPersisted": "楼层未落盘：这一层重启后会消失，请立刻把内容复制出去",
+            "renameUnsaved": "改名未能写入磁盘（索引写盘失败）：名字已生效，但重启后可能恢复旧名——请稍后再改一次",
             "saveFloorMissed": "楼层保存失败：磁盘上的楼层目录已不存在（被移走或删除），本次内容未落盘",
             "stallAbort": "发送停滞（>20 分钟无进展）已自动终止",
             "stallAbortQoast": "发送停滞（>20 分钟无进展）已自动终止，可点击楼层红框「继续任务」恢复",
@@ -857,9 +875,11 @@
         "guideImagesAnalyzed": "📷 {0} 张图片（已分析）",
         "guideImagesPending": "📷 {0} 张图片（视觉分析未完成）",
         "guideFloorEnded": "楼层已结束，本次引导未送达",
+        "guideUserStopped": "已停止，本次引导未送达",
         "guideAck": "已收到引导",
-        "guideAckFail": "引导确认异常，已跳过",
-        "guideAckTimeout": "引导确认超时，已跳过",
+        "guideAckFail": "引导确认异常，原文已入会话",
+        "guideAckTimeout": "引导确认超时，原文已入会话",
+        "guideAckGwFail": "引导确认失败（网关错误），原文已入会话",
         "toolsDone": "工具执行完毕",
         "toolsDoneCount": "（{0} 次调用）",
         "roamLocate": "在 Roam 中定位此文件",
@@ -1544,8 +1564,6 @@
             "newFolder": "新建文件夹",
             "pasted": "已粘贴",
             "feedAi": "喂给 AI",
-            "feedAiL": "喂给 AI",
-            "feedAiR": "喂给 AI→",
             "pasteTitle": "粘贴 {0} 项",
             "pasteTitleFiles": "粘贴 {0} 个文件",
             "cancelling": "正在取消…",
@@ -1557,6 +1575,11 @@
             "filesResult": "{0} 个成功，{1} 个失败",
             "filesCopied": "{0} 个已复制",
             "pasteReadFail": "粘贴失败：读不到剪贴板里的文件（已记录日志）",
+            "copyPartial": "未完整复制：已复制 {0} 个，{1} 个失败",
+            "copySkipped": "，跳过 {0} 项",
+            "copyFirst": " · 首个：{0}",
+            "copyLinksKept": " · 保留 {0} 个链接：{1}",
+            "copyLinksFollowed": " · {0} 个链接已按内容复制",
             "err": {
                 "timeout": "读取超时（多次尝试仍无响应）",
                 "timeoutUnknown": "操作结果未知（可能仍在后台执行）",
@@ -1570,6 +1593,12 @@
                 "tooLong": "路径过长",
                 "exists": "目标已存在",
                 "fail": "操作失败",
+                "copySourceGone": "源文件在复制过程中消失或被改名",
+                "copyNotRegular": "符号链接/特殊文件不支持复制",
+                "copyLinkFailed": "无法创建链接（目标盘不支持链接，或没有权限）",
+                "copyLinkLoop": "链接指回上层目录（已跳过，避免无限递归）",
+                "copyLinkDeep": "链接嵌套过深（已跳过）",
+                "copyLinkMissing": "链接指向的目标不存在",
                 "slow": "处理较慢，仍在进行…",
                 "deleteOne": "删除未完成：{0}（{1}）",
                 "deleteMany": "{0} 项删除未完成（首个：{1} — {2}）",
@@ -1585,7 +1614,8 @@
                 "overwrite": "覆 盖",
                 "cancel": "取 消",
                 "folderExists": "文件夹「{0}」已存在",
-                "machineMissing": "文件操作组件未加载，操作已取消"
+                "machineMissing": "文件操作组件未加载，操作已取消",
+                "noTerminal": "没找到可用的终端程序"
             }
         },
         "kopea": {
@@ -2216,7 +2246,9 @@
             "label": "自动打开 Markdown 预览"
         },
         "shortcut": {
-            "label": "自动生成快捷方式"
+            "label": "自动生成快捷方式",
+            "desc": "桌面上恒保留恰好一个 qd 快捷方式（桌面在 C 盘 / D 盘 / OneDrive 都按系统真值走；多余的旧图标收进回收站，可恢复）。关闭会收走我们创建的那个。",
+            "fail": "桌面快捷方式处理失败："
         },
         "closeToTray": {
             "label": "关闭按钮 = 收进托盘",
