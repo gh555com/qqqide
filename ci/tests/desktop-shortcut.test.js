@@ -206,7 +206,9 @@ test('shortcut: 单次 PS 建两个 .lnk → 枚举能读出目标', { skip: !IS
     assert.strictEqual(entries.length, 2, '枚举必须读到两个：' + JSON.stringify(entries));
     const q = entries.filter(e => e.name === 'qqqide.lnk')[0];
     assert.ok(q, '必须读到 qqqide.lnk');
-    assert.strictEqual(path.resolve(q.target).toLowerCase(), path.resolve(exe).toLowerCase(), '目标必须回读准确');
+    // ★ 比身份不比字面：TEMP 可能是 8.3 短名（run~1），而 WScript 回读的是长名——
+    //   同一个文件两种写法，用模块自己的 dirKey（realpath + 大小写归一）比。
+    assert.strictEqual(sc.dirKey(q.target), sc.dirKey(exe), '目标必须回读准确（短名/联接/大小写都归一）');
     assert.strictEqual(entries.filter(sc.isQdLnk).length, 2, '两个都指向启动器类目标 → 都算我方');
 });
 
