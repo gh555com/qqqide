@@ -243,17 +243,17 @@ if (!gotTheLock) {
 }
 
 // ── 自签名证书信任（自建 Nginx 用自签 SSL，必须放行） ──
-app.on('certificate-error', (event, _webContents, _url, _error, certificate, callback) => {
-    // 信任 direct.gh555.com 域名下任何证书（自签 / 过期都过）
-    if (certificate && certificate.issuerName && certificate.issuerName.includes('gh555')) {
-        event.preventDefault();
-        callback(true);
-    } else if (_url.includes('direct.gh555.com')) {
-        event.preventDefault();
-        callback(true);
-    } else if (_url.includes('gh555.com')) {
-        // gh555.com / cnk.gh555.com — Cloudflare 证书，但也可能在 dev 环境
-        // 被 sp_tunnel 代理拦截导致 CN 不匹配，统一放行
+function _isOwnHost(url: string): boolean {
+    try {
+        const h = new URL(url).hostname.toLowerCase();
+        // 精确域名或点边界子域，防止 gh555.com.evil.example / evil-gh555.com 命中
+        return h === 'gh555.com' || h.endsWith('.gh555.com');
+    } catch { return false; }
+}
+app.on('certificate-error', (event, _webContents, _url, _error, _certificate, callback) => {
+    // 仅对自有域名的既有开发代理（sp_tunnel）场景放行；不再按证书 issuer 子串或 URL 子串放行。
+    // 生产环境应移除本放行（或改为显式 dev 开关）。
+    if (_isOwnHost(_url)) {
         event.preventDefault();
         callback(true);
     } else if (allowPinnedIpUrl(_url, certificate)) {
