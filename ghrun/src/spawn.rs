@@ -13,15 +13,20 @@
 //   - Output safety-net cap (64KB) — prevents unbounded memory; AI-facing limit is in tools.js
 //   - Spawn error differentiation: not-found / permission-denied / spawn-error
 //   - Atomic I/O timestamps (no GC pause risk)
+//   - ★ Result is always produced: the reader threads are never joined on the
+//     result path. A grandchild that inherits the stdout/stderr pipe keeps it
+//     open forever; joining first meant read() never returned 0, so wait() and
+//     emit() never ran and the caller had to wait for its own hard timeout —
+//     losing the output that had already been collected.
 
 use serde::Deserialize;
 use serde_json;
 use std::io::{Read, BufRead};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[cfg(unix)]
 use std::os::unix::process::CommandExt as _;
@@ -63,7 +68,14 @@ extern "system" {
     ) -> i32;
     fn AssignProcessToJobObject(hJob: isize, hProcess: isize) -> i32;
     fn CloseHandle(hObject: isize) -> i32;
+    fn OpenProcess(dwDesiredAccess: u32, bInheritHandle: i32, dwProcessId: u32) -> isize;
+    fn WaitForSingleObject(hHandle: isize, dwMilliseconds: u32) -> u32;
 }
+
+#[cfg(windows)]
+const SYNCHRONIZE: u32 = 0x0010_0000;
+#[cfg(windows)]
+const WAIT_TIMEOUT: u32 = 0x0000_0102;
 
 #[cfg(windows)]
 #[repr(C)]
@@ -162,9 +174,77 @@ fn tree_kill(pid: u32) {
     }
 }
 
+/// Shared stdout/stderr sink — the reader threads append here, the result path
+/// only clones it. Never blocks on a pipe that a grandchild keeps open.
+type Sink = Arc<Mutex<String>>;
+
+/// Body of a killed process is gone after this long: stop waiting and report.
+const KILL_GRACE: Duration = Duration::from_millis(1500);
+/// Exit-detection poll period (cheap kernel call; bounds result latency).
+const WAIT_POLL: Duration = Duration::from_millis(50);
+/// How long the result path waits for the pipes to close after the child exited.
+const DRAIN_GRACE: Duration = Duration::from_millis(400);
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
+/// Drain one stream into the shared sink until EOF/error, then signal done.
+/// Past MAX_OUTPUT the bytes are still read (so the child never blocks on a
+/// full pipe) but no longer appended.
+fn drain_into<R: Read>(mut r: R, sink: Sink, last_io: Arc<AtomicU64>, done: mpsc::Sender<()>) {
+    let mut buf = [0u8; 8192];
+    loop {
+        match r.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                last_io.store(now_ms(), Ordering::SeqCst);
+                if let Ok(mut s) = sink.lock() {
+                    if s.len() < MAX_OUTPUT {
+                        s.push_str(&String::from_utf8_lossy(&buf[..n]));
+                    }
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    let _ = done.send(());
+}
+
+fn take_sink(s: &Sink) -> String {
+    match s.lock() {
+        Ok(g) => g.clone(),
+        Err(poisoned) => poisoned.into_inner().clone(),
+    }
+}
+
+/// Is this pid still alive? Used only to report honestly after a kill attempt —
+/// "we asked the OS to kill it" is not the same as "it is gone".
+#[cfg(windows)]
+fn process_alive(pid: u32) -> bool {
+    unsafe {
+        let h = OpenProcess(SYNCHRONIZE, 0, pid);
+        if h == 0 {
+            return false;
+        }
+        let r = WaitForSingleObject(h, 0);
+        CloseHandle(h);
+        r == WAIT_TIMEOUT // signaled = exited, timeout = still running
+    }
+}
+
+#[cfg(unix)]
+fn process_alive(pid: u32) -> bool {
+    // Direct child is reaped by try_wait(), so a zombie cannot fool this.
+    unsafe { libc::kill(pid as i32, 0) == 0 }
+}
+
 /// Emit a valid JSON brief to stdout and exit cleanly.
 /// Output is capped at MAX_OUTPUT — runner.py never had this protection.
-fn emit(exit_code: i32, mut stdout: String, mut stderr: String, kill_reason: &str) {
+fn emit(exit_code: i32, mut stdout: String, mut stderr: String, kill_reason: &str, survived: &[u32]) {
     // ★ 2026-08-18: 截断必须落在 UTF-8 字符边界——字节截断会把多字节字符切半 →
     //   输出非法 UTF-8 → 上层 JSON.parse 失败（ghrun_bad_json）
     if stdout.len() > MAX_OUTPUT {
@@ -183,6 +263,8 @@ fn emit(exit_code: i32, mut stdout: String, mut stderr: String, kill_reason: &st
         "stdout": stdout,
         "stderr": stderr,
         "killReason": kill_reason,
+        // pids that outlived the tree kill — empty in the normal case
+        "survivedPids": survived,
     });
     println!("{}", brief);
 }
@@ -227,12 +309,17 @@ pub fn run() -> Result<(), String> {
             cmd.args(&brief.args);
         }
     }
-    cmd.stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    // captureOutput=false → /dev/null instead of an unread pipe: a piped stdout
+    // that nobody drains fills up and blocks the child on write.
+    cmd.stdin(Stdio::null());
+    if brief.capture_output {
+        cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    } else {
+        cmd.stdout(Stdio::null()).stderr(Stdio::null());
+    }
     if let Some(ref cwd) = brief.cwd {
         if !std::path::Path::new(cwd).is_dir() {
-            emit(-1, String::new(), format!("cwd-not-dir: {}", cwd), "spawn-error");
+            emit(-1, String::new(), format!("cwd-not-dir: {}", cwd), "spawn-error", &[]);
             return Ok(());
         }
         cmd.current_dir(cwd);
@@ -286,7 +373,7 @@ pub fn run() -> Result<(), String> {
                 std::io::ErrorKind::PermissionDenied => "permission-denied",
                 _ => "spawn-error",
             };
-            emit(-1, String::new(), format!("{}({}): {}", reason, brief.cmd, e), reason);
+            emit(-1, String::new(), format!("{}({}): {}", reason, brief.cmd, e), reason, &[]);
             return Ok(());
         }
     };
@@ -348,9 +435,7 @@ pub fn run() -> Result<(), String> {
     }
 
     // ── 5. stall watchdog (100ms granularity: finer than runner.py's 50ms where it matters) ──
-    let last_io = Arc::new(AtomicU64::new(
-        SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
-    ));
+    let last_io = Arc::new(AtomicU64::new(now_ms()));
     let stall = brief.stall_ms;
 
     if stall > 0 {
@@ -365,7 +450,7 @@ pub fn run() -> Result<(), String> {
                 if killed3.load(Ordering::SeqCst) {
                     return;
                 }
-                let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+                let now = now_ms();
                 if now.saturating_sub(last_io2.load(Ordering::SeqCst)) > stall {
                     stall_killed2.store(true, Ordering::SeqCst);
                     killed3.store(true, Ordering::SeqCst);
@@ -376,63 +461,71 @@ pub fn run() -> Result<(), String> {
         });
     }
 
-    // ── 6. read stdout/stderr in background threads (incremental I/O, 4KB chunks) ──
-    let mut stdout_buf = String::new();
-    let mut stderr_buf = String::new();
-
+    // ── 6. drain stdout/stderr on detached threads（增量 I/O；读线程绝不坐在产出路径上）──
+    // ★ 结果必然产出（2026-12-10）: 旧实现先 join 读线程、再 wait 子进程 —— 只要有一个
+    //   孙进程继承了管道写端，read() 就永远不返回 0 → join 永不返回 → wait/emit 永不执行
+    //   → 外面只能等硬超时，而且已经攒下的输出也一起丢掉。
+    let out_sink: Sink = Arc::new(Mutex::new(String::new()));
+    let err_sink: Sink = Arc::new(Mutex::new(String::new()));
+    let (done_tx, done_rx) = mpsc::channel::<()>();
+    let mut drains = 0usize;
     if brief.capture_output {
-        let mut child_out = child.stdout.take().unwrap();
-        let mut child_err = child.stderr.take().unwrap();
+        if let Some(mut child_out) = child.stdout.take() {
+            let sink = Arc::clone(&out_sink);
+            let lio = Arc::clone(&last_io);
+            let tx = done_tx.clone();
+            thread::spawn(move || drain_into(&mut child_out, sink, lio, tx));
+            drains += 1;
+        }
+        if let Some(mut child_err) = child.stderr.take() {
+            let sink = Arc::clone(&err_sink);
+            let lio = Arc::clone(&last_io);
+            let tx = done_tx.clone();
+            thread::spawn(move || drain_into(&mut child_err, sink, lio, tx));
+            drains += 1;
+        }
+    }
+    drop(done_tx);
 
-        let last_io_out = Arc::clone(&last_io);
-        let out_thread = thread::spawn(move || {
-            let mut s = String::new();
-            let mut buf = [0u8; 4096];
-            loop {
-                match child_out.read(&mut buf) {
-                    Ok(0) => break,
-                    Ok(n) => {
-                        s.push_str(&String::from_utf8_lossy(&buf[..n]));
-                        let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
-                        last_io_out.store(ts, Ordering::SeqCst);
-                    }
-                    Err(_) => break,
-                }
+    // ── 7. wait for child（有界：被杀后再等 KILL_GRACE，等不到就如实交还）──
+    let mut exit_code: Option<i32> = None;
+    let mut seen_kill_at: Option<Instant> = None;
+    loop {
+        match child.try_wait() {
+            Ok(Some(st)) => {
+                exit_code = Some(st.code().unwrap_or(-1));
+                break;
             }
-            s
-        });
-
-        let last_io_err = Arc::clone(&last_io);
-        let err_thread = thread::spawn(move || {
-            let mut s = String::new();
-            let mut buf = [0u8; 4096];
-            loop {
-                match child_err.read(&mut buf) {
-                    Ok(0) => break,
-                    Ok(n) => {
-                        s.push_str(&String::from_utf8_lossy(&buf[..n]));
-                        let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
-                        last_io_err.store(ts, Ordering::SeqCst);
-                    }
-                    Err(_) => break,
-                }
+            Ok(None) => {}
+            Err(e) => {
+                emit(-1, take_sink(&out_sink), format!("wait: {}", e), "spawn-error", &[]);
+                return Ok(());
             }
-            s
-        });
-
-        stdout_buf = out_thread.join().unwrap_or_default();
-        stderr_buf = err_thread.join().unwrap_or_default();
+        }
+        if killed.load(Ordering::SeqCst) {
+            let t = *seen_kill_at.get_or_insert_with(Instant::now);
+            if t.elapsed() >= KILL_GRACE {
+                // 树杀已发出、宽限已用完，进程还活着 —— 不再等，如实上报（exitCode -1 + survivedPids）
+                break;
+            }
+        }
+        thread::sleep(WAIT_POLL);
     }
 
-    // ── 7. wait for child ──
-    let status = match child.wait() {
-        Ok(s) => s,
-        Err(e) => {
-            emit(-1, stdout_buf, format!("wait: {}", e), "spawn-error");
-            return Ok(());
+    // ── 7.5 给排水线程一个有界宽限（管道真正关闭后 read 才返回 0）──
+    let grace_start = Instant::now();
+    let mut got = 0usize;
+    while got < drains {
+        let left = DRAIN_GRACE.saturating_sub(grace_start.elapsed());
+        if left.as_nanos() == 0 {
+            break;
         }
-    };
-    let exit_code = status.code().unwrap_or(-1);
+        match done_rx.recv_timeout(left) {
+            Ok(_) => got += 1,
+            Err(_) => break,
+        }
+    }
+
     let kill_reason = if stall_killed.load(Ordering::SeqCst) {
         "stall"
     } else if killed.load(Ordering::SeqCst) {
@@ -440,8 +533,19 @@ pub fn run() -> Result<(), String> {
     } else {
         ""
     };
+    // 杀不干净的进程如实上报（调用方据此提示用户，禁假装已经收干净）
+    let mut survived: Vec<u32> = Vec::new();
+    if !kill_reason.is_empty() && process_alive(pid) {
+        survived.push(pid);
+    }
 
     // ── 8. emit result (capped at MAX_OUTPUT) ──
-    emit(exit_code, stdout_buf, stderr_buf, kill_reason);
+    emit(
+        exit_code.unwrap_or(-1),
+        take_sink(&out_sink),
+        take_sink(&err_sink),
+        kill_reason,
+        &survived,
+    );
     Ok(())
 }
