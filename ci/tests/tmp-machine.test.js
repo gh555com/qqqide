@@ -55,6 +55,22 @@ test('parseTrashTs：{base36}~{名} → 隔离时刻；无效 → null', () => {
     assert.strictEqual(tm.parseTrashTs('~x'), null);
 });
 
+// 实锤事故形态：executePlan 写的是 {ts}{4 位随机}~{原名}。
+//   旧实现把整段 parseInt(…, 36) → 随机后缀被吃进值里 → 时刻推到极远未来 → now-ts 恒负 →
+//   7 天 TTL 永不触发（隔离区只增不减，只剩 512MB 兜底）。本组钉子把它钉死。
+test('parseTrashTs：随机后缀不得污染时刻（真实命名形态）', () => {
+    const ts = Date.now();
+    assert.strictEqual(tm.parseTrashTs(ts.toString(36) + 'k2m9~a.txt', ts + 60_000), ts);
+    assert.strictEqual(tm.parseTrashTs(ts.toString(36) + 'zzzz~b.log', ts + 60_000), ts);
+    // 未来时刻（时钟错乱 / 异种命名）→ 判失败，由调用方回合 mtime 语义（不得当成「永不过期」）
+    assert.strictEqual(tm.parseTrashTs((ts + 10 * DAY).toString(36) + 'k2m9~c.txt', ts), null);
+    // 更早的隔离文件（2011 年）+ 随机后缀：时刻仍必须是前 8 位
+    const oldTs = 1300000000000;
+    assert.strictEqual(tm.parseTrashTs(oldTs.toString(36) + 'ab9~d.txt', ts), oldTs);
+    // 无随机后缀的历史命名（纯 ts）也必须认
+    assert.strictEqual(tm.parseTrashTs(ts.toString(36) + '~e.txt', ts), ts);
+});
+
 test('shouldNotify：无删且未超硬线 = 零声（任何档）', () => {
     const quiet = { deleted: 0, quarantined: 0, failed: 0, freedMb: 0, overAfter: false };
     assert.strictEqual(tm.shouldNotify('auto', quiet, 0, NOW), false);

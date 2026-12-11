@@ -16,8 +16,8 @@
 //    点击 → 活动弹窗（余额 + 免费结束倒计时 + 距离下次免费 + 时段说明）
 // ④ 美丽滴眼睛（qqq-act-eye）：清爽达标（总消费≥10ge）才显示，位置紧跟最右已完成豆腐块
 //    点击 → 弹窗（介绍文案一字不变 + 已入累计金额，数据源 eye_paid_yuan 运营手动录入）
-// ★ 已完成活动精简：清爽满格后豆腐块只显示 活动名+✓（进度条/数字/图标隐藏，外边框不变）
-//   原料与基本权利例外：满格后保留 图标+名称+满格进度条 并追加 ✓（50 ge 目标进度恒可见）
+// ★ 已完成活动精简（全场统一，无例外）：满格后豆腐块只显示 活动名+✓（进度条/数字/图标隐藏，外边框不变）
+//   ✓ 只看 qqq-act-done（达标）；qqq-act-compact 只管精简——两者独立，未达标恒无 ✓
 //
 // 数据源: GET  /api/qqqide/activity             （登录）
 //         POST /api/qqqide/activity/swap        （赞助双倍：额外补一笔等额，终身一次）
@@ -194,6 +194,7 @@ function bootActivities(boot) {
     var g50Pct = Math.max(0, Math.min(100, total / g50Target * 100));
     if ($ge50Fill) $ge50Fill.style.width = g50Pct + '%';
     if ($ge50) $ge50.classList.toggle('qqq-act-done', !!g50.reached);
+    // ★ 已完成 → 精简豆腐块（与清爽同式：只显示 活动名+✓）
     if ($ge50) $ge50.classList.toggle('qqq-act-compact', !!g50.reached);
 
     // 美丽滴眼睛：清爽达标（总消费≥10）才显示；位置 = 已完成豆腐块最右一个的右边

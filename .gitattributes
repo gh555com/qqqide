@@ -1,0 +1,39 @@
+# 换行与文本属性 —— 让 CI 与本地看到同一份字节
+#
+# 背景（实测，2026-12-09）：
+#   Windows runner（windows-2022）默认 core.autocrlf=true，checkout 时把文本转成 CRLF；
+#   而仓库内源码与测试断言都按 LF 书写（多处跨行正则按 \n 切分、按行首锚定）。
+#   结果是同一个提交「CI 上 8 条断言失败 / 本地全绿」——纯粹的假红，
+#   却让所有外部 PR 永远无法通过验收门。这里显式钉死 eol=lf，从根上消除这个分歧。
+#
+# 例外：Windows 批处理与 PowerShell 脚本必须 CRLF（cmd 对 LF-only 的 .bat 解析不可靠，
+#       实测会报「'M' 不是内部命令」）。
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# 二进制：不做任何换行转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.zip binary
+*.7z binary
+*.gz binary
+*.exe binary
+*.dll binary
+*.node binary
+*.wasm binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.mp3 binary
+*.mp4 binary
+*.sqlite binary
+*.sq3 binary
+*.db binary

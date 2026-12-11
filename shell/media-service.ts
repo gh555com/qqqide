@@ -29,6 +29,8 @@ import { getComponentBin } from './component-checker';
 import { hwEncCandidatesFor, hwProbeArgs, HwEncCand } from './transcode-hw';
 import { buildMediaInfo } from './player-info';
 import type { ProbeState } from './player-info';
+import { getDataDir } from './portable-paths';
+import { renderMidiFile, isMidiExt } from './midi';
 
 export interface ThumbOpts {
     src: string;            // absolute source path
@@ -267,7 +269,13 @@ export class MediaService {
     private async _ensureSpace(needed: number): Promise<void> {
         await this._loadIdx();
         const idx = this._idx!;
-        const totalOf = (): number => Object.values(idx.entries).reduce((a: number, e: any) => a + (Number(e && e.size) || 0), 0);
+        // ★ 先对账（≤10min 一次）：把未登记的桶产物（thumb / fileIcon）折进预算——
+        //   否则它们只占磁盘、不进统计、永不淘汰（容量线形同虚设）。
+        if (Date.now() - this._lastBucketScan >= MediaService.BUCKET_RECONCILE_MS) {
+            await this._reconcileBucketOnce();
+        }
+        // 未登记产物（icon/thumb…）不写索引，只以汇总数参与预算（见 _reconcileBucket）
+        const totalOf = (): number => Object.values(idx.entries).reduce((a: number, e: any) => a + (Number(e && e.size) || 0), 0) + this._diskAgg.bytes;
         if (totalOf() + needed <= MediaService.CACHE_MAX_SIZE) return;
         const list = Object.entries(idx.entries).sort((a: any, b: any) => (a[1].atime || 0) - (b[1].atime || 0));
         let t = totalOf();
@@ -278,6 +286,98 @@ export class MediaService {
             delete idx.entries[k];
         }
         await this._flushIdx();
+    }
+
+    // ── 桶对账（h/ 实体 ↔ 命中索引）────────────────────────────────────────
+    //   病根：preview / textPreview / transcode 会 _touch，但 thumb()（media.thumb）与
+    //   fs:fileIcon 直接往 h/ 写文件而不登记 → 既不在 40MB 统计里、也永不被淘汰：
+    //   图标 = 每「路径+mtime」一个 png，长期使用无界堆积。
+    //   对策（≤10min 一次，单飞 + 幂等）：
+    //     ① 按磁盘真值把「未登记产物」汇总成一个数（_diskAgg）计入 40MB 预算——**不写索引**：
+    //        图标这类小文件若逐条登记，index.json 会随浏览次数无界膨胀（内存 + 每轮大 JSON 写盘），
+    //        而它们本就是可再生品（删了下次用到即重建）。
+    //     ② 未登记者只吃「剩余预算」里 ≤12MB 的子额度，超线按 LRU 直接删（扫描即收敛，零额外遍历）。
+    //     ③ 清掉「文件已不在」的死条目（有变化才落盘，静水期零写盘）。
+    //   零新写路径、零第三方依赖：谁往桶里写都能被管住（future-proof）。
+    private static readonly BUCKET_RECONCILE_MS = 10 * 60_000;
+    /** 未登记产物的子预算上限（只占 CACHE_MAX_SIZE 的一部分，不额外扩大总预算） */
+    private static readonly BUCKET_UNREG_MAX = 12 * 1048576;
+    private _lastBucketScan = 0;
+    private _diskAgg = { bytes: 0, files: 0, at: 0 };
+    private _bucketJob: Promise<void> | null = null;
+
+    /** 单飞包装：并发调用共享同一轮（_ensureSpace / cacheStats / 就绪收尾会撞车） */
+    private _reconcileBucketOnce(): Promise<void> {
+        if (this._bucketJob) { return this._bucketJob; }
+        const job: Promise<void> = this._reconcileBucket().finally(() => {
+            if (this._bucketJob === job) { this._bucketJob = null; }
+        });
+        this._bucketJob = job;
+        return job;
+    }
+
+    private async _reconcileBucket(): Promise<void> {
+        await this._loadIdx();
+        const idx = this._idx!;
+        const now = Date.now();
+        this._lastBucketScan = now;          // 先置位：失败/并发都不必 10 分钟内重试
+        let root = '';
+        try { root = this.cache.bucketRootDir(); } catch { return; }
+        if (!root) { return; }
+        const known = new Set<string>();
+        for (const e of Object.values(idx.entries)) {
+            const f = e && (e as any).file;
+            if (typeof f === 'string' && f) { known.add(f); }
+        }
+        const live = new Set<string>();
+        const unreg: Array<{ p: string; m: number; s: number }> = [];
+        let unregBytes = 0;
+        try {
+            const buckets = await fs.promises.readdir(root, { withFileTypes: true });
+            for (const b of buckets) {
+                if (!b.isDirectory() || b.isSymbolicLink()) { continue; }
+                const bd = path.join(root, b.name);
+                let ents: fs.Dirent[] = [];
+                try { ents = await fs.promises.readdir(bd, { withFileTypes: true }); } catch { continue; }
+                for (const e of ents) {
+                    if (!e.isFile() || e.isSymbolicLink()) { continue; }
+                    const abs = path.join(bd, e.name);
+                    let st: fs.Stats;
+                    try { st = await fs.promises.stat(abs); } catch { continue; }
+                    live.add(abs);
+                    if (known.has(abs)) { continue; }
+                    // LRU 时标取 max(atime, mtime)：Win 上 atime 常不更新（关掉「最后访问时间」）
+                    unreg.push({ p: abs, m: Math.max(Number(st.atimeMs) || 0, Number(st.mtimeMs) || 0), s: st.size });
+                    unregBytes += st.size;
+                }
+            }
+        } catch { return; }
+        // 死条目：文件已不在（被外部清理 / 生成中断）→ 掉出索引（域内路径不 stat，直接判死）
+        let dirty = false;
+        const rootN = root.replace(/\\/g, '/').toLowerCase();
+        for (const [k, e] of Object.entries(idx.entries)) {
+            const f = e && (e as any).file;
+            if (typeof f !== 'string' || !f) { delete idx.entries[k]; dirty = true; continue; }
+            if (live.has(f)) { continue; }
+            if (f.replace(/\\/g, '/').toLowerCase().indexOf(rootN) === 0) { delete idx.entries[k]; dirty = true; continue; }
+            try { await fs.promises.stat(f); } catch { delete idx.entries[k]; dirty = true; }
+        }
+        // 已登记产物占了多少 → 未登记者只能吃剩下的（总预算仍 = CACHE_MAX_SIZE，一个字节不多）
+        let regBytes = 0;
+        for (const e of Object.values(idx.entries)) { regBytes += Number(e && (e as any).size) || 0; }
+        const allowance = Math.max(0, Math.min(MediaService.BUCKET_UNREG_MAX, MediaService.CACHE_MAX_SIZE - regBytes));
+        let kept = unreg.length;
+        if (unregBytes > allowance) {
+            const target = Math.floor(allowance * 0.75);
+            unreg.sort((a, b) => a.m - b.m);
+            for (const f of unreg) {
+                if (unregBytes <= target) { break; }
+                try { await fs.promises.rm(f.p, { force: true }); unregBytes -= f.s; kept--; }
+                catch { /* 占用中 → 下轮再清 */ }
+            }
+        }
+        this._diskAgg = { bytes: unregBytes, files: kept, at: now };
+        if (dirty) { await this._flushIdx(); }
     }
 
     // ── broken 熔断（老 brokenFiles：指数退避 + 源变更解禁）──────────────────
@@ -332,9 +432,11 @@ export class MediaService {
     }
 
     // ── 状态栏 wq 卡片：缓存占用统计（2026-09-27）────────────────────────────
-    //   媒体缓存 = 命中索引（预览/文本胶片 entries）size 累加，上限 CACHE_MAX_SIZE 40MB；
+    //   媒体缓存 = 命中索引（登记过的 entries）+ 未登记产物汇总数（_diskAgg），上限 CACHE_MAX_SIZE 40MB；
     //   转码缓存 = play 目录扫描（排除 .part/.prog 中间物），上限 PLAY_CACHE_MAX 2GB。
-    //   纯只读轻量（卡片打开时调用，零生成/零淘汰副作用）。
+    //   ★ 不生成任何产物（零转码/零预览）；但会顺带跑一次节流的桶对账（≤10min 一次），
+    //     对账对「超过子额度」的未登记产物按 LRU 收敛——它们全是可再生缓存（图标/缩略图，
+    //     下次用到即重建），这是图标这类「谁都不登记、也没人扫」产物唯一的容量兜底。
     async cacheStats(): Promise<{
         ok: boolean;
         mediaBytes: number; mediaCount: number; mediaMax: number; mediaTarget: number;
@@ -343,6 +445,10 @@ export class MediaService {
         error?: string;
     }> {
         try {
+                    // 读数前先对账（≤10min 一次）——卡片显示的必须是磁盘真值（含 thumb/icon 等未登记产物）
+            if (Date.now() - this._lastBucketScan >= MediaService.BUCKET_RECONCILE_MS) {
+                await this._reconcileBucketOnce();
+            }
             await this._loadIdx();
             const idx = this._idx!;
             let mediaBytes = 0, mediaCount = 0;
@@ -350,18 +456,12 @@ export class MediaService {
                 mediaBytes += Number(e && e.size) || 0;
                 mediaCount++;
             }
+            // 未登记产物（icon/thumb…）走汇总数（与 _ensureSpace 同一口径）；扫描由对账器维护
+            mediaBytes += this._diskAgg.bytes;
+            mediaCount += this._diskAgg.files;
             await this._loadBroken();
-            let playBytes = 0, playCount = 0;
-            try {
-                const d = this._playDir();
-                for (const name of fs.readdirSync(d)) {
-                    if (/\.part\./.test(name) || /\.prog$/.test(name)) { continue; }
-                    try {
-                        const st = fs.statSync(path.join(d, name));
-                        if (st.isFile()) { playBytes += st.size; playCount++; }
-                    } catch { /* ignore */ }
-                }
-            } catch { /* ignore */ }
+            const playScan = await this._scanPlay();   // 异步扫描：禁在主进程同步 stat 整个 play/
+            const playBytes = playScan.bytes, playCount = playScan.files;
             return {
                 ok: true,
                 mediaBytes, mediaCount, mediaMax: MediaService.CACHE_MAX_SIZE, mediaTarget: MediaService.CACHE_TARGET_SIZE,
@@ -376,6 +476,92 @@ export class MediaService {
                 hit: 0, miss: 0, broken: 0,
                 playBytes: 0, playCount: 0, playMax: MediaService.PLAY_CACHE_MAX,
                 error: e?.message || 'cachestats_exception',
+            };
+        }
+    }
+
+    /** 只读扫描 play/（cacheStats / 存储体检面板用）：零删除、零索引写入；中间物（.part/.prog）不计入 */
+    async _scanPlay(): Promise<{ bytes: number; files: number }> {
+        const out = { bytes: 0, files: 0 };
+        try {
+            const d = this._playDir();
+            const names = await fs.promises.readdir(d);
+            for (const name of names) {
+                if (/\.part\./.test(name) || /\.prog$/.test(name)) { continue; }
+                try {
+                    const st = await fs.promises.stat(path.join(d, name));
+                    if (st.isFile()) { out.bytes += st.size; out.files++; }
+                } catch { /* 刚被删/占用 → 跳过 */ }
+            }
+        } catch { /* 目录不存在 = 0 */ }
+        return out;
+    }
+
+    /** 上一次就绪收尾的时间（账本 media:maint；0 = 本实例从未跑过）。存储体检面板只读口径 */
+    async lastMaintenanceAt(): Promise<number> {
+        try { const j: any = await this.cache.get('media:maint'); return Number(j && j.at) || 0; } catch { return 0; }
+    }
+
+    /** ★ 手动清理（唯一入口；状态栏 wq 卡片「清理」钮）——只清可再生派生品
+     *  · 媒体桶 h/：预览帧 / 文本胶片 / 缩略图 / 通用转码 / 文件图标（索引 entries 一并清空，命中率 stats 保留）
+     *  · 转码区 play/：容器/音频产物 + 陈旧 .part/.prog
+     *  · 绝不触碰：用户文档资产 _qqqvault（原始资产，不是缓存；删了就断图）
+     *  · 单文件失败只计数不上抛（占用中的产物下轮再清）；返回实测释放量 */
+    async cleanCache(opts?: { bucket?: boolean; play?: boolean }): Promise<{
+        ok: boolean; freedBytes: number; freedFiles: number; failed: number;
+        mediaBytes: number; playBytes: number; error?: string;
+    }> {
+        const doBucket = !opts || opts.bucket !== false;
+        const doPlay = !opts || opts.play !== false;
+        let freedBytes = 0, freedFiles = 0, failed = 0;
+        try {
+            if (doBucket) {
+                let root = '';
+                try { root = this.cache.bucketRootDir(); } catch { root = ''; }
+                if (root && fs.existsSync(root)) {
+                    const buckets = await fs.promises.readdir(root, { withFileTypes: true });
+                    for (const b of buckets) {
+                        if (!b.isDirectory() || b.isSymbolicLink()) { continue; }
+                        const bd = path.join(root, b.name);
+                        let ents: fs.Dirent[] = [];
+                        try { ents = await fs.promises.readdir(bd, { withFileTypes: true }); } catch { continue; }
+                        for (const e of ents) {
+                            if (!e.isFile()) { continue; }
+                            const abs = path.join(bd, e.name);
+                            let sz = 0;
+                            try { sz = fs.statSync(abs).size; } catch { /* ignore */ }
+                            try { fs.rmSync(abs, { force: true }); freedFiles++; freedBytes += sz; }
+                            catch { failed++; }
+                        }
+                    }
+                }
+                await this._loadIdx();
+                this._idx!.entries = {};              // 产物已删 → 索引不留死指针（stats 保留：命中率是历史事实）
+                await this._flushIdx();
+                this._lastBucketScan = Date.now();     // 刚清过：不必再对账
+                this._diskAgg = { bytes: 0, files: 0, at: Date.now() };   // 未登记产物也已删完 → 汇总数归零
+            }
+            if (doPlay) {
+                const d = this._playDir();
+                let names: string[] = [];
+                try { names = fs.readdirSync(d); } catch { names = []; }
+                for (const name of names) {
+                    const p = path.join(d, name);
+                    let sz = 0;
+                    try { const st = fs.statSync(p); if (!st.isFile()) { continue; } sz = st.size; } catch { continue; }
+                    try { fs.rmSync(p, { force: true }); freedFiles++; freedBytes += sz; }
+                    catch { failed++; }                 // 正在播/正在转码 → 被占用，下轮再清
+                }
+            }
+            const after = await this.cacheStats();
+            return {
+                ok: true, freedBytes, freedFiles, failed,
+                mediaBytes: after.mediaBytes || 0, playBytes: after.playBytes || 0,
+            };
+        } catch (e: any) {
+            return {
+                ok: false, freedBytes, freedFiles, failed, mediaBytes: 0, playBytes: 0,
+                error: (e && e.message) || 'cleancache_exception',
             };
         }
     }
@@ -480,10 +666,15 @@ export class MediaService {
         if (!st) { return { ok: false, error: 'src_missing' }; }
         const paramKey = `thumb|${w}x${h}|t=${ts}|f=${format}|q=${quality}|${fit}`;
         const fullKey = `${st.sig}|${paramKey}`;
-        const dst = this.cache.bucketPath('thumb' + this.shortHash(fullKey), '.' + format);
+        const cacheKey = 'thumb' + this.shortHash(fullKey);
+        const dst = this.cache.bucketPath(cacheKey, '.' + format);
 
         if (fs.existsSync(dst)) {
             try { vigBump('cache', { hit: 1 }); } catch { /* ignore */ }
+            // ★ 命中也要登记（atime 续期 + 进 40MB 预算）——旧实现裸返路径：thumb 既不进统计也永不淘汰
+            let hsz = 0;
+            try { hsz = fs.statSync(dst).size; } catch { /* ignore */ }
+            await this._touch(cacheKey, dst, hsz);
             return { ok: true, path: dst, cached: true };
         }
         try { vigBump('cache', { miss: 1 }); } catch { /* ignore */ }
@@ -518,6 +709,11 @@ export class MediaService {
                 path: dst,
             };
         }
+        // 产物落定：先保证空间再登记（与 preview/textPreview 同一条容量纪律）
+        let osz = 0;
+        try { osz = fs.statSync(dst).size; } catch { /* ignore */ }
+        await this._ensureSpace(osz);
+        await this._touch(cacheKey, dst, osz);
         return { ok: true, path: dst, cached: false };
     }
 
@@ -580,8 +776,26 @@ export class MediaService {
     private _playCancelled = new Set<string>();
     // ★ 渐进转码会话表（2026-10-02）：reqId → { pending（ack 前在途字节）, paused, ctl（stdout 背压）, kill }
     private _streamLive = new Map<string, { pending: number; paused: boolean; ctl: { pause: () => void; resume: () => void } | null; kill: (() => void) | null }>();
-    private static readonly PLAY_CACHE_MAX = 2 * 1073741824;
-    private static readonly PLAY_CACHE_TARGET = 1536 * 1048576;
+    // ★ 双池水位（唯一实现 _playSweep）：视频池与小对象池各管各的 mtime LRU。
+    //   旧单池 2GB 的实锤病灶：转一部电影（1~2GB）会把已转好的 MIDI/音频按 LRU 全挤出去，
+    //   下次打开又从零重渲染（一首 4 分钟 MIDI = 16s CPU）。分池后互不踩踏。
+    //   ★ 零回归约定（这三行数字禁随意改动）：
+    //     ① 视频池上限/目标 = 旧单池上限/目标（2GB / 1.5GB）——大文件不因分池被提前淘汰（删了 = 每次打开重转）
+    //     ② 小对象池（音频/图片）只拿独立预算，不占视频的份额；自身封顶 256MB → 192MB
+    //     ③ 总盘硬上限仍 = 2GB（跨池兜底）——磁盘占用与旧单池**逐字节相同**，分池一个字节也不增
+    private static readonly PLAY_CACHE_MAX = 2 * 1073741824;                 // 总盘硬上限（读数口径 / wq 卡片）
+    private static readonly PLAY_HARD_TARGET = 1920 * 1048576;               // 超总上限时的收敛目标（1.875GB，避开抖动）
+    private static readonly PLAY_POOL_VIDEO_MAX = 2 * 1073741824;            // 视频池：与旧单池完全一致
+    private static readonly PLAY_POOL_VIDEO_TARGET = 1536 * 1048576;         // → 1.5GB（旧目标值，零回归）
+    private static readonly PLAY_POOL_SIDE_MAX = 256 * 1048576;              // 小对象池 256MB（音频/图片）
+    private static readonly PLAY_POOL_SIDE_TARGET = 192 * 1048576;           // → 192MB
+    /** 小对象池判定（只看产物扩展名的最后一节；零 IO、零额外 syscall） */
+    private static readonly PLAY_SIDE_EXTS = new Set([
+        'm4a', 'mp3', 'aac', 'mka', 'opus', 'ogg', 'oga', 'flac', 'wav', 'wma',
+        'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp',
+    ]);
+    /** 启动后一次性收尾的最小间隔（每实例最多每 6h 一次；就绪后才跑，不挂启动关键路径） */
+    private static readonly IDLE_MAINT_MS = 6 * 3600_000;
     /** 产物方案版本：转码规则变更必须 bump——旧规则产物自动失效（禁复用旧规则产物）
      *  ★ 硬编优选（2026-10-02）刻意不 bump：hw/sw 产物皆合法可播（qp30 与 crf23 画质/体积双对标，详 transcode-hw），
      *    存量缓存继续命中；bump 会把全网已转好的文件重转一遍 = 纯粹的用户等待（正确性零收益）。 */
@@ -598,33 +812,127 @@ export class MediaService {
         return d;
     }
 
-    /** 容量纪律：2GB 上限 → mtime LRU 淘汰到 1.5GB；陈旧 .part/.prog 中间物顺手清 */
-    private _playSweep(): void {
+    /** 容量纪律（三层判定，顺序不可换）：
+     *   ① 池内水位：视频池 2GB→1.5GB / 小对象池 256MB→192MB（各按自家 mtime LRU）
+     *   ② 总盘硬上限：两池合计 > 2GB → 跨池 mtime LRU 收到 1.875GB（磁盘占用与旧单池逐字节相同）
+     *   ③ 陈旧 .part/.prog（>10min）顺手清
+     *  · 异步逐文件（await 天然让出事件循环）——旧同步版在每次产物落定时阻塞主线程
+     *  · 返回实测数字（idleMaintenance / 单测消费；生产调用点 fire-and-forget） */
+    private _playSweepJob: Promise<{ files: number; bytes: number; evicted: number; cross: number; freedBytes: number; stale: number }> | null = null;
+
+    /** 单飞包装：多个产物同时落定 / 就绪收尾撞车时共用同一轮（禁双路同时 stat+删） */
+    private _playSweepOnce(): Promise<{ files: number; bytes: number; evicted: number; cross: number; freedBytes: number; stale: number }> {
+        if (this._playSweepJob) { return this._playSweepJob; }
+        const job: Promise<{ files: number; bytes: number; evicted: number; cross: number; freedBytes: number; stale: number }> =
+            this._playSweep().finally(() => { if (this._playSweepJob === job) { this._playSweepJob = null; } });
+        this._playSweepJob = job;
+        return job;
+    }
+
+    private async _playSweep(): Promise<{ files: number; bytes: number; evicted: number; cross: number; freedBytes: number; stale: number }> {
+        const out = { files: 0, bytes: 0, evicted: 0, cross: 0, freedBytes: 0, stale: 0 };
         try {
             const d = this._playDir();
             const now = Date.now();
-            const files: Array<{ p: string; m: number; s: number }> = [];
-            let total = 0;
-            for (const name of fs.readdirSync(d)) {
+            let names: string[] = [];
+            try { names = await fs.promises.readdir(d); } catch { return out; }
+            const pools: Array<Array<{ p: string; m: number; s: number }>> = [[], []];
+            const totals = [0, 0];
+            for (const name of names) {
                 const p = path.join(d, name);
                 try {
-                    const st = fs.statSync(p);
+                    const st = await fs.promises.stat(p);
                     if (!st.isFile()) { continue; }
                     if (/\.part\./.test(name) || /\.prog$/.test(name)) {
-                        if (now - st.mtimeMs > 10 * 60_000) { fs.rmSync(p, { force: true }); }
+                        if (now - st.mtimeMs > 10 * 60_000) {
+                            try { await fs.promises.rm(p, { force: true }); out.stale++; } catch { /* 使用中跳过 */ }
+                        }
                         continue;
                     }
-                    files.push({ p, m: st.mtimeMs, s: st.size });
-                    total += st.size;
-                } catch { /* ignore */ }
+                    const pool = MediaService._playPoolOf(name);
+                    pools[pool].push({ p, m: st.mtimeMs, s: st.size });
+                    totals[pool] += st.size;
+                    out.files++; out.bytes += st.size;
+                } catch { /* 消失/占用 → 跳过 */ }
             }
-            if (total <= MediaService.PLAY_CACHE_MAX) { return; }
-            files.sort((a, b) => a.m - b.m);
-            for (const f of files) {
-                if (total <= MediaService.PLAY_CACHE_TARGET) { break; }
-                try { fs.rmSync(f.p, { force: true }); total -= f.s; } catch { /* 使用中跳过 */ }
+            const limits = [
+                { max: MediaService.PLAY_POOL_VIDEO_MAX, target: MediaService.PLAY_POOL_VIDEO_TARGET },
+                { max: MediaService.PLAY_POOL_SIDE_MAX, target: MediaService.PLAY_POOL_SIDE_TARGET },
+            ];
+            const survivors: Array<{ p: string; m: number; s: number }> = [];
+            let grand = 0;
+            for (let i = 0; i < pools.length; i++) {
+                const list = pools[i].sort((a, b) => a.m - b.m);   // 最老 → 最新
+                let t = totals[i];
+                let j = 0;
+                if (totals[i] > limits[i].max) {
+                    for (; j < list.length; j++) {
+                        if (t <= limits[i].target) { break; }
+                        const f = list[j];
+                        try { await fs.promises.rm(f.p, { force: true }); t -= f.s; out.evicted++; out.freedBytes += f.s; }
+                        catch { survivors.push(f); grand += f.s; }   // 使用中/被占用 → 计入幸存者，交给下一轮
+                    }
+                }
+                for (; j < list.length; j++) { survivors.push(list[j]); grand += list[j].s; }
+            }
+            // 总盘硬上限（跨池兜底）：分池只决定「谁先被淘汰」，总字节仍受旧单池那条线约束
+            if (grand > MediaService.PLAY_CACHE_MAX) {
+                const all = survivors.sort((a, b) => a.m - b.m);
+                for (const f of all) {
+                    if (grand <= MediaService.PLAY_HARD_TARGET) { break; }
+                    try { await fs.promises.rm(f.p, { force: true }); grand -= f.s; out.cross++; out.freedBytes += f.s; }
+                    catch { /* 使用中跳过 */ }
+                }
             }
         } catch { /* ignore */ }
+        return out;
+    }
+
+    /** 产物属于哪个池：0 = 视频，1 = 小对象（音频/图片）。零 IO，只看扩展名。 */
+    private static _playPoolOf(name: string): 0 | 1 {
+        const i = name.lastIndexOf('.');
+        if (i < 0) { return 0; }
+        return MediaService.PLAY_SIDE_EXTS.has(name.slice(i + 1).toLowerCase()) ? 1 : 0;
+    }
+
+    /**
+     * 启动后一次性收尾（唯一入口；main.ts 在 UI 就绪 45s 后调一次，内部再叠 6h 节流）。
+     *   ① play/ 双池水位——旧实现只在「有新产物落定」时扫：只播不转的机器永不回收
+     *   ② h/ 桶对账——把未登记的 thumb/icon 折进 40MB 预算
+     *   ③ hash 库计数上限（HashService.sweepCache：未超线时一次 readdir 就返回）
+     * · 零常驻定时器、零轮询；全部 await 异步（不占主线程时间片）
+     * · 与 tmp-machine（守护 {项目}/_qqq/tmp）是两个域，互不越界
+     * · 只删可再生派生品；绝不触碰 _qqqvault（用户文档资产）
+     */
+    async idleMaintenance(opts?: { force?: boolean }): Promise<{
+        ok: boolean; skipped?: string; lastAt?: number;
+        play: { files: number; bytes: number; evicted: number; cross: number; freedBytes: number; stale: number } | null;
+        bucket: boolean;
+        hash: { total: number; matched: number; deleted: number; freedBytes: number } | null;
+    }> {
+        const now = Date.now();
+        if (!opts || !opts.force) {
+            let last: any = null;
+            try { last = await this.cache.get('media:maint'); } catch { /* ignore */ }
+            const at = Number(last && last.at) || 0;
+            if (at && now - at < MediaService.IDLE_MAINT_MS) {
+                return { ok: true, skipped: 'recent', lastAt: at, play: null, bucket: false, hash: null };
+            }
+        }
+        let play: any = null, hash: any = null, bucket = false;
+        try { play = await this._playSweepOnce(); } catch { play = null; }
+        try {
+            if (now - this._lastBucketScan >= MediaService.BUCKET_RECONCILE_MS) {
+                await this._reconcileBucketOnce();
+                bucket = true;
+            }
+        } catch { /* ignore */ }
+        try {
+            const h: any = this.hash;
+            if (h && typeof h.sweepCache === 'function') { hash = await h.sweepCache(); }
+        } catch { /* ignore */ }
+        try { await this.cache.put('media:maint', { v: 1, at: now, play: play || null, hash: hash || null }); } catch { /* ignore */ }
+        return { ok: true, lastAt: now, play, bucket, hash };
     }
 
     /** ffmpeg -progress 文件解析：末条 out_time_us（us）→ 退 out_time_ms（历史实为 us）/ out_time=HH:MM:SS */
@@ -814,6 +1122,10 @@ export class MediaService {
             }
         }
 
+        // ★ MIDI（乐谱）分支（2026-12-10）：ffmpeg 无 MIDI 解复用器（.mid 实测 = Invalid data），
+        //   必须由本机合成器先渲染 PCM，再由同一条 ffmpeg 管线编成 m4a——产物与一切音轨同构，播放器零改动。
+        if (isMidiExt(path.extname(opts.src))) { return await this._playableMidi(opts, st, onProgress); }
+
         const meta = await this._probeStreams(opts.src);
         if (!meta || (!meta.vcodec && !meta.acodec)) { return { ok: false, error: 'probe_failed' }; }
 
@@ -901,24 +1213,109 @@ export class MediaService {
                 if (!stalled && markBroken) { await this._brokenMark(st, 'playable_ffmpeg_failed'); }
                 return { ok: false, error: stalled ? 'stalled' : 'ffmpeg_failed', stderr: (r.stderr || '').slice(-400) };
             }
-            try { if (fs.existsSync(dst)) { fs.rmSync(dst, { force: true }); } } catch { /* ignore */ }
-            try { fs.renameSync(tmp, dst); } catch (e: any) {
-                try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
-                return { ok: false, error: 'rename_failed: ' + (e && e.message) };
-            }
-            if (!MediaService._isValidPlayableOut(dst, plan.ext)) {
-                try { fs.rmSync(dst, { force: true }); } catch { /* ignore */ }
-                if (markBroken) { await this._brokenMark(st, 'playable_invalid_output'); }
-                return { ok: false, error: 'invalid_output' };
-            }
-            await this._brokenClear(st.sig);
-            try { onProgress && onProgress(100); } catch { /* ignore */ }
-            setImmediate(() => { try { this._playSweep(); } catch { /* ignore */ } });
-            return { ok: true, path: dst, ext: plan.ext, duration, cached: false };
+            return await this._commitPlayable(tmp, dst, st, plan.ext, duration, markBroken, onProgress);
         } finally {
             clearInterval(timer);
             try { if (fs.existsSync(prog)) { fs.rmSync(prog, { force: true }); } } catch { /* ignore */ }
             if (reqId) { this._playLive.delete(reqId); this._playCancelled.delete(reqId); }
+        }
+    }
+
+    /** 产物落定唯一实现：rename → 头校验 → 清熔断 → 进度收尾。失败必删半成品，禁留残骸被当命中。 */
+    private async _commitPlayable(tmp: string, dst: string, st: { sig: string; mtimeMs: number; size: number },
+        ext: string, duration: number, markBroken: boolean, onProgress?: (pct: number) => void): Promise<PlayableResult> {
+        try { if (fs.existsSync(dst)) { fs.rmSync(dst, { force: true }); } } catch { /* 旧产物不可写则下面 rename 会如实报错 */ }
+        try { fs.renameSync(tmp, dst); } catch (e: any) {
+            try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
+            return { ok: false, error: 'rename_failed: ' + (e && e.message) };
+        }
+        if (!MediaService._isValidPlayableOut(dst, ext)) {
+            try { fs.rmSync(dst, { force: true }); } catch { /* ignore */ }
+            if (markBroken) { await this._brokenMark(st, 'playable_invalid_output'); }
+            return { ok: false, error: 'invalid_output' };
+        }
+        await this._brokenClear(st.sig);
+        try { onProgress && onProgress(100); } catch { /* ignore */ }
+            setImmediate(() => { this._playSweepOnce().catch(() => { /* 扫描失败不影响播放 */ }); });     return { ok: true, path: dst, ext: ext, duration: duration, cached: false };
+    }
+
+    // =========================================================================
+    // MIDI（SMF / RMID / KAR）→ m4a（2026-12-10）
+    //   为什么必须自渲染：本机 ffmpeg 构建无 MIDI 解复用器（.mid 实测 = Invalid data），也无内建合成器；
+    //   MIDI 是乐谱不是音频，必须有音色库才能出声。渲染在本进程完成（shell/midi/*），
+    //   PCM 经 stdin 直喴 ffmpeg 编 AAC——**全程不落 WAV**（4 分钟曲目写 WAV 就是 42MB 中间物，
+    //   而同一曲目的 m4a 只有 4.6MB）。
+    //   产物命名/校验/熔断/LRU 与其它转码产物完全同源（stat 指纹 + PLAY_PLAN_VER）→ 二次打开原生直放。
+    // =========================================================================
+    private async _playableMidi(opts: PlayableOpts, st: { sig: string; mtimeMs: number; size: number },
+        onProgress?: (pct: number) => void): Promise<PlayableResult> {
+        const dst = path.join(this._playDir(), st.sig + MediaService.PLAY_PLAN_VER + '.m4a');
+        if (fs.existsSync(dst)) {
+            try { vigBump('cache', { hit: 1 }); } catch { /* ignore */ }
+            try { const now = new Date(); fs.utimesSync(dst, now, now); } catch { /* ignore */ }
+            return { ok: true, path: dst, ext: 'm4a', duration: 0, cached: true };
+        }
+        const ik = 'midi:' + dst;
+        const pending = this._playInflight.get(ik);
+        if (pending) { return await pending; }
+        try { vigBump('cache', { miss: 1 }); } catch { /* ignore */ }
+        const reqId = opts.reqId || '';
+        const job = (async (): Promise<PlayableResult> => {
+            let rendered;
+            try {
+                rendered = await renderMidiFile(opts.src, {
+                    dataDir: getDataDir(),
+                    sampleRate: 44100,
+                    // 进度：渲染占 0~90%，编码占 90~100%
+                    onProgress: (p: number) => {
+                        try { onProgress && onProgress(Math.max(0, Math.min(90, Math.round(p * 0.9)))); } catch { /* ignore */ }
+                    },
+                    shouldAbort: () => !!reqId && this._playCancelled.has(reqId),
+                });
+            } catch (e: any) {
+                return { ok: false, error: 'midi_render_threw: ' + ((e && e.message) || '') };
+            }
+            if (!rendered || !rendered.ok || !rendered.pcm) {
+                if (rendered && rendered.aborted) { return { ok: false, cancelled: true, error: 'cancelled' }; }
+                await this._brokenMark(st, 'midi_' + ((rendered && rendered.error) || 'render_failed'));
+                return { ok: false, error: (rendered && rendered.error) || 'midi_render_failed' };
+            }
+            if (reqId && this._playCancelled.has(reqId)) {
+                this._playCancelled.delete(reqId);
+                return { ok: false, cancelled: true, error: 'cancelled' };
+            }
+            const tmp = dst.replace(/\.m4a$/, '.part.m4a');
+            try { fs.rmSync(tmp, { force: true }); } catch { /* 上次残骸 */ }
+            try { onProgress && onProgress(91); } catch { /* ignore */ }
+            const r = await this.qz.spawn({
+                cmd: this._ffmpegPath!,
+                // 注意：此处禁加 -nostdin（PCM 正是从 stdin 进来）
+                args: ['-hide_banner', '-loglevel', 'error', '-y',
+                    '-f', 's16le', '-ar', String(rendered.sampleRate), '-ac', '2', '-i', 'pipe:0',
+                    '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', tmp],
+                timeout: 1800_000,
+                stallMs: 0,
+                captureOutput: true,
+                stdinData: rendered.pcm,
+                onProc: reqId ? (h: { pid?: number; kill: () => void }) => { this._playLive.set(reqId, h); } : undefined,
+            });
+            if (reqId) { this._playLive.delete(reqId); }
+            if (reqId && this._playCancelled.has(reqId)) {
+                this._playCancelled.delete(reqId);
+                try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
+                return { ok: false, cancelled: true, error: 'cancelled' };
+            }
+            if (r.exitCode !== 0 || !fs.existsSync(tmp)) {
+                try { fs.rmSync(tmp, { force: true }); } catch { /* ignore */ }
+                await this._brokenMark(st, 'midi_encode_failed');
+                return { ok: false, error: 'midi_encode_failed', stderr: (r.stderr || '').slice(-400) };
+            }
+            return await this._commitPlayable(tmp, dst, st, 'm4a', rendered.duration, true, onProgress);
+        })();
+        this._playInflight.set(ik, job);
+        try { return await job; } finally {
+            this._playInflight.delete(ik);
+            if (reqId) { this._playCancelled.delete(reqId); }
         }
     }
 
@@ -964,6 +1361,12 @@ export class MediaService {
                 try { const now = new Date(); fs.utimesSync(_fp, now, now); } catch { /* ignore */ }
                 return { ok: true, mode: 'cache', path: _fp, ext: _fe, cached: true };
             }
+        }
+        // ★ MIDI 不走 MSE（无源流可切；直接交经典路径出全量产物）
+        if (isMidiExt(path.extname(opts.src))) {
+            const mr = await this.playable({ src: opts.src, kind: 'audio', reqId: reqId || undefined }, onProgress);
+            if (mr.ok && mr.path) { return { ok: true, mode: 'cache', path: mr.path, ext: mr.ext, duration: mr.duration, cached: !!mr.cached }; }
+            return { ok: false, cancelled: mr.cancelled, error: mr.error || 'midi_failed' };
         }
         const meta = await this._probeStreams(opts.src);
         if (!meta || (!meta.vcodec && !meta.acodec)) { return { ok: false, error: 'probe_failed' }; }
@@ -1176,7 +1579,7 @@ export class MediaService {
                     }
                     await this._brokenClear(st.sig);
                     try { onProgress && onProgress(100); } catch { /* ignore */ }
-                    setImmediate(() => { try { this._playSweep(); } catch { /* ignore */ } });
+                    setImmediate(() => { this._playSweepOnce().catch(() => { /* 扫描失败不影响播放 */ }); });
                     if (startResolved && startOk) { try { send({ token, kind: 'done' }); } catch { /* ignore */ } }
                     resolveOnce({ ok: false, error: 'already-finished' });   // 理论不可达（保底：永不悬挂）
                 } catch (e: any) {

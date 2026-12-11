@@ -356,6 +356,7 @@
         },
         "gp": {
             "stop": "Beenden",
+            "bg": "Läuft im Hintergrund {t}",
             "start": "Starten",
             "autoStart": "Autostart",
             "runStop": "Start/Stopp"
@@ -431,6 +432,11 @@
             "cacheMeta": "{n} Einträge · Trefferquote {p}%",
             "cacheMetaNoHit": "{n} Einträge",
             "cacheBroken": "Unterbrechung {n}",
+      "cacheClean": "Bereinigen",
+      "cacheCleanArmed": "Bereinigen bestätigen ({size})",
+      "cacheCleanDone": "Bereinigt: {size} freigegeben",
+      "cacheCleanNone": "Cache ist bereits leer",
+      "cacheCleanFail": "Bereinigen fehlgeschlagen: {e}",
             "reset": "Zurücksetzen",
             "resetDone": "wq-Statistik wurde zurückgesetzt"
         },
@@ -576,9 +582,17 @@
         "success": "Anmeldung erfolgreich",
         "timeout": "Anmeldung abgelaufen, bitte erneut versuchen",
         "loggedOut": "Abgemeldet",
+        "sessionExpired": "Die Anmeldedaten dieses Geräts sind nicht mehr gültig — bitte erneut anmelden",
+        "sessionExpiredBtn": "Erneut anmelden",
+        "persistFailed": "Die Anmeldung konnte auf diesem Gerät nicht gespeichert werden (sicherer Speicher nicht verfügbar) — nach einem Neustart ist eine erneute Anmeldung nötig",
         "btn": "Anmelden",
         "loggingIn": "Anmeldung läuft",
         "loggingInTip": "Anmeldung läuft, klicken Sie hier, um den Browser erneut zu öffnen",
+        "rightClickTip": "Linksklick: mit dem Standardbrowser anmelden · Rechtsklick: Anmeldelink kopieren (Browser selbst wählen)",
+        "manualCopied": "Anmeldelink kopiert — in den gewünschten Browser einfügen; dieses Fenster wartet",
+        "manualCopyFail": "Automatisches Kopieren fehlgeschlagen — über die Schaltfläche unten den Anmeldelink kopieren",
+        "manualExpired": "Der Anmeldelink ist abgelaufen — bitte erneut auf Anmelden klicken",
+        "copyFail": "Kopieren fehlgeschlagen, bitte erneut versuchen",
         "menuTip": "Angemeldet – Klicken Sie hier, um das Menü zu öffnen",
         "geFlow": "ge Umsatz",
         "logoutBtn": "Abmelden",
@@ -589,6 +603,19 @@
         "timeoutRetry": "Anmeldung abgelaufen, bitte überprüfen Sie Ihre Netzwerkverbindung und versuchen Sie es erneut",
         "unavailable": "Anmeldefunktion derzeit nicht verfügbar, bitte starten Sie die IDE neu",
         "openFail": "Anmeldefenster kann nicht geöffnet werden, bitte überprüfen Sie Ihre Netzwerkverbindung",
+        "logoutPartial": "Auf diesem Gerät abgemeldet; die serverseitige Gerätesperrung ist nicht abgeschlossen (bitte online erneut abmelden)",
+        "confirm": {
+            "title": "Mit diesem Konto anmelden?",
+            "sub": "Im Browser sind nicht Sie angemeldet? Jetzt wechseln.",
+            "account": "Konto",
+            "device": "Gerät",
+            "thisMachine": "(dieses Gerät)",
+            "origin": "Quelle",
+            "note": "Beim Wechsel wird dieses Konto für diese Anmeldung widerrufen; Sie können dann einen neuen Code eingeben.",
+            "reject": "Nicht ich, Konto wechseln",
+            "ok": "Das bin ich",
+            "gone": "Die Anmeldedaten sind abgelaufen, bitte erneut versuchen"
+        },
         "secondAuthMsg": "Zwei-Faktor-Authentifizierung erforderlich\nKlicken Sie auf die Schaltfläche, um den normalen Anmeldevorgang zu starten (identisch mit der Anmeldung oben rechts)",
         "secondAuthBtn": "Zwei-Faktor-Authentifizierung",
         "lvTipParts": "Ausgaben {paid} + Begleitung {comp}",
@@ -639,6 +666,14 @@
         }
     },
     "ai": {
+    "run": {
+      "stop": "Beenden",
+      "stopping": "Wird beendet…",
+      "running": "Läuft {t}",
+      "silent": "Still {t}",
+      "bytes": "Ausgabe {n}",
+      "gone": "Dieser Befehl ist bereits beendet"
+    },
         "title": "KI",
         "send": "Senden",
         "stop": "Stoppen",
@@ -804,6 +839,8 @@
             "allocRequeued": "——Wartende Nachrichten wurden in der Warteschlange behalten und können erneut gesendet werden",
             "allocImgsRestored": "——Bilder wurden zurück in die Bearbeitungsleiste gelegt, bitte erneut versuchen",
             "floorOccupied": "Etagennummer ist belegt, Sendung nicht erfolgt – bitte erneut versuchen",
+            "floorNotPersisted": "Etage nicht gespeichert: Sie verschwindet nach einem Neustart — Inhalt jetzt kopieren",
+            "renameUnsaved": "Der neue Name wurde nicht auf die Festplatte geschrieben (Index-Speichern fehlgeschlagen): Er ist aktiv, kann nach einem Neustart aber zurückspringen — bitte später erneut umbenennen",
             "saveFloorMissed": "Speichern der Etage fehlgeschlagen: Das Etagenverzeichnis auf dem Datenträger existiert nicht mehr (verschoben oder gelöscht), Inhalt wurde nicht gespeichert",
             "stallAbort": "Sendestau (>20 Minuten ohne Fortschritt) automatisch abgebrochen",
             "stallAbortQoast": "Sendestau (>20 Minuten ohne Fortschritt) automatisch abgebrochen. Klicken Sie auf den roten Rahmen der Etage „Aufgabe fortsetzen“, um fortzufahren",
@@ -857,9 +894,11 @@
         "guideImagesAnalyzed": "📷 {0} Bilder (analysiert)",
         "guideImagesPending": "📷 {0} Bilder (visuelle Analyse noch nicht abgeschlossen)",
         "guideFloorEnded": "Etage beendet, Leitfaden diesmal nicht zugestellt",
+        "guideUserStopped": "Gestoppt, diese Anleitung wurde nicht zugestellt",
         "guideAck": "Leitfaden erhalten",
-        "guideAckFail": "Fehler bei der Leitfaden-Bestätigung, übersprungen",
-        "guideAckTimeout": "Timeout bei der Leitfaden-Bestätigung, übersprungen",
+        "guideAckFail": "Fehler bei der Bestätigung der Anleitung, Originaltext wurde in die Sitzung übernommen",
+        "guideAckTimeout": "Zeitüberschreitung bei der Bestätigung der Anleitung, Originaltext wurde in die Sitzung übernommen",
+        "guideAckGwFail": "Fehler bei der Bestätigung der Anleitung (Gateway-Fehler), Originaltext wurde in die Sitzung übernommen",
         "toolsDone": "Tool-Ausführung abgeschlossen",
         "toolsDoneCount": "({0} Aufrufe)",
         "roamLocate": "Diese Datei in Roam suchen",
@@ -1544,8 +1583,6 @@
             "newFolder": "Neuer Ordner",
             "pasted": "Eingefügt",
             "feedAi": "An AI füttern",
-            "feedAiL": "An AI füttern",
-            "feedAiR": "An AI füttern →",
             "pasteTitle": "{0} Elemente einfügen",
             "pasteTitleFiles": "{0} Dateien einfügen",
             "cancelling": "Wird abgebrochen…",
@@ -1557,6 +1594,11 @@
             "filesResult": "{0} erfolgreich, {1} fehlgeschlagen",
             "filesCopied": "{0} Dateien kopiert",
             "pasteReadFail": "Einfügen fehlgeschlagen: Dateien in der Zwischenablage konnten nicht gelesen werden (protokolliert)",
+            "copyPartial": "Unvollständige Kopie: {0} erfolgreich kopiert, {1} fehlgeschlagen",
+            "copySkipped": ", {0} Elemente übersprungen",
+            "copyFirst": " · Erstes: {0}",
+            "copyLinksKept": " · {0} Links beibehalten: {1}",
+            "copyLinksFollowed": " · {0} Links wurden entsprechend dem Inhalt kopiert",
             "err": {
                 "timeout": "Lesezeitüberschreitung (keine Antwort nach mehreren Versuchen)",
                 "timeoutUnknown": "Ergebnis des Vorgangs unbekannt (möglicherweise noch im Hintergrund ausgeführt)",
@@ -1570,6 +1612,12 @@
                 "tooLong": "Pfad zu lang",
                 "exists": "Ziel existiert bereits",
                 "fail": "Vorgang fehlgeschlagen",
+                "copySourceGone": "Quelldatei wurde während des Kopiervorgangs gelöscht oder umbenannt",
+                "copyNotRegular": "Symbolische Links/Spezialdateien können nicht kopiert werden",
+                "copyLinkFailed": "Link konnte nicht erstellt werden (Ziellaufwerk unterstützt keine Links oder es fehlen Berechtigungen)",
+                "copyLinkLoop": "Link verweist auf übergeordnetes Verzeichnis (übersprungen, um Endlosschleife zu vermeiden)",
+                "copyLinkDeep": "Link-Nesting zu tief (übersprungen)",
+                "copyLinkMissing": "Das Ziel des Links existiert nicht",
                 "slow": "Verarbeitung dauert länger, Vorgang läuft noch…",
                 "deleteOne": "Löschvorgang nicht abgeschlossen: {0} ({1})",
                 "deleteMany": "{0} Elemente wurden nicht gelöscht (erstes: {1} — {2})",
@@ -1585,7 +1633,8 @@
                 "overwrite": "Überschreiben",
                 "cancel": "Abbrechen",
                 "folderExists": "Ordner „{0}“ existiert bereits",
-                "machineMissing": "Dateioperationskomponente nicht geladen, Vorgang abgebrochen"
+                "machineMissing": "Dateioperationskomponente nicht geladen, Vorgang abgebrochen",
+                "noTerminal": "Kein verfügbares Terminalprogramm gefunden"
             }
         },
         "kopea": {
@@ -2208,6 +2257,10 @@
         "floorCap": {
             "label": "Ebene anzeigen"
         },
+    "runBudget": {
+      "label": "Limit pro Befehl",
+      "desc": "Wie lange ein einzelner Befehl laufen darf, bevor die Steuerung an die KI zurückgeht (der Befehl läuft im Hintergrund weiter und wird nicht beendet). Danach lässt er sich weiter verfolgen oder stoppen; das harte Systemlimit bleibt 2 Stunden."
+    },
         "volume": {
             "label": "Lautstärke",
             "desc": "Lautstärke für IDE-Fenster und alle Goods (Goods mit eigener Lautstärkeregelung werden umgangen und nicht hiervon gesteuert)."
@@ -2216,7 +2269,9 @@
             "label": "Markdown-Vorschau automatisch öffnen"
         },
         "shortcut": {
-            "label": "Verknüpfungen automatisch generieren"
+            "label": "Verknüpfungen automatisch generieren",
+            "desc": "Hält genau eine qd-Verknüpfung auf dem Desktop — maßgeblich ist der systemweite Desktop-Pfad (C:, D:, OneDrive); überzählige alte Symbole wandern in den Papierkorb (wiederherstellbar). Ausschalten entfernt die von uns erstellte.",
+            "fail": "Desktop-Verknüpfung fehlgeschlagen: "
         },
         "closeToTray": {
             "label": "Schließen-Schaltfläche = In Tray minimieren",
@@ -2430,6 +2485,35 @@
                 "crash": "Crash-Netzwerk-Ereignisstrom",
                 "recovery": "Crash-Abgleichsbericht"
             }
+        },
+        "storage": {
+            "label": "Speicher & temporäre Dateien",
+            "desc": "Reale Belegung je Bereich · wer rotiert · letzte Rotation",
+            "btn": "Anzeigen",
+            "loading": "Wird gelesen…",
+            "noBridge": "Dieser Client unterstützt den Speicherbericht nicht",
+            "noRoot": "Kein Projekt geöffnet: KI-Temporärbereich und Dokumentbestände nicht messbar",
+            "total": "Gesamt {size}",
+            "last": "Letzte Rotation {t}",
+            "missing": "Nicht vorhanden",
+            "trunc": "Scanlimit erreicht – Wert zu niedrig",
+            "open": "Öffnen",
+            "sweep": "Bereinigen",
+            "sweeping": "Wird bereinigt…",
+            "vaultNote": "Dokumentbestände (_qqqvault) sind Originaldateien und werden nie automatisch gelöscht; alles andere ist regenerierbarer Cache und wird bei Bedarf neu erzeugt.",
+            "dPlay": "Transcode-Cache",
+            "dBucket": "Medien-Cache",
+            "dKv": "Nachschlage-Speicher (kv · hash)",
+            "dTmp": "KI-Temporärbereich",
+            "dProcTmp": "Prozess-Temp (TEMP)",
+            "dChrome": "Browser-Datenträger-Cache",
+            "dVault": "Dokumentbestände",
+            "rPool": "Zwei-Pool-Wasserstand · 2GB gesamt · 6h-Lauf",
+            "rLru": "40MB LRU · 10min-Abgleich",
+            "rCap": "Obergrenze Datensätze (≤4000)",
+            "rTmp": "30 Tage Alter + Wasserlinie · 60s erster / 6h",
+            "rChrome": "Vom integrierten Kern verwaltet",
+            "rNone": "Keine automatische Rotation"
         },
         "eflow": {
             "label": "E-Flow",

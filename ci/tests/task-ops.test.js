@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 
 const ops = require(path.join(__dirname, '.build', 'task-ops.cjs'));
+const sc = require(path.join(__dirname, '.build', 'desktop-shortcut.cjs'));
 const IS_WIN = process.platform === 'win32';
 
 function tmpDir(tag) {
@@ -18,7 +19,7 @@ function tmpDir(tag) {
 }
 
 test('task-ops: 桌面目录走系统真值（不拼 homedir/Desktop）', { skip: !IS_WIN }, () => {
-    const d = ops.resolveDesktopDirSync();
+    const d = sc.resolveDesktopDirSync();
     assert.ok(d && path.isAbsolute(d), '桌面目录必须是绝对路径：' + d);
     assert.ok(fs.existsSync(d), '系统真值目录必须真实存在：' + d);
     // 注册表 / Known Folder 真值口径：与 PowerShell 现查结果逐字一致
@@ -34,25 +35,29 @@ test('task-ops: 桌面外接目录（模拟 D:\\Desktop 重定向）也能建出
     const exe = path.join(dir, "it's a target.exe");     // 含单引号路径 = PS 转义回归
     fs.writeFileSync(exe, 'x');
     const lnk = path.join(dir, 'Everything.lnk');
-    const r = ops.createShortcuts([{ lnk: lnk, target: exe, workDir: dir, icon: exe + ',0', desc: '测试' }]);
+    const r = sc.createShortcuts([{ lnk: lnk, target: exe, workDir: dir, icon: exe + ',0', desc: '测试' }]);
     assert.strictEqual(r.ok, true, '建 .lnk 失败：' + (r.error || ''));
     assert.ok(fs.existsSync(lnk), '.lnk 必须真实落盘');
     assert.ok(fs.statSync(lnk).size > 0, '.lnk 不能是空文件');
 });
 
-test('task-ops: 桌面候选目录 = 真值桌面打头（禁止只剩 homedir 拼法）', { skip: !IS_WIN }, () => {
-    const dirs = ops.desktopDirsForShortcut();
-    assert.ok(dirs.length >= 1, '至少要有真值桌面');
-    assert.strictEqual(path.resolve(dirs[0]).toLowerCase(), path.resolve(ops.resolveDesktopDirSync()).toLowerCase());
+test('task-ops: 桌面写根 = 真值桌面打头，最多 2 个（结构性 ≤1 个图标的前提）', { skip: !IS_WIN }, () => {
+    const dirs = sc.desktopRoots();
+    assert.ok(dirs.length >= 1 && dirs.length <= 2, '写根只允许 真值桌面 + 公共桌面：' + JSON.stringify(dirs));
+    assert.strictEqual(path.resolve(dirs[0]).toLowerCase(), path.resolve(sc.resolveDesktopDirSync()).toLowerCase());
+    const keys = dirs.map(d => sc.dirKey(d));
+    assert.strictEqual(new Set(keys).size, keys.length, '候选目录必须去重：' + JSON.stringify(dirs));
 });
 
-test('task-ops: 桌面候选目录必含 C 盘用户桌面（桌面搬到 D 盘也要有底）', { skip: !IS_WIN }, () => {
-    const dirs = ops.desktopDirsForShortcut();
-    const home = path.join(os.homedir(), 'Desktop');
-    assert.ok(dirs.some(d => path.resolve(d).toLowerCase() === path.resolve(home).toLowerCase()),
-        'C 盘用户目录桌面必须在清单里：' + JSON.stringify(dirs));
-    const keys = dirs.map(d => path.resolve(d).toLowerCase());
-    assert.strictEqual(new Set(keys).size, keys.length, '候选目录必须去重：' + JSON.stringify(dirs));
+test('task-ops: homedir\\Desktop 退出写名单（只在对账面里收旧底）', { skip: !IS_WIN }, () => {
+    const roots = sc.desktopRoots().map(d => sc.dirKey(d));
+    const home = sc.dirKey(path.join(os.homedir(), 'Desktop'));
+    const primary = sc.dirKey(sc.resolveDesktopDirSync());
+    if (home !== primary) {
+        assert.ok(roots.indexOf(home) < 0, 'C 盘用户桌面不得再被写入（桌面搬到 D 盘就会多一个）：' + JSON.stringify(sc.desktopRoots()));
+        assert.ok(sc.desktopScanDirs().map(d => sc.dirKey(d)).indexOf(home) >= 0,
+            '但旧版本留的底必须留在对账面里（否则永远收不走）');
+    }
 });
 
 test('task-ops: 启动器目录 = 包根（打包态 root 是 <包根>/gh555.com，里面也有 joker.exe）', (t) => {
@@ -74,7 +79,7 @@ test('task-ops: 批量建 .lnk（单次 PowerShell；多目标逐个回读真实
     fs.writeFileSync(exe, 'x');
     const a = path.join(root, 'desk-a');
     const b = path.join(root, "desk b's");      // 含空格与单引号 = PS 转义回归
-    const r = ops.createShortcuts([
+    const r = sc.createShortcuts([
         { lnk: path.join(a, 'X.lnk'), target: exe, workDir: root, icon: exe + ',0', desc: 'A' },
         { lnk: path.join(b, 'X.lnk'), target: exe, workDir: root, icon: exe + ',0', desc: 'B' }
     ]);
@@ -106,7 +111,10 @@ test('task-ops: probe 回真值（平台/桌面/安装目录）', async () => {
     assert.strictEqual(p.ok, true);
     assert.strictEqual(p.platform, process.platform);
     assert.ok(p.desktop, 'probe 必须给出桌面真值');
-    if (IS_WIN) assert.ok(Array.isArray(p.desktopDirs) && p.desktopDirs.length >= 1, 'probe 必须给出桌面快捷方式目录清单');
+    if (IS_WIN) {
+        assert.ok(Array.isArray(p.desktopDirs) && p.desktopDirs.length >= 1, 'probe 必须给出桌面快捷方式写根');
+        assert.deepStrictEqual(p.desktopDirs, sc.desktopRoots(), 'probe 的写根必须与唯一机器同源');
+    }
     if (IS_WIN) assert.ok(/everything$/.test(p.installDir.replace(/\\/g, '/')) || p.installDir === '');
     if (IS_WIN) {
         assert.ok(p.installVia && p.installViaText, 'probe 必须给出安装目录的判定依据（via + 人话）');

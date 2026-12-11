@@ -63,6 +63,14 @@ function renderMarkdown(src) {
             // 向前找等长游程作为闭合定界符（GFM：开闭必须等长，异长游程只算内容）
             var k = j, close = -1;
             while (k < n) {
+                // ★ 行内代码不跨行（与 _scanMath「行内公式不跨行」同款守卫）：缺闭合反引号时，
+                //   向后跨行找等长游程会把表格行的 | 一并吞进 <code> —— 表格在中途截断，
+                //   其后整段正文被一正一反的 code 交替吞掉（一张 7 行表只剩 2 个 tbody 行实锤）。
+                //   不跨行 ⇒ 无闭合走下方字面路径（零吞噬），损坏范围收敛到那一行。
+                //   ★ 这是有意偏离 CommonMark（规范允许 code span 跨行）：写作场景几乎无人写多行
+                //   行内代码，而漏写一个闭合的代价是整段/整表被吞 —— 取「坏一行」不取「坏全篇」。
+                //   ★ 网页镜像 gaea/web/static/docs-md-render.js 同款守卫，改这里必须同改那侧。
+                if (src.charAt(k) === '\n') break;
                 if (src.charAt(k) === '`') {
                     var k2 = k;
                     while (k2 < n && src.charAt(k2) === '`') k2++;
@@ -215,19 +223,61 @@ function renderMarkdown(src) {
         if (cells.length && cells[cells.length - 1] === '' && row.charAt(row.length - 1) === '|') cells.pop();
         return cells;
     }
-    s = s.replace(/(?:\x0a|^)(\|.+\|)\x0a\|[-:\s|]+\|\x0a((?:\|.+\|\x0a?)*)/g, function (_, header, rows) {
-        if (!header || rows === undefined) return _;
-        // slice(1,-1) 去掉首尾 | 产生的空串，保留中间空列（filter 会吞掉空表头）
-        const ths = _splitRowCells(header).map(function (c) { return '<th>' + c + '</th>'; }).join('');
-        const trs = rows.split('\n').filter(function (r) { return r.trim(); }).map(function (r) {
-            const tds = _splitRowCells(r).map(function (c) { return '<td>' + c + '</td>'; }).join('');
-            return '<tr>' + tds + '</tr>';
-        }).join('');
-        var rawTable = '<table><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table>';
-        return _blk('<div class="table-wrap">' +
-            '<span class="table-view-btn">View</span>' +
-            '<div class="table-inner">' + rawTable + '</div></div>');
-    });
+    // ★ 表格识别改为逐行扫描器（GFM 宽松行语义，2026-12-09 q517 实锤）：
+    //   旧实现是单条大正则 /(?:\x0a|^)(\|.+\|)\x0a\|[-:\s|]+\|\x0a((?:\|.+\|\x0a?)*)/g ——
+    //   要求表头行 / 分隔行 / 每一行 body **都以 | 开头且以 | 结尾**；而 GFM 明文规定
+    //   leading/trailing pipe 可选（`文件 | 改动` 是合法表格行）。AI 常写「只有内部竖线」的行
+    //   → body 一条都不匹配（`(?:...)*` 零次重复）→ 渲染出只有表头的空表格、正文被甩成
+    //   表格下方的普通段落（实测 th=2 td=0）。扫描器语义（与 GFM 对齐）：
+    //   ① 分隔行：整行含未转义 |，且每列都匹配 :?-+:? —— 纯 --- / :---: 分隔线永不吞成表格
+    //   ② 表头行 = 分隔行的上一行，必须含未转义 |
+    //   ③ body = 其后连续、含未转义 | 的非空行（遇空行或零竖线行即收）
+    //   ④ 未转义判定与 _splitRowCells 同一套转义语义（\| 不算分隔符，\\| 算）
+    function _hasCellPipe(row) {
+        for (var _pi = 0; _pi < row.length; _pi++) {
+            var _pc = row.charAt(_pi);
+            if (_pc === '\\') { _pi++; continue; }
+            if (_pc === '|') return true;
+        }
+        return false;
+    }
+    function _isDelimRow(row) {
+        var _dt = row.trim();
+        if (!_dt || _dt.indexOf('-') === -1 || !_hasCellPipe(_dt)) return false;
+        var _dc = _splitRowCells(_dt);
+        if (!_dc.length) return false;
+        for (var _dk = 0; _dk < _dc.length; _dk++) {
+            if (!/^:?-+:?$/.test(_dc[_dk])) return false;
+        }
+        return true;
+    }
+    (function _mdTables() {
+        var _lines = s.split('\n');
+        var _out = [];
+        var _li = 0, _ln = _lines.length;
+        while (_li < _ln) {
+            var _hr = _lines[_li];
+            if (_li + 1 < _ln && _hasCellPipe(_hr) && _isDelimRow(_lines[_li + 1])) {
+                var _bj = _li + 2;
+                var _body = [];
+                while (_bj < _ln && _lines[_bj].trim() && _hasCellPipe(_lines[_bj])) { _body.push(_lines[_bj]); _bj++; }
+                var ths = _splitRowCells(_hr).map(function (c) { return '<th>' + c + '</th>'; }).join('');
+                var trs = _body.map(function (r) {
+                    var tds = _splitRowCells(r).map(function (c) { return '<td>' + c + '</td>'; }).join('');
+                    return '<tr>' + tds + '</tr>';
+                }).join('');
+                var rawTable = '<table><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table>';
+                _out.push(_blk('<div class="table-wrap">' +
+                    '<span class="table-view-btn">View</span>' +
+                    '<div class="table-inner">' + rawTable + '</div></div>'));
+                _li = _bj;
+                continue;
+            }
+            _out.push(_hr);
+            _li++;
+        }
+        s = _out.join('\n');
+    })();
     // Lists: 先转 <li>，再用占位符保护整个 <ul>/<ol> 块，防止后续 <br> 和 <p> 破坏列表间距
     // 有序列表（1. 2. 3.）→ <ol>；无序列表（* - +）→ <ul>
     // ★ 用 data-list 属性标记有序/无序（嵌在 <li> 内部），杜绝 \x00 孤儿前缀泄露

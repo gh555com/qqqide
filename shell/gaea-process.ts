@@ -29,6 +29,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
 import { getComponentBin } from './component-checker';
+import { interpreterVerdict, getProfile } from './cap-matrix';
 import { mi } from './main-i18n';
 import { getDataDir, getOsBaseDir } from './portable-paths';
 
@@ -481,6 +482,8 @@ function _enumPythonProcs(): Array<{ pid: number; cmdline: string }> {
             },
         },
     ];
+    // ★ 探活已证明 PowerShell 在本机起不来/不退 → 不再拿它做兜底（否则每次枚举白等一个超时）
+    if (interpreterVerdict(getProfile(), 'powershell')) { attempts.length = 1; }
     for (const a of attempts) {
         const out: Array<{ pid: number; cmdline: string }> = [];
         try {
@@ -744,7 +747,7 @@ export function stopGaeaProcess(goodsId: string, rememberExitState = true): { ok
         try {
             if (process.platform === 'win32' && entry.pid) {
                 try {
-                    execSync(`taskkill /F /T /PID ${entry.pid}`, { windowsHide: true });
+                    execSync(`taskkill /F /T /PID ${entry.pid}`, { windowsHide: true, timeout: 10000 });
                 } catch { /* already exited */ }
             } else {
                 try {
@@ -767,7 +770,7 @@ export function stopGaeaProcess(goodsId: string, rememberExitState = true): { ok
         if (existing.running && existing.pid) {
             try {
                 if (process.platform === 'win32') {
-                    execSync(`taskkill /F /T /PID ${existing.pid}`, { windowsHide: true });
+                    execSync(`taskkill /F /T /PID ${existing.pid}`, { windowsHide: true, timeout: 10000 });
                 } else {
                     process.kill(existing.pid, 'SIGKILL');
                 }
@@ -791,7 +794,7 @@ export function stopGaeaProcess(goodsId: string, rememberExitState = true): { ok
         for (const p of _enumPythonProcs()) {
             if (p.cmdline.includes(goodsId + '/q3.py') || p.cmdline.includes(goodsId + '\\q3.py')) {
                 try {
-                    execSync(`taskkill /F /PID ${p.pid}`, { windowsHide: true });
+                    execSync(`taskkill /F /PID ${p.pid}`, { windowsHide: true, timeout: 10000 });
                     killed++;
                     console.log('[' + goodsId + '] path C killed pid=' + p.pid);
                 } catch { /* ignore */ }
@@ -905,7 +908,7 @@ export function cleanupAllGaeaProcesses(): void {
                 const gid = lower.includes('kope-a') ? 'kope-a' : 'window-there';
                 if (_checkOsState(gid).running) continue;
                 try {
-                    execSync(`taskkill /F /PID ${p.pid}`, { windowsHide: true });
+                    execSync(`taskkill /F /PID ${p.pid}`, { windowsHide: true, timeout: 10000 });
                     console.log('[gaea-process] cleanupAll final-kill pid=' + p.pid + ' (' + p.cmdline.trim() + ')');
                 } catch { /* ignore */ }
             }

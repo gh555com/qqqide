@@ -20,7 +20,21 @@
   'use strict';
   var HOST = null;          // 默认宿主（configure 注入；悬浮层/播放器窗各用各的上下文）
   var _ovDockSide = 'right';   // 播放列表 dock 位置（恒右——2026-10-02 定案；旧 ⇄ 切边/左停靠分支已整体删除）
-  var _AUDIO_EXTS = { '.mp3': 1, '.wav': 1, '.flac': 1, '.m4a': 1, '.aac': 1, '.ogg': 1, '.oga': 1, '.opus': 1, '.weba': 1, '.wma': 1, '.aiff': 1, '.aif': 1, '.ape': 1, '.ac3': 1, '.mka': 1, '.amr': 1, '.au': 1 };
+  // ★ 音频全谱（2026-12-10 扩容；与 core/media-kinds.js AUDIO / shell/ipc-player.ts / shell/ipc-fileassoc.ts 四表同口径）
+  //   三族：原生组 · MIDI 乐谱（shell/midi 离线渲染）· 高通/无损/专业容器 · tracker（libopenmpt）
+  var _AUDIO_EXTS = {
+    '.mp3': 1, '.wav': 1, '.flac': 1, '.m4a': 1, '.m4b': 1, '.m4r': 1, '.mp2': 1, '.aac': 1, '.ogg': 1, '.oga': 1,
+    '.opus': 1, '.weba': 1, '.wma': 1, '.aiff': 1, '.aif': 1, '.ape': 1, '.ac3': 1, '.mka': 1, '.amr': 1, '.au': 1,
+    '.mid': 1, '.midi': 1, '.rmi': 1, '.kar': 1, '.smf': 1,
+    '.wv': 1, '.voc': 1, '.dsf': 1, '.dts': 1, '.dtshd': 1, '.mlp': 1, '.thd': 1, '.truehd': 1,
+    '.tta': 1, '.mpc': 1, '.mpp': 1, '.shn': 1, '.caf': 1, '.w64': 1,
+    '.669': 1, '.amf': 1, '.ams': 1, '.dbm': 1, '.digi': 1, '.dmf': 1, '.dsm': 1, '.dtm': 1,
+    '.far': 1, '.gdm': 1, '.ice': 1, '.imf': 1, '.it': 1, '.j2b': 1, '.m15': 1, '.med': 1,
+    '.mmcmp': 1, '.mms': 1, '.mo3': 1, '.mod': 1, '.mptm': 1, '.mt2': 1, '.mtm': 1, '.nst': 1,
+    '.okt': 1, '.plm': 1, '.ppm': 1, '.psm': 1, '.pt36': 1, '.ptm': 1, '.s3m': 1, '.sfx': 1,
+    '.sfx2': 1, '.st26': 1, '.stk': 1, '.stm': 1, '.stp': 1, '.ult': 1, '.umx': 1, '.wow': 1,
+    '.xm': 1, '.xpk': 1,
+  };
 
   var _ovMediaCss =     // ★ 窄宽换行（v6，2026-09-26 q319 用户实测）：播放器窗偏窄时控制条尾部按钮（音量滑杆/倍速/模式/A-B）落在 maincol 外被 overflow 裁掉
     //   ——实测 600px 窗裁 4 个 / 460px 裁 5 个 / 视频 640px 裁 6 个（「功能键都没了」实锤）；flex-wrap 换行 = 任何宽度零静默裁切（宽窗零变化）
@@ -321,7 +335,25 @@
   // ═══ ★ 转码兜底（2026-09-21）：Chromium 原生解不了的格式（avi/wmv/flv/rmvb/prores/psd…）═══
   //   壳层 ffmpeg 智能转码（media.playable：同编码 copy 秒级重封装 / 否则 x264）→ 产物回放/回显
   //   进度 qqqide:media:playable:progress；取消 = media.playableCancel；关闭/切换自动取消在飞任务
-  var _OV_TX_FIRST_EXTS = { '.avi': 1, '.wmv': 1, '.flv': 1, '.rmvb': 1, '.rm': 1, '.mpg': 1, '.mpeg': 1, '.m2ts': 1, '.mts': 1, '.3gp': 1, '.vob': 1, '.asf': 1, '.f4v': 1, '.ogm': 1, '.wma': 1, '.aiff': 1, '.aif': 1, '.ape': 1, '.ac3': 1, '.mka': 1, '.amr': 1, '.au': 1, '.psd': 1, '.tif': 1, '.tiff': 1 };
+  // ★ Chromium 原生必解不了的先跳过原生尝试（直接进转码）——2026-12-10 随格式扩容同步补齐：
+  //   MIDI 乐谱全族 · 高通/无损/专业容器 · 全部 tracker；.mp2/.m4b/.m4r 仍先试原生（Chromium 可解）
+  var _OV_TX_FIRST_EXTS = {
+    '.avi': 1, '.wmv': 1, '.flv': 1, '.rmvb': 1, '.rm': 1, '.mpg': 1, '.mpeg': 1, '.m2ts': 1, '.mts': 1, '.3gp': 1,
+    '.vob': 1, '.asf': 1, '.f4v': 1, '.ogm': 1, '.wma': 1, '.aiff': 1, '.aif': 1, '.ape': 1, '.ac3': 1, '.mka': 1,
+    '.amr': 1, '.au': 1, '.psd': 1, '.tif': 1, '.tiff': 1,
+    '.mid': 1, '.midi': 1, '.rmi': 1, '.kar': 1, '.smf': 1,
+    '.wv': 1, '.voc': 1, '.dsf': 1, '.dts': 1, '.dtshd': 1, '.mlp': 1, '.thd': 1, '.truehd': 1,
+    '.tta': 1, '.mpc': 1, '.mpp': 1, '.shn': 1, '.caf': 1, '.w64': 1,
+    '.669': 1, '.amf': 1, '.ams': 1, '.dbm': 1, '.digi': 1, '.dmf': 1, '.dsm': 1, '.dtm': 1,
+    '.far': 1, '.gdm': 1, '.ice': 1, '.imf': 1, '.it': 1, '.j2b': 1, '.m15': 1, '.med': 1,
+    '.mmcmp': 1, '.mms': 1, '.mo3': 1, '.mod': 1, '.mptm': 1, '.mt2': 1, '.mtm': 1, '.nst': 1,
+    '.okt': 1, '.plm': 1, '.ppm': 1, '.psm': 1, '.pt36': 1, '.ptm': 1, '.s3m': 1, '.sfx': 1,
+    '.sfx2': 1, '.st26': 1, '.stk': 1, '.stm': 1, '.stp': 1, '.ult': 1, '.umx': 1, '.wow': 1,
+    '.xm': 1, '.xpk': 1,
+  };
+  // ★ MIDI 族（2026-12-10）：壳层由本机合成器先把乐谱渲染成 PCM、再编 m4a——没有可切片的源流，
+  //   故不走 MSE 渐进通道，恒走经典全量（状态条文案也才诚实：它确实是「正在转码」）。
+  var _OV_MIDI_EXTS = { '.mid': 1, '.midi': 1, '.rmi': 1, '.kar': 1, '.smf': 1 };
   function _ovTxExt(p) {
     var s = String(p || '').toLowerCase();
     var i = s.lastIndexOf('.');
@@ -2706,8 +2738,9 @@ function mount(opts) {
         //   把在飞的 MSE 流源拆掉（经典路径同隐患，纯收益修复）。
         if (_fallTimer) { clearTimeout(_fallTimer); _fallTimer = 0; }
         var _bm = (H.bridge && H.bridge.media) || null;
-        // ★ 渐进转码优先（MSE 边转边播）；桥不支持 → 经典全量转码
-        if (_bm && typeof _bm.playableStream === 'function' && typeof _bm.onPlayableStreamEvent === 'function') {
+        // ★ 渐进转码优先（MSE 边转边播）；桥不支持 / MIDI（无源流可切）→ 经典全量转码
+        if (_bm && typeof _bm.playableStream === 'function' && typeof _bm.onPlayableStreamEvent === 'function'
+          && !_OV_MIDI_EXTS[_ovTxExt(_file)]) {
           _ovStreamRun(_file, _txKind);
           return;
         }
