@@ -280,6 +280,50 @@ var TOOL_DEFINITIONS = [
     {
         type: 'function',
         function: {
+            name: 'schedule_at',
+            description: 'Register a due-time reminder instead of waiting. Use this whenever you would otherwise write a script that sleeps ("retry in 4 minutes", "check again after the merge window", "poll the server every 3 hours"). Returns immediately and the process does not wait. At the due time the user gets a notice and the item appears in schedule_list. It never executes a command by itself — you act on it in a later turn, so end this turn instead of sleeping.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    when: { type: 'string', description: 'When it becomes due: "+90s" / "+10m" / "+2h" / "+1d", a local time like "2026-12-11 12:13", or ISO 8601.' },
+                    title: { type: 'string', description: 'One line: what is due (imperative, e.g. "复核 PR #35 是否已合并").' },
+                    note: { type: 'string', description: 'Optional context to remember at due time (why it is due, what to check first).' }
+                },
+                required: ['when', 'title']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'schedule_list',
+            description: 'List registered due-time reminders (overdue first). Use it at the start of a turn to see whether something you scheduled earlier is due now.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    include_done: { type: 'boolean', description: 'Also list finished/cancelled items (default false).' }
+                },
+                required: []
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'schedule_cancel',
+            description: 'Cancel a due-time reminder by id (get ids from schedule_list).',
+            parameters: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', description: 'Reminder id from schedule_list.' }
+                },
+                required: ['id']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
             name: 'delete_file',
             description: 'Delete a file. Fails if file does not exist (safe — won\'t silently succeed on typos). Single IPC.',
             parameters: {
@@ -545,6 +589,7 @@ var TOOL_CATEGORY = {
     revert_file: 'WRITE',
     diff_versions: 'READ',
     run_command: 'EFFECT', run_status: 'EFFECT', run_kill: 'EFFECT', run_task: 'EFFECT', eflow: 'EFFECT',
+    schedule_at: 'EFFECT', schedule_cancel: 'EFFECT', schedule_list: 'READ',
     generate_image: 'EFFECT', analyze_image: 'EFFECT', remove_background: 'EFFECT', search_web: 'EFFECT',
     sys_python: 'EFFECT',
     sys_node: 'EFFECT'
