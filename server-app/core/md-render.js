@@ -208,6 +208,7 @@ function renderMarkdown(src, opt) {
     s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (m, alt, url) {
         url = _mdDest(url);
         if (/^file:\/\/\/.*\.\.\./.test(url)) { return '<em>[' + (alt || 'image') + ']</em>'; }
+        if (!_mdUrlAllowed(url)) { return '<em>[' + (alt || 'image') + ']</em>'; }
         // ★ 本地图片（file:///）额外挂 Roam 按钮：hover 定位到文件所在目录并选中
         var _roamBtn = /^file:\/\//i.test(url) ? '<span class="table-roam-btn">Roam</span>' : '';
         // ★ 性能（2026-10-03）：loading=lazy（视口外不加载）+ decoding=async（解码不阻塞主线程）
@@ -215,7 +216,10 @@ function renderMarkdown(src, opt) {
     });
     // Links
     s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function (m, text, url) {
-        return '<a href="' + _mdDest(url) + '" target="_blank">' + text + '</a>';
+        var _dest = _mdDest(url);
+        // ★ scheme 白名单：javascript:/data: 等可执行 scheme 不进入 DOM（HTML 转义不拦 scheme）
+        if (!_mdUrlAllowed(_dest)) { return text; }
+        return '<a href="' + _dest + '" target="_blank">' + text + '</a>';
     });
     // Tables (must run before lists to avoid confusing | with list markers)
     // ★ 防护：用 \x0a 代替 \n，防止 search_replace 工具将正则中的 \n 断裂成真换行
@@ -352,4 +356,20 @@ function renderMarkdown(src, opt) {
 }
 function escHtml(s) {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+// Markdown 链接/图片目标 URL 的 scheme 白名单（escHtml 只转义 HTML，不拦 protocol）
+function _mdUrlAllowed(u) {
+    var raw = String(u || '').trim();
+    if (!raw) return false;
+    if (/^[a-zA-Z]:[\\/]/.test(raw)) return true; // Windows 绝对路径（D:\...）
+    var s = raw.toLowerCase();
+    var m = s.match(/^([a-z][a-z0-9+.\-]*):/);
+    if (!m) return true; // 相对路径 / 锚点
+    switch (m[1]) {
+        case 'http': case 'https': case 'mailto': case 'file':
+        case 'qqqide-asset': case 'qqqide-webapp':
+            return true;
+        default:
+            return false;
+    }
 }
