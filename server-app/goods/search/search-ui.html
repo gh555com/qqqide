@@ -581,7 +581,7 @@ function _applySort(){
 }
 function hlm(t){if(!_hl)return eh(t);try{_hl.lastIndex=0;var p=[],li=0,m;while((m=_hl.exec(t))!==null){if(m.index>li)p.push(eh(t.slice(li,m.index)));p.push('<span class="hl">'+eh(m[0])+'</span>');li=m.index+m[0].length;if(m[0].length===0)_hl.lastIndex++}if(li<t.length)p.push(eh(t.slice(li)));return p.join('')}catch(_){return eh(t)}}
 function eh(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-function pq(s){return s.replace(/([qf]\d+)\./g,'<span class="pq">$1.</span>')}
+function pq(s){return eh(s).replace(/([qf]\d+)\./g,'<span class="pq">$1.</span>')}
 function bn(p){var x=p.replace(/\\/g,'/').split('/');return x[x.length-1]||p}
 function dn(p){var n=p.replace(/\\/g,'/');var i=n.lastIndexOf('/');return i>0?n.slice(0,i):''}
 function opn(fp,l,c){try{var abs=_resultScope?(_resultScope.replace(/[\\/]$/,'')+'/'+fp.replace(/^[\\/]+/,'').replace(/\\/g,'/')):fp;window.parent._nextPaneOpts={line:l,col:c,search:_lastQuery,isRegex:_rx,caseSensitive:_cs,wholeWord:_ww};window.parent.document.dispatchEvent(new CustomEvent('qqq-file-open',{detail:{path:abs}}))}catch(e){console.error('[search] openFile failed:',e)}}
