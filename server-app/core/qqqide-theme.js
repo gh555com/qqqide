@@ -117,6 +117,15 @@
       '--tooltip-bg': dark ? '#2a2520' : 'rgb(35,30,0)',
       '--tooltip-text': dark ? '#dcd8d0' : p.base2,
 
+      // 破坏性动作按钮（淡玫红底）——语义：底 = 该钮接收回车（默认钮），不是「危险禁用」
+      //   消费者：内置确认弹框的 danger 主操作钮（core/ai-viewport.js _askConfirm opts.danger）
+      //   组件只准引用这四个变量，禁写死色值（主题唯一入口）
+      '--btn-danger-bg': dark ? 'rgba(184,88,114,0.22)' : 'rgba(200,48,112,0.13)',
+      '--btn-danger-bg-hover': dark ? 'rgba(184,88,114,0.32)' : 'rgba(200,48,112,0.22)',
+      '--btn-danger-border': dark ? 'rgba(184,88,114,0.55)' : 'rgba(200,48,112,0.45)',
+      '--btn-danger-text': dark ? '#e08b9f' : '#9d2255',
+
+
       // 布局（JS 可变；数值唯一源 = __LAYOUT_CONST §1b，2026-09-04 定案）
       '--a-zone-w': LAYOUT_CONST.PANEL_MIN + 'px',
       '--ai-zone-w': '389px',

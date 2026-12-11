@@ -14,6 +14,7 @@
   --base0:#7a7874;--base1:#a8a6a2;--base2:#eee8d5;--base3:#fdf6e3;
   --yellow:#b58900;--orange:#cb4b16;--red:#dc322f;--magenta:#c83070;
   --violet:#7e6c8e;--blue:#e8a030;--cyan:#2a9a78;--green:#859900;
+  --a4-cell:#f7f1e2;  /* A4 逐文件体积网格格色（淡奶白，唯一色；双主题各一档） */
 }
 [data-theme="dark"] {
   --background-color:#1e1e1e;--card-bg:#2a2a2a;--text-primary:#dcd8d0;--border-color:#333333;
@@ -21,6 +22,7 @@
   --base0:#a8a49c;--base1:#6a6660;--base2:#2a2a2a;--base3:#1e1e1e;
   --yellow:#d4a017;--orange:#e07020;--red:#ff4444;--magenta:#b85872;
   --violet:#a08060;--blue:#d4a017;--cyan:#5ab890;--green:#8fbc5a;
+  --a4-cell:#3a352d;  /* A4 逐文件体积网格格色（奶白对色，唯一色） */
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html{forced-color-adjust:none!important;width:100%}
@@ -300,6 +302,16 @@ body{font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color E
 .msg-ai{padding:8px 0;word-break:break-word;overflow-x:hidden}
 .msg-ai h1,.msg-ai h2,.msg-ai h3{margin:8px 0 4px;line-height:1.3}
 .msg-ai h1{font-size:1.25em}.msg-ai h2{font-size:1.12em}.msg-ai h3{font-size:1.05em}
+/* ★ 在飞命令实时条（tools-run-strip.js 唯一渲染）：运行时长 / 静默 / 字节 + 单条命令结束钮 */
+.run-strip{display:flex;align-items:center;gap:8px;margin:8px 0 2px;padding:5px 9px;border:1px solid var(--border-color);border-radius:4px;background:var(--card-bg);font-size:12px;line-height:1.5;color:var(--base01);font-variant-numeric:tabular-nums;max-width:100%;width:fit-content}
+.run-strip .rs-dot{width:6px;height:6px;border-radius:50%;background:var(--orange);flex:0 0 auto;animation:rs-pulse 1.6s ease-in-out infinite}
+.run-strip .rs-t{color:var(--text-primary);white-space:nowrap}
+.run-strip .rs-m{white-space:nowrap}
+.run-strip .rs-stop{margin-left:2px;padding:1px 8px;border:1px solid var(--border-color);border-radius:3px;background:transparent;color:var(--text-primary);font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.run-strip .rs-stop:hover:not([disabled]){border-color:var(--orange);color:var(--orange)}
+.run-strip .rs-stop[disabled]{opacity:.55;cursor:default}
+@keyframes rs-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion: reduce){.run-strip .rs-dot{animation:none}}
 .msg-ai p{margin:6px 0}
 .msg-ai ul,.msg-ai ol{margin:4px 0 4px 20px}
 .msg-ai li{margin:3px 0}
@@ -389,9 +401,16 @@ a.msg-err-recovery-light{display:inline-block;font-size:18px;color:#fff;animatio
 .msg-a2-badge.soon{background:#cb4b16}
 .msg-a2-badge.later{background:#2a9a78}
 /* A4 file snapshot block — between A2 and A1, per-floor file changes */
-.msg-a4{display:none;flex-direction:column;gap:1px;padding:6px 8px;margin:0 0 6px;border:1px solid var(--border-color);border-radius:6px;background:var(--card-bg)}
+.msg-a4{display:none;flex-direction:column;gap:1px;padding:6px 8px;margin:0 0 6px;border:1px solid var(--border-color);border-radius:6px;background:var(--card-bg);overflow:hidden}
 .msg-a4.has-files{display:flex}
-.msg-a4-row{display:flex;align-items:center;padding:3px 6px;border-radius:3px;cursor:pointer;gap:4px;min-height:22px}
+.msg-a4-row{position:relative;display:flex;align-items:center;padding:3px 6px;border-radius:3px;cursor:pointer;gap:4px;min-height:22px}
+/* ── A4 逐文件体积网格（每行一个文件，格子 = 1KB）──
+   格规格与上下文背包拆解卡完全同源：2px 格 + 1px 缝 = 步进 3px（.ctx-bd-bar i）；恒一色（--a4-cell），不像背包那样按类分色。
+   起点 = 卡片左缘零缝（left:-8px 抵掉卡片 8px 内边距，落在边框内缘）；宽度 = 格数 × 3px（JS 写内联宽度）；
+   max-width:calc(100% + 16px) = 左溢 8 + 右内边距 8 → 格条最远只到卡片右缘（再多的格子画了也看不到）；
+   格子只是背景 → 文字层 z-index:1 恒在格上。 */
+.msg-a4-grid{position:absolute;left:-8px;top:0;bottom:0;max-width:calc(100% + 16px);z-index:0;pointer-events:none;background-image:repeating-linear-gradient(90deg,var(--a4-cell) 0 2px,transparent 2px 3px)}
+.msg-a4-fname,.msg-a4-count,.msg-a4-stats{position:relative;z-index:1}
 .msg-a4-row:hover{background:var(--base2)}
 .msg-a4-fname{font-family:ui-monospace,Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:12px;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .msg-a4-count{font-family:ui-monospace,Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0;background:rgba(128,128,128,0.12);color:var(--text-primary);border-radius:3px;padding:0 5px;min-width:16px;text-align:center;line-height:1.8;margin-right:2px}
@@ -899,6 +918,8 @@ if (!window.parent.__qqq_agentPool) window.parent.__qqq_agentPool = {};
 <script src="content-gateway.js"></script>
 <script src="time-util.js"></script>
 <script src="panel-expert.js"></script>
+<!-- ★ 网络基址唯一入口（必须早于 system-prompt / ai-gateway） -->
+<script src="net-base.js"></script>
 <script src="system-prompt.js"></script>
 <script src="embedding-service.js"></script>
 <script src="ai-gateway.js"></script>
@@ -909,6 +930,8 @@ if (!window.parent.__qqq_agentPool) window.parent.__qqq_agentPool = {};
 <script src="../eflow/eflow-core.js"></script>
 <script src="tools-exec-eflow.js"></script>
 <script src="tools-exec.js"></script>
+<script src="tools-run-budget.js"></script>
+<script src="tools-run-strip.js"></script>
 <script src="tools-exec-effect.js"></script>
 <script src="agent-envelope.js"></script>
 <script src="agent-loop.js"></script>

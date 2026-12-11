@@ -168,6 +168,11 @@
     // 左右翻页箭头（悬浮预览层贴边翻页钮——线条 chevron，16 网格 @1:1 观感随字号）
     'chevron-left': '<path d="M10 4L6 8l4 4" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
     'chevron-right': '<path d="M6 4l4 4-4 4" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+    // 左右箭头（菜单方向标记——空白区「喂给 AI」与文件项菜单共用这一对；2026-12-10 用户定案：箭头取代尖括号）。
+    //   同 chevron 笔触族（round 端点 / 45° 折叠头）；因多一根杆，笔触收一档 1.4→1.3，13px 菜单里才不会压过文字。
+    //   墨迹恒居中（x≈2.95~13.05 / y≈3.95~12.05，中心 8,8）：右箭头 = 左箭头镜像，禁各画各的。
+    'arrow-left': '<path d="M12.4 8H3.6M7 4.6L3.6 8l3.4 3.4" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
+    'arrow-right': '<path d="M3.6 8h8.8M9 4.6L12.4 8L9 11.4" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
     // 旋转（悬浮预览层旋转钮——镜像对称对：圆角转弯·路标式＝竖笔 + 圆角转弯 + 侧向箭头；用户定案；stroke 语言同 chevron）
     'rotate-ccw': '<path d="M11.4 13.4L11.4 8M11.4 8A2.8 2.8 0 0 0 8.6 5.2M8.6 5.2L6.4 5.2M5.2 5.2L7.48 6.92M5.2 5.2L7.48 3.48" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
     'rotate-cw': '<path d="M4.6 13.4L4.6 8M4.6 8A2.8 2.8 0 0 1 7.4 5.2M7.4 5.2L9.6 5.2M10.8 5.2L8.52 6.92M10.8 5.2L8.52 3.48" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',

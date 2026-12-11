@@ -161,7 +161,18 @@ async function switchQuest(id) {
         } else {
             var _card2 = cardPool._cards[id];
             // ★ 治根：fatal 楼层保留卡片（含 error 态 DOM），仅清非 fatal 的僵尸 buildingFloor
-            if (_card2 && _card2.buildingFloor !== null && !_sharedAg._floorFatal) {
+            //   ★ 清卡前先补落盘（2026-12-09）：清卡 = 丢弃本面板的楼层 DOM，随后 _loadCardData 只认
+            //     all.json —— 这一层若还没落过盘（headless 终结 / 0-house 切走 / 末次保存被静默吞掉），
+            //     清完就永久隐形（磁盘只剩 all.txt，列表/索引/恢复全看不见 = 用户说的「切回来楼层没了」）。
+            //     只在「僵尸标记确实指向本 agent 当前楼层」时补写 —— 陈旧 buildingFloor 绝不拿来写盘。
+            //     _sharedAg 可能为空（本窗口还没为这个 quest 建过 agent）→ 取 _floorFatal 必须带空值保护。
+            if (_card2 && _card2.buildingFloor !== null && !(_sharedAg && _sharedAg._floorFatal)) {
+                try {
+                    var _zombieFn = _card2.buildingFloor;
+                    if (_sharedAg && _sharedAg._currentFloorNum === _zombieFn && typeof _saveAgentQuestData === 'function') {
+                        await _saveAgentQuestData(id, _sharedAg, _zombieFn);
+                    }
+                } catch (_zf) { }
                 _card2._contentWrap.innerHTML = '';
                 _card2.floorDOM = {};
                 _card2.totalFloors = 0;
@@ -332,7 +343,31 @@ async function _findQuestDirByPrefix(root, questId) {
     throw new Error('_findQuestDirByPrefix: I/O error after 3 retries — ' + (lastErr && lastErr.message));
 }
 
-
+// ── 索引缺项时的磁盘兜底：从 quest 目录名取真实编号 + 标题 ──
+// ★ q519 实锤：重试用尽仍缺项 = 索引被兄弟面板的整份回写覆盖掉了（quest.sq3 的 index 只到 q518，
+//   而 questActiveId=q519 的卡片/楼层/磁盘目录全都正常）。此时豆腐块停在「~ New quest ~」= 假话。
+//   磁盘目录名是真理 → 解析出来直接渲染；索引恢复后下一次事件自然校正回索引真值（同源，不会来回跳）。
+//   15s 缓存：索引坏着的时候 updateQuestTofu 会被反复调用，禁每拍扫目录。
+var _tofuDiskFix = null;
+async function _tofuResolveFromDisk(qid) {
+    var now = Date.now();
+    if (_tofuDiskFix && _tofuDiskFix.qid === qid && (now - _tofuDiskFix.at) < 15000) return _tofuDiskFix;
+    var num = parseInt(String(qid).replace(/^q/, ''), 10) || 0;
+    if (!num) return null;
+    var title = '';
+    try {
+        var root = (typeof questStore !== 'undefined' && questStore.getProjectRoot) ? questStore.getProjectRoot() : null;
+        if (root) {
+            var dirName = await _findQuestDirByPrefix(root, qid);
+            if (dirName) {
+                var dot = dirName.indexOf('.');
+                title = dot >= 0 ? dirName.slice(dot + 1) : '';
+            }
+        }
+    } catch (_) { }
+    _tofuDiskFix = { qid: qid, num: num, title: title, at: now };
+    return _tofuDiskFix;
+}
 
 async function createNewQuest() {
     if (_switching) return;  // ★ quest 切换中
@@ -463,13 +498,27 @@ async function renameQuest(id, newTitle) {
     var entry = quests.find(function (q) { return q.id === id; });
     if (!entry) return;
     var oldTitle = entry.title;
-    if (oldTitle === newTitle) return;
-    await questStore.rename(id, newTitle, entry.numericId);
-    // ★ 改名后重建 search_quest.txt（旧路径可能指向改名前的目录名）
-    if (typeof _rebuildSearchQuest === 'function') {
+    // ★ 标题相同 ≠ 已落盘（q490 二次实锤）：pendingRename 不在就说明索引里没有改名意图
+    //   （界面层可能已把共享条目的 title 先改脏 / 那次写盘没落地）→ 仍要走 rename() 把标记补上。
+    if (oldTitle === newTitle && entry.pendingRename === true) return true;
+    // ★ 真值必须看返回值（禁假成功）：false = 索引写盘没落地（内存标题保留、意图已记，重载不回退）
+    var _ok = await questStore.rename(id, newTitle, entry.numericId);
+    if (_ok === false) {
+        try { console.error('[quest-rename] not persisted:', id, newTitle); } catch (_) { }
+        try {
+            if (window.parent && window.parent.qqqideQoast) {
+                window.parent.qqqideQoast.show(_qq('ai.pipeline.renameUnsaved', '改名未能写入磁盘（索引写盘失败）：名字已生效，但重启后可能恢复旧名——请稍后再改一次'), { type: 'warning', duration: 7000 });
+            }
+        } catch (_) { }
+        try {
+            if (window.__crashNet) window.__crashNet.log({ kind: 'rename-unsaved', q: id });
+        } catch (_) { }
+    } else if (typeof _rebuildSearchQuest === 'function') {
+        // ★ 改名后重建 search_quest.txt（旧路径可能指向改名前的目录名）
         _rebuildSearchQuest(id).catch(function () { });
     }
     await renderTabs();
+    return _ok;   // ★ 调用方（豆腐块）据此决定是否回滚显示
 }
 
 function updateCostDisplay() { }  // no-op — retained for backward compat with panel-quest.js

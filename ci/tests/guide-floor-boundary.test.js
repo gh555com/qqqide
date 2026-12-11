@@ -69,7 +69,8 @@ test('引导：未送达内容交还用户（agent 挂账 → 面板回填 + 显
   assert.ok(LOOP.indexOf('this._guideUndelivered = {') > -1, '未送达必须挂账（原文交还 UI）');
   const fin = seg(PIPE, '// ★ 未送达引导交还用户', '// ★ 楼层尘埃落定音效', 'pipeline finally 回填块');
   assert.ok(fin.indexOf('agent._guideUndelivered') > -1, 'pipeline finally 必须消费未送达引导');
-  assert.ok(fin.indexOf('$input.value = _gd.text') > -1, '未送达原文必须回填编辑条（禁静默丢失）');
+  // 回填形式可以是「空框直接回填 / 已有草稿前置合并」，但原文必须真的进编辑条
+  assert.ok(/\$input\.value = /.test(fin) && fin.indexOf('_gd.text') > -1, '未送达原文必须回填编辑条（禁静默丢失）');
   assert.ok(fin.indexOf('qqqideQoast') > -1, '未送达必须有显式提示（禁静默）');
 });
 
@@ -78,6 +79,50 @@ test('引导：UI 必须检查 injectGuide 返回值（拒收走未送达，不�
   assert.ok(tail.indexOf('injectGuide(guideText)') > -1, '保持唯一注入入口');
   assert.ok(/if \(!_gInjected\)/.test(tail), '拒收必须显式分支（禁无条件当作已送达）');
   assert.ok(tail.indexOf('_closeUndelivered()') > -1, '拒收必须走同一未送达收口（唯一实现）');
+});
+
+test('引导：确认回合在飞期间点停止 → 原文收口（不是超时，也不重复入会话）', () => {
+  // 确认回合一开始就要把原文「转进 in-flight」——旧实现直接抹掉，await 期间原文只剩局部变量，
+  // 用户此刻点 Stop → 收口机什么都看不到（#5：会话没有 / 输入框空 / 原因写成超时）
+  const ackHead = seg(LOOP, '// ═══ 引导确认回合：不中断楼层', 'var _ackStart = Date.now();', '确认回合头');
+  assert.ok(ackHead.indexOf('self._guideInFlight = { text: _guideText') > -1, '确认回合开始必须留 in-flight 记录');
+
+  const close = seg(LOOP, 'AgentLoop.prototype._closeGuideUndelivered = function', '// 保留旧 abort() 兼容其他调用方', '_closeGuideUndelivered');
+  assert.ok(close.indexOf('_guideInFlight') > -1, '未送达收口必须认 in-flight（只认 pending = 永远看不到）');
+  assert.ok(/reason === 'user_stop'/.test(close), '原因必须按 abort 来源分流（禁写死）');
+  assert.ok(close.indexOf('ai.guideUserStopped') > -1, '用户停止必须有「已停止」文案');
+
+  const ackTail = seg(LOOP, 'var _ackResp = await self._callGateway(', 'var _guideMsg = { role:', '确认回合 await 之后');
+  assert.ok(ackTail.indexOf('if (!self._guideInFlight)') > -1, '窗口已关闭必须直接退出（再入会话 = 回填一次 + 入会话一次 = 双份）');
+  assert.ok(ackTail.indexOf('_abortedForGuide') > -1 && ackTail.indexOf('superseded guide kept in conversation') > -1, '被新引导中断时原文仍须保在会话里（禁静默丢）');
+});
+
+test('引导：确认回合正常返回 → 先入会话、再清 in-flight（不重复回填）', () => {
+  const commit = seg(LOOP, "'[GUIDE] ' + _guideText, _injected: true", 'if (_ackResp && _ackResp.content)', '确认回合落会话');
+  const iPush = commit.indexOf('self.conversation.push(_guideMsg)');
+  const iClear = commit.indexOf('self._guideInFlight = null');
+  assert.ok(iPush > -1, '原文必须以 user 消息永久入会话');
+  assert.ok(iClear > iPush, '先入会话再清 in-flight（顺序反了 = 收口时误判未送达，同一句反复回填）');
+});
+
+test('引导：确认失败的原因按来源分流（网关错误 / 真超时 各不相同，13 语言齐全）', () => {
+  const fail = seg(LOOP, '// 网络错误或其他异常 → 标记失败', 'onGuideAckDone()', '确认失败分支');
+  assert.ok(fail.indexOf('_guideAckIsGwError') > -1, '网关错误必须按 _exitReason 判定（禁把 502 说成超时）');
+  assert.ok(fail.indexOf('ai.guideAckGwFail') > -1 && fail.indexOf('ai.guideAckTimeout') > -1, '两条文案必须分开');
+  const langs = ['en', 'ja', 'ko', 'de', 'fr', 'es', 'ru', 'ar', 'hi', 'vi', 'pt-BR', 'zh-tw'];
+  for (const l of langs) {
+    const j = JSON.parse(fs.readFileSync(path.join(R, 'server-app', 'locales', l + '.json'), 'utf8'));
+    const ai = j.ai || {};
+    for (const k of ['guideUserStopped', 'guideAckGwFail', 'guideAckTimeout', 'guideAckFail']) {
+      assert.ok(typeof ai[k] === 'string' && ai[k].trim(), l + ' 缺 ai.' + k + '（禁中文回退）');
+    }
+  }
+});
+
+test('引导：未送达回填不覆盖用户已有草稿（禁静默丢原话）', () => {
+  const fin = seg(PIPE, '// ★ 未送达引导交还用户', '// ★ 楼层尘埃落定音效', 'pipeline finally 回填块');
+  assert.ok(fin.indexOf('_gcDraft') > -1, '已有草稿时不得覆盖（与原文合并，两者都不丢）');
+  assert.ok(fin.indexOf('ai.guideUserStopped') > -1, '提示文案必须随 reason 走（停止 ≠ 楼层结束）');
 });
 
 test('引导：楼层内状态行必须收口（禁「确认中...」永挂成假死）', () => {

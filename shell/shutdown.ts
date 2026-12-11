@@ -134,6 +134,13 @@ export function saveAllOpenWindows(stateStore: StateStore, winProjectMap: Map<nu
 // 权限白名单唯一源：仅「用户手势驱动 + 自有 UI 必需」三项（改这里必须同步铁律 §12.1 + 重新矩阵实测）
 const _PERM_ALLOW = new Set<string>(['clipboard-read', 'clipboard-sanitized-write', 'fullscreen']);
 
+function _isOwnGh555Url(u: string): boolean {
+    try {
+        const h = new URL(u).hostname.toLowerCase();
+        return h === 'gh555.com' || h.endsWith('.gh555.com');
+    } catch { return false; }
+}
+
 export function hardenSession(): void {
     const ses = session.defaultSession;
     // ★ 权限总闸（双处理器 · 白名单制）：仅放行三项用户手势驱动的自有 UI 权限——clipboard-read /
@@ -154,7 +161,7 @@ export function hardenSession(): void {
         const headers = details.responseHeaders || {};
         delete headers['x-frame-options'];
         delete headers['X-Frame-Options'];
-        if (details.url.includes('gh555.com')) {
+        if (_isOwnGh555Url(details.url)) {
             headers['access-control-allow-origin'] = ['*'];
             headers['access-control-allow-headers'] = ['Content-Type, Authorization'];
             headers['access-control-allow-methods'] = ['GET, POST, PUT, DELETE, OPTIONS'];
@@ -225,6 +232,16 @@ export function registerExitHandlers(
             killAllQmdSessions();
         } catch { /* ignore */ }
 
+
+        // ①d 收口后台命令作业（park 的前提是宿主还在：退出后没人能查/杀/执行 2h 上限）
+        try {
+            const { killAllRunJobs } = require('./qz-spawn');
+            const r = await killAllRunJobs('quit');
+            if (r.total) {
+                console.log('[qz] quit 收口 ' + r.killed + '/' + r.total +
+                    (r.survivors.length ? ' 未杀干净: ' + r.survivors.join(',') : ''));
+            }
+        } catch { /* ignore */ }
 
         // ② flush state (SQLite + qgf FS)
         try { _flushStateSync('before-quit'); } catch { /* ignore */ }

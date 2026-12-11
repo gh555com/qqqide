@@ -7,9 +7,36 @@ on:
       - main
   workflow_dispatch:
 
+# 两个镜像各自成 job：任一远端不可用都不会拖住另一个，也不会改变主干流水线的结论。
+# 同一分支同时只跑一轮（推送整棵历史是一次大传输，堆起来只会互相抢带宽）。
+# 每次运行都有上界：推送卡住按失败收口，不留在 in_progress 里挂几十分钟。
+concurrency:
+  group: mirror-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  mirror:
+  gitee:
+    name: Gitee
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push to Gitee
+        timeout-minutes: 20
+        run: |
+          git remote add gitee https://gh555_com:${{ secrets.GITEE_TOKEN }}@gitee.com/gh555_com/qqq-IDE.git
+          git push gitee --all --force
+          git push gitee --tags --force
+
+  jihulab:
+    name: Jihulab (best-effort)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -17,13 +44,8 @@ jobs:
           fetch-depth: 0
 
       - name: Push to Jihulab
+        timeout-minutes: 10
         run: |
           git remote add jihulab https://29492511:${{ secrets.JIHULAB_TOKEN }}@jihulab.com/gh555/qqq-IDE.git
           git push jihulab --all --force
           git push jihulab --tags --force
-
-      - name: Push to Gitee
-        run: |
-          git remote add gitee https://gh555_com:${{ secrets.GITEE_TOKEN }}@gitee.com/gh555_com/qqq-IDE.git
-          git push gitee --all --force
-          git push gitee --tags --force

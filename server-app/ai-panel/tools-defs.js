@@ -234,17 +234,46 @@ var TOOL_DEFINITIONS = [
         type: 'function',
         function: {
             name: 'run_command',
-            description: 'Run a shell command. Returns stdout+stderr. Timeout 2h, stall 15min. Prefer search_text/search_content/find_files for code search. Use fetch_webpage for web content. SSH: base64 auto-escape, write commands naturally.',
+            description: 'Run a shell command. Returns stdout+stderr. Returns control after `timeout` seconds (default 120): if the command is still running it keeps running in the BACKGROUND and you get job_id + log path + output tail — that is NOT a failure and you must NOT rerun it; use run_status / run_kill. timeout: 0 = wait until it exits (hard cap 2h, stall 15min). Prefer search_text/search_content/find_files for code search. Use fetch_webpage for web content. SSH: base64 auto-escape, write commands naturally.',
             parameters: {
                 type: 'object',
                 properties: {
                     command: { type: 'string', description: 'Command to execute. When ssh is set, write as if running directly on the remote host — do NOT add ssh/quoting wrappers yourself.' },
                     cwd: { type: 'string', description: 'Working directory (optional). When ssh is set, applied on remote host.' },
+                    timeout: { type: 'number', description: 'Seconds to keep this tool call open before the process is parked in the background (default 120). 0 = wait until it exits. Declare more (600~1800) only for known-long work (builds / installs); leave default for unknown or hang-prone commands.' },
                     ssh: { type: 'string', description: 'Optional: SSH destination in user@host or user@host:port format. When set, the command runs on this remote host via SSH with automatic base64 escaping (zero quoting hell). Example: "user@server-host" or "user@server-host:port"' },
                     sshJump: { type: 'string', description: 'Optional: SSH jump host (ProxyJump) when the target is behind a bastion. Example: "user@bastion-host". Only meaningful when ssh is also set.' },
                     reason: { type: 'string', description: 'Optional: briefly explain why dedicated tools (search_text/search_content/find_files) cannot do this job. Used only for audit logging.' }
                 },
                 required: ['command']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'run_status',
+            description: 'Check a background job started by run_command (parked command). Returns running/exited state, elapsed and silent time, log path, and the tail of stdout/stderr. Never blocks. job_id="*" lists all jobs.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    job_id: { type: 'string', description: 'job_id returned by run_command, or "*" to list all background jobs' }
+                },
+                required: ['job_id']
+            }
+        }
+    },
+    {
+        type: 'function',
+        function: {
+            name: 'run_kill',
+            description: 'Kill a background job (tree kill) and report whether it really died. Use when the command is no longer needed or is clearly hung.',
+            parameters: {
+                type: 'object',
+                properties: {
+                    job_id: { type: 'string', description: 'job_id returned by run_command' }
+                },
+                required: ['job_id']
             }
         }
     },
@@ -453,13 +482,13 @@ var TOOL_DEFINITIONS = [
         type: 'function',
         function: {
             name: 'eflow',
-            description: 'E-Flow v2 — an OPTIONAL per-project document foundation that is injected into every round. ★ Blank-slate rule: a project starts with nothing; never run init/upgrade unless the user asks for it (they write files into the user repo and edit project.txt). When in doubt run op=status first and ask. op=status measures how many characters are injected per round plus the layer inventory (returns 0 / blank state when the project has not opted in); op=check runs the 10 machine gates (A injection surface / B size / C dead links & routes / D experience schema / E index sync / F rot / G secrets / H overrides / J cost & duplicates) and returns PASS or FAIL — a blank project always PASSes and is never judged; op=index rebuilds the L0 route table and iron-law projection from each doc header (WHEN/MUST) — never hand-edit that block; op=init scaffolds a new project (idempotent, never overwrites; link=false = skeleton only, do not touch project.txt); op=upgrade migrates a project that injects one huge doc into layered docs (mechanical part only — moving the laws into place is your job; keep-rules=true keeps the user own rule lines) — it REFUSES by default when the project already has its own rule lines (migrating such a project is HUMAN-ONLY: Settings → Advanced → E-Flow → Migrate; there is no force switch for you); op=detach removes ONLY the E-Flow rule line (the user own rules and notes stay byte-identical; purge=true renames the skeleton dir to an archive); op=global switches the INSTALLATION-WIDE takeover — only after the user explicitly asks qd to manage every project docs (the passphrase is a single message reading exactly "一切项目接入 E-Flow": that alone means op=global action=ask, nothing else); it never touches projects that already have their own rules. ★ The takeover is a TWO-STEP flow you must not shortcut: (1) action=ask returns a ready-made sentence in data.say — print it VERBATIM and stop, wait for the user; (2) after the user answers, call action=on (or off) with token=<the token from ask>. The real last user message is read by the client itself (session truth): the confirm field is ignored, and a 1 you write yourself in the same floor does not count. The ONLY accepted answer is the single character 1 — then it executes (writes the marked rule block into global.txt + flips the state file, both read back). Every other reply (ok / yes / sure / 确定 / a question / a topic change / silence) writes nothing: do not ask again, just wait. A token is one-shot and expires in 30 minutes — if it says expired, call action=ask again. Never pass your own paraphrase as confirm, never assume consent. ALWAYS use this instead of hand-counting characters or hand-aligning route tables.',
+            description: 'E-Flow v2 — an OPTIONAL per-project document foundation that is injected into every round. ★ Blank-slate rule: a project starts with nothing; never run init/upgrade unless the user asks for it (they write files into the user repo and edit project.txt). When in doubt run op=status first and ask. op=status measures how many characters are injected per round plus the layer inventory (returns 0 / blank state when the project has not opted in); op=check runs the 10 machine gates (A injection surface / B size / C dead links & routes / D experience schema / E index sync / F rot / G secrets / H overrides / J cost & duplicates) and returns PASS or FAIL — a blank project always PASSes and is never judged; op=index rebuilds the L0 route table and iron-law projection from each doc header (WHEN/MUST) — never hand-edit that block; op=init scaffolds a new project (idempotent, never overwrites; link=false = skeleton only, do not touch project.txt); op=upgrade migrates a project that injects one huge doc into layered docs (mechanical part only — moving the laws into place is your job; keep-rules=true keeps the user own rule lines) — it REFUSES by default when the project already has its own rule lines (migrating such a project is HUMAN-ONLY: Settings → Advanced → E-Flow → Migrate; there is no force switch for you); op=detach removes ONLY the E-Flow rule line (the user own rules and notes stay byte-identical; purge=true renames the skeleton dir to an archive); op=global switches the INSTALLATION-WIDE takeover — only after the user explicitly asks qd to manage every project docs (the passphrase is a single message reading exactly "一切项目接入 E-Flow": that alone means op=global action=ask, nothing else); it never touches projects that already have their own rules. ★ The takeover is a TWO-STEP flow you must not shortcut: (1) action=ask returns a ready-made sentence in data.say — print it VERBATIM and stop, wait for the user; (2) after the user answers, call action=on (or off). You do NOT need the token: the real last user message is read by the client itself (session truth) plus a monotonic floor anchor, so forgetting a token is not a failure. The confirm field is ignored, and a 1 you write yourself in the same floor does not count. The ONLY accepted answer is the single character 1 — then it executes (writes the marked rule block into global.txt + flips the state file, both read back). Every other reply (ok / yes / sure / 确定 / a question / a topic change / silence) writes nothing: do not ask again, just wait. A pending request lives 30 minutes; asking again inside that window returns the SAME sentence (never a new one), so do not re-ask to refresh it. If the user replies 1, the panel may have ALREADY executed it before you were called (a system note in the conversation says so) — then do not repeat the sentence, just report the result. Never pass your own paraphrase as confirm, never assume consent. ALWAYS use this instead of hand-counting characters or hand-aligning route tables.',
             parameters: {
                 type: 'object',
                 properties: {
                     op: { type: 'string', enum: ['status', 'check', 'index', 'init', 'upgrade', 'detach', 'rotate', 'global'], description: 'Operation' },
-                    action: { type: 'string', enum: ['status', 'ask', 'on', 'off', 'repair'], description: 'global: status = report; ask = get the confirmation sentence + one-shot token (print data.say verbatim, then stop); on/off = actually flip it (needs the token; the real user reply is read by the client itself); repair = rewrite the global.txt rule block when the state is on but the block is missing' },
-                    token: { type: 'string', description: 'global on/off: the one-shot token returned by action=ask' },
+                    action: { type: 'string', enum: ['status', 'ask', 'on', 'off', 'repair'], description: 'global: status = report; ask = get the confirmation sentence (print data.say verbatim, then stop); on/off = actually flip it (no token needed — the real user reply is read by the client itself); repair = rewrite the global.txt rule block when the state is on but the block is missing' },
+                    token: { type: 'string', description: 'global on/off: OPTIONAL hint returned by action=ask. Not required — omitting it never blocks the confirmation' },
                     confirm: { type: 'string', description: 'global on/off: DEPRECATED / ignored — the client reads the real last user message itself. Only the single character 1 counts; anything else writes nothing' },
                     root: { type: 'string', description: 'Project root (absolute). Omit = current project' },
                     dry: { type: 'boolean', description: 'Plan only, change nothing' },
@@ -515,11 +544,52 @@ var TOOL_CATEGORY = {
     edit_file: 'WRITE', create_file: 'WRITE', delete_file: 'WRITE', write_file: 'WRITE',
     revert_file: 'WRITE',
     diff_versions: 'READ',
-    run_command: 'EFFECT', run_task: 'EFFECT', eflow: 'EFFECT',
+    run_command: 'EFFECT', run_status: 'EFFECT', run_kill: 'EFFECT', run_task: 'EFFECT', eflow: 'EFFECT',
     generate_image: 'EFFECT', analyze_image: 'EFFECT', remove_background: 'EFFECT', search_web: 'EFFECT',
     sys_python: 'EFFECT',
     sys_node: 'EFFECT'
 };
+
+// ============================================================
+// 资产落盘（唯一下载入口）
+// ============================================================
+// 为什么不再 spawn curl：curl 在 Win7 及更早系统上根本不存在（Win10 1803 才内置），
+// 而 Image/去背/网页兑底都靠它 —— 于是「工具不存在」被上层硬生生读成「URL 可能过期了」，
+// 排查方向完全错。壳层自带传输能力 100% 存在，所以一律走 bridge.download.toFile。
+// 契约：返回结构化结果，失败必须带具体原因（http / empty-body / timeout / net / write / tool-missing），
+// 禁在调用点合并成一句猜测。
+async function _dlToFile(bridge, url, fpath, opts) {
+    var o = opts || {};
+    if (!bridge || !bridge.download || typeof bridge.download.toFile !== 'function') {
+        return { ok: false, code: 'tool-missing', status: 0, message: '壳层下载通道未注册（bridge.download.toFile 不存在）', bytes: 0 };
+    }
+    try {
+        var r = await bridge.download.toFile({
+            url: url,
+            path: fpath,
+            timeoutMs: o.timeoutMs || 60000,
+            maxBytes: o.maxBytes || 0
+        });
+        return r || { ok: false, code: 'net', status: 0, message: 'no result', bytes: 0 };
+    } catch (e) {
+        return { ok: false, code: 'net', status: 0, message: String((e && e.message) || e), bytes: 0 };
+    }
+}
+
+// 失败归因 → 人话（每条都告诉调用方下一步该往哪儿看，禁「可能过期」这种猜测）
+function _dlFailText(r) {
+    var c = (r && r.code) || 'net';
+    var m = (r && r.message) || '';
+    var st = (r && r.status) || 0;
+    if (c === 'tool-missing') return '下载通道不可用（壳层未注册）——这是内部错误，不是网络问题';
+    if (c === 'http') return '服务器回 ' + (st ? 'HTTP ' + st : '空响应') + (m ? '（' + m + '）' : '') + '——链接可能过期或已被删除';
+    if (c === 'empty-body') return '服务器回了 ' + (st ? 'HTTP ' + st : '响应') + ' 但内容为空——产物未生成或链接指向空对象';
+    if (c === 'timeout') return '下载超时' + (m ? '（' + m + '）' : '') + '——网络慢或产物过大，不是链接过期';
+    if (c === 'too-large') return '产物超过体积上限' + (m ? '（' + m + '）' : '');
+    if (c === 'write') return '落盘失败' + (m ? '（' + m + '）' : '') + '——目录不可写或路径非法';
+    if (c === 'bad-url') return '下载链接非法' + (m ? '（' + m + '）' : '');
+    return '网络错误' + (m ? '（' + m + '）' : '') + '——连不上或连接被中断，不是链接过期';
+}
 
 // ---- getTools 兜底 ----
 function getTools() {

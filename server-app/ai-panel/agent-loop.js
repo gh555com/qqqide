@@ -124,6 +124,11 @@ var AgentLoop = (function () {
         this._abortedByGuide = false;
         this._deferredFinalMsg = null;  // 引导中断时暂存的最终回复
         this._guideUndelivered = null;  // { text, floor, reason } → 由楼层面板回填编辑条（禁静默丢失）
+        // ★ 确认回合在飞表：{ text, floor, startedAt }
+        //   确认回合一开始就把原文从 _guideMessage 转走（防本回合其它分支二次消费），await 期间
+        //   原文只活在这个字段里。旧实现无此表 → 用户在 await 中点 Stop，收口机什么都看不到，
+        //   原文既不进会话也不回填输入框（#5：会话没有 / 输入框空 / 原因还写成「超时」）。
+        this._guideInFlight = null;
         // ★ 楼层看门狗：防断头中断
         this._floorKilled = false;
         this._floorCompletedCleanly = false;
@@ -254,6 +259,12 @@ var AgentLoop = (function () {
             this._stopCtrl.abort();  // ★ 一掐：级联所有 _retryCtrl → 所有 fetch 立即抛 AbortError
         }
     };
+    // 确认回合失败原因的唯一判定点：网关 HTTP 错误 ≠ 超时（禁各处自写判定）
+    //   _exitReason 由网关在本次调用内写入（'http_502' / 'watchdog_stream' / 'deadline' / …）
+    function _guideAckIsGwError(agent) {
+        return String((agent && agent._exitReason) || '').indexOf('http_') === 0;
+    }
+
     // ═══ 引导窗口的唯一守卫机 ═══
     //   _guideBelongsToFloor：引导是否仍属于「当前这个楼层」——楼层号失配一律不消费
     AgentLoop.prototype._guideBelongsToFloor = function () {
@@ -267,11 +278,18 @@ var AgentLoop = (function () {
         this._guideMessage = '';
         this._guideFloor = 0;
         this._abortedByGuide = false;
+        // 在飞原文的唯一清零点：必先由 _closeGuideUndelivered 取出（未送达 → 交还 UI），
+        // 或由确认回合落会话后显式置空（已送达）。禁在其它地方「顺手清掉」= 静默丢用户原话。
+        this._guideInFlight = null;
     };
     //   未送达收口：楼层已收口而引导未被确认回合消费 → 原文交还（禁静默丢失）+ 楼层内状态行如实收口
     //   幂等：无待消费引导时零动作（确认回合已在跑 = pending 已消费 → 不误伤）
     AgentLoop.prototype._closeGuideUndelivered = function (reason) {
-        var _hasPending = !!(this._guidePending || this._guideMessage);
+        // ★ in-flight 也算未送达：确认回合已把原文转出 _guideMessage（防二次消费），
+        //   在 await 期间它只活在 in-flight 里。旧实现此处 _hasPending 恒 false →
+        //   用户 Stop 落进「原文谁都不记得」的缝（#5 实锤）。
+        var _inflight = this._guideInFlight;
+        var _hasPending = !!(this._guidePending || this._guideMessage || _inflight);
         // ① 暂存的最终回复必须先回会话——它是本楼层已拿到的有效产出，丢=数据损失
         if (this._deferredFinalMsg) {
             try {
@@ -281,8 +299,12 @@ var AgentLoop = (function () {
             this._deferredFinalMsg = null;
         }
         if (!_hasPending) return false;
-        var _txt = this._guideMessage || '';
-        var _fl = this._guideFloor || this._currentFloorNum || 0;
+        // 原文按时间顺序收拢：在飞的（先发生）在前，随后才是刚挂起、还没被消费的那条
+        var _parts = [];
+        if (_inflight && _inflight.text) _parts.push(_inflight.text);
+        if (this._guideMessage) _parts.push(this._guideMessage);
+        var _txt = _parts.join('\n\n');
+        var _fl = (_inflight && _inflight.floor) || this._guideFloor || this._currentFloorNum || 0;
         this._clearGuideState();
         if (_txt) {
             // 前一条尚未被 UI 取走时不覆盖（两条都不得静默丢失）
@@ -295,7 +317,11 @@ var AgentLoop = (function () {
             if (_ad && _ad._guideMarker) {
                 _ad._guideMarker.className = 'msg-flow-guide';
                 _ad._guideMarker.style.cssText = 'opacity:0.6;';
-                _ad._guideMarker.innerHTML = '<span class="msg-flow-icon">\u26a0\ufe0f</span> ' + ((typeof _qq === 'function') ? _qq('ai.guideFloorEnded', '\u697c\u5c42\u5df2\u7ed3\u675f\uff0c\u672c\u6b21\u5f15\u5bfc\u672a\u9001\u8fbe') : '\u697c\u5c42\u5df2\u7ed3\u675f\uff0c\u672c\u6b21\u5f15\u5bfc\u672a\u9001\u8fbe');
+                                // 原因不写死：用户点停止 ≠ 楼层自然结束（旧实现一律写「楼层已结束」，
+                //   #5 里用户明确说「是我点的停止，不是超时」）
+                var _gcKey = (reason === 'user_stop') ? 'ai.guideUserStopped' : 'ai.guideFloorEnded';
+                var _gcFb = (reason === 'user_stop') ? '已停止，本次引导未送达' : '楼层已结束，本次引导未送达';
+                _ad._guideMarker.innerHTML = '<span class="msg-flow-icon">\u26a0\ufe0f</span> ' + ((typeof _qq === 'function') ? _qq(_gcKey, _gcFb) : _gcFb);
                 _ad._guideMarker = null;
             }
             if (_ad) { _ad._guideMode = false; _ad._guideModeSince = 0; }
@@ -595,6 +621,11 @@ var AgentLoop = (function () {
         // ★ V15: compress 楼层标记（不进饼干，facts 进 fx 区）
         if (self._compressFloor) { userMsg._compressFloor = true; }
         self.conversation.push(userMsg);
+        // ★ 系统代写的一行说明（客户端代执行的结论等）：进会话、不出气泡、不算「用户原话」
+        //   （_system 消息被 _eflowUserTruth / byok 净化 / 渲染白名单统一跳过，不会污染真话）
+        if (opts && opts.sysNote) {
+            self.conversation.push({ role: 'user', content: String(opts.sysNote), _system: true, _floor: self._ctx.totalFloors });
+        }
 
         // ★ 2026-09-07 aq 楼层闭环：权威开局采样——userMsg 推入后 conversation 已含全部注入
         //   （guard 甲壳 / Z rules / biscuit / fx / vision / 图片路径提示），与 ctx 按钮/背包图解同尺 localTotal。
@@ -671,6 +702,9 @@ var AgentLoop = (function () {
                     var _guideText = self._guideMessage;
                     self._guideMessage = '';
                     self._guideFloor = 0;   // 已消费 → 立即失效（禁在本回合其他分支被二次引用）
+                    // ★ 转进 in-flight（不是销毁）：await 期间原文只在这个局部变量里活着；用户此刻点 Stop，
+                    //   收口机必须能找到它（未送达 → 回填输入框 + 明确提示）。不转存 = #5 的「掉进缝里」。
+                    self._guideInFlight = { text: _guideText, floor: self._currentFloorNum, startedAt: Date.now() };
                     maxIterations++; // 确认回合不消耗迭代配额
                     var _ackStart = Date.now();
 
@@ -694,9 +728,23 @@ var AgentLoop = (function () {
                         noTools: true
                     });
 
+                    // ★ 窗口已关闭（用户 Stop / 楼层收口机已把原文取走）→ 本回合不得再写会话：
+                    //   原文已由 _closeGuideUndelivered 交还编辑条，再入会话 = 「回填一次 + 入会话一次」双份。
+                    if (!self._guideInFlight) {
+                        self._log('⚠ guide ack: window closed during await — text already returned to input');
+                        continue;
+                    }
+
                     // 确认回合被再次引导中断 → 本次副本直接丢弃（会话零改动），让新引导接管
                     if (_ackResp && _ackResp._abortedForGuide) {
                         self._log('⚠ guide ack: aborted by newer guide');
+                        // ★ 在飞原文不得丢：本回合被 abort（没送达），但楼层还在跑、用户也没叫停 →
+                        //   按「已送达入会话」收口（下一条请求自然带上它），UI 侧不重复回填。
+                        if (self._guideInFlight && self._guideInFlight.text) {
+                            self.conversation.push({ role: 'user', content: '[GUIDE] ' + self._guideInFlight.text, _injected: true, _floor: self._ctx.totalFloors });
+                            self._log('\u21a9 superseded guide kept in conversation (floor still live)');
+                        }
+                        self._guideInFlight = null;
                         continue;
                     }
 
@@ -709,6 +757,9 @@ var AgentLoop = (function () {
                     //      红条/绿条成对还原（终稿 innerHTML 重写、切卡重建、重启均不丢）。
                     var _guideMsg = { role: 'user', content: '[GUIDE] ' + _guideText, _injected: true, _floor: self._ctx.totalFloors };
                     self.conversation.push(_guideMsg);
+                    // ★ 先入会话、再清 in-flight（顺序不可反）：反了就在两者之间留出一个
+                    //   「已送达却仍被算未送达」的窗口 → 楼层收口反复回填同一句原文。
+                    self._guideInFlight = null;
 
                     if (_ackResp && _ackResp.content) {
                         // ★ 防御：剥离 XML 标签（<thinking> <qqq_tool_call> 等）
@@ -769,12 +820,15 @@ var AgentLoop = (function () {
                         }
                     } else {
                         // 网络错误或其他异常 → 标记失败，不阻塞（引导原文已入会话，语义不丢）
-                        self._log('⚠ guide ack: no valid response, skipped');
+                        // ★ 原因不写死：网关 HTTP 错误 ≠ 超时（#5 里「我点的是停止，它写超时」同理）
+                        var _ackGw = _guideAckIsGwError(self) ? 'ai.guideAckGwFail' : 'ai.guideAckTimeout';
+                        var _ackGwFb = (_ackGw === 'ai.guideAckGwFail') ? '引导确认失败（网关错误），原文已入会话' : '引导确认超时，原文已入会话';
+                        self._log('⚠ guide ack: no valid response (' + (self._exitReason || 'unknown') + '), text kept in conversation');
                         var _aiDiv4 = self._activeAiDiv;
                         if (_aiDiv4 && _aiDiv4._guideMarker) {
                             _aiDiv4._guideMarker.style.cssText = '';
                             _aiDiv4._guideMarker.className = 'msg-flow-guide';
-                            _aiDiv4._guideMarker.innerHTML = '<span class="msg-flow-icon">⚠️</span> ' + _qq('ai.guideAckTimeout', '引导确认超时，已跳过');
+                            _aiDiv4._guideMarker.innerHTML = '<span class="msg-flow-icon">⚠️</span> ' + _qq(_ackGw, _ackGwFb);
                             _aiDiv4._guideMarker = null;
                         }
                     }

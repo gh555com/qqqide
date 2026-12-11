@@ -160,6 +160,40 @@ test('search-ui.html: run/focus 仅显式消息触发（恢复只回填）', () 
     assert.ok(!/if\(Q\.value\)trg\(\);Q\.focus\(\)/.test(html), '旧无条件重搜行必须不存在（跨卡重搜根因）');
 });
 
+// ── search-ui 结果区滚动语义静态卫生（2026-12-09 定案：滚动位置归用户——结果展示恒回顶，流式追加禁自动跟随） ──
+test('search-ui.html: 结果区滚动位置归用户（禁底部跟随 + 终态/排序恒回顶）', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'server-app', 'goods', 'search', 'search-ui.html'), 'utf8');
+    assert.ok(html.indexOf('overflow-anchor:none') !== -1, '.rs 必须关闭滚动锚定（分组重排时浏览器不得自行挪视口）');
+    assert.ok(!/RC\.scrollTop\s*=\s*RC\.scrollHeight/.test(html), '禁令：底部跟随（流式追加不得移动视口）');
+    assert.ok(html.indexOf('var stick=') === -1, '底部跟随变量必须彻底删除');
+    const sort = html.slice(html.indexOf('function _applySort'), html.indexOf('function hlm'));
+    assert.ok(sort.length > 0 && /RC\.scrollTop\s*=\s*0/.test(sort), '_applySort 收尾必须回顶（done / meta 补排 / 切换排序 三处同源）');
+    const done = html.slice(html.indexOf('function _finishDone'), html.indexOf('function _cancelLocal'));
+    assert.ok(done.length > 0 && /RC\.scrollTop\s*=\s*0/.test(done), '_finishDone 必须回顶（排序延后至 meta 的窗口期也守）');
+});
+
+// ── search-ui 记忆下拉静态卫生（2026-12-10 定案：下拉滚动条回 qd 无轨 + 行首 × 删单条） ──
+test('search-ui.html: 记忆下拉 = qd 无轨滚动条 + 行首 × 删单条', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'server-app', 'goods', 'search', 'search-ui.html'), 'utf8');
+    assert.ok(html.indexOf('.hdd::-webkit-scrollbar{width:5px') !== -1, '记忆下拉必须挂 qd 无轨滚动条（5px 块；裸滚动区 = 原生开放式轨道，与 qd 风格割裂）');
+    assert.ok(html.indexOf('.hdd::-webkit-scrollbar-thumb{background:rgba(128,128,128,.35);border-radius:0}') !== -1, '滚动块必须 = qd 无轨半透明灰 + 直角（本卡禁圆角）');
+    assert.ok(html.indexOf('.rs::-webkit-scrollbar-thumb{background:var(--tx3);border-radius:0}') !== -1, '结果区滚动块同样恒直角（同卡两种块风格不得分裂）');
+    assert.ok(!/\.(?:hdd|rs)::-webkit-scrollbar-thumb\{[^}]*border-radius:\s*(?!0[;}])\d/.test(html), '禁滚动块圆角回潮');
+    assert.ok(html.indexOf('::-webkit-scrollbar-button') === -1, '禁滚动条两端按钮（qd 无轨只有块）');
+    assert.ok(html.indexOf("qqqIcons.el('close')") !== -1, '删除钮必须用手绘 close 图标（禁 emoji / 禁文本 ×）');
+    const show = html.slice(html.indexOf('var _DEFVAL='), html.indexOf('function _close()'));
+    assert.ok(show.length > 0, '_show 主体缺失');
+    assert.ok(/var _DEFVAL=\{3:'search_quest\.txt',4:'\.git\/, \*\.log, \*\.json'\}/.test(show),
+        '工厂默认值必须单一真源（_DEFVAL）——默认行不画 ×，也不许散落字面量');
+    assert.ok(/_hist\[fid\]=_hist\[fid\]\.filter/.test(show), '× 必须真删该条记忆（_hist 过滤）');
+    assert.ok(/_svHist\(fid\)/.test(show), '× 删除必须落盘（_svHist；否则重启后幽灵回来）');
+    assert.ok(/e\.preventDefault\(\);e\.stopPropagation\(\)/.test(show), '× 的 mousedown 必须断流（否则变成「选中该条 + 开搜」并抢走焦点）');
+    assert.ok(/if\(v!==defv\)/.test(show), '工厂默认行必须不挂 ×（默认值删了也会回来 = 假成功）');
+    assert.ok(html.indexOf('.hdd .hx{align-self:stretch') !== -1 || /\.hdd \.hx\{[^}]*align-self:stretch/.test(html), '× 的命中矩形必须撑满行高（光标进矩形即红，不必精确点在 12px 图标上）');
+    assert.ok(html.indexOf('.hdd>div:hover .hx:hover{color:var(--red)}') !== -1, '× 变红必须压过行 hover 提亮（后者特异性更高则红色恒不生效）');
+    assert.ok(html.indexOf('.hdd .hx:hover{color:var(--red)}') === -1, '旧低特异性红色规则必须删除（被行 hover 压制 = 恒不生效）');
+});
+
 // ── 实机 rg 加固（有二进制才跑；公开 CI 无 rg 自动跳过）──
 const RG = path.join(ROOT, 'engines', 'ripgrep', process.platform === 'win32' ? 'rg.exe' : 'rg');
 test('live ripgrep: --null --column --stats 帧解析（实机）', { skip: !fs.existsSync(RG) }, () => {

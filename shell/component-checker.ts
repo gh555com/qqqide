@@ -10,6 +10,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { execSync, spawn } from 'child_process';
 import { getDataDir } from './portable-paths';
+import { extractZipToDir } from './zip-read';
 
 // ── 类型 ──
 interface SrcEntry { url: string; kind: 'zip' | 'tar.gz' | 'binary' | 'sfx7z'; }
@@ -589,14 +590,12 @@ async function _downloadAndInstall(
         fs.copyFileSync(dlFile, dest);
         try { fs.chmodSync(dest, 0o755); } catch {}
     } else if (src.kind === 'zip') {
-        if (process.platform === 'win32') {
-            execSync(
-                `powershell -NoProfile -Command "try { Expand-Archive -Path '${dlFile}' -DestinationPath '${targetDir}' -Force } catch { Add-Type -AssemblyName System.IO.Compression.FileSystem; try { [System.IO.Compression.ZipFile]::ExtractToDirectory('${dlFile}','${targetDir}') } catch { $sh=New-Object -ComObject Shell.Application; $z=$sh.NameSpace('${dlFile}'); $d=$sh.NameSpace('${targetDir}'); $n=$z.Items().Count; $d.CopyHere($z.Items(), 16); $t0=Get-Date; while(((Get-Date)-$t0).TotalSeconds -lt 90){ if($d.Items().Count -ge $n){ Start-Sleep -Milliseconds 500; break }; Start-Sleep -Milliseconds 500 } } }"`,
-                { windowsHide: true, timeout: 120000 }
-            );
-        } else {
-            execSync(`unzip -o "${dlFile}" -d "${targetDir}"`, { timeout: 120000 });
-        }
+        // ★ 解包走内置纯 JS 实现（shell/zip-read.ts）：组件（python/node/ripgrep）正是这台机器上
+        //   还没有的东西，解包不能反过来依赖它们；Win7 更是既无 Expand-Archive（PS2）也无 unzip。
+        //   契约：失败直接抛错（半成品由上方「旧树 .replacing 回滚」承接），禁静默半解。
+        const zr = extractZipToDir(dlFile, targetDir);
+        console.log('[components] ' + name + ': unzipped ' + zr.files + ' files / ' +
+            (zr.bytes / 1024 / 1024).toFixed(1) + 'MB');
     } else if (src.kind === 'tar.gz') {
         // ★ 扁平制品兼容（2026-09-14 mac 实测）: mac/linux git 制品是扁平树（顶层直接
         //   是 git/git-shell…，无包裹目录）——--strip-components=1 会把每条目唯一路径段
@@ -723,22 +722,15 @@ async function _ensureCorePyds(targetDir: string): Promise<void> {
         req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
     });
 
-    // 用 Python 的 zipfile 模块提取 .pyd 文件
-    const pyBin = path.join(targetDir, 'python.exe');
-    const extractScript = `
-import zipfile, os
-z = zipfile.ZipFile(r'${zipPath.replace(/\\/g, '\\\\')}')
-present = set(os.listdir(r'${targetDir.replace(/\\/g, '\\\\')}'))
-missing = [n for n in z.namelist() if n.endswith(('.pyd', '.dll')) and n not in present]
-for n in missing:
-    z.extract(n, r'${targetDir.replace(/\\/g, '\\\\')}')
-    print('+', n)
-print('done:', len(missing))
-`.trim();
+    // 补全缺失的 .pyd/.dll（官方 embed 包里有些条目要和主包合并）
+    // ★ 走内置解包器（选择性解包）：不再起一个 python 去解 zip ——
+    //   解包内核全场唯一，才不会在「python 还没装好」时又卡在依赖上。
     try {
-        const r = execSync(`"${pyBin}" -c "${extractScript.replace(/"/g, '\\"')}"`,
-            { encoding: 'utf8', timeout: 30000, windowsHide: true });
-        console.log('[components] python pyd supplement: ' + r.trim().split('\n').pop());
+        const present = new Set(fs.readdirSync(targetDir));
+        const r2 = extractZipToDir(zipPath, targetDir, {
+            only: (rel) => /\.(pyd|dll)$/i.test(rel) && present.has(rel) === false,
+        });
+        console.log('[components] python pyd supplement: +' + r2.files);
     } catch (e: any) {
         console.log('[components] python pyd supplement failed: ' + (e.message || e));
     }

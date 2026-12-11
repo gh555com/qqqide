@@ -5,7 +5,7 @@
 //
 // 职责：
 //   ① 钩子 Q：拦截 executeTool，捕获 before/after → 实时记录到 timeline（含 trace + diff stats）
-//   ② 实时渲染 A4 瀑布列表（文件名 + +N -M 行变更）
+//   ② 实时渲染 A4 瀑布列表（文件名 + +N -M 行变更 + 行底 1KB/格 体积网格）
 //   ③ 点击文件 → 读内存 blob_hash → openDiffWindow（不补记！钩子 Q 已记全）
 //   ④ 楼层完结 → 打包内存 blob_hash 入 meta → floor payload
 //
@@ -18,6 +18,43 @@
 
 var A4_MAX_SNAPSHOT_BYTES = 512 * 1024; // 512KB per file content cap
 var A4_BINARY_EXT = new RegExp('\\.(png|jpg|jpeg|gif|ico|webp|svgz|woff2?|ttf|eot|otf|wasm|zip|gz|br|tar|7z|rar|exe|dll|so|dylib|o|a|bin|dat|pak|pyc|class|map)(\\.|$)', 'i');
+
+// ═══ A4 逐文件体积网格（行背景格：1 格 = 1KB，靠尺寸反推文件行数）═══
+//   格规格与上下文背包拆解卡同源：2px 格 + 1px 缝 = 步进 3px（.msg-a4-grid 的 repeating-linear-gradient 同值）；
+//   恒一色（--a4-cell 淡奶白 / 暗主题取对色），不像背包按类分色。
+//   体积真值 = 记录时刻的磁盘 stat（二进制/超 512KB 内容会落 null，stat 照样有值）；
+//   写后 stat 拿不到（已删除 / 桥不可用）→ 回落内容字节数；两者全无 → 0 格（不画，绝不猜）。
+var A4_GRID_BYTES_PER_CELL = 1024; // 1 格 = 1KB
+var A4_GRID_CELL_PITCH = 3;        // 2px 格 + 1px 缝（与背包格子同规格）
+var A4_GRID_MAX_CELLS = 300;       // 上限：再多也画到卡片右边界之外了（画了也看不到）
+
+// UTF-8 字节数（拿不到 stat 时的回落；中文等多字节字符按真字节算）
+function _a4ByteLen(s) {
+    if (typeof s !== 'string' || !s) return 0;
+    try { return new TextEncoder().encode(s).length; } catch (_) { return s.length; }
+}
+
+async function _a4MeasureFileSize(filePath, fallbackContent) {
+    try {
+        var b = (typeof getBridge === 'function') ? getBridge() : null;
+        if (b && b.fs && typeof b.fs.stat === 'function') {
+            var st = await b.fs.stat(filePath);
+            if (st && typeof st.size === 'number' && st.size > 0) return st.size;
+        }
+    } catch (_) { }
+    return _a4ByteLen(fallbackContent);
+}
+
+// 体积 → 格条元素（0 格返回 null）；宽度 = 格数 × 步进，右侧越界由 CSS max-width 钳制
+function _a4GridEl(sizeBytes) {
+    var n = Math.ceil((Number(sizeBytes) || 0) / A4_GRID_BYTES_PER_CELL);
+    if (n > A4_GRID_MAX_CELLS) n = A4_GRID_MAX_CELLS;
+    if (n <= 0) return null;
+    var el = document.createElement('span');
+    el.className = 'msg-a4-grid';
+    el.style.width = Math.round(n * A4_GRID_CELL_PITCH) + 'px';
+    return el;
+}
 
 // ---- 计算 +added -deleted（行级 diff 统计） ----
 function _a4DiffStats(before, after) {
@@ -432,6 +469,10 @@ async function _a4RecordSnapshot(filePath, op, before, after, knownBeforeHash, a
     var stats = _a4DiffStats(before, after);
     var existing = ag._a4Snapshots[filePath];
 
+    // ★ 体积真值（A4 背景格 1 格 = 1KB 的唯一数据源）：磁盘现状优先（就是改完之后的大小），
+    //   已删除 / stat 不可用 → 回落内容字节数，仍无 → 0（不画格）
+    var _sizeBytes = await _a4MeasureFileSize(filePath, (after !== null && after !== undefined) ? after : before);
+
     if (existing) {
         // Accumulate: keep earliest before, latest after
         existing.after = after;
@@ -440,6 +481,7 @@ async function _a4RecordSnapshot(filePath, op, before, after, knownBeforeHash, a
         existing.deleted += stats.deleted;
         existing.ts = Date.now();
         existing.count = (existing.count || 1) + 1;
+        existing.size = _sizeBytes;
         // Recompute accurate stats from original before vs latest after
         var accStats = _a4DiffStats(existing.before, after);
         existing.added = accStats.added;
@@ -458,6 +500,7 @@ async function _a4RecordSnapshot(filePath, op, before, after, knownBeforeHash, a
             deleted: stats.deleted,
             ts: Date.now(),
             count: 1,
+            size: _sizeBytes,                            // ★ 体积（字节）：A4 行底 1KB/格 网格的数据源
             beforeBlobHash: knownBeforeHash || undefined // ★ 编辑前基线
         };
     }
@@ -547,6 +590,11 @@ function _a4RenderLive(ag, _aiDiv) {
         row.className = 'msg-a4-row';
         row.dataset.path = snap.path;
         row.dataset.op = snap.op || '';
+
+        // 行底体积网格（1 格 = 1KB）—— 先入行，使其成为文字层下层的背景
+        var _grid = _a4GridEl(snap.size);
+        if (_grid) row.appendChild(_grid);
+
 
         // Filename (middle truncation for long names)
         var fname = snap.path.replace(/\\/g, '/').split('/').pop() || snap.path;
@@ -741,6 +789,7 @@ async function _a4PersistSnapshots(ag, questNumericId, floorNum) {
             deleted: snap.deleted,
             ts: snap.ts,
             count: snap.count,
+            size: snap.size || undefined,   // ★ 体积（字节）：恢复楼层时重画 1KB/格 网格
             // ★ 钩子 Q 已记录，直接从内存读取 blob_hash
             before_blob_hash: snap.beforeBlobHash || undefined,
             blob_hash: snap.afterBlobHash || undefined
@@ -802,6 +851,11 @@ function _a4RestoreBlock(aiDiv, a4Meta, questNumericId, floorNum) {
         row.className = 'msg-a4-row';
         row.dataset.path = meta.path;
         row.dataset.op = meta.op || '';
+
+        // 行底体积网格（1 格 = 1KB）；老楼层 payload 无 size → 不画（不猜）
+        var _mGrid = _a4GridEl(meta.size);
+        if (_mGrid) row.appendChild(_mGrid);
+
 
         var fname = meta.path.replace(/\\/g, '/').split('/').pop() || meta.path;
         var nameSpan = document.createElement('span');
@@ -1062,7 +1116,7 @@ function _a4BuildCompleteFloorPayload(ag, floorNum, opts) {
                 var s = snaps[paths[i]];
                 a4Meta.push({
                     path: s.path, op: s.op, added: s.added, deleted: s.deleted,
-                    ts: s.ts, count: s.count,
+                    ts: s.ts, count: s.count, size: s.size || undefined,
                     before_blob_hash: s.beforeBlobHash || undefined,
                     blob_hash: s.afterBlobHash || undefined
                 });

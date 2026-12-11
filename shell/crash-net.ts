@@ -134,6 +134,8 @@ function _conPush(level: string, args: any[]): void {
             try { msg = util.format.apply(util, args as any); } catch { msg = ''; }
         }
         if (msg.length > MAIN_LOG_MAX_LINE) { msg = msg.slice(0, MAIN_LOG_MAX_LINE) + '…[truncated]'; }
+        // ★ 凭据脱敏（落盘前）：token=/access_token= 只留前 8 字符，防止含凭据的深链/URL 明文进入 main.log
+        msg = msg.replace(/([?&](?:token|access_token)=)([^&\s'"<>]{8})[^&\s'"<>]*/g, '$1$2…');
         _conBuf.push('[' + _conStamp() + '] ' + level + ' ' + msg);
         if (!_conTimer) { _conTimer = setTimeout(_conFlush, MAIN_LOG_FLUSH_MS); }
     } catch { /* ignore */ }
