@@ -159,10 +159,27 @@ function hookFileExplorerToTabs() {
 }
 
 // ---- Unified postMessage RPC forwarder for all qood iframes ----
+// ★ 安全边界：只接受同源 iframe（自家 goods / ai-panel / q2-roam）的消息。
+//   data:/blob:/外部 http(s) 帧的 origin 与之不同（或不可读），一律丢弃。
+//   注意：webSecurity:false 下跨域 location 可能可读——所以比较的是 origin 值而不是"可读性"。
+function _isTrustedMessageSource(source) {
+  try {
+    if (!source) return false;
+    if (source === window) return true;
+    var o = source.location && source.location.origin;
+    return !!o && o === window.location.origin;
+  } catch (_) { return false; }
+}
+// ★ 方法面白名单：RPC 只暴露给自有 iframe 的既有能力面（q2-roam 消费方）。
+//   qz.spawn / ghrun / secure / state.sql / assetRoots 等桥方法不在此列，即使帧被注入也无法经此调用。
+var _RPC_ALLOWED_PREFIX = /^(store|fs|clipboard|dialog|roam|shell|player|boot)\./;
+
 function bootRpcForwarder() {
   var bridge = window.qqqideBridge;
   window.addEventListener('message', async function (e) {
     if (!e.data) return;
+    // ★ 来源闸：非自家同源帧一律不处理（修复任意 frame 经 postMessage 调用 bridge）
+    if (!_isTrustedMessageSource(e.source)) return;
 
     // Handle qqq-file-open from iframes (q2-roam, etc.)
     if (e.data.type === 'qqq-file-open' && e.data.path) {
@@ -364,6 +381,13 @@ function bootRpcForwarder() {
     // 显式 spread: { __spread: true, args: [...] } 才解包）
     if (e.data.type === 'qqq-rpc') {
       var method = e.data.method, params = e.data.params, id = e.data.id;
+      // ★ 方法面白名单（配合来源闸）：拒绝 qz.spawn / ghrun / secure / state.sql 等桥外能力
+      if (typeof method !== 'string' || !_RPC_ALLOWED_PREFIX.test(method)) {
+        if (e.source) {
+          try { e.source.postMessage({ type: 'qqq-rpc-reply', id: id, result: null, error: { message: 'rpc method not allowed' } }, '*'); } catch (_) { }
+        }
+        return;
+      }
       try {
         var parts = method.split('.');
         var fn = bridge;
