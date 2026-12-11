@@ -12,12 +12,22 @@
 // ============================================================================
 
 // Markdown renderer (lightweight)
-function renderMarkdown(src) {
+// opt.streamTail：流式未完成段落的预览模式（见 core/md-mark.css 同批改动）——只影响「打字期尾巴」，
+//   把尚未闭合的最后一个 == 先藏起来，避免半截标记闪成裸符号；终稿调用不带该参数 → 字面保真。
+function renderMarkdown(src, opt) {
     if (!src) return '';
     // 规范化：3+ 连续换行 → 2 换行（消除多余空行）
     // ★ 换行归一（2026-09-07 q242 f148 事故防御）：上游偶发把换行输出成 \r 或 \r\r\n 时，
     //   标题/表格/列表正则全部失明（. 吞 \r、$ 失效）→ 先统一为 \n 再走其余规则
     var _src = src.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n');
+    // ★ 流式尾巴净化：== 计数为奇数 = 最后一个开标记还没闭合 → 连同可能的 [n] 一起摘掉
+    //   （只服务打字期预览；终稿不给 streamTail，未闭合的 == 按字面原样显示，零信息丢失）
+    if (opt && opt.streamTail) {
+        if ((_src.split('==').length - 1) % 2 === 1) {
+            var _mp = _src.lastIndexOf('==');
+            _src = _src.slice(0, _mp) + _src.slice(_mp + 2).replace(/^\[\d\]/, '');
+        }
+    }
     const codeBlocks = [];
     let s = _src.replace(/```(\w*)\n?([\s\S]*?)```/g, function (_, lang, code) {
         const idx = codeBlocks.length;
@@ -63,6 +73,14 @@ function renderMarkdown(src) {
             // 向前找等长游程作为闭合定界符（GFM：开闭必须等长，异长游程只算内容）
             var k = j, close = -1;
             while (k < n) {
+                // ★ 行内代码不跨行（与 _scanMath「行内公式不跨行」同款守卫）：缺闭合反引号时，
+                //   向后跨行找等长游程会把表格行的 | 一并吞进 <code> —— 表格在中途截断，
+                //   其后整段正文被一正一反的 code 交替吞掉（一张 7 行表只剩 2 个 tbody 行实锤）。
+                //   不跨行 ⇒ 无闭合走下方字面路径（零吞噬），损坏范围收敛到那一行。
+                //   ★ 这是有意偏离 CommonMark（规范允许 code span 跨行）：写作场景几乎无人写多行
+                //   行内代码，而漏写一个闭合的代价是整段/整表被吞 —— 取「坏一行」不取「坏全篇」。
+                //   ★ 网页镜像 gaea/web/static/docs-md-render.js 同款守卫，改这里必须同改那侧。
+                if (src.charAt(k) === '\n') break;
                 if (src.charAt(k) === '`') {
                     var k2 = k;
                     while (k2 < n && src.charAt(k2) === '`') k2++;
@@ -161,6 +179,18 @@ function renderMarkdown(src) {
     s = s.replace(/^# (.+)$/gm, function (m, t) { return _hWrap(m, 'h1', t); });
     // HR
     s = s.replace(/^---+$/gm, function () { return _blk('<hr>'); });
+    // ★ 动作标（2026-12-10）：==…== → 「你要做的事」标红（==文字== 缺省 1 级 / ==[2]文字== / ==[3]文字==）
+    //   位置铁律：必须在本行之后（代码块 / 行内代码 / 公式此前已抽成 \x00??n\x00 占位符 → 天然免疫，
+    //   == 永不误伤代码与公式）；必须在 Bold 之前（标记内允许 **粗体**）；必须在表格 / 列表扫描之前
+    //   （标记产物不含竖线，不破表）。
+    //   守卫：① 开闭两侧边界（前非 \w 非 = / 后非 \w 非 =）——散文里的 a == b 不误触发；
+    //         ② 内容首尾恒非空白、禁含 = 、禁跨行——未闭合 / 跨行一律字面输出（坏一行，不坏全篇）；
+    //         ③ 定级只认 2/3，缺省与越界一律 1 级（模型漏写编号 → 退化成最要紧，绝不静默降级）。
+    //   样式唯一源：core/md-mark.css（禁在此写颜色、禁在别处再定义第二套）。
+    s = s.replace(/(^|[^=\w])==(?:\[(\d)\])?([^\s=](?:[^\n=]*[^\s=])?)==(?=[^=\w]|$)/g, function (m, pre, lv, body) {
+        var _lv = (lv === '2' || lv === '3') ? lv : '1';
+        return pre + '<mark class="md-task md-task-' + _lv + '">' + body + '</mark>';
+    });
     // Bold, italic
     s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/\*(.+?)\*/g, '<em>$1</em>');
@@ -178,6 +208,7 @@ function renderMarkdown(src) {
     s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (m, alt, url) {
         url = _mdDest(url);
         if (/^file:\/\/\/.*\.\.\./.test(url)) { return '<em>[' + (alt || 'image') + ']</em>'; }
+        if (!_mdUrlAllowed(url)) { return '<em>[' + (alt || 'image') + ']</em>'; }
         // ★ 本地图片（file:///）额外挂 Roam 按钮：hover 定位到文件所在目录并选中
         var _roamBtn = /^file:\/\//i.test(url) ? '<span class="table-roam-btn">Roam</span>' : '';
         // ★ 性能（2026-10-03）：loading=lazy（视口外不加载）+ decoding=async（解码不阻塞主线程）
@@ -185,7 +216,10 @@ function renderMarkdown(src) {
     });
     // Links
     s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, function (m, text, url) {
-        return '<a href="' + _mdDest(url) + '" target="_blank">' + text + '</a>';
+        var _dest = _mdDest(url);
+        // ★ scheme 白名单：javascript:/data: 等可执行 scheme 不进入 DOM（HTML 转义不拦 scheme）
+        if (!_mdUrlAllowed(_dest)) { return text; }
+        return '<a href="' + _dest + '" target="_blank">' + text + '</a>';
     });
     // Tables (must run before lists to avoid confusing | with list markers)
     // ★ 防护：用 \x0a 代替 \n，防止 search_replace 工具将正则中的 \n 断裂成真换行
@@ -211,19 +245,66 @@ function renderMarkdown(src) {
         if (cells.length && cells[cells.length - 1] === '' && row.charAt(row.length - 1) === '|') cells.pop();
         return cells;
     }
-    s = s.replace(/(?:\x0a|^)(\|.+\|)\x0a\|[-:\s|]+\|\x0a((?:\|.+\|\x0a?)*)/g, function (_, header, rows) {
-        if (!header || rows === undefined) return _;
-        // slice(1,-1) 去掉首尾 | 产生的空串，保留中间空列（filter 会吞掉空表头）
-        const ths = _splitRowCells(header).map(function (c) { return '<th>' + c + '</th>'; }).join('');
-        const trs = rows.split('\n').filter(function (r) { return r.trim(); }).map(function (r) {
-            const tds = _splitRowCells(r).map(function (c) { return '<td>' + c + '</td>'; }).join('');
-            return '<tr>' + tds + '</tr>';
-        }).join('');
-        var rawTable = '<table><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table>';
-        return _blk('<div class="table-wrap">' +
-            '<span class="table-view-btn">View</span>' +
-            '<div class="table-inner">' + rawTable + '</div></div>');
-    });
+    // ★ 表格识别改为逐行扫描器（GFM 宽松行语义，2026-12-09 q517 实锤）：
+    //   旧实现是单条大正则 /(?:\x0a|^)(\|.+\|)\x0a\|[-:\s|]+\|\x0a((?:\|.+\|\x0a?)*)/g ——
+    //   要求表头行 / 分隔行 / 每一行 body **都以 | 开头且以 | 结尾**；而 GFM 明文规定
+    //   leading/trailing pipe 可选（`文件 | 改动` 是合法表格行）。AI 常写「只有内部竖线」的行
+    //   → body 一条都不匹配（`(?:...)*` 零次重复）→ 渲染出只有表头的空表格、正文被甩成
+    //   表格下方的普通段落（实测 th=2 td=0）。扫描器语义（与 GFM 对齐）：
+    //   ① 分隔行：整行含未转义 |，且每列都匹配 :?-+:? —— 纯 --- / :---: 分隔线永不吞成表格
+    //   ② 表头行 = 分隔行的上一行，必须含未转义 |
+    //   ③ body = 其后连续、含未转义 | 的非空行（遇空行或零竖线行即收）
+    //   ④ 未转义判定与 _splitRowCells 同一套转义语义（\| 不算分隔符，\\| 算）
+    function _hasCellPipe(row) {
+        for (var _pi = 0; _pi < row.length; _pi++) {
+            var _pc = row.charAt(_pi);
+            if (_pc === '\\') { _pi++; continue; }
+            if (_pc === '|') return true;
+        }
+        return false;
+    }
+    function _isDelimRow(row) {
+        var _dt = row.trim();
+        if (!_dt || _dt.indexOf('-') === -1 || !_hasCellPipe(_dt)) return false;
+        var _dc = _splitRowCells(_dt);
+        if (!_dc.length) return false;
+        for (var _dk = 0; _dk < _dc.length; _dk++) {
+            if (!/^:?-+:?$/.test(_dc[_dk])) return false;
+        }
+        return true;
+    }
+    (function _mdTables() {
+        var _lines = s.split('\n');
+        var _out = [];
+        var _li = 0, _ln = _lines.length;
+        while (_li < _ln) {
+            var _hr = _lines[_li];
+            if (_li + 1 < _ln && _hasCellPipe(_hr) && _isDelimRow(_lines[_li + 1])) {
+                var _bj = _li + 2;
+                var _body = [];
+                while (_bj < _ln && _lines[_bj].trim() && _hasCellPipe(_lines[_bj])) { _body.push(_lines[_bj]); _bj++; }
+                var _hCells = _splitRowCells(_hr);
+                var ths = _hCells.map(function (c) { return '<th>' + c + '</th>'; }).join('');
+                var trs = _body.map(function (r) {
+                    var tds = _splitRowCells(r).map(function (c) { return '<td>' + c + '</td>'; }).join('');
+                    return '<tr>' + tds + '</tr>';
+                }).join('');
+                // ★ 表格宽度上限（2026-12-10 定案）：列数内联成 --md-cols，由两处 CSS 镜像
+                //   （ai-panel/index.html + goods/mdview/mdview.html）算「整表宽 = min(容器宽, 列数 × 30em)」。
+                //   30em ≈ 60 半角字符 / 30 汉字——即单列排版宽度的上限；单元格恒换行（CSS 侧 white-space:normal），
+                //   于是长散文列只在本列内折行，绝不把整表撑出面板（面板宽 420~480px，本上限在面板里永不生效，只作用于宽容器）。
+                var rawTable = '<table style="--md-cols:' + Math.max(1, _hCells.length) + '"><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table>';
+                _out.push(_blk('<div class="table-wrap">' +
+                    '<span class="table-view-btn">View</span>' +
+                    '<div class="table-inner">' + rawTable + '</div></div>'));
+                _li = _bj;
+                continue;
+            }
+            _out.push(_hr);
+            _li++;
+        }
+        s = _out.join('\n');
+    })();
     // Lists: 先转 <li>，再用占位符保护整个 <ul>/<ol> 块，防止后续 <br> 和 <p> 破坏列表间距
     // 有序列表（1. 2. 3.）→ <ol>；无序列表（* - +）→ <ul>
     // ★ 用 data-list 属性标记有序/无序（嵌在 <li> 内部），杜绝 \x00 孤儿前缀泄露
@@ -275,4 +356,20 @@ function renderMarkdown(src) {
 }
 function escHtml(s) {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+// Markdown 链接/图片目标 URL 的 scheme 白名单（escHtml 只转义 HTML，不拦 protocol）
+function _mdUrlAllowed(u) {
+    var raw = String(u || '').trim();
+    if (!raw) return false;
+    if (/^[a-zA-Z]:[\\/]/.test(raw)) return true; // Windows 绝对路径（D:\...）
+    var s = raw.toLowerCase();
+    var m = s.match(/^([a-z][a-z0-9+.\-]*):/);
+    if (!m) return true; // 相对路径 / 锚点
+    switch (m[1]) {
+        case 'http': case 'https': case 'mailto': case 'file':
+        case 'qqqide-asset': case 'qqqide-webapp':
+            return true;
+        default:
+            return false;
+    }
 }

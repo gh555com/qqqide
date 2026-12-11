@@ -10,8 +10,9 @@
 // 2. 底端悬浮按钮行（Monaco 容器内 absolute 右下角）：md 预览 👁（仅 Markdown 文件）
 //    / undo ↶ / redo ↷ / minimap toggle
 //
-// API: window.qqqEditorBreadcrumb = { create(hostPane, filePath, monacoEditor, monaco), createBar(hostPane, filePath), hideTipWithin(el) }
-//   create   = 编辑器整机（面包屑 + Monaco 容器 + 悬浮按钮行）
+// API: window.qqqEditorBreadcrumb = { mountHost(hostPane, filePath), finish(hostPane, filePath, monacoEditor, monaco), createBar(hostPane, filePath), hideTipWithin(el), paintMinimap(ed) }
+//   mountHost = 编辑器创建【前】铺外壳（面包屑条 + Monaco 容器），返回容器 = 编辑器创建宿主
+//   finish    = 编辑器创建【后】补悬浮按钮行（禁再搬动 Monaco 根节点——搬动会断 Monaco 销毁链）
 //   createBar = 仅面包屑豆腐块（非编辑器宿主复用——md 预览顶栏；禁第二套条）
 //   hideTipWithin = 宿主销毁时收掉锚在其中的 hover 即时框（防幽灵框残留）
 // ============================================================================
@@ -387,40 +388,44 @@
     return bar;
   }
 
-  // ── 主入口（编辑器整机 = 面包屑 + Monaco 容器 + 悬浮按钮行）──
-  function create(hostPane, filePath, monacoEditor, monaco) {
-    // 清理旧元素
-    var oldMc = hostPane.querySelector('[data-qqq-editor-monaco]');
-    if (oldMc) {
-      // 把 Monaco DOM 从旧容器里取回 hostPane（安全）
-      var oldMcEditor = oldMc.querySelector('.monaco-editor');
-      if (oldMcEditor && oldMcEditor.parentNode === oldMc && oldMc.parentNode === hostPane) {
-        hostPane.appendChild(oldMcEditor);
-      }
-      oldMc.remove();
-    }
+  // ── 外壳铺装（编辑器创建【前】调用）：面包屑条 + Monaco 容器 ──
+  //   返回 Monaco 容器 = 编辑器的创建宿主：根节点必须直生在该容器里，绝不允许事后搬动——
+  //   Monaco 销毁链用 removeChild 直摘根节点（只校验 contains 不校验 parent），搬动过就会抛
+  //   "not a child" → onDidDispose 不触发 → 簿记不清 + model 引用计数不归零 → 旧模型常驻
+  //   → 重开同一文件显示旧内容（2026-12-10 实锤病灶）。
+  function mountHost(hostPane, filePath) {
     var oldBtns = hostPane.querySelector('[data-qqq-editor-float-btns]');
     if (oldBtns) oldBtns.remove();
+    var oldMc = hostPane.querySelector('[data-qqq-editor-monaco]');
+    if (oldMc) {
+      // 旧外壳残留：里面若还扣着 Monaco 根节点，先无条件归位再拆壳
+      var oldMcEditor = oldMc.querySelector('.monaco-editor');
+      if (oldMcEditor) hostPane.appendChild(oldMcEditor);
+      oldMc.remove();
+    }
 
-    // hostPane 设为 flex 列布局：面包屑在上 → Monaco 容器在下
+    // hostPane = flex 列（条在上、Monaco 容器在下）；position:relative 给悬浮按钮当定位基准
     hostPane.style.display = 'flex';
     hostPane.style.flexDirection = 'column';
+    hostPane.style.position = 'relative';
     hostPane.style.overflow = 'hidden';
 
     createBar(hostPane, filePath);
 
-    // ═══ 2. Monaco 容器（包含编辑器 + 悬浮按钮）═══
+    // ═══ 2. Monaco 容器（编辑器直生于此 + 悬浮按钮）═══
     var mc = document.createElement('div');
     mc.setAttribute('data-qqq-editor-monaco', '1');
-
-    // 将 Monaco 编辑器 DOM 从 hostPane 移入容器
-    var monacoDom = monacoEditor.getDomNode();
-    if (monacoDom && monacoDom.parentNode === hostPane) {
-      mc.appendChild(monacoDom);
-    }
     hostPane.appendChild(mc);
+    return mc;
+  }
 
-    // ═══ 3. 悬浮按钮行（在 Monaco 容器内，absolute 右下角）═══
+  // ── 外壳收尾（编辑器创建【后】调用）：悬浮按钮行（Monaco 容器内 absolute 右下角）──
+  function finish(hostPane, filePath, monacoEditor, monaco) {
+    var mc = hostPane.querySelector('[data-qqq-editor-monaco]') || hostPane;
+    var oldBtns = hostPane.querySelector('[data-qqq-editor-float-btns]');
+    if (oldBtns) oldBtns.remove();
+
+    // ═══ 3. 悬浮按钮行 ═══
     var btns = document.createElement('div');
     btns.setAttribute('data-qqq-editor-float-btns', '1');
 
@@ -528,6 +533,6 @@
     try { if (_bcTipAnchor && el && el.contains && el.contains(_bcTipAnchor)) _hideBcTip(); } catch (_) { }
   }
 
-  window.qqqEditorBreadcrumb = { create: create, createBar: createBar, hideTipWithin: hideTipWithin, paintMinimap: paintMinimap };
+  window.qqqEditorBreadcrumb = { mountHost: mountHost, finish: finish, createBar: createBar, hideTipWithin: hideTipWithin, paintMinimap: paintMinimap };
 
 })();

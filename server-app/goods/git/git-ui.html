@@ -329,19 +329,25 @@ function _gitBadgeKick(args, r) {
 }
 
 // ═══ core git spawn ═══
+// ★ 2026-12-10 硬化的第 2 处（PR#29 的规则，取规则不取补丁）：
+//   一律在命令行上钉死 `-c core.fsmonitor=false`。仓库 .git/config 里那个值可以是任意程序，
+//   `git status` / `diff` 会执行它 —— 克隆/解包来的目录等于一条外部命令执行路径。
+//   加了之后 _gitBadgeKick 仍拿「原始 args」判子命令（不能在前面多出 -c 两个词）。
+var _GIT_HARDEN = ['-c', 'core.fsmonitor=false'];
 async function _gitCmd(args, opts) {
   opts = opts || {};
   if (!bridge || !bridge.qz) return { stdout: '', stderr: 'No bridge', exitCode: 1 };
+  var _a = _GIT_HARDEN.concat(args || []);
   try {
     var result = await bridge.qz.spawn({
       cmd: _gitExePath || (await _initGitExe()),
-      args: args, cwd: opts.cwd || _gitRoot, timeout: opts.timeout || 30000, shell: false
+      args: _a, cwd: opts.cwd || _gitRoot, timeout: opts.timeout || 30000, shell: false
     });
     _gitBadgeKick(args, result);
     return result;
   } catch(e) {
-    if (_gitExePath.indexOf('/components/git/') >= 0) {
-      try { var _r2 = await bridge.qz.spawn({ cmd: 'git', args: args, cwd: opts.cwd || _gitRoot, timeout: opts.timeout || 30000, shell: false }); _gitBadgeKick(args, _r2); return _r2; } catch(e2) {}
+    if (String(_gitExePath || '').indexOf('/components/git/') >= 0) {
+      try { var _r2 = await bridge.qz.spawn({ cmd: 'git', args: _a, cwd: opts.cwd || _gitRoot, timeout: opts.timeout || 30000, shell: false }); _gitBadgeKick(args, _r2); return _r2; } catch(e2) {}
     }
     return { stdout: '', stderr: e.message || String(e), exitCode: 1 };
   }
@@ -465,7 +471,7 @@ function _buildRepoUI() {
     var bdg = '';
     if (s && s.isGit) { bdg = s.badge > 0 ? '<span class="tf-badge">' + s.badge + '</span>' : ''; }
     else { bdg = '<span class="tf-nogit">×</span>'; }
-    html += '<div class="tofu' + (active ? ' active' : '') + '" data-path="' + _esc(p.path) + '">' +
+    html += '<div class="tofu' + (active ? ' active' : '') + '" data-path="' + _escAttr(p.path) + '">' +
       '<span class="tf-name">' + (s && s.isGit && s.branch ? _esc(s.branch) + '@' : '') + _esc(p.name) + '</span>' + bdg + '</div>';
   }
   bar.innerHTML = html;
@@ -626,7 +632,7 @@ async function _renderInlineDiff(filePath, staged) {
       if (h > 0) html += '<div class="dline hunk-sep"></div>';
       html += '<div class="dline" style="display:flex;align-items:center;">' +
         '<span class="dh">' + _esc(hunk.header || '@@ ...') + '</span>' +
-        '<span style="margin-left:auto;"><button class="btn-mini hunk-stage-btn" data-hunk="' + h + '" data-path="' + _esc(filePath) + '">' +
+        '<span style="margin-left:auto;"><button class="btn-mini hunk-stage-btn" data-hunk="' + h + '" data-path="' + _escAttr(filePath) + '">' +
         (staged ? _kk('goods.git.hunkUnstage', '取消暂存此块') : _kk('goods.git.hunkStage', '暂存此块')) + '</button></span></div>';
       for (var i = 0; i < hunk.lines.length; i++) {
         var l = hunk.lines[i], cls = 'dc';
@@ -936,7 +942,7 @@ async function _toggleCommitDetail(hash, rowEl) {
       '<span style="margin-left:auto;"><button class="btn-mini cd-view-diff">' + _kk('goods.git.viewFullDiff', '查看完整 diff') + '</button></span></div>';
     for (var i = 0; i < files.length; i++) {
       var f = files[i];
-      h += '<div class="cd-file" data-hash="' + _esc(hash) + '" data-path="' + _esc(f.path) + '" style="cursor:pointer;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">' +
+      h += '<div class="cd-file" data-hash="' + _esc(hash) + '" data-path="' + _escAttr(f.path) + '" style="cursor:pointer;"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">' +
         _esc(f.path) + '</span><span class="cd-stat cd-added">+' + f.added + '</span>' +
         '<span class="cd-stat cd-deleted">-' + f.deleted + '</span></div>';
     }
@@ -1074,7 +1080,7 @@ async function _showStashes() {
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i], match = line.match(/^(stash@\{\d+\}):\s*(.*)/), ref = match ? match[1] : line, desc = match ? match[2] : '';
     var item = document.createElement('div'); item.className = 'stash-item';
-    item.innerHTML = '<span class="stash-ref">' + _esc(ref) + '</span><span class="stash-msg" title="' + _esc(desc) + '">' + _esc(desc.slice(0, 80)) + '</span>';
+    item.innerHTML = '<span class="stash-ref">' + _esc(ref) + '</span><span class="stash-msg" title="' + _escAttr(desc) + '">' + _esc(desc.slice(0, 80)) + '</span>';
     var applyBtn = document.createElement('button'); applyBtn.className = 'btn-mini'; applyBtn.textContent = _kk('goods.git.applyStash', '应用');
     (function(n) { applyBtn.addEventListener('click', function(e) { e.stopPropagation(); _applyStash(n); }); })(ref); item.appendChild(applyBtn);
     var popBtn = document.createElement('button'); popBtn.className = 'btn-mini'; popBtn.textContent = _kk('goods.git.popStash', '弹出');

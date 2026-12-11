@@ -28,6 +28,7 @@ import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { getDataDir } from './portable-paths';
 import { pickRevealWindowId, pickOpenTargetId, revealReqStale } from './player-reveal';
+import { isWindowHiddenInTray, revealWindow } from './tray';
 
 let _mode: boolean | null = null;
 /** 本进程是否为播放器宿主域（--qqqide-play；含 --qqqide-play= 前缀式）。 */
@@ -398,8 +399,11 @@ export function lastFocusedMainWindowId(): number | null { return _lastFocusedMa
 /** 外部打开投递选窗（唯一入口——选窗序权威 = player-reveal.pickOpenTargetId）。
  *  preferId = 发起时刻捕获的目标窗（无 = 交给聚焦/历史/存活三道兜底）。 */
 export function pickMainWindow(preferId?: number | null): BrowserWindow | null {
-    const wins = _mainWindowsAlive();
-    if (!wins.length) { return null; }
+    const all = _mainWindowsAlive();
+    if (!all.length) { return null; }
+    // ★ 已收进托盘的窗不是投递目标（对话框会落在看不见的窗上）；全在托盘时才回落到它们
+    const visible = all.filter((w) => !isWindowHiddenInTray(w));
+    const wins = visible.length ? visible : all;
     const byId = new Map<number, BrowserWindow>();
     for (const w of wins) { byId.set(w.id, w); }
     const fid = focusedMainWindowId();
@@ -428,6 +432,13 @@ function _mainWindowsAlive(): BrowserWindow[] {
 }
 
 function _focusMainWindow(win: BrowserWindow): void {
+    // ★ 收进托盘的窗 / 不在屏幕上的窗 → 唯一唤醒入口 revealWindow（钳屏 / 还原最大化全屏 /
+    //   撤 skipTaskbar / 解节流 / 同步撤图标 / 亮后渲染层自检 全在那边）。
+    //   本函数自带的 restore+show 只对「屏幕上本来就看得见」的窗生效——写成第二套唤醒
+    //   就会绕开那五件事，得到「窗口回来了、任务栏没按钮、托盘还挂着」的分裂态。
+    try {
+        if (win && !win.isDestroyed() && (isWindowHiddenInTray(win) || !win.isVisible())) { revealWindow(win); return; }
+    } catch { /* ignore */ }
     // ★ 强制召回（2026-10-03 用户定案「直接强制召回你正在操作滴 IDE」）：还原 → 显形 → 抬顶 → 夺焦
     try { if (win.isMinimized()) { win.restore(); } } catch { /* ignore */ }
     try { win.show(); } catch { /* ignore */ }

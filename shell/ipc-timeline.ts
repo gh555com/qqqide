@@ -190,8 +190,11 @@ export function registerTimelineIpc(portableRoot: string, bootConfig: BootConfig
         try {
             const { execSync } = require('child_process');
             const gitFiles = new Set<string>();
-            for (const gitArgs of [['diff', '--name-only', '--diff-filter=ACMR'], ['diff', '--cached', '--name-only', '--diff-filter=ACMR']]) {
+            // ★ 2026-12-10 硬化的第 4 处（PR#29 规则）：命令行上钉死关 fsmonitor。
+            //   时间线扫描跑在用户仓库里，.git/config 的 core.fsmonitor 会被 git 当程序执行。
+            for (const gitSub of [['diff', '--name-only', '--diff-filter=ACMR'], ['diff', '--cached', '--name-only', '--diff-filter=ACMR']]) {
                 try {
+                    const gitArgs = ['-c', 'core.fsmonitor=false'].concat(gitSub);
                     const out = execSync('git', gitArgs, { cwd: scanRoot, timeout: 5000, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
                     for (const line of out.split('\n')) {
                         const t = line.trim();

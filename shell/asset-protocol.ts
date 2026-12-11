@@ -148,12 +148,16 @@ export function registerAssetProtocol(portableRoot: string): void {
 
             const root = roots[resource];
             if (!root) { return callback({ error: -6 }); }
+            const rootNorm = path.normalize(root);
+            // ★ 边界必须到路径分隔符：startsWith(root) 会把 C:\foo 前缀的 C:\foobar 误放行
+            const _within = (base: string, p: string): boolean =>
+                p === base || p.startsWith(base.endsWith(path.sep) ? base : base + path.sep);
             const resolved = path.normalize(path.join(root, subPath));
-            if (!resolved.startsWith(root)) { return callback({ error: -10 }); }
+            if (!_within(rootNorm, resolved)) { return callback({ error: -10 }); }
 
             if (resource === 'monaco' && !fs.existsSync(resolved) && roots['monaco_deps']) {
                 const fallback = path.normalize(path.join(roots['monaco_deps'], subPath));
-                if (fallback.startsWith(roots['monaco_deps']) && fs.existsSync(fallback)) {
+                if (_within(path.normalize(roots['monaco_deps']), fallback) && fs.existsSync(fallback)) {
                     return callback({ path: fallback });
                 }
             }
@@ -163,7 +167,7 @@ export function registerAssetProtocol(portableRoot: string): void {
             if (resource === 'monaco' && !fs.existsSync(resolved) && roots['monaco-maps'] && subPath.startsWith('/min-maps/')) {
                 const realSubPath = subPath.slice('/min-maps'.length); // ← 剥掉多余的 /min-maps 前缀
                 const mapsFallback = path.normalize(path.join(roots['monaco-maps'], realSubPath));
-                if (mapsFallback.startsWith(roots['monaco-maps']) && fs.existsSync(mapsFallback)) {
+                if (_within(path.normalize(roots['monaco-maps']), mapsFallback) && fs.existsSync(mapsFallback)) {
                     return callback({ path: mapsFallback });
                 }
             }

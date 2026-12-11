@@ -22,7 +22,18 @@ const ENTRIES = [
   { name: 'paste-fetch', src: path.join(ROOT, 'shell', 'paste-fetch.ts') },
   { name: 'tmp-machine', src: path.join(ROOT, 'shell', 'tmp-machine.ts') },
   { name: 'timeline-store', src: path.join(ROOT, 'shell', 'timeline-store.ts') },
+  { name: 'desktop-shortcut', src: path.join(ROOT, 'shell', 'desktop-shortcut.ts') },
   { name: 'task-ops', src: path.join(ROOT, 'shell', 'task-ops.ts') },
+  { name: 'state-sqlite', src: path.join(ROOT, 'shell', 'state-sqlite.ts') },
+  { name: 'midi', src: path.join(ROOT, 'shell', 'midi', 'index.ts') },
+  { name: 'cache-store', src: path.join(ROOT, 'shell', 'cache-store.ts') },
+  { name: 'hash-service', src: path.join(ROOT, 'shell', 'hash-service.ts') },
+  { name: 'media-service', src: path.join(ROOT, 'shell', 'media-service.ts') },
+  { name: 'storage-report', src: path.join(ROOT, 'shell', 'storage-report.ts') },
+  { name: 'qz-spawn', src: path.join(ROOT, 'shell', 'qz-spawn.ts') },
+  { name: 'zip-read', src: path.join(ROOT, 'shell', 'zip-read.ts') },
+  { name: 'cap-matrix', src: path.join(ROOT, 'shell', 'cap-matrix.ts') },
+  { name: 'download-service', src: path.join(ROOT, 'shell', 'download-service.ts') },
 ];
 
 async function buildAll() {

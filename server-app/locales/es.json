@@ -52,7 +52,8 @@
         "window": {
             "minimize": "Minimizar",
             "maximize": "Maximizar",
-            "close": "Cerrar"
+            "close": "Cerrar",
+            "toTray": "Minimizar a la bandeja"
         },
         "zoom": {
             "in": "Aumentar tamaño de fuente del editor (Ctrl+Alt+=)",
@@ -356,6 +357,7 @@
         },
         "gp": {
             "stop": "Detener",
+            "bg": "En segundo plano {t}",
             "start": "Iniciar",
             "autoStart": "Inicio automático",
             "runStop": "Iniciar/Detener"
@@ -421,6 +423,13 @@
             "confirm": "¿Confirmar salida?",
             "ok": "Confirmar salida"
         },
+        "close": {
+            "confirm": "¿Cerrar esta ventana?",
+            "ok": "Cerrar esta ventana"
+        },
+        "tray": {
+            "unavailable": "La bandeja del sistema no está disponible, la ventana permanece en pantalla"
+        },
         "wq": {
             "title": "Sonda wq",
             "empty": "Sin registros por ahora",
@@ -431,6 +440,11 @@
             "cacheMeta": "{n} elementos · Tasa de acierto {p}%",
             "cacheMetaNoHit": "{n} elementos",
             "cacheBroken": "Interruptor disparado {n}",
+            "cacheClean": "Limpiar",
+            "cacheCleanArmed": "Confirmar limpieza ({size})",
+            "cacheCleanDone": "Limpiado: {size} liberados",
+            "cacheCleanNone": "La caché ya está vacía",
+            "cacheCleanFail": "Error al limpiar: {e}",
             "reset": "Restablecer",
             "resetDone": "Estadísticas de wq restablecidas"
         },
@@ -576,9 +590,17 @@
         "success": "Inicio de sesión exitoso",
         "timeout": "Tiempo de inicio de sesión agotado, inténtelo de nuevo",
         "loggedOut": "Sesión cerrada",
+        "sessionExpired": "La credencial de este dispositivo ya no es válida: vuelve a iniciar sesión",
+        "sessionExpiredBtn": "Iniciar sesión",
+        "persistFailed": "No se pudo guardar la sesión en este dispositivo (almacenamiento seguro no disponible): tras reiniciar tendrás que iniciar sesión de nuevo",
         "btn": "Iniciar sesión",
         "loggingIn": "Iniciando sesión",
         "loggingInTip": "Iniciando sesión, haga clic para volver a abrir el navegador",
+        "rightClickTip": "Clic izquierdo: iniciar sesión con el navegador predeterminado · Clic derecho: copiar el enlace de inicio de sesión (elige tu navegador)",
+        "manualCopied": "Enlace de inicio de sesión copiado — pégalo en el navegador que quieras; esta ventana esperará",
+        "manualCopyFail": "No se pudo copiar automáticamente — usa el botón de abajo para copiar el enlace",
+        "manualExpired": "El enlace de inicio de sesión ha caducado — vuelve a hacer clic en iniciar sesión",
+        "copyFail": "Error al copiar, inténtalo de nuevo",
         "menuTip": "Sesión iniciada — Haga clic para abrir el menú",
         "geFlow": "Flujo de ge",
         "logoutBtn": "Cerrar sesión",
@@ -589,6 +611,19 @@
         "timeoutRetry": "Tiempo de inicio de sesión agotado, verifique su conexión e inténtelo de nuevo",
         "unavailable": "La función de inicio de sesión no está disponible temporalmente, reinicie el IDE",
         "openFail": "No se pudo abrir la ventana de inicio de sesión, verifique su conexión de red",
+        "logoutPartial": "Sesión cerrada en este equipo; la revocación en el servidor no se completó (vuelve a cerrar sesión cuando tengas conexión)",
+        "confirm": {
+            "title": "¿Iniciar sesión con esta cuenta?",
+            "sub": "¿No eres tú en el navegador? Puedes cambiarla ahora mismo.",
+            "account": "Cuenta",
+            "device": "Dispositivo",
+            "thisMachine": "(este equipo)",
+            "origin": "Origen",
+            "note": "Al cambiar se revoca esta cuenta para este inicio y podrás introducir un nuevo código.",
+            "reject": "No soy yo, cambiar cuenta",
+            "ok": "Sí, soy yo",
+            "gone": "El inicio de sesión caducó, inténtalo de nuevo"
+        },
         "secondAuthMsg": "Se requiere autenticación de dos factores\nHaga clic en el botón para seguir el proceso normal de inicio de sesión (igual que el inicio de sesión superior derecho)",
         "secondAuthBtn": "Autenticación de dos factores",
         "lvTipParts": "Gasto {paid} + Compañía {comp}",
@@ -639,6 +674,14 @@
         }
     },
     "ai": {
+        "run": {
+            "stop": "Detener",
+            "stopping": "Deteniendo…",
+            "running": "En ejecución {t}",
+            "silent": "Sin salida {t}",
+            "bytes": "Salida {n}",
+            "gone": "Este comando ya ha terminado"
+        },
         "title": "IA",
         "send": "Enviar",
         "stop": "Detener",
@@ -804,6 +847,8 @@
             "allocRequeued": "— Los mensajes en cola se han conservado, puedes intentar de nuevo",
             "allocImgsRestored": "— Las imágenes se han vuelto a colocar en la barra de edición, por favor inténtalo de nuevo",
             "floorOccupied": "El número de piso está ocupado, no se ha enviado esta vez. Por favor, inténtelo de nuevo.",
+            "floorNotPersisted": "Piso no guardado: desaparecerá tras reiniciar; copia su contenido ahora",
+            "renameUnsaved": "El nuevo nombre no se escribió en el disco (falló el guardado del índice): está activo, pero puede volver al anterior tras reiniciar; vuelve a renombrar más tarde",
             "saveFloorMissed": "Error al guardar el piso: el directorio del piso en el disco ya no existe (se ha movido o eliminado), el contenido no se ha guardado en esta ocasión.",
             "stallAbort": "El envío se ha detenido (>20 minutos sin progreso) y se ha terminado automáticamente.",
             "stallAbortQoast": "El envío se ha detenido (>20 minutos sin progreso) y se ha terminado automáticamente. Puede hacer clic en el recuadro rojo del piso «Continuar tarea» para reanudar.",
@@ -857,9 +902,11 @@
         "guideImagesAnalyzed": "📷 {0} imágenes (analizadas)",
         "guideImagesPending": "📷 {0} imágenes (análisis visual no completado)",
         "guideFloorEnded": "El piso ha finalizado, la guía no se entregó esta vez",
+        "guideUserStopped": "Detenido, la guía actual no se ha entregado",
         "guideAck": "Guía recibida",
-        "guideAckFail": "Excepción en la confirmación de la guía, se omitió",
-        "guideAckTimeout": "Tiempo de espera de confirmación de la guía agotado, se omitió",
+        "guideAckFail": "Error en la confirmación de la guía, el texto original se ha añadido a la conversación",
+        "guideAckTimeout": "Tiempo de espera agotado para la confirmación de la guía, el texto original se ha añadido a la conversación",
+        "guideAckGwFail": "Fallo en la confirmación de la guía (error de puerta de enlace), el texto original se ha añadido a la conversación",
         "toolsDone": "Ejecución de herramientas completada",
         "toolsDoneCount": "({0} llamadas)",
         "roamLocate": "Localizar este archivo en Roam",
@@ -968,6 +1015,66 @@
         "secondAuth": {
             "continueMsg": "Se requiere autenticación de dos factores. Completa la verificación para continuar.",
             "qoast": "Se requiere autenticación de dos factores: haz clic en el botón de inicio de sesión en la esquina superior derecha para completar la verificación."
+        },
+        "sched": {
+            "due": "Recordatorio vencido: {0}",
+            "title": "Envío programado",
+            "header": "Programado ({0}/{1})",
+            "sendTip": "Clic derecho: Envío programado",
+            "hint": "Se envía automáticamente a la hora indicada; antes del envío, puede modificar la hora o retirar aquí",
+            "empty": "Cuadro de edición vacío: escriba primero el contenido a enviar programadamente",
+            "imageOnly": "(Solo imágenes)",
+            "draft": "Esta tarea aún no tiene conversación: envíe un mensaje normal primero para habilitar el envío programado",
+            "noProject": "Aún no hay carpeta principal: seleccione una carpeta primero",
+            "tooSoon": "Demasiado pronto: al menos 30 segundos después",
+            "tooFar": "Demasiado lejano: máximo 400 días",
+            "badTime": "Formato de hora incorrecto",
+            "full": "Cola de envío programado llena ({0} mensajes): procese primero los vencidos",
+            "saveFail": "Error al guardar el registro de envío programado: {0}",
+            "ok": "Programado para enviar a las {0} (quedan {1})",
+            "undo": "Deshacer",
+            "cancelled": "Envío programado cancelado",
+            "sent": "Mensaje programado enviado: {0}",
+            "view": "Ver",
+            "edit": "Haga clic para cambiar la hora o el contenido",
+            "save": "Guardar",
+            "cancel": "Cancelar envío",
+            "cancelTip": "Cancelar este envío programado",
+            "confirm": "Confirmar",
+            "sendNow": "Enviar ahora",
+            "sendNowQueued": "Envío iniciado",
+            "drop": "Descartar",
+            "firing": "Enviando…",
+            "missedTag": "Perdido",
+            "waitTag": "Esperando",
+            "imageBadge": "Img {0}",
+            "imageTip": "{0} imagen(es) adjunta(s)",
+            "p10m": "+10 minutos",
+            "p30m": "+30 minutos",
+            "p1h": "+1 hora",
+            "p3h": "+3 horas",
+            "pNextHour": "Próxima hora en punto {0}",
+            "pTomorrow9": "Mañana 09:00",
+            "blockedWith": "{0}: {1}",
+            "blocked": {
+                "login": "Los mensajes programados esperan inicio de sesión: se enviarán automáticamente tras iniciar sesión",
+                "byok": "Los mensajes programados esperan activación: exclusivos para usuarios con clave propia",
+                "fatal": "Tarea objetivo interrumpida: haga clic en el recuadro rojo del piso para «Continuar tarea», los mensajes programados se enviarán automáticamente después",
+                "busy": "El piso anterior aún se está construyendo: se enviará automáticamente al finalizar",
+                "stopping": "Deteniendo la tarea anterior: se enviará automáticamente más tarde",
+                "noproject": "Carpeta principal no disponible: se enviará automáticamente tras la recuperación",
+                "owner": "La tarea objetivo está en otro panel: será enviada desde allí",
+                "switching": "Cambio de tarea en progreso: se enviará automáticamente más tarde",
+                "other": "Condiciones insuficientes: reintento automático más tarde"
+            },
+            "missed": {
+                "overdue": "Mensajes programados perdidos: {0}",
+                "nofire": "No se pudo confirmar el envío del mensaje programado: {0}",
+                "cardOverdue": "Se pasó la hora y no se envió: esperando tu decisión",
+                "cardNofire": "No se pudo confirmar el envío: esperando tu decisión",
+                "images": "Faltan las imágenes de la instantánea, no se puede enviar",
+                "quest": "La tarea objetivo ya no existe, el mensaje programado ha sido cancelado"
+            }
         },
         "taskAborted": "Tarea interrumpida (el nivel terminó de forma anómala)",
         "autoCompressFacts": "Compresión automática: hechos extraídos según el nivel de gestión total (solo esta vez, no se volverá a extraer automáticamente durante el enfriamiento de 5 capas)",
@@ -1544,8 +1651,6 @@
             "newFolder": "Nueva carpeta",
             "pasted": "Pegado",
             "feedAi": "Enviar a IA",
-            "feedAiL": "Enviar a IA",
-            "feedAiR": "Enviar a IA→",
             "pasteTitle": "Pegar {0} elementos",
             "pasteTitleFiles": "Pegar {0} archivos",
             "cancelling": "Cancelando…",
@@ -1557,6 +1662,11 @@
             "filesResult": "{0} exitosos, {1} fallidos",
             "filesCopied": "{0} archivos copiados",
             "pasteReadFail": "Error al pegar: no se pudieron leer los archivos del portapapeles (registrado en el log)",
+            "copyPartial": "Copia incompleta: {0} copiados, {1} fallidos",
+            "copySkipped": ", omitidos {0} elementos",
+            "copyFirst": " · Primero: {0}",
+            "copyLinksKept": " · Se conservan {0} enlaces: {1}",
+            "copyLinksFollowed": " · {0} enlaces copiados según el contenido",
             "err": {
                 "timeout": "Tiempo de lectura agotado (sin respuesta tras varios intentos)",
                 "timeoutUnknown": "Resultado de la operación desconocido (posiblemente aún ejecutándose en segundo plano)",
@@ -1570,6 +1680,12 @@
                 "tooLong": "Ruta demasiado larga",
                 "exists": "El destino ya existe",
                 "fail": "Operación fallida",
+                "copySourceGone": "El archivo origen desapareció o fue renombrado durante la copia",
+                "copyNotRegular": "No se admite la copia de enlaces simbólicos/archivos especiales",
+                "copyLinkFailed": "No se puede crear el enlace (la unidad de destino no admite enlaces o no hay permisos)",
+                "copyLinkLoop": "El enlace apunta a un directorio superior (omitido para evitar recursión infinita)",
+                "copyLinkDeep": "Anidamiento de enlaces demasiado profundo (omitido)",
+                "copyLinkMissing": "El destino del enlace no existe",
                 "slow": "Procesamiento lento, aún en curso…",
                 "deleteOne": "Eliminación incompleta: {0} ({1})",
                 "deleteMany": "{0} elementos no se han eliminado completamente (primero: {1} — {2})",
@@ -1585,7 +1701,8 @@
                 "overwrite": "Sobrescribir",
                 "cancel": "Cancelar",
                 "folderExists": "La carpeta «{0}» ya existe",
-                "machineMissing": "El componente de operación de archivos no se ha cargado, la operación ha sido cancelada"
+                "machineMissing": "El componente de operación de archivos no se ha cargado, la operación ha sido cancelada",
+                "noTerminal": "No se encontró ningún programa de terminal disponible"
             }
         },
         "kopea": {
@@ -2208,6 +2325,10 @@
         "floorCap": {
             "label": "Mostrar piso"
         },
+        "runBudget": {
+            "label": "Límite por comando",
+            "desc": "Cuánto puede ejecutarse un comando antes de devolver el control a la IA (el comando sigue en segundo plano, no se mata). Después aún puedes consultarlo o detenerlo; el límite del sistema es siempre de 2 horas."
+        },
         "volume": {
             "label": "Volumen",
             "desc": "Volumen de la ventana del IDE y de todos los goods (los goods con volumen independiente pasan por bypass y no se ven afectados por este control)."
@@ -2216,13 +2337,9 @@
             "label": "Abrir automáticamente la vista previa de Markdown"
         },
         "shortcut": {
-            "label": "Generar automáticamente accesos directos"
-        },
-        "closeToTray": {
-            "label": "Botón de cerrar = Minimizar a la bandeja",
-            "desc": "Al cerrar la ventana, el programa no se cierra, sino que se minimiza a la bandeja del sistema para seguir ejecutándose. Para salir completamente, use el menú contextual de la bandeja o la opción «Salir» del menú de la aplicación.",
-            "fail": "La bandeja no está disponible; esta opción se ha desactivado (el botón de cerrar seguirá mostrando un cuadro de confirmación).",
-            "noShell": "El entorno actual no admite la bandeja del sistema (requiere reiniciar esta ventana para estar disponible)."
+            "label": "Generar automáticamente accesos directos",
+            "desc": "Mantiene exactamente un acceso directo de qd en el escritorio — se usa la ubicación real del sistema (C:, D:, OneDrive); los iconos sobrantes van a la papelera (recuperables). Al desactivarlo se retira el que creamos.",
+            "fail": "Error del acceso directo del escritorio: "
         },
         "trackRun": {
             "label": "Rastrear cambios en archivos de comandos",
@@ -2431,6 +2548,35 @@
                 "recovery": "Informe de conciliación de fallos"
             }
         },
+        "storage": {
+            "label": "Almacenamiento y archivos temporales",
+            "desc": "Uso real por zona · quién rota · última rotación",
+            "btn": "Ver",
+            "loading": "Leyendo…",
+            "noBridge": "Este cliente no admite el informe de almacenamiento",
+            "noRoot": "No hay proyecto abierto: la zona temporal de IA y los recursos de documentos no se pueden medir",
+            "total": "Total {size}",
+            "last": "Última rotación {t}",
+            "missing": "No existe",
+            "trunc": "Se alcanzó el límite de escaneo (cifra a la baja)",
+            "open": "Abrir",
+            "sweep": "Limpiar",
+            "sweeping": "Limpiando…",
+            "vaultNote": "Los recursos de documentos (_qqqvault) son archivos originales y nunca se borran automáticamente; el resto es caché regenerable que se recrea al usarse.",
+            "dPlay": "Caché de transcodificación",
+            "dBucket": "Caché multimedia",
+            "dKv": "Almacén de aciertos (kv · hash)",
+            "dTmp": "Zona temporal de IA",
+            "dProcTmp": "Temporal del proceso (TEMP)",
+            "dChrome": "Caché de disco del navegador",
+            "dVault": "Recursos de documentos",
+            "rPool": "Nivel de doble grupo · 2GB total · barrido 6h",
+            "rLru": "LRU 40MB · conciliación 10min",
+            "rCap": "Tope de registros (≤4000)",
+            "rTmp": "Edad 30 días + línea de agua · 1er escaneo 60s / 6h",
+            "rChrome": "Gestionado por el motor integrado",
+            "rNone": "Sin rotación automática"
+        },
         "eflow": {
             "label": "E-Flow",
             "desc": "Gestión de la base de conocimientos para todos los proyectos (adopción / diagnóstico / desinstalación)",
@@ -2564,7 +2710,6 @@
             "startHint": "Cerrar esta ventana significa salir; el estado de inicio de sesión se conservará para el próximo uso."
         },
         "tray": {
-            "tooltip": "qd (qqqide) · v{v} · {n} ventanas",
             "showAll": "Mostrar todas las ventanas",
             "newWindow": "Nueva ventana",
             "updateReady": "Actualización lista · Efectiva tras salir",

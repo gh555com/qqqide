@@ -165,7 +165,7 @@
 			var exists = await bridge.fs.exists(dest);
 			if (!exists) return dest;
 		} catch (e) { return dest; }
-		var sep = dest.indexOf('\\') >= 0 ? '\\' : '/';
+		var sep = sepOf(dest);
 		var slash = dest.lastIndexOf(sep);
 		var dir = slash >= 0 ? dest.slice(0, slash) : '';
 		var name = slash >= 0 ? dest.slice(slash + 1) : dest;
@@ -209,8 +209,46 @@
 		var failCount = 0;
 		var cancelCount = 0;
 		var firstErr = null;   // 失败首个原因：必须随任务坞摘要可见（禁只落控制台）
+		var firstDetail = null; // 目录复制「部分失败」载荷（已复制/失败/跳过/首个文件）
+		var linkInfo = null;    // 目录复制里链接的处置（保留 N 个 / 按内容复制 M 个 / 首个 rel → target）
 		var lastSubtitle = '';
 		var lastProgress = null;
+
+		// 失败摘要（唯一拼装处）：卡片必须回答「复制了多少 / 哪个文件 / 为什么」。
+		// 旧摘要只写「0 项成功，1 项失败」——用户看不出其实已经复制了 5.9 万个文件，也看不到原因。
+		function _pasteBase(p) {
+			var s = String(p == null ? '' : p).replace(/[\\/]+$/, '');
+			var i = Math.max(s.lastIndexOf('\\'), s.lastIndexOf('/'));
+			return i >= 0 ? s.slice(i + 1) : s;
+		}
+		// 链接处置后缀（唯一拼装处）：粘贴一棵树时，目录联接/符号链接要么被保留成链接、要么按内容复制，
+		// 两种都必须让用户看见——否则「复制完了」与「里面有几个目录其实不是真副本」会被混为一谈。
+		function _linkLabel(l) {
+			if (!l) return '';
+			return _pasteBase(l.rel) + ' → ' + _pasteBase(l.target);
+		}
+		function _pasteLinkSuffix() {
+			var li = linkInfo;
+			if (!li) return '';
+			var s = '';
+			if (li.links > 0) s += _kk('goods.roam.copyLinksKept', ' · 保留 {0} 个链接：{1}', li.links, _linkLabel(li.sample && li.sample[0]));
+			if (li.followed > 0) s += _kk('goods.roam.copyLinksFollowed', ' · {0} 个链接已按内容复制', li.followed);
+			return s;
+		}
+		function _pasteFailSummary() {
+			var cd = firstDetail;
+			if (cd) {
+				var s = _kk('goods.roam.copyPartial', '未完整复制：已复制 {0} 个，{1} 个失败', cd.copied, cd.failed);
+				if (cd.skipped > 0) s += _kk('goods.roam.copySkipped', '，跳过 {0} 项', cd.skipped);
+				if (cd.first) s += _kk('goods.roam.copyFirst', ' · 首个：{0}', _pasteBase(cd.first));
+				var why = qqqRoamFail.copyReasonOf ? qqqRoamFail.copyReasonOf(cd.code) : '';
+				if (why) s += '（' + why + '）';
+				s += _pasteLinkSuffix();
+				return s;
+			}
+			return _kk('goods.roam.itemsResult', '{0} 项成功，{1} 项失败', successCount, failCount)
+				+ (firstErr ? ' · ' + qqqRoamFail.humanOf(firstErr.code) : '');
+		}
 
 		function _ioastPush(extra) {
 			if (!ioast) return;
@@ -243,15 +281,15 @@
 			if (cancelCount > 0) {
 				ioast.fail(streamId, { summary: _kk('goods.roam.canceledItems', '已取消 · {0} 项完成', successCount) + (failCount > 0 ? _kk('goods.roam.failSuffixItems', '，{0} 失败', failCount) : '') });
 			} else if (failCount > 0) {
-				ioast.fail(streamId, { summary: _kk('goods.roam.itemsResult', '{0} 项成功，{1} 项失败', successCount, failCount) + (firstErr ? ' · ' + qqqRoamFail.humanOf(firstErr.code) : '') });
+				ioast.fail(streamId, { summary: _pasteFailSummary() });
 			} else {
-				ioast.done(streamId, { summary: _kk('goods.roam.itemsCopied', '{0} 项已复制', successCount) });
+				ioast.done(streamId, { summary: _kk('goods.roam.itemsCopied', '{0} 项已复制', successCount) + _pasteLinkSuffix() });
 			}
 		}
 
 		_ioastStart();
 
-		var sep = currentPath.indexOf('\\') >= 0 ? '\\' : '/';
+		var sep = sepOf(currentPath);
 		// ★ 2026-08-13: 并发复制（4 路）—— 多文件+文件夹混合一次粘贴不串行等待
 		var CONC = 4, qi = 0;
 		async function _pasteWorker() {
@@ -289,6 +327,11 @@
 						failCount++;
 						var _f = qqqRoamFail.normalize(err, { method: 'fs.copyFile', target: src });
 						if (!firstErr) firstErr = _f;
+						// 目录复制部分失败：壳层把「已复制/失败/跳过/首个文件」编进 message → 解析后上卡
+						if (!firstDetail && qqqRoamFail.copyDetailOf) {
+							var _cd = qqqRoamFail.copyDetailOf(_f);
+							if (_cd) firstDetail = _cd;
+						}
 						qqqRoamFail.record(_f);
 					}
 				}
@@ -299,6 +342,15 @@
 			}
 		}
 		await Promise.all(Array.from({ length: Math.min(CONC, paths.length || 1) }, function() { return _pasteWorker(); }));
+
+		// ★ 链接处置上屏：目录联接/符号链接被保留成链接还是按内容复制，必须让用户看见（禁静默）。
+		//   必须在 copyTxEnd 之前取——那是壳层收尾销毁点。
+		try {
+			if (bridge.fs && bridge.fs.copyLinks) {
+				var _li = await bridge.fs.copyLinks(streamId);
+				if (_li && (_li.links > 0 || _li.followed > 0)) linkInfo = _li;
+			}
+		} catch (e) { /* silent-ok: 取不到链接统计不影响复制本身（卡片少一行而已） */ }
 
 		// ★ 2026-08-24: 事务终结——主进程 copy-tx 记录（半成品已由引擎清理；
 		//   若进程此刻崩溃，pending 记录由下次启动 _txRecover 兜底精确清理）
@@ -334,7 +386,7 @@
 			});
 		}
 
-		var sep = currentPath.indexOf('\\') >= 0 ? '\\' : '/';
+		var sep = sepOf(currentPath);
 		var successCount = 0;
 		var failCount = 0;
 		var firstErr = null;

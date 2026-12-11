@@ -16,7 +16,23 @@
   var $ver = document.getElementById('qqq-status-version');
   var $onl = document.getElementById('qqq-status-online');
   var $clk = document.getElementById('qqq-status-clock');
-  if ($ver) $ver.textContent = 'v' + (boot.version || '?');
+  if ($ver) {
+    $ver.textContent = 'v' + (boot.version || '?');
+    // ★ 2026-12-10：版本号 = 发布清单编号（只在发版时变，永不随重启递增——
+    //   它同时是更新比对与 cache-bust 的基准，在开发里自己加 1 会弄坏这两件事）。
+    //   「这次重启有没有跑上新代码」看构建戳：磁盘上的 _BUILD_STAMP.json 不过 SW 缓存，
+    //   悬停版本号即可看到本次 buildId、时刻与提交号（读不到就静默，不影响界面）。
+    try {
+      fetch('/qqqide/qqq/_BUILD_STAMP.json?_=' + Date.now(), { cache: 'no-cache' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !d.buildId) return;
+          $ver.title = 'v' + (boot.version || '?') + ' · build ' + d.buildId +
+            (d.time ? ' · ' + d.time : '') + (d.gitHash ? ' · ' + d.gitHash : '');
+        })
+        .catch(function () { /* 静默：戳记读不到不影响界面 */ });
+    } catch (e) { /* 静默 */ }
+  }
 	// 在线人 = 登录专属：首屏未定态恒 '--'（登录态恢复后由在线模块补真值；未登录恒停 '--'）
 	if ($onl) $onl.textContent = '--';
 		// ═══ 赞助商轮换（状态栏左下角）— 大20s/中10s/小5s，瞬间替换文字（无滚动动画，防视觉分散）═══

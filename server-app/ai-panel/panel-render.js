@@ -399,6 +399,10 @@ function _panelDesyncCheck() {
 
 // ★ 1s 对账机：任何来源的状态漂移最多存活 1s（自愈兜底；纯布尔读取 + diff 写入，零常态开销）
 setInterval(function () {
+    // ★ 定时发送到点检查（panel-sched）——放在 hidden 守卫之前：翼板收着 / 窗口最小化时
+    //   也要把到点的消息发出去（iframe 隐藏时定时器被节流到 ~1/min，最坏晚 1 分钟；
+    //   壳层日程闹钟会给准点唤醒，那条路不受节流影响）。
+    try { if (typeof _sdTick === 'function') _sdTick(); } catch (_) { }
     try {
         if (document.hidden) return;
         _renderSendBtn(true);

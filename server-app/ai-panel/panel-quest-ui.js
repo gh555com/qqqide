@@ -4,60 +4,128 @@
 // \u2550\u2550\u2550 panel-quest-ui.js \u2550\u2550\u2550
 // Quest UI: switchQuest, CRUD, cost/balance, ctx button, guide button, queue system
 
-// ═══ quest 召回提示「召回中」（唯一实现） ═══
-//   设计：蒙板期面板正中胶囊 [q{n}] [任务名] [● 召回中]（脉冲点示活）
+// ═══ quest 提示（唯一实现）——两种形态，形态判据是纯函数（零 IO / 不看楼层数 / 不看卡池） ═══
+//   switch：真实任务 → 真实任务。上=当前任务名（压暗）· 中缝=金色向下箭头+示活点 · 下=目标任务名
+//   recall：启动恢复 / 从 ~New quest~ 空草稿切出（这两种情况根本没有「上一个任务」）。
+//           完整文案 = [q{n}] 目标任务名 + ● 召回中
+//   判据 _swHintMode(fromId,toId) 全枚举：无 toId → 不提示；
+//           无 fromId / from 是草稿 / from==to → recall；其余 → switch
+//   · 禁拿楼层数当「空任务」判据：卡池 LRU 驱逐后 totalFloors 恒 0，会把 100 层的任务误判成空任务
 //   · 延迟 180ms 露面——数据已驻留的快切（<180ms 完成）零闪烁；大型任务（数百层加载 + 重建 DOM）立等可见
-//   · 零性能开销：静态 DOM 预置（index.html）+ 纯 opacity 动画（合成层不触发布局）；
-//     quest 身份从共享索引 parent.__qqq_questIndex 同步零 IO 取（未命中才异步补名，令牌回执防串名）
+//   · 零性能开销：静态 DOM 预置（index.html）+ 纯 opacity 动画（合成层不触发布局）；形态只切 class
+//   · 身份从共享索引 parent.__qqq_questIndex 同步零 IO 取；索引未注水时编号从 id 形态推（q123 → 123）
 //   · 生命周期 = 蒙板期：switchQuest（arm 于蒙板亮起 / hide 于蒙板熄灭与早退路径）+
 //     initQuests 启动恢复（arm 于恢复开始 / finally 全路径收口）；归属令牌互斥——禁第二套提示
 var _swHintTimer = null;
 var _swHintToken = 0;  // ★ 归属令牌：后 arm 者接管——带票 hide 只收自己那一份（启动恢复 vs 手动切换互不踩）
-function _swHintFill(el, info) {
-    if (!el) return;
-    var qEl = el.querySelector('.sw-hint-q');
-    var tEl = el.querySelector('.sw-hint-t');
-    var sEl = el.querySelector('.sw-hint-stext');
-    if (qEl) {
-        var _num = (info && info.numericId) ? info.numericId : 0;
-        qEl.textContent = _num ? ('q' + _num) : '';
-        qEl.style.display = _num ? '' : 'none';
-    }
-    if (tEl) {
-        var _t = (info && info.title) ? String(info.title) : '';
-        tEl.textContent = _t;
-        tEl.style.display = _t ? '' : 'none';
-    }
-    if (sEl) sEl.textContent = _qq('ai.switchRestore', '召回中');
+var _swHintState = null;   // ★ 当前提示身份快照 {mode,fromId,toId,fromInfo,toInfo}——arm 时整份替换，禁逐字段改写
+// ── 形态判据（纯函数：只认 id 形态）——判据里出现磁盘/楼层数/卡池的那天，这套提示就开始说假话 ──
+function _swHintMode(fromId, toId) {
+    if (!toId) return 'none';
+    if (!fromId) return 'recall';
+    if (typeof _isDraft === 'function' && _isDraft(fromId)) return 'recall';
+    if (String(fromId) === String(toId)) return 'recall';
+    return 'switch';
 }
-function _swHintArm(questId) {
-    var el = document.getElementById('qqq-switch-hint');
-    if (!el) return 0;
-    var tok = ++_swHintToken;
-    var info = null;
+
+// ── 编号：索引 numericId 合法才采信，否则从 id 形态推（q123 → 123）；两路都取不到 = 0（该段不显）──
+function _swHintNum(qid, info) {
+    var n = (info && typeof info.numericId === 'number') ? info.numericId : 0;
+    if (!(n > 0)) {
+        var m = /^q(\d+)$/.exec(String(qid == null ? '' : qid));
+        n = m ? parseInt(m[1], 10) : 0;
+    }
+    return n > 0 ? n : 0;
+}
+
+// ── 共享索引同步命中（未注水 / 索引脏 → null，交给异步回填补名）──
+function _swHintIndexHit(qid) {
+    if (!qid) return null;
     try {
         var arr = parent && parent.__qqq_questIndex;
-        if (Array.isArray(arr)) {
-            for (var i = 0; i < arr.length; i++) {
-                if (arr[i] && arr[i].id === questId) { info = arr[i]; break; }
-            }
+        if (!Array.isArray(arr)) return null;
+        for (var i = 0; i < arr.length; i++) {
+            if (arr[i] && arr[i].id === qid) return arr[i];
         }
-    } catch (_) { }
-    _swHintFill(el, info);
-    if (!info && typeof questStore !== 'undefined' && questStore) {
+    } catch (e) { console.warn('[switch-hint] index lookup skipped:', e && e.message); }
+    return null;
+}
+
+// ── 单行填充：编号（推不出则藏）+ 标题（空则藏）；两者皆无 → 整行折叠 ──
+//    禁留空行：空行 + 箭头 = 比不提示更坏（看着像坏了，其实什么也没说）
+function _swHintRowFill(rowEl, qid, info) {
+    if (!rowEl) return;
+    var qEl = rowEl.querySelector('.sw-hint-q');
+    var tEl = rowEl.querySelector('.sw-hint-t');
+    var num = _swHintNum(qid, info);
+    var title = (info && info.title) ? String(info.title) : '';
+    if (qEl) { qEl.textContent = num ? ('q' + num) : ''; qEl.style.display = num ? '' : 'none'; }
+    if (tEl) { tEl.textContent = title; tEl.style.display = title ? '' : 'none'; }
+    rowEl.classList.toggle('is-empty', !num && !title);
+}
+
+// ── 唯一绘制入口：显隐只由 class 决定（mode-switch / mode-recall / is-empty）+ 三处文字 ──
+function _swHintPaint() {
+    var el = document.getElementById('qqq-switch-hint');
+    var st = _swHintState;
+    if (!el || !st) return;
+    el.classList.toggle('mode-switch', st.mode === 'switch');
+    el.classList.toggle('mode-recall', st.mode === 'recall');
+    _swHintRowFill(el.querySelector('.sw-hint-to'), st.toId, st.toInfo);
+    var fRow = el.querySelector('.sw-hint-from');
+    _swHintRowFill(fRow, st.fromId, st.fromInfo);
+    if (fRow && st.mode === 'switch') {
+        // 同名折叠：两个重名任务并排 = 纯噪音（尾行才是要去的地方）
+        var ft = (st.fromInfo && st.fromInfo.title) ? String(st.fromInfo.title) : '';
+        var tt = (st.toInfo && st.toInfo.title) ? String(st.toInfo.title) : '';
+        if (ft && ft === tt) fRow.classList.add('is-empty');
+    }
+    var sRow = el.querySelector('.sw-hint-s');
+    if (sRow) {
+        var sText = (st.mode === 'recall') ? _qq('ai.switchRestore', '召回中') : '';
+        var sEl = sRow.querySelector('.sw-hint-stext');
+        if (sEl) sEl.textContent = sText;
+        sRow.classList.toggle('is-empty', !sText);
+    }
+}
+// ── 起提示（唯一入口）。toId = 目标任务；fromId = 此刻面板上的任务（缺省 null = 无处可来，即启动恢复）──
+function _swHintArm(toId, fromId) {
+    var el = document.getElementById('qqq-switch-hint');
+    var tok = ++_swHintToken;   // ★ 先抬令牌：更早的定时器与异步回填当场作废
+    if (!el) return tok;
+    var mode = _swHintMode(fromId, toId);
+    if (mode === 'none') { _swHintState = null; _swHintHide(tok); return tok; }
+    _swHintState = {
+        mode: mode,
+        fromId: (mode === 'switch') ? fromId : null,
+        toId: toId,
+        fromInfo: (mode === 'switch') ? _swHintIndexHit(fromId) : null,
+        toInfo: _swHintIndexHit(toId)
+    };
+    el.classList.remove('on');   // 同一元素复用：先收（禁上一次的 on 残留）
+    _swHintPaint();
+    var _needTitle = !_swHintState.toInfo || (mode === 'switch' && !_swHintState.fromInfo);
+    if (_needTitle && typeof questStore !== 'undefined' && questStore && typeof questStore.list === 'function') {
         // 共享索引未命中 → 异步补名（回执 = 令牌仍属本次，防切走/重开后串名）
         try {
             questStore.list().then(function (list) {
-                if (tok !== _swHintToken) return;
-                var q = null;
-                for (var j = 0; list && j < list.length; j++) {
-                    if (list[j] && list[j].id === questId) { q = list[j]; break; }
-                }
-                if (q) _swHintFill(document.getElementById('qqq-switch-hint'), q);
-            }).catch(function () { });
-        } catch (_) { }
+                if (tok !== _swHintToken || !_swHintState) return;
+                var hit = function (qid) {
+                    if (!qid) return null;
+                    for (var j = 0; list && j < list.length; j++) {
+                        if (list[j] && list[j].id === qid) return list[j];
+                    }
+                    return null;
+                };
+                _swHintState = {
+                    mode: _swHintState.mode, fromId: _swHintState.fromId, toId: _swHintState.toId,
+                    fromInfo: _swHintState.fromInfo || hit(_swHintState.fromId),
+                    toInfo: _swHintState.toInfo || hit(_swHintState.toId)
+                };
+                _swHintPaint();
+            }).catch(function (e) { console.warn('[switch-hint] title backfill failed:', e && e.message); });
+        } catch (e) { console.warn('[switch-hint] title backfill skipped:', e && e.message); }
     }
-    el.classList.remove('on');
     clearTimeout(_swHintTimer);
     _swHintTimer = setTimeout(function () {
         _swHintTimer = null;
@@ -71,6 +139,7 @@ function _swHintHide(tok) {
     if (tok != null && tok !== _swHintToken) return;
     _swHintToken++;
     if (_swHintTimer) { clearTimeout(_swHintTimer); _swHintTimer = null; }
+    _swHintState = null;
     var el = document.getElementById('qqq-switch-hint');
     if (el) el.classList.remove('on');
 }
@@ -83,7 +152,10 @@ async function switchQuest(id) {
     var _overlay = document.getElementById('qqq-switch-overlay');
     if (_overlay) _overlay.classList.add('show');
     if ($messages) $messages.classList.add('qqq-switching');
-    _swHintArm(id);   // ★ 切换提示「召回中」：蒙板期延迟露面（快切零闪烁）
+    // ★ 切换提示：from = 此刻面板上的任务（真身还没被换掉），形态由 _swHintMode 判
+    //   （草稿 / 无来源 → recall 形态；真实任务之间 → switch 形态：上旧名·中箭头·下新名）
+    var _fromQuestId = questActiveId;
+    var _hintTok = _swHintArm(id, _fromQuestId);   // 蒙板期延迟露面（快切零闪烁）
     // ★ 硬限制：没收到 house 1 不准切任务（防原 floor 中断出红字"未收到 AI 回复"）
     //   ★ agent pool 直取，不经 _activeAgent（_activeAgent 可能被异步换掉导致误判）
     //   ★ _houseIndex 是 agent-loop 原生计数器：floor 始=0，每间 house 完成 +=1，永不清零
@@ -92,7 +164,7 @@ async function switchQuest(id) {
         var _noHouse1 = _curAg._deferRenderUntilHouse1 || (_curAg._houseIndex == null || _curAg._houseIndex <= 0);
         if (_noHouse1) {
             _switching = false;
-            _swHintHide();
+            _swHintHide(_hintTok);   // 带票收口：不误杀后发提示
             if (_overlay) _overlay.classList.remove('show');
             if ($messages) $messages.classList.remove('qqq-switching');
             try {
@@ -161,7 +233,18 @@ async function switchQuest(id) {
         } else {
             var _card2 = cardPool._cards[id];
             // ★ 治根：fatal 楼层保留卡片（含 error 态 DOM），仅清非 fatal 的僵尸 buildingFloor
-            if (_card2 && _card2.buildingFloor !== null && !_sharedAg._floorFatal) {
+            //   ★ 清卡前先补落盘（2026-12-09）：清卡 = 丢弃本面板的楼层 DOM，随后 _loadCardData 只认
+            //     all.json —— 这一层若还没落过盘（headless 终结 / 0-house 切走 / 末次保存被静默吞掉），
+            //     清完就永久隐形（磁盘只剩 all.txt，列表/索引/恢复全看不见 = 用户说的「切回来楼层没了」）。
+            //     只在「僵尸标记确实指向本 agent 当前楼层」时补写 —— 陈旧 buildingFloor 绝不拿来写盘。
+            //     _sharedAg 可能为空（本窗口还没为这个 quest 建过 agent）→ 取 _floorFatal 必须带空值保护。
+            if (_card2 && _card2.buildingFloor !== null && !(_sharedAg && _sharedAg._floorFatal)) {
+                try {
+                    var _zombieFn = _card2.buildingFloor;
+                    if (_sharedAg && _sharedAg._currentFloorNum === _zombieFn && typeof _saveAgentQuestData === 'function') {
+                        await _saveAgentQuestData(id, _sharedAg, _zombieFn);
+                    }
+                } catch (_zf) { }
                 _card2._contentWrap.innerHTML = '';
                 _card2.floorDOM = {};
                 _card2.totalFloors = 0;
@@ -245,7 +328,7 @@ async function switchQuest(id) {
         _scrollToBottomDeferred(true);
     } finally {
         _switching = false;
-        _swHintHide();
+        _swHintHide(_hintTok);   // 带票收口：只收本次那一条（启动恢复/后发切换的提示不受牵连）
         var _overlay = document.getElementById('qqq-switch-overlay');
         if (_overlay) _overlay.classList.remove('show');
         if ($messages) $messages.classList.remove('qqq-switching');
@@ -332,7 +415,31 @@ async function _findQuestDirByPrefix(root, questId) {
     throw new Error('_findQuestDirByPrefix: I/O error after 3 retries — ' + (lastErr && lastErr.message));
 }
 
-
+// ── 索引缺项时的磁盘兜底：从 quest 目录名取真实编号 + 标题 ──
+// ★ q519 实锤：重试用尽仍缺项 = 索引被兄弟面板的整份回写覆盖掉了（quest.sq3 的 index 只到 q518，
+//   而 questActiveId=q519 的卡片/楼层/磁盘目录全都正常）。此时豆腐块停在「~ New quest ~」= 假话。
+//   磁盘目录名是真理 → 解析出来直接渲染；索引恢复后下一次事件自然校正回索引真值（同源，不会来回跳）。
+//   15s 缓存：索引坏着的时候 updateQuestTofu 会被反复调用，禁每拍扫目录。
+var _tofuDiskFix = null;
+async function _tofuResolveFromDisk(qid) {
+    var now = Date.now();
+    if (_tofuDiskFix && _tofuDiskFix.qid === qid && (now - _tofuDiskFix.at) < 15000) return _tofuDiskFix;
+    var num = parseInt(String(qid).replace(/^q/, ''), 10) || 0;
+    if (!num) return null;
+    var title = '';
+    try {
+        var root = (typeof questStore !== 'undefined' && questStore.getProjectRoot) ? questStore.getProjectRoot() : null;
+        if (root) {
+            var dirName = await _findQuestDirByPrefix(root, qid);
+            if (dirName) {
+                var dot = dirName.indexOf('.');
+                title = dot >= 0 ? dirName.slice(dot + 1) : '';
+            }
+        }
+    } catch (_) { }
+    _tofuDiskFix = { qid: qid, num: num, title: title, at: now };
+    return _tofuDiskFix;
+}
 
 async function createNewQuest() {
     if (_switching) return;  // ★ quest 切换中
@@ -463,13 +570,27 @@ async function renameQuest(id, newTitle) {
     var entry = quests.find(function (q) { return q.id === id; });
     if (!entry) return;
     var oldTitle = entry.title;
-    if (oldTitle === newTitle) return;
-    await questStore.rename(id, newTitle, entry.numericId);
-    // ★ 改名后重建 search_quest.txt（旧路径可能指向改名前的目录名）
-    if (typeof _rebuildSearchQuest === 'function') {
+    // ★ 标题相同 ≠ 已落盘（q490 二次实锤）：pendingRename 不在就说明索引里没有改名意图
+    //   （界面层可能已把共享条目的 title 先改脏 / 那次写盘没落地）→ 仍要走 rename() 把标记补上。
+    if (oldTitle === newTitle && entry.pendingRename === true) return true;
+    // ★ 真值必须看返回值（禁假成功）：false = 索引写盘没落地（内存标题保留、意图已记，重载不回退）
+    var _ok = await questStore.rename(id, newTitle, entry.numericId);
+    if (_ok === false) {
+        try { console.error('[quest-rename] not persisted:', id, newTitle); } catch (_) { }
+        try {
+            if (window.parent && window.parent.qqqideQoast) {
+                window.parent.qqqideQoast.show(_qq('ai.pipeline.renameUnsaved', '改名未能写入磁盘（索引写盘失败）：名字已生效，但重启后可能恢复旧名——请稍后再改一次'), { type: 'warning', duration: 7000 });
+            }
+        } catch (_) { }
+        try {
+            if (window.__crashNet) window.__crashNet.log({ kind: 'rename-unsaved', q: id });
+        } catch (_) { }
+    } else if (typeof _rebuildSearchQuest === 'function') {
+        // ★ 改名后重建 search_quest.txt（旧路径可能指向改名前的目录名）
         _rebuildSearchQuest(id).catch(function () { });
     }
     await renderTabs();
+    return _ok;   // ★ 调用方（豆腐块）据此决定是否回滚显示
 }
 
 function updateCostDisplay() { }  // no-op — retained for backward compat with panel-quest.js
@@ -763,7 +884,7 @@ function _estimateTokensFull() {
         if (gentleBiscuitCount > 0) _r("  Gentle × " + gentleBiscuitCount, gentleBiscuitTok, 1, "#b58900");
         if (structureBiscuitChars > 0) _r("  " + _qq('ai.ctx.bdStructure', '结构行（=== F 分隔 / 时间戳 / [S] 等）'), structureBiscuitTok, 1, "#586e75");
     }
-    if (deChars > 0) _r("DE Grid × " + deEntryCount + " entries", deTok, 0, "#b58900");
+
     if (userCount > 0) _r("User × " + userCount, userTok, 0, "#268bd2");
     if (aiCount > 0) _r("AI text × " + aiCount, aiTextTok, 0, "#2aa198");
     if (aiToolCallsCount > 0) _r("AI tool_calls × " + aiToolCallsCount, aiToolCallsTok, 0, "#d2991d");

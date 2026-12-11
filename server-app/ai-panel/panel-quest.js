@@ -380,9 +380,10 @@ async function initQuests() {
 
     if (questActiveId && !_isDraft(questActiveId)) {
         // [silent] loading data for quest
-        // ★ 启动恢复蒙板 +「召回中」提示（与 switchQuest 共用同一套静态 DOM / 动画 / 令牌——零新建；
+        // ★ 启动恢复蒙板 + recall 形态提示（与 switchQuest 共用同一套静态 DOM / 动画 / 令牌——零新建；
+        //   from 恒 null = 「无处可来」→ 走 recall 形态（只显目标任务名 + ● 召回中，不画本不存在的上一任务）；
         //   180ms 延迟露面快恢复零闪烁；finally 全路径收口；归属令牌让位手动切换不互抢）
-        var _srHintTok = _swHintArm(questActiveId);
+        var _srHintTok = _swHintArm(questActiveId, null);
         var _srOverlay = document.getElementById('qqq-switch-overlay');
         if (_srOverlay) _srOverlay.classList.add('show');
         if ($messages) $messages.classList.add('qqq-switching');

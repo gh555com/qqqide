@@ -454,6 +454,77 @@ test('eflow: 设置面板直连（via=ui）不需要令牌，但仍两处回读'
     assert.equal(JSON.parse(R(dr + '/alphal/eflow.json')).global, false);
 });
 
+test('eflow: 令牌可省 —— 模型忘了令牌也能过（凭证 = 会话真相 + 楼层锚点）', async () => {
+    const r = fresh('global-notoken');
+    const dr = fresh('global-notoken-data');
+    const GP = dr + '/alphal/eflow.json';
+    const ask = await core.run('global', IO, r, { dataRoot: dr, action: 'ask', userSeq: 3, userFloor: 1, questId: 'q1' });
+    assert.equal(ask.ok, true, ask.text);
+    // 模型丢了令牌、只调 action=on（用户确实回了 1，楼层前进）
+    const on = await core.run('global', IO, r, { dataRoot: dr, action: 'on', confirm: '1', userSeq: 4, userFloor: 2, questId: 'q1' });
+    assert.equal(on.ok, true, '忘了令牌不许导致功能哑火：' + on.text);
+    const st = JSON.parse(R(GP));
+    assert.equal(st.global, true);
+    assert.equal(st.lastRun.via, 'ai', '留痕要写清是谁拨的：' + R(GP));
+    assert.equal(st.pending, null, '执行完 pending 必须清掉');
+});
+
+test('eflow: ask 幂等 —— 同一窗口内重复发问不刷新令牌（用户手里的 1 永远有效）', async () => {
+    const r = fresh('global-idem');
+    const dr = fresh('global-idem-data');
+    const a1 = await core.run('global', IO, r, { dataRoot: dr, action: 'ask', userSeq: 3, userFloor: 1, questId: 'q1' });
+    const a2 = await core.run('global', IO, r, { dataRoot: dr, action: 'ask', userSeq: 3, userFloor: 1, questId: 'q1' });
+    assert.equal(a2.ok, true, a2.text);
+    assert.equal(a2.data.token, a1.data.token, '重复 ask 必须复用同一个令牌：' + a1.data.token + ' vs ' + a2.data.token);
+    assert.equal(a2.data.say, a1.data.say, '重复 ask 必须还是同一句话术');
+    assert.equal(a2.data.reused, true, a2.text);
+    // 旧令牌仍然有效
+    const on = await core.run('global', IO, r, { dataRoot: dr, action: 'on', token: a1.data.token, confirm: '1', userSeq: 4, userFloor: 2, questId: 'q1' });
+    assert.equal(on.ok, true, on.text);
+    // 换方向（on → off）才铸新令牌
+    await core.run('global', IO, r, { dataRoot: dr, action: 'ask', act: 'off', userSeq: 5, userFloor: 3, questId: 'q1' });
+    const a3 = await core.run('global', IO, r, { dataRoot: dr, action: 'ask', act: 'off', userSeq: 5, userFloor: 3, questId: 'q1' });
+    assert.equal(a3.data.act, 'off', a3.text);
+});
+
+test('eflow: via=user —— 人在对话里打的 1 由渲染层直接执行（不经模型，也不需要令牌）', async () => {
+    const r = fresh('global-user');
+    const dr = fresh('global-user-data');
+    const GP = dr + '/alphal/eflow.json';
+    // 没有待确认的问话 → 人手也开不了（不许被当成后门）
+    const noPend = await core.run('global', IO, r, { dataRoot: dr, action: 'on', via: 'user', confirm: '1', questId: 'q1' });
+    assert.equal(noPend.ok, false, '没有待确认的问话，人手也开不了：' + noPend.text);
+    await core.run('global', IO, r, { dataRoot: dr, action: 'ask', userSeq: 3, userFloor: 1, questId: 'q1' });
+    // 另一个任务里回 1 → 拒绝
+    const cross = await core.run('global', IO, r, { dataRoot: dr, action: 'on', via: 'user', confirm: '1', questId: 'q2' });
+    assert.equal(cross.ok, false, cross.text);
+    // 本任务回 1 → 直接执行，两处回读
+    const on = await core.run('global', IO, r, { dataRoot: dr, action: 'on', via: 'user', confirm: '1', questId: 'q1' });
+    assert.equal(on.ok, true, on.text);
+    assert.equal(JSON.parse(R(GP)).global, true);
+    assert.equal(JSON.parse(R(GP)).lastRun.via, 'user', R(GP));
+    assert.ok(R(dr + '/global.txt').indexOf(core.GDOC_B) >= 0);
+    // status 必须报出最近一次动作（线上排查「为什么没写进去」只靠这个）
+    const st = await core.run('global', IO, r, { dataRoot: dr, action: 'status' });
+    assert.ok(/最近动作/.test(st.text) && /user/.test(st.text), st.text);
+});
+
+test('eflow: 接线守卫 2 —— 同意不能只靠模型搬运（发送管线里必须有一道客户端闸门）', () => {
+    const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+    const send = read('server-app/ai-panel/panel-send.js');
+    assert.ok(/async function _eflowConsentFromUserText/.test(send), '发送管线必须有同意闸门');
+    assert.ok(/via:\s*'user'/.test(send), '闸门必须以 via=user 直连内核（人手打的 1，不是模型转述）');
+    assert.ok(send.indexOf('_eflowConsentFromUserText(_qid, content)') > 0, '闸门必须在 sendMessage 里对每条消息跑一遍');
+    assert.ok(send.indexOf('_eflowConsentFromUserText(_qid, content)') < send.lastIndexOf('_buildSendIntent'), '闸门必须先于入链（不能等模型）');
+    assert.ok(/txt !== '1' && txt !== '１'/.test(send), '只认 1 与全角 １');
+    const pipe = read('server-app/ai-panel/panel-pipeline.js');
+    assert.ok(/sysNote: opts.sysNote \|\| ''/.test(pipe), 'intent 必须携带 sysNote');
+    assert.ok(/sysNote: intent.sysNote \|\| ''/.test(pipe), 'sysNote 必须随 agent.send 一起进会话');
+    const loop = read('server-app/ai-panel/agent-loop.js');
+    assert.ok(/if \(opts && opts\.sysNote\)/.test(loop), 'agent 必须把 sysNote 推进会话');
+    assert.ok(/_system: true/.test(loop), 'sysNote 必须标 _system（否则会冒充用户原话）');
+});
+
 test('eflow: judgeConfirm = 只认 1（任何语言都没有边界情况）', () => {
     for (const s of ['1', ' 1 ', '1\n', '１']) assert.equal(core.judgeConfirm(s).v, 'yes', JSON.stringify(s));
     for (const s of ['11', '21', '1x', '确定', '确定。', '确认', '好', '好的', '可以', 'OK', 'yes', '是',

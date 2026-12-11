@@ -15,7 +15,7 @@ import { crashNetNoteQuitSource } from './crash-net';
 import { mi } from './main-i18n';
 import { addAssetRoot, _assetFileWorkspaceRoots, diskFreeBatch } from './asset-protocol';
 import { _windowProjectMap, _projectWindowMap, createWindow, editorFontSize, saveEditorFontSize, setEditorFontSize, broadcastEditorFontSize, bypassCloseConfirm, updateWingMinSize, setWindowWingState, recordWindowOpen, openDevToolsTracked, quitAllApp } from './window-manager';
-import { revealWindow } from './tray';
+import { revealWindow, sendWindowToTray } from './tray';
 import { StateStore } from './state-sqlite';
 import { DownloadService } from './download-service';
 import { injectDevToolsConsoleButtons } from './devtools-inject';
@@ -465,44 +465,85 @@ if (-not $ok) { throw 'SetFileDropList failed' }
         return true;
     });
 
+    // ★ 终端启动探测（唯一机）：只有真起来（'spawn' 事件）才算成功。
+    //   ENOENT 是异步 'error' 事件——try/catch 抓不到；旧实现因此有两个病：
+    //   ① 找不到命令时 spawned 已被置 true → xterm 兜底永远走不到；
+    //   ② 没有 'error' 监听 → 主进程未捕获异常（能带走整个 IDE）。
+    //   返回 boolean，调用方按真值决定是否试下一个 / 如实报错（禁静默失败）。
+    function _spawnProbe(cmd: string, args: string[], opts: any): Promise<boolean> {
+        return new Promise<boolean>((resolve) => {
+            let child: any;
+            try { child = cp.spawn(cmd, args, opts); } catch { resolve(false); return; }
+            let settled = false;
+            const settle = (okv: boolean) => { if (settled) { return; } settled = true; resolve(okv); };
+            child.once('error', () => settle(false));
+            child.once('spawn', () => { settle(true); try { child.unref(); } catch { /* detached 失败不影响已起来的终端 */ } });
+            // 迟到/后续错误恒有人接（无监听 = uncaught）
+            child.on('error', (err: any) => { console.warn('[openTerminal] child:', err && err.message); });
+            // 极端情况既无 spawn 也无 error → 别把用户卡在探测里
+            setTimeout(() => settle(true), 1200);
+        });
+    }
+
+    // ★ 终端唯一入口（键 m/p + Roam 空白区右键共用）：
+    //   win32 = 管理员 CMD / PowerShell（UAC 提权）；
+    //   darwin/linux = 系统终端，普通权限（禁提权：终端必须是用户自己的壳，不是我们的 root 代理）。
+    //   返回诚实体 { ok, terminal?, error? }：一条都起不来必须能让界面报出来。
     ipcMain.handle('qqqide:shell:openTerminal', async (_e, p: string, termType: string) => {
         const absPath = path.resolve(p);
-        const safePath = absPath.replace(/'/g, "''");
-        if (process.platform === 'win32') {
-            if (termType === 'cmd') {
-                const psScript = `Start-Process cmd.exe -ArgumentList '/k','cd /d """${safePath}"""' -Verb RunAs`;
-                cp.spawn('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
-            } else {
-                const psScript = `Start-Process powershell.exe -ArgumentList '-NoExit','-Command',"Set-Location -LiteralPath '${safePath}'" -Verb RunAs`;
-                cp.spawn('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
+        try {
+            if (process.platform === 'win32') {
+                // ★ 2026-12-10（PR#27 的规则，取规则不取补丁）：路径绝不进「会被再解析一次」的字符串。
+                //   旧写法把路径放进 PowerShell 双引号字符串里（外面再包 -LiteralPath 的单引号）——
+                //   那层双引号会让 PowerShell 对路径里的 `$` 与反引号做变量/转义插值；cmd 那一支更危险
+                //   （路径里的 %VAR% 会被展开）。
+                //   现在路径只作为一个 PowerShell 单引号字面量出现在 -WorkingDirectory 参数上（' 已按 '' 加倍），
+                //   子进程自己的命令行里根本没有路径 —— 任何一层都没有可插值的位置。
+                const safePath = absPath.replace(/'/g, "''");
+                if (termType === 'powershell') {
+                    const psScript = `Start-Process powershell.exe -ArgumentList '-NoExit' -WorkingDirectory '${safePath}' -Verb RunAs`;
+                    const okPs = await _spawnProbe('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
+                    return okPs ? { ok: true, terminal: 'powershell' } : { ok: false, error: 'spawn-failed' };
+                }
+                const psScript = `Start-Process cmd.exe -ArgumentList '/k' -WorkingDirectory '${safePath}' -Verb RunAs`;
+                const okCmd = await _spawnProbe('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
+                return okCmd ? { ok: true, terminal: 'cmd' } : { ok: false, error: 'spawn-failed' };
             }
-        } else if (process.platform === 'darwin') {
-            const escapedPath = absPath.replace(/'/g, "'\\''");
-            const script = `tell application "Terminal" to do script "cd '${escapedPath}' && sudo -s"`;
-            cp.spawn('osascript', ['-e', script], { detached: true }).unref();
-        } else {
-            const escapedPath = absPath.replace(/'/g, "'\"'\"'");
-            const cdCmd = `cd '${escapedPath}'`;
+            if (process.platform === 'darwin') {
+                // 普通权限 + 已 cd；AppleScript 字面量里 \ 与 " 必须转义（shell 层用单引号）
+                const shPath = absPath.replace(/'/g, "'\\''");
+                const asLit = (`cd '${shPath}'`).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                const okTerm = await _spawnProbe('osascript', [
+                    '-e', `tell application "Terminal" to do script "${asLit}"`,
+                    '-e', 'tell application "Terminal" to activate',
+                ], { stdio: 'ignore', detached: true });
+                if (okTerm) { return { ok: true, terminal: 'Terminal' }; }
+                // 兜底：Terminal.app 拒绝 AppleScript（极罕见）→ 直接开一个窗口（无 cd，但可用）
+                const okOpen = await _spawnProbe('open', ['-a', 'Terminal', absPath], { stdio: 'ignore', detached: true });
+                return okOpen ? { ok: true, terminal: 'Terminal' } : { ok: false, error: 'no-terminal' };
+            }
+            // linux / 其它 POSIX：按常见终端逐个探测（异步 error 才判失败，禁提前置真）
             const terminals = [
                 { cmd: 'gnome-terminal', args: ['--working-directory=' + absPath] },
                 { cmd: 'konsole', args: ['--workdir', absPath] },
                 { cmd: 'xfce4-terminal', args: ['--working-directory=' + absPath] },
+                { cmd: 'mate-terminal', args: ['--working-directory=' + absPath] },
+                { cmd: 'tilix', args: ['--working-directory=' + absPath] },
+                { cmd: 'lxterminal', args: ['--working-directory=' + absPath] },
                 { cmd: 'x-terminal-emulator', args: [] },
             ];
-            var spawned = false;
-            for (var _i = 0; _i < terminals.length; _i++) {
-                var t = terminals[_i];
-                try {
-                    cp.spawn(t.cmd, t.args, { cwd: absPath, detached: true }).unref();
-                    spawned = true;
-                    break;
-                } catch (_e2) { /* try next */ }
+            for (const t of terminals) {
+                if (await _spawnProbe(t.cmd, t.args, { cwd: absPath, detached: true, stdio: 'ignore' })) {
+                    return { ok: true, terminal: t.cmd };
+                }
             }
-            if (!spawned) {
-                cp.spawn('xterm', ['-e', 'bash -c "' + cdCmd + '; exec bash"'], { cwd: absPath, detached: true }).unref();
-            }
+            const xPath = absPath.replace(/'/g, "'\"'\"'");
+            const okX = await _spawnProbe('xterm', ['-e', 'bash', '-c', `cd '${xPath}' ; exec bash`], { cwd: absPath, detached: true, stdio: 'ignore' });
+            return okX ? { ok: true, terminal: 'xterm' } : { ok: false, error: 'no-terminal' };
+        } catch (e: any) {
+            console.warn('[openTerminal]', e && e.message);
+            return { ok: false, error: 'spawn-failed' };
         }
-        return true;
     });
 
     // ---- drives / diskFree ----
@@ -561,6 +602,7 @@ if (-not $ok) { throw 'SetFileDropList failed' }
     });
 
     // ---- download（用户可见下载：保存对话框/静默直存 + DownloadService 流式落盘/进度/取消）----
+    // ★ 唯一下载机：用户可见下载走 start/cancel/list，程序化取字节走 toFile。禁第二套 HTTP 实现。
     // ★ 2026-09-14：DownloadService 与 preload bridge.download 早已存在，但 IPC 层从未注册（桥悬空）——此处补全。
     // ★ 2026-09-14 v2（目录记忆）：saveAs!==false → 弹保存对话框（defaultPath=dir，记住上次目录）；
     //   saveAs:false + dir 存在 → 静默直存（重名自动「name_1.ext」绝不覆盖——2026-09-26 起 Roam 风格末尾下划线；覆盖仅限对话框路径=用户已确认）；
@@ -625,6 +667,26 @@ if (-not $ok) { throw 'SetFileDropList failed' }
         try { return downloadService.list(); } catch { return []; }
     });
 
+    // ---- download:toFile（AI 工具/图像资产用：进程内取字节，零外部程序）----
+    // ★ 任何「给我把这段 URL 落成文件」的诉求都走这里。禁再 spawn curl。
+    ipcMain.handle('qqqide:download:toFile', async (_e, req: any) => {
+        try {
+            const o = req || {};
+            const url = String(o.url || '');
+            const target = String(o.path || o.filePath || '');
+            if (!url || !target) { return { ok: false, code: 'bad-url', message: 'url and path are required', bytes: 0, status: 0, path: target, elapsedMs: 0 }; }
+            if (!path.isAbsolute(target)) { return { ok: false, code: 'write', message: 'path must be absolute', bytes: 0, status: 0, path: target, elapsedMs: 0 }; }
+            const r = await downloadService.toFile(url, target, {
+                timeoutMs: Number(o.timeoutMs) || 60000,
+                maxBytes: Number(o.maxBytes) || undefined,
+                headers: o.headers && typeof o.headers === 'object' ? o.headers : undefined,
+            });
+            return r;
+        } catch (err: any) {
+            return { ok: false, code: 'net', message: String((err && err.message) || err), bytes: 0, status: 0, path: '', elapsedMs: 0 };
+        }
+    });
+
     // ---- asset-roots ----
     ipcMain.handle('qqqide:assetRoots:add', async (_e, absDir: string) => addAssetRoot(absDir, stateStore));
     ipcMain.handle('qqqide:assetRoots:list', async () => Array.from(_assetFileWorkspaceRoots));
@@ -655,6 +717,13 @@ if (-not $ok) { throw 'SetFileDropList failed' }
 
     // ---- window management ----
     ipcMain.handle('qqqide:window:minimize', (e) => { BrowserWindow.fromWebContents(e.sender)?.minimize(); });
+    // ★ 收进托盘（标题栏 ● 钮唯一入口）：结果诚实回给渲染层——
+    //   托盘建不起来时窗口已经亮回，渲染层如实上屏（禁「不见了也没图标」的静默失联）
+    ipcMain.handle('qqqide:window:to-tray', (e) => {
+        const win = BrowserWindow.fromWebContents(e.sender);
+        if (!win || win.isDestroyed()) { return { ok: false, reason: 'no-window' }; }
+        return sendWindowToTray(win);
+    });
     ipcMain.handle('qqqide:window:maximize', (e) => { BrowserWindow.fromWebContents(e.sender)?.maximize(); });
     ipcMain.handle('qqqide:window:unmaximize', (e) => { BrowserWindow.fromWebContents(e.sender)?.unmaximize(); });
     ipcMain.handle('qqqide:window:close', (e) => {

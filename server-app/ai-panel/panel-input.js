@@ -352,42 +352,74 @@ function _panelSendTarget() {
     return questActiveId;
 }
 
-// ═══ 发送闸门（唯一入口：Enter 与发送钮共用）═══
-// 语义铁律：Enter = 发送，永不停楼；停止只由发送钮字面 Stop 承担（见 $sendBtn.onclick）。
-// 一切拒绝都在冻结之前完成（内容零消费：编辑框/图片条原样保留），且必有可见反馈——禁静默吞点击。
-function _gateBeforeSend() {
-    if (_switching) return false;                       // quest 切换中（瞬时态，静默）
-    // 无主文件夹 → 先落座（成功即重放本次发送；内容零消费，绝不让用户按第二下）
-    if (!_hasMainProject()) { _seatThenReplay(); return false; }
-    var _qid = _panelSendTarget();                      // 闸门与发送目标同源（不读 questActiveId）
+// ═══ 发送闸门核心（唯一判定源）═══
+// 两处消费：① 交互发送（Enter / 左键 Send，下文的 _gateBeforeSend）
+//           ② 定时发送到点（panel-sched._sdGateCode 直接调本函数——同 quest 显式传入）
+// 本函数零 UI 副作用（无 qoast / 无落座 / 不消费编辑条），只回答「能不能发」+ 为什么不能。
+// 返回 '' = 允许；否则 = 拒绝码：switching / noproject / busy / fatal / login / byok / paste / owner
+// ★ _inChain=true 的唯一调用方 = 定时通道（panel-sched._sdGateCode → pipeline 预闸门）。
+//   语义：调用点已经站在「同 quest 的串行链」里面了（_enqueueSend → _executeSend）。
+//   此时 _sendActive(qid) 查到的正是它自己那条链 —— 恒为 true，等于每次都判自己冲突。
+//   q503 事故（2026-12-11 凌晨 5:10 那条 480 次重试从未发出）根因就在这一行：
+//   定时通道每条消息都必然被自己的链判成 busy → 5 秒一次、永远发不出去。
+//   链本身保证同 quest 结构串行，「已经在链上」不是冲突，是排队成功 → 该分支不看链忙。
+//   交互发送（不传此参数）判定一字不动。
+function _sendGateCode(_qidIn, _inChain) {
+    if (_switching) return 'switching';                  // quest 切换中（瞬时态）
+    if (!_hasMainProject()) return 'noproject';
+    var _qid = _qidIn || _panelSendTarget();             // 闸门与发送目标同源（不读 questActiveId）
     // 本任务建楼中（面板真身派生）或同 quest 的链在执行（跨面板 / 草稿晋升窗口）→ 拒
-    if (_sending || (typeof _sendActive === 'function' && _sendActive(_qid))) { _limitQoast('send-busy'); return false; }
+    // ★ 显式传入目标 quest（定时发送）时只看该 quest 自己的链：面板当前正在建楼 ≠ 它不能发
+    //   （后台任务并行是本设计的核心传统；禁因前台在跑就把后台定时消息无限期拖住）
+    if (!_inChain && ((!_qidIn && _sending) || (typeof _sendActive === 'function' && _sendActive(_qid)))) return 'busy';
     // fatal（已中断，红框「继续任务」为唯一恢复入口）→ 冻结前拦下：不消费编辑框、不建孤儿气泡
     // ★ fatal 归属恒本次发送目标自己的 agent（与 _qid 同源；禁先读面板按钮指针——分叉态会拦错任务）
     var _agGate = null;
     try { _agGate = (_qid && parent.__qqq_agentPool) ? (parent.__qqq_agentPool[_qid] || null) : null; } catch (_) { }
     if (!_agGate && _qid === questActiveId && typeof _resolveBtnAgent === 'function') _agGate = _resolveBtnAgent();
-    if (_agGate && _agGate._stopState === 'fatal') {
-        try { if (window.parent && window.parent.qqqideQoast) window.parent.qqqideQoast.show(_qq('ai.pipeline.taskInterrupted', '该任务已中断，请点击楼层红框「继续任务」恢复'), { type: 'warning', duration: 6000 }); } catch (_) { }
-        return false;
-    }
-    if (!_isLoggedIn()) {
-        try { if (window.parent && window.parent.qqqideQoast) window.parent.qqqideQoast.show(_qq('ai.needLogin', '请先在菜单栏点击登录'), { type: 'warning', duration: 6000 }); } catch (_) { }
-        return false;
-    }
+    if (_agGate && _agGate._stopState === 'fatal') return 'fatal';
+    if (!_isLoggedIn()) return 'login';
     // 激活门：自带 API Key（自定义模型）= 激活用户专享
     if (window.qqqByok && window.qqqByok.isActive && window.qqqByok.isActive()) {
         try {
             var _entBk = (window.parent && window.parent.qqqEntitlement) || null;
-            if (_entBk && typeof _entBk.canUse === 'function' && !_entBk.canUse('byok')) {
-                if (window.parent && window.parent.qqqideQoast) window.parent.qqqideQoast.show(_qq('ai.byok.actToast', '自带 API Key 为激活用户专享：请先激活，或关闭自带 Key 后改用平台通道'), { type: 'warning', duration: 6000 });
-                return false;
-            }
+            if (_entBk && typeof _entBk.canUse === 'function' && !_entBk.canUse('byok')) return 'byok';
         } catch (_) { }
     }
     // 粘贴在飞：图尚未入条，此条会静默漏图 → 拦下（内容零消费）
-    if (_pasteInFlight > 0) { _limitQoast('paste-busy'); return false; }
-    return true;
+    if (_pasteInFlight > 0) return 'paste';
+    // 归属守卫（仅显式目标才判：定时发送的 quest 可能正开在别的面板 → 让它发，避免抢持）
+    if (_qidIn && typeof _parentGetQuestOwner === 'function') {
+        var _own = _parentGetQuestOwner(_qid);
+        if (_own !== undefined && _own !== _panelId) return 'owner';
+    }
+    return '';
+}
+
+// ═══ 发送闸门（唯一入口：Enter 与发送钮共用）═══
+// 语义铁律：Enter = 发送，永不停楼；停止只由发送钮字面 Stop 承担（见 $sendBtn.onclick）。
+// 一切拒绝都在冻结之前完成（内容零消费：编辑框/图片条原样保留），且必有可见反馈——禁静默吞点击。
+function _gateBeforeSend() {
+    var _code = _sendGateCode();
+    if (!_code) return true;
+    if (_code === 'switching') return false;            // 切换中（瞬时态，静默）
+    // 无主文件夹 → 先落座（成功即重放本次发送；内容零消费，绝不让用户按第二下）
+    if (_code === 'noproject') { _seatThenReplay(); return false; }
+    if (_code === 'busy') { _limitQoast('send-busy'); return false; }
+    if (_code === 'fatal') {
+        try { if (window.parent && window.parent.qqqideQoast) window.parent.qqqideQoast.show(_qq('ai.pipeline.taskInterrupted', '该任务已中断，请点击楼层红框「继续任务」恢复'), { type: 'warning', duration: 6000 }); } catch (_) { }
+        return false;
+    }
+    if (_code === 'login') {
+        try { if (window.parent && window.parent.qqqideQoast) window.parent.qqqideQoast.show(_qq('ai.needLogin', '请先在菜单栏点击登录'), { type: 'warning', duration: 6000 }); } catch (_) { }
+        return false;
+    }
+    if (_code === 'byok') {
+        try { if (window.parent && window.parent.qqqideQoast) window.parent.qqqideQoast.show(_qq('ai.byok.actToast', '自带 API Key 为激活用户专享：请先激活，或关闭自带 Key 后改用平台通道'), { type: 'warning', duration: 6000 }); } catch (_) { }
+        return false;
+    }
+    if (_code === 'paste') { _limitQoast('paste-busy'); return false; }
+    return false;
 }
 
 function _freezeAndSendFromInput() {
@@ -1134,6 +1166,16 @@ $input.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') _closeInputCtxMenu();
 });
 
+// ═══ 右键 Send = 定时发送（第三发送功能：Send / Queue / Schedule）═══
+// 左键语义零改动（仍然只走 _sendBtnTruth 分派）；右键不开原生菜单，开定时浮层。
+// 建楼中也可右键（把「现在想好的话」排到未来），载荷 = 当前编辑框快照。
+$sendBtn.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (_switching) return;
+    if (typeof _sdOpenMenu === 'function') _sdOpenMenu();
+});
+
 // ═══ 发送钮点击 = 字面语义（唯一真理机 _sendBtnTruth）═══
 //   Send → 发送（与 Enter 同一闸门）· Stop → 停楼（fatal 红框活跃 = 封顶收口）· Stop... → 零动作（inert）
 //   禁止「字面 Send 而点击被吞」的组合——点击判定与字面从此由同一个真理机推导。

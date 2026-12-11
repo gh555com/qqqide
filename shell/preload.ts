@@ -15,7 +15,18 @@ const QQQ = {    // ---- app info ----
         // ★ 就绪门控（2026-09-24）: 渲染层 UI 就绪信号（主窗口 core + 中面板恢复完成）
         //   → boot.ts 撤启动面板（窗口亮相即已可交互）；渲染层经 shell.js 转发调用。
         uiReady: () => ipcRenderer.send('qqqide:renderer-ready'),
-    },    // ---- component binaries ----
+    },    // ---- 网络基址（线路判定 · 只读：当前基址 + 变更订阅） ----
+    //   判定只归壳层（net-link），渲染层禁写口——这里只给读与订阅。
+    netOrigin: {
+        get: () => ipcRenderer.invoke('qqqide:net:origin:get'),
+        onChanged: (cb: (p: { mode?: string; base?: string; alt?: string; at?: number; reason?: string }) => void) => {
+            const h = (_e: any, p: any) => { try { cb(p || {}); } catch (_) { } };
+            ipcRenderer.on('qqqide:net:origin', h);
+            return () => ipcRenderer.removeListener('qqqide:net:origin', h);
+        },
+    },
+
+    // ---- component binaries ----
     components: {
         getBin: (name: string) => ipcRenderer.invoke('qqqide:components:getBin', name),
         // 按需安装（手动下载+验证；幂等、绕过冷却）——渲染层「安装 yt-dlp」等按钮用
@@ -24,10 +35,13 @@ const QQQ = {    // ---- app info ----
 
     // ---- auth — 认证中心大脑（2026-07-31 T3） ----
     auth: {
-        // ★ 外部浏览器登录（主通道 — shell.openExternal → OS 协议回调）
-        openLoginExternal: () => ipcRenderer.invoke('qqqide:auth:open-login-external'),
-        // ★ 内嵌窗口登录（兜底 — BrowserWindow）
-        openLoginWindow: () => ipcRenderer.invoke('qqqide:auth:open-login-window'),
+        // ★ 外部浏览器登录（唯一通道）；{fresh:true} = 「换账号」——登录页跳过快速路径走真实验证码
+        openLoginExternal: (opts?: { fresh?: boolean }) => ipcRenderer.invoke('qqqide:auth:open-login-external', opts),
+        // ★ 手动登录（登录钮右键）：只取一条登录链接，不打开任何浏览器——用户自己粘到想用的浏览器
+        copyLoginLink: () => ipcRenderer.invoke('qqqide:auth:copy-login-link'),
+        // ★ 身份链 B+：确认屏两钮 —— 拿到 token 不等于授权，落盘必须经【就是它】
+        confirmPending: () => ipcRenderer.invoke('qqqide:auth:confirm-pending'),
+        rejectPending: () => ipcRenderer.invoke('qqqide:auth:reject-pending'),
         // ★ 订阅认证状态变更（中心大脑广播 → 所有窗口秒级同步）
         onAuthChanged: (cb: (snap: any) => void) => {
             const handler = (_e: any, snap: any) => { try { cb(snap); } catch (err) { console.warn('[auth.onAuthChanged]', err); } };
@@ -36,6 +50,9 @@ const QQQ = {    // ---- app info ----
         },
         // ★ 获取当前认证状态（新窗口打开时同步）
         getState: () => ipcRenderer.invoke('qqqide:auth:get-state'),
+        // ★ 渲染层转达「服务端说这份凭据已死」（401 DEVICE_REVOKED）——登出权仍在主进程（渲染层只是信使）
+        invalidate: () => ipcRenderer.invoke('qqqide:auth:invalidate'),
+        markPurchased: () => ipcRenderer.invoke('qqqide:auth:mark-purchased'),
         // ★ 退出登录
         logout: () => ipcRenderer.invoke('qqqide:auth:logout'),
         // ★ billing 事件 → 刷新 LV
@@ -46,10 +63,8 @@ const QQQ = {    // ---- app info ----
             ipcRenderer.on('qqqide-auth', handler);
             return () => ipcRenderer.removeListener('qqqide-auth', handler);
         },
-        saveAuth: (auth: { token: string; phone: string; device_name?: string; country_iso2?: string; purchased?: boolean } | null) => ipcRenderer.invoke('qqqide:auth:save', auth),
         loadAuth: () => ipcRenderer.invoke('qqqide:auth:load'),
         clearAuth: () => ipcRenderer.invoke('qqqide:auth:clear'),
-        setPhone: (phone: string) => ipcRenderer.invoke('qqqide:auth:set-phone', phone),
     },
 
     // ---- file system (proxied to engine subprocess) ----
@@ -90,6 +105,11 @@ const QQQ = {    // ---- app info ----
         //   streamId 可选：多路并发共享同一 streamId → 主进程聚合进度（ioast 任务坞）；
         //   缺省自动生成（单发场景零改动）。
         copyFile: (src: string, dest: string, onProgress?: (p: { copied: number; total: number }) => void, streamId?: string): Promise<boolean> => {
+            // ★ selfTx = 调用方没有交接事务 id（单发场景）。此类调用的 tx 没人能终结——
+            //   旧实现直接扔给主进程 `_txRecover`，结果是 copy-tx.json 里永远挂着一条 pending，
+            //   半成品永远没人收（1 万多文件、6.7MB 台账的现场）。引擎现在保证「一次调用结束 = 不留半成品」，
+            //   所以这里当场结算：成功是完成、失败也已自己清掉半成品，两条都不需要下次启动再核。
+            const selfTx = !streamId;
             const sid = streamId || ('cp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
             return new Promise((resolve, reject) => {
                 const handler = (_e: any, msg: { streamId: string; copied: number; total: number }) => {
@@ -97,19 +117,24 @@ const QQQ = {    // ---- app info ----
                     try { if (onProgress) onProgress({ copied: msg.copied, total: msg.total }); } catch { }
                 };
                 ipcRenderer.on('qqqide:fs:copy-progress', handler);
+                const settle = (fn: any, arg: any) => {
+                    ipcRenderer.removeListener('qqqide:fs:copy-progress', handler);
+                    if (selfTx) { try { ipcRenderer.invoke('qqqide:fs:copyTxEnd', sid).catch(() => { }); } catch { } }
+                    fn(arg);
+                };
                 ipcRenderer.invoke('qqqide:fs:copyFile', src, dest, sid).then((result: boolean) => {
-                    ipcRenderer.removeListener('qqqide:fs:copy-progress', handler);
-                    resolve(result);
+                    settle(resolve, result);
                 }).catch((err: any) => {
-                    ipcRenderer.removeListener('qqqide:fs:copy-progress', handler);
-                    reject(err);
+                    settle(reject, err);
                 });
             });
         },
         // ★ 取消复制（ioast 中断按钮）：同 streamId 的全部复制路径立即中止 + 事务级半成品清理
         cancelCopy: (streamId: string) => ipcRenderer.invoke('qqqide:fs:cancelCopy', streamId),
         // ★ 复制事务终结（批量任务收尾显式调用；进程崩溃由主进程 _txRecover 兜底）
-        copyTxEnd: (streamId: string) => ipcRenderer.invoke('qqqide:fs:copyTxEnd', streamId),
+        copyTxEnd: (streamId: string) => ipcRenderer.invoke('qqqide:fs:copyTxEnd', streamId),
+        // ★ 目录复制的「链接处置」结果（收尾时查一次；必须在 copyTxEnd 之前——那是收尾销毁点）
+        copyLinks: (streamId: string) => ipcRenderer.invoke('qqqide:fs:copyLinks', streamId),
         drives: () => ipcRenderer.invoke('qqqide:fs:drives'),
         diskFree: (d: string[]) => ipcRenderer.invoke('qqqide:fs:diskFree', d),
     },
@@ -136,7 +161,12 @@ const QQQ = {    // ---- app info ----
         close: () => ipcRenderer.invoke('qqqide:window:close'),
         closeConfirmed: () => ipcRenderer.invoke('qqqide:window:close-confirmed'),
         closeConfirmDismissed: () => ipcRenderer.invoke('qqqide:window:close-confirm-dismissed'),
-        onCloseConfirm: (cb: () => void) => { const h = () => { try { cb(); } catch (_) {} }; ipcRenderer.on('qqqide:confirm-close', h); return () => ipcRenderer.removeListener('qqqide:confirm-close', h); },
+        // ★ 确认框上下文：{ last } = 是否最后一个主窗（决定文案「退出 qd (qqqide)？」/「关闭此窗口？」）
+        onCloseConfirm: (cb: (p: { last?: boolean }) => void) => {
+            const h = (_e: unknown, p: any) => { try { cb({ last: !!(p && p.last === true) }); } catch (_) {} };
+            ipcRenderer.on('qqqide:confirm-close', h);
+            return () => ipcRenderer.removeListener('qqqide:confirm-close', h);
+        },
         onCloseConfirmDismiss: (cb: (force?: boolean) => void) => { const h = (_e: unknown, force?: boolean) => { try { cb(!!force); } catch (_) {} }; ipcRenderer.on('qqqide:confirm-close-dismiss', h); return () => ipcRenderer.removeListener('qqqide:confirm-close-dismiss', h); },
         isMaximized: () => ipcRenderer.invoke('qqqide:window:isMaximized'),
         setTitle: (s: string) => ipcRenderer.invoke('qqqide:window:setTitle', s),
@@ -152,13 +182,15 @@ const QQQ = {    // ---- app info ----
             ipcRenderer.on('qqqide:wing:restore', h);
             return () => ipcRenderer.removeListener('qqqide:wing:restore', h);
         },
-        // ★ 关闭按钮 = 收进托盘（设置/状态真源在主进程——渲染层只读写镜像，禁另存）
-        getCloseToTray: () => ipcRenderer.invoke('qqqide:close-to-tray:get'),
-        setCloseToTray: (on: boolean) => ipcRenderer.invoke('qqqide:close-to-tray:set', !!on),
-        onCloseToTrayChanged: (cb: (p: { on: boolean; reason?: string }) => void) => {
-            const h = (_e: unknown, p: any) => { try { cb({ on: !!(p && p.on), reason: (p && p.reason) || '' }); } catch (_) {} };
-            ipcRenderer.on('qqqide:close-to-tray:changed', h);
-            return () => ipcRenderer.removeListener('qqqide:close-to-tray:changed', h);
+        // ★ 收进托盘：唯一入口（标题栏 ● 钮）。无可配置项——托盘图标只在真有窗口在里面时出现。
+        //   traySupported = 该平台是否提供（mac 不提供：红点本就不退出，再叠托盘 = 两套退出语义）
+        toTray: () => ipcRenderer.invoke('qqqide:window:to-tray'),
+        traySupported: (() => { try { return process.platform === 'win32'; } catch (_) { return false; } })(),
+        // 托盘不可用（建不起来）→ 窗口已亮回，如实上屏
+        onTrayFailed: (cb: (p: { reason?: string }) => void) => {
+            const h = (_e: unknown, p: any) => { try { cb({ reason: (p && p.reason) || '' }); } catch (_) {} };
+            ipcRenderer.on('qqqide:tray:failed', h);
+            return () => ipcRenderer.removeListener('qqqide:tray:failed', h);
         },
     },
 
@@ -185,6 +217,11 @@ const QQQ = {    // ---- app info ----
             ipcRenderer.on('qqqide:tmp:swept', handler);
             return () => ipcRenderer.removeListener('qqqide:tmp:swept', handler);
         },
+    },
+
+    // ---- storage（存储体检：只读报告 — shell/storage-report.ts）----
+    storage: {
+        report: (opts?: { root?: string }) => ipcRenderer.invoke('qqqide:storage:report', opts),
     },
 
     // ---- zoom (editor font size; was UI scale — 旧名保留) ----
@@ -294,9 +331,14 @@ const QQQ = {    // ---- app info ----
     ghrun: {
         exec: (cmd: string, args: string[], opts?: any) => ipcRenderer.invoke('qqqide:ghrun:exec', cmd, args, opts),
         isAlive: () => ipcRenderer.invoke('qqqide:ghrun:isAlive'),
-    },
-
-    // ---- qz unified spawn (canonical entry; ghrun/runner.py/node fallback) ----
+    },    // ---- cap（本机能力矩阵：哪些解释器/工具真能跑 + 画像文本）----
+    cap: {
+        profile: () => ipcRenderer.invoke('qqqide:cap:profile'),
+        text: () => ipcRenderer.invoke('qqqide:cap:text'),
+        reprobe: () => ipcRenderer.invoke('qqqide:cap:reprobe'),
+    },
+
+    // ---- qz unified spawn (canonical entry; ghrun/runner.py/node fallback) ----
     qz: {
         spawn: (brief: any) => ipcRenderer.invoke('qqqide:qz:spawn', brief),
         // Streaming spawn: real-time stdout/stderr via onChunk(channel, data).
@@ -324,11 +366,25 @@ const QQQ = {    // ---- app info ----
             });
         },
         kill: (tag: string) => ipcRenderer.invoke('qqqide:qz:kill', tag),
-        which: (cmd: string) => ipcRenderer.invoke('qqqide:qz:which', cmd),
-        ghrunAlive: () => ipcRenderer.invoke('qqqide:qz:ghrunAlive'),
-        runnerAlive: () => ipcRenderer.invoke('qqqide:qz:runnerAlive'),
-    },
-
+        // 后台作业（parked）：status / kill / list —— run_status / run_kill 的唯一底层通道
+        job: (req: { op: 'status' | 'kill' | 'list'; jobId?: string }) => ipcRenderer.invoke('qqqide:qz:job', req),
+        which: (cmd: string) => ipcRenderer.invoke('qqqide:qz:which', cmd),
+        ghrunAlive: () => ipcRenderer.invoke('qqqide:qz:ghrunAlive'),
+        runnerAlive: () => ipcRenderer.invoke('qqqide:qz:runnerAlive'),
+    },
+
+    // ---- schedule（到期日程：把「等 N 分钟」从进程里搬出去的唯一通道）----
+    schedule: {
+        add: (req: any) => ipcRenderer.invoke('qqqide:schedule:op', { ...(req || {}), op: 'add' }),
+        list: (req?: any) => ipcRenderer.invoke('qqqide:schedule:op', { ...(req || {}), op: 'list' }),
+        cancel: (id: string) => ipcRenderer.invoke('qqqide:schedule:op', { op: 'cancel', id }),
+        onDue: (cb: (items: any[]) => void) => {
+            const h = (_e: unknown, items: any[]) => { try { cb(items || []); } catch (_) { } };
+            ipcRenderer.on('qqqide:schedule:due', h);
+            return () => { try { ipcRenderer.removeListener('qqqide:schedule:due', h); } catch (_) { } };
+        },
+    },
+
     // ---- lsp (language intelligence — spawns language servers for diagnostics) ----
     lsp: {
         startLanguage: (lang: string, rootUri: string) => ipcRenderer.invoke('qqqide:lsp:startLanguage', lang, rootUri),
@@ -535,6 +591,8 @@ const QQQ = {    // ---- app info ----
         textPreview: (opts: any) => ipcRenderer.invoke('qqqide:media:textPreview', opts),
         // ★ 状态栏 wq 卡片：缓存占用读数（媒体缓存 40MB / 转码缓存 2GB；只读）
         cacheStats: () => ipcRenderer.invoke('qqqide:media:cacheStats'),
+        // ★ 手动清理（唯一入口）：只清可再生派生品（媒体桶 h/ + 转码区 play/），永不碰 _qqqvault
+        cleanCache: (opts?: { bucket?: boolean; play?: boolean }) => ipcRenderer.invoke('qqqide:media:cleanCache', opts),
         // ★ 悬浮层转码兜底（2026-09-21）：avi/psd/prores 等原生不解格式 → ffmpeg 转码可播产物
         playable: (opts: any) => ipcRenderer.invoke('qqqide:media:playable', opts),
         playableCancel: (reqId: string) => ipcRenderer.invoke('qqqide:media:playableCancel', reqId),
@@ -566,13 +624,13 @@ const QQQ = {    // ---- app info ----
             ipcRenderer.on('qqqide:key:global', handler);
             return () => ipcRenderer.removeListener('qqqide:key:global', handler);
         },
-    },
-
-    // ---- download (SmartHttpDownloader via shell/download-service.ts) ----
-    download: {
-        start: (opts: any) => ipcRenderer.invoke('qqqide:download:start', opts),
-        cancel: (id: string) => ipcRenderer.invoke('qqqide:download:cancel', id),
-        list: () => ipcRenderer.invoke('qqqide:download:list'),
+    },    // ---- download (SmartHttpDownloader via shell/download-service.ts) ----
+    // toFile = 程序化取字节（AI 工具/图像资产）——进程内实现，不依赖任何外部程序。
+    download: {
+        start: (opts: any) => ipcRenderer.invoke('qqqide:download:start', opts),
+        cancel: (id: string) => ipcRenderer.invoke('qqqide:download:cancel', id),
+        list: () => ipcRenderer.invoke('qqqide:download:list'),
+        toFile: (req: any) => ipcRenderer.invoke('qqqide:download:toFile', req),
         onProgress: (cb: (entry: any) => void) => {
             const handler = (_e: any, entry: any) => { try { cb(entry); } catch (err) { console.warn('[download.onProgress]', err); } };
             ipcRenderer.on('qqqide:download:progress', handler);
@@ -657,9 +715,12 @@ const QQQ = {    // ---- app info ----
         setSetting: (goodsId: string, key: string, value: any) => ipcRenderer.invoke('qqqide:gaea-process:set-setting', goodsId, key, value),
     },
 
-    // ---- desktop shortcut (Windows: PowerShell COM 创建/删除 .lnk) ----
+    // ---- desktop shortcut（所有权对账；开关真值 = OS 级账本，跨绿色包/跨实例一致）----
     desktop: {
+        // 写期望状态（on = 恰好 1 个 / off = 0 个）并立即对账；返回 { ok, action, kept, removed, failed, count }
         syncShortcut: (enabled: boolean) => ipcRenderer.invoke('qqqide:desktop:sync-shortcut', enabled),
+        // 读 OS 账本真值（enabled: null = 账本未写过 → 渲染层把本包历史选择迁进账本）
+        shortcutState: () => ipcRenderer.invoke('qqqide:desktop:shortcut-state'),
     },
 
     // ---- 一键任务（空白面板默认任务卡；动作白名单在 shell/task-ops.ts）----

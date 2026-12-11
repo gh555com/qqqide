@@ -11,7 +11,7 @@
 // - 单击目录树中任意项：附加到 AI 对话
 // - 单击最近文件夹：在当前窗口添加（空窗口→主文件夹，有主文件夹→辅文件夹）
 //
-// 持久化层级: global(recent_folders) → project(editor tabs) → quest → floor → house → room
+// 持久化层级: global(最近文件夹，唯一真源 core/recent-folders.js) → project(editor tabs) → quest → floor → house → room
 //
 // API: window.qqqideViewport = { build, addProject, removeProject, getProjects, getMainProject }
 // ============================================================================
@@ -235,9 +235,13 @@
         _gitPoll.bin = gitBin;   // 会话级缓存: 每轮每仓库 2 次 IPC → 全程 2 次
       }
       _gitPoll.spawns++;
+      // ★ 2026-12-10 硬化的第 1 处（PR#29 的规则，取规则不取补丁）：
+      //   仓库 .git/config 里写了 core.fsmonitor=<程序> 时，`git status` 会去执行它 ——
+      //   克隆来的、解包来的、别人递来的目录都能这么干（本地 = 我们已经在跑的进程权限）。
+      //   所以所有自动 git 调用一律在命令行上钉死关闭，不依赖对方的配置。
       var r = await bridge.qz.spawn({
         cmd: _gitPoll.bin,
-        args: ['-C', proj.path, 'status', '--porcelain'],
+        args: ['-c', 'core.fsmonitor=false', '-C', proj.path, 'status', '--porcelain'],
         timeout: 20000   // 8s→20s: 大仓库给它跑完的机会（超时不再常态误判）
       });
       if (!r || r.exitCode !== 0) {
@@ -682,46 +686,11 @@
     }
   }
 
-  // ---- recent folders (global + OS ws.sq3 双写, 上限 100, 永久记忆 2026-08-16) ----
-  var RECENT_KEY = 'recent_folders';
-  var MAX_RECENT = 100;
-  var _recentFolders = []; // [{path, name, atime}]
-  var _recentsReady = null; // Promise — resolve 后 _recentFolders 才是真实数据
-  var _recentsLoaded = false; // load 完成标记（失败也置 true）→ 防空数组在 load 完成前覆盖 OS recentFolders
-
-  // ★ 2026-08-30 垃圾路径过滤：历史列表只收录项目根目录——quest 楼层目录
-  //   （_qqq/quests/...）与 _qqqvault 粘贴目录曾混入 recent_folders（客户实锤）
-  function _isValidRecentPath(p) {
-    p = _normPath(p || '');
-    if (!p) return false;
-    var lower = p.toLowerCase();
-    if (lower.indexOf('/_qqq') !== -1 || lower.indexOf('/_qqqvault') !== -1) return false;
-    return true;
-  }
-
-  // ★ 2026-08-30 跨实例并集合并（幽灵历史实锤）：任何 bump/写回前，先读 OS 现有
-  //   列表按 atime 并集再写——旧实现整表覆盖会抹掉其他实例（dev/绿色包并存）
-  //   的历史。local 与 OS 各自的读写仍是独立 key，合并只发生在写 OS 时。
-  function _mergeRecentsWithOs(localList, ws) {
-    return ws.get(WS_RECENT_KEY).then(function (osList) {
-      var map = {};
-      function put(f) {
-        if (!f || !f.path) return;
-        var p = (f.path || '').replace(/\\/g, '/').replace(/\/$/, '');
-        if (!_isValidRecentPath(p)) return;
-        var at = f.atime || 0;
-        var ex = map[p];
-        if (!ex) { map[p] = { path: p, name: f.name || basename(p) || '', atime: at }; }
-        else if (at >= ex.atime) { ex.atime = at; if (f.name) ex.name = f.name; }
-        else if (!ex.name && f.name) { ex.name = f.name; }
-      }
-      (localList || []).forEach(put);
-      ((osList && Array.isArray(osList)) ? osList : []).forEach(put);
-      var merged = Object.keys(map).map(function (k) { return map[k]; });
-      merged.sort(function (a, b) { return (b.atime || 0) - (a.atime || 0); });
-      if (merged.length > MAX_RECENT) merged.length = MAX_RECENT;
-      return merged;
-    }).catch(function () { return null; });
+  // ---- 最近文件夹：唯一真源 = core/recent-folders.js（数据 + 行渲染）----
+  //   合并/去重/墓碑/双写/跨窗口同步/行渲染全在模块内 —— 本文件禁再写第二套算法
+  //   （旧实现本文件 + shell-menu.js 各一份读-改-写，两窗口同时写会互相抹条目）。
+  function _recents() {
+    return (window.qqqRecentFolders && typeof window.qqqRecentFolders === 'object') ? window.qqqRecentFolders : null;
   }
 
   function _qgsNs() {
@@ -731,73 +700,10 @@
     return null;
   }
 
-  function _loadRecents() {
-    _recentsLoaded = false;
-    _recentsReady = new Promise(function (resolve) {
-      try {
-        var s = _qgsNs();
-        if (s) {
-          s.get(RECENT_KEY).then(function (data) {
-            if (data && Array.isArray(data)) {
-              var seen = {};
-              _recentFolders = [];
-              for (var i = 0; i < data.length && _recentFolders.length < MAX_RECENT; i++) {
-                var p = (data[i].path || '').replace(/\\/g, '/').replace(/\/$/, '');
-                if (seen[p]) continue;
-                if (!_isValidRecentPath(p)) continue; // ★ 2026-08-30 存量垃圾过滤
-                seen[p] = true;
-                _recentFolders.push(data[i]);
-              }
-            }
-            resolve();
-          }).catch(function () { resolve(); });
-        } else { resolve(); }
-      } catch (_) { resolve(); }
-    }).then(function () { _recentsLoaded = true; });
-  }
-
-  function _saveRecents() {
-    // ★ 2026-09-05 拉平修复（客户历史观感丢失实锤）: 合并结果回填内存态，local 与 OS
-    //   双写 merged —— 旧实现只 merge OS 侧，local 恒为本实例视图；菜单/a 列表读 local
-    //   时缺 OS 独有的其他实例历史（dev 09-05 加的 gaea 绿色包菜单不可见实锤）。
-    //   现任何 bump 后 local ≡ OS ≡ 内存态，升级 Data 备份恢复也不丢（local 即全量）。
-    try {
-      var ws = _wsBridge();
-      var writeLocal = function (list) {
-        if (!list || list.length === 0) return;
-        var s = _qgsNs();
-        if (s) s.set(RECENT_KEY, list).catch(function () { });
-      };
-      if (ws && _recentsLoaded) {
-        _mergeRecentsWithOs(_recentFolders, ws).then(function (merged) {
-          if (merged && merged.length > 0) {
-            _recentFolders = merged;
-            ws.set(WS_RECENT_KEY, merged).catch(function () { });
-            writeLocal(merged);
-          }
-        });
-      } else {
-        writeLocal(_recentFolders);
-      }
-    } catch (_) { }
-  }
-
+  // 写入唯一入口（roam / 菜单 / 本文件全部走它；路径归一与垃圾过滤在模块内）
   function _bumpRecent(folderPath) {
-    // ★ 2026-09-21 路径归一化：与 _loadRecents/_mergeRecentsWithOs 存储与比较口径统一
-    //   （旧实现原样存 roam 传来的反斜杠 path → 同一条历史出现双格式重复条目）
-    folderPath = _normPath(folderPath);
-    // ★ 2026-08-30 垃圾路径拒绝：quest 楼层目录/_qqqvault 等非项目根不得入历史
-    if (!_isValidRecentPath(folderPath)) return;
-    var name = basename(folderPath);
-    var now = Date.now();
-    // ★ 必须先等 load 完成，否则 _saveRecents 会用空数组覆盖 global.sq3
-    var ready = _recentsReady || Promise.resolve();
-    ready.then(function () {
-      _recentFolders = _recentFolders.filter(function (f) { return _normPath(f.path) !== folderPath; });
-      _recentFolders.unshift({ path: folderPath, name: name, atime: now });
-      if (_recentFolders.length > MAX_RECENT) _recentFolders.length = MAX_RECENT;
-      _saveRecents();
-    }).catch(function () { });
+    var r = _recents();
+    if (r) r.bump(folderPath).catch(function () { });
   }
 
   // 异步校验主文件夹锁：若该项目已被其他实例/窗口锁定，从视口移除
@@ -851,7 +757,7 @@
   //   恢复优先级: 启动目录 global.sq3（last_main_folder）→ OS ws.sq3 兜底 + 回写 global.sq3
   var WS_LAST_KEY = 'lastMainFolder';
   var WS_FORM_PREFIX = 'formation.';
-  var WS_RECENT_KEY = 'recentFolders';  // 最近打开过的主文件夹列表（OS 兜底，本地 recent_folders 丢失时拉回）
+  // 最近文件夹的 OS key 不在这里：整块记忆（含墓碑）唯一归属 core/recent-folders.js
 
   // ★ 工作空间 OS 桥（独立 ws.sq3；老壳层无 wsState 桥 → null，降级本地链，不写回 ai.sq3）
   function _wsBridge() {
@@ -888,14 +794,7 @@
       if (_ap) auxs.push(_ap);
     }
     ws.set(WS_FORM_PREFIX + mainFolder, auxs).catch(function () { });
-    // ★ recentFolders OS 兜底（2026-09-05 修复）: 改走 _saveRecents 并集合并——
-    //   旧实现整表 set 覆盖 OS，本窗口内存态缺的（其他实例新增历史）被抹掉（q3 蒸发实锤），
-    //   与 2026-08-30 bump 路径修复同根同源，此第二条写入路径当时漏改。
-    var ready = _recentsReady || Promise.resolve();
-    ready.then(function () {
-      if (!_recentsLoaded || _recentFolders.length === 0) return;
-      _saveRecents();
-    });
+    // 最近文件夹不在这里刷：写入即落盘（模块内双写 + 墓碑），此处再写 = 第二入口
   }
 
   // 恢复收尾（统一路径）: 排序偏好 + 视口状态 + 落盘（回写 local global.sq3 + 刷新 OS）+ 渲染
@@ -913,46 +812,11 @@
     }
   }
 
-  // ★ recent_folders OS 并集合并（2026-08-16 整改）: 任意启动目录点击 + 添加过的目录永久记录
-  //   local(global.sq3) ∪ OS(ws.sq3), 同路径 atime 取新, 按 atime 降序, cap MAX_RECENT
-  //   合并后双写回 local + OS → 跨启动目录/跨包零丢失记忆; 统一收尾点 _finishRestore 调用
+  // 最近文件夹启动收尾：模块负责 local ∪ OS 并集合并 + 一侧为空时双写建立真理
+  //   （旧实现在本文件里再跑一遍合并，与 shell-menu.js 形成第二套算法——已收口）
   function _restoreRecentsFromOs() {
-    var ws = _wsBridge();
-    if (!ws) return;
-    var ready = _recentsReady || Promise.resolve();
-    ready.then(function () {
-      if (!_recentsLoaded) return;
-      ws.get(WS_RECENT_KEY).then(function (list) {
-        var osList = (list && Array.isArray(list)) ? list : [];
-        var map = {};
-        function put(p, name, atime) {
-          p = _normPath(p || '');
-          if (!p) return;
-          if (!_isValidRecentPath(p)) return; // ★ 2026-08-30 存量垃圾不参与合并回写
-          atime = atime || 0;
-          var ex = map[p];
-          if (!ex) { map[p] = { path: p, name: name || basename(p) || '', atime: atime }; }
-          else if (atime >= ex.atime) { ex.atime = atime; if (name) ex.name = name; }
-          else if (!ex.name && name) { ex.name = name; }
-        }
-        _recentFolders.forEach(function (f) { put(f.path, f.name, f.atime); });
-        for (var i = 0; i < osList.length; i++) put(osList[i].path, osList[i].name, osList[i].atime);
-        var merged = Object.keys(map).map(function (k) { return map[k]; });
-        merged.sort(function (a, b) { return (b.atime || 0) - (a.atime || 0); });
-        if (merged.length > MAX_RECENT) merged.length = MAX_RECENT;
-        // 内容相同且 OS 已有数据 → 跳过写盘; OS 为空 → 回写建立 OS 真理
-        var same = merged.length === _recentFolders.length;
-        if (same) {
-          for (var j = 0; j < merged.length; j++) {
-            if (merged[j].path !== _recentFolders[j].path) { same = false; break; }
-          }
-        }
-        if (!same || osList.length === 0) {
-          _recentFolders = merged;
-          _saveRecents(); // 回写本地 global.sq3 + OS ws.sq3
-        }
-      }).catch(function () { });
-    });
+    var r = _recents();
+    if (r) r.refresh().catch(function () { });
   }
 
   // 恢复：OS ws.sq3 兜底（main + formation 一起）；saveProjects → _persistLastMainFolder 自动回写本地 global.sq3
@@ -1221,10 +1085,9 @@
   // beforeunload：阵营 + recent + 排序偏好 + 视口状态 + 上次主文件夹同步刷盘
   window.addEventListener('beforeunload', function () {
     try {
-      if (_recentFolders.length > 0) {
-        var s = _qgsNs();
-        if (s) s.setNow(RECENT_KEY, _recentFolders).catch(function () { });
-      }
+      // 最近文件夹：模块兜底刷盘（已加载才写，永不拿空表覆盖）
+      var _recentMod = _recents();
+      if (_recentMod) { _recentMod.flush().catch(function () { }); }
       _persistLastMainFolder();
       // 阵营 + 树展开快照 → only.sq3（项目资产）
       var mainProj = projects[0];
@@ -2267,47 +2130,8 @@
   }
 
   // ---- recent folders dropdown (hover "+" block) ----
-  // ★ 打开即刷新（2026-09-21）：直读 global + OS 最新数据再渲染——旧实现只读内存快照
-  //   _recentFolders，本窗口之外的任何写入（roam Q 开新窗口 / 其他窗口 bump）都不出现
-  //   （客户实锤「Q 开窗后加号下拉无记录」）。读失败静默回落内存快照。
-  //   写入侧统一入口 = bumpRecent（本文件导出，任何窗口/frame 一律走它）。
-  function _mergeRecentList3(localList, osList) {
-    var map = {};
-    function put(f) {
-      if (!f || !f.path) return;
-      var p = _normPath(f.path);
-      if (!_isValidRecentPath(p)) return;
-      var at = f.atime || 0;
-      var ex = map[p];
-      if (!ex) { map[p] = { path: p, name: f.name || basename(p) || '', atime: at }; }
-      else if (at >= ex.atime) { ex.atime = at; if (f.name) ex.name = f.name; }
-      else if (!ex.name && f.name) { ex.name = f.name; }
-    }
-    (Array.isArray(localList) ? localList : []).forEach(put);
-    (Array.isArray(osList) ? osList : []).forEach(put);
-    (Array.isArray(_recentFolders) ? _recentFolders : []).forEach(put);   // 内存态并入（可能唯一含未落盘 bump 的源）
-    var merged = Object.keys(map).map(function (k) { return map[k]; });
-    merged.sort(function (a, b) { return (b.atime || 0) - (a.atime || 0); });
-    if (merged.length > MAX_RECENT) merged.length = MAX_RECENT;
-    return merged;
-  }
-
-  function _refreshRecentsForDropdown() {
-    // 直读主进程桥（绕 state-sdk 5s 渲染缓存——多窗口/iframe 写入必须即时可见）
-    var pLocal = (bridge && bridge.state && bridge.state.get)
-      ? bridge.state.get('qqqide', RECENT_KEY).catch(function () { return null; })
-      : Promise.resolve(null);
-    var ws = _wsBridge();
-    var pOs = (ws && typeof ws.get === 'function')
-      ? ws.get(WS_RECENT_KEY).catch(function () { return null; })
-      : Promise.resolve(null);
-    return Promise.all([pLocal, pOs]).then(function (rs) {
-      var merged = _mergeRecentList3(rs[0], rs[1]);
-      if (merged.length > 0) { _recentFolders = merged; }
-      return merged;
-    }).catch(function () { return null; });   // 任何异常 → 下拉回落内存快照渲染
-  }
-
+  // 数据/合并/墓碑/双写/行渲染唯一真源 = core/recent-folders.js（本文件只做装配）。
+  // 打开即直读两侧存储刷新；行尾 × → 模块 remove（写墓碑，防并集复活）→ 列表就地重绘。
   function _showRecentDropdown(blockEl) {
     closeDropdown();
     if (!blockEl.isConnected) return;
@@ -2315,15 +2139,44 @@
     blockEl.classList.add('aiv-block-active');
 
     var rect = blockEl.getBoundingClientRect();
-    if (rect.width === 0 && rect.height === 0) return;
+    if (rect.width === 0 || rect.height === 0) return;
 
-    // ★ 先刷新后渲染（单次 IPC 往返，肉眼无感）→ 外部写入立即出现在下拉
-    _refreshRecentsForDropdown().then(function () {
-      _renderRecentDropdown(blockEl);
-    }, function () {
-      _renderRecentDropdown(blockEl);
+    // 先刷新后渲染（直读两侧存储，绕渲染层缓存）→ 外部写入立即出现在下拉
+    var r = _recents();
+    var p = r ? r.refresh() : Promise.resolve([]);
+    p.then(function () { _renderRecentDropdown(blockEl); }, function () { _renderRecentDropdown(blockEl); });
+  }
+
+  // 删除一条记忆：只删历史，不动已加进视口的项目（两件事）
+  function _removeRecent(path) {
+    var r = _recents();
+    if (!r) return;
+    r.remove(path).then(function (res) {
+      if (res && res.ok === false && window.qqqideQoast) {
+        // 没真正落盘 → 模块已回滚内存态并广播重绘；这里只管把原因说清楚（禁静默失败）
+        var _msg = (window._i ? window._i('common.delete', '删除') : '删除') + ' · ' +
+          (window._i ? window._i('common.failed', '失败') : '失败');
+        window.qqqideQoast.show(_msg, { type: 'warn', duration: 5000 });
+      }
+    }).catch(function () { });
+    // 重绘由模块广播统一驱动（单点，禁这里再画一次）
+  }
+
+  // 模块广播（本窗口删除 / 其他窗口增删）→ 开着的加号下拉就地重绘（单帧合并）
+  var _recentRepaintRaf = 0;
+  function _scheduleRecentRepaint() {
+    if (_recentRepaintRaf) return;
+    _recentRepaintRaf = requestAnimationFrame(function () {
+      _recentRepaintRaf = 0;
+      if (!_activeBlockEl || !activeDropdown) return;
+      if (!activeDropdown.classList.contains('aiv-recent-dropdown')) return;
+      _renderRecentDropdown(_activeBlockEl);
     });
   }
+  (function () {
+    var r = _recents();
+    if (r && typeof r.onChange === 'function') r.onChange(_scheduleRecentRepaint);
+  })();
 
   function _renderRecentDropdown(blockEl) {
     if (!blockEl.isConnected || _activeBlockEl !== blockEl) return;  // 已关闭 / 已切换
@@ -2331,7 +2184,7 @@
     if (activeDropdown) { try { activeDropdown.remove(); } catch (_) { } activeDropdown = null; }
 
     var rect = blockEl.getBoundingClientRect();
-    if (rect.width === 0 && rect.height === 0) return;
+    if (rect.width === 0 || rect.height === 0) return;
     var topPx = rect.bottom;
     var maxH = Math.max(200, window.innerHeight - topPx - 8);
 
@@ -2342,42 +2195,23 @@
       'left:' + rect.left + 'px; top:' + topPx + 'px; ' +
       'min-width:280px; max-width:420px; height:' + maxH + 'px;';
 
-    // 去重：同 path 只保留最靠前
-    var seen = {};
-    var deduped = _recentFolders.filter(function (f) {
-      var p = (f.path || '').replace(/\\/g, '/').replace(/\/$/, '');
-      if (seen[p]) return false;
-      seen[p] = true;
-      return true;
-    });
+    // 列表已由模块归一（去重/滤波碑/atime 降序）——本处只需装配
+    var r = _recents();
+    var list = r ? r.list() : [];
 
-    if (deduped.length === 0) {
+    if (list.length === 0) {
       var emptyRow = document.createElement('div');
       emptyRow.style.cssText = 'padding:10px 12px; font-size:12px; color:var(--text-muted); font-style:italic;';
       emptyRow.textContent = window._i ? window._i('shell.viewport.noRecent', '暂无最近记录，点击 + 选择文件夹') : '暂无最近记录，点击 + 选择文件夹';
       dd.appendChild(emptyRow);
     } else {
-      deduped.forEach(function (f) {
-        var row = document.createElement('div');
-        row.className = 'aiv-row aiv-recent-row';
-        row.style.cssText = 'padding:8px 12px; cursor:default; font-size:14px; font-weight:300; display:flex; align-items:center; gap:6px;';
-
-        var icon = document.createElement('span');
-        icon.className = 'qqi qqi-folder-r';   // ★ 2026-10-04 f51：与 Roam 同款文件夹形状（13 网格 @13px 1:1）
-        icon.style.cssText = 'font-size:13px; flex-shrink:0;';
-
-        var nameSpan = document.createElement('span');
-        nameSpan.style.cssText = 'font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:160px;';
-        nameSpan.textContent = truncName(f.name, 24);
-
-        var pathSpan = document.createElement('span');
-        pathSpan.style.cssText = 'color:var(--text-muted); font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1;';
-        pathSpan.textContent = f.path;
-        pathSpan.title = f.path;
-
-        row.appendChild(icon);
-        row.appendChild(nameSpan);
-        row.appendChild(pathSpan);
+      list.forEach(function (f) {
+        // 行结构（图标/名字/路径/行尾 ×）= 模块唯一实现；x 在右，与 search 记忆下拉的左位区分
+        var row = r.buildRow(f, {
+          vPad: 8, hPad: 12, fontSize: 14, fontWeight: 300, iconSize: 13,
+          className: 'aiv-row aiv-recent-row',
+          onRemove: function (entry) { _removeRecent(entry.path); }
+        });
 
         row.addEventListener('mousedown', function (e) {
           e.stopPropagation();
@@ -2403,9 +2237,11 @@
 
   // ── 内置确认弹框（first-run 同款风格；跨系统外观一致——禁原生系统弹窗）──
   //   语义：确认=true / 取消|Esc=false / 遮罩点击不关闭（破坏性操作防误触）；
+  //   键盘：Enter = 主操作（确认）/ Esc = 取消（焦点被用户挪到「取消」上时 Enter 归它）；
   //   语言切换实时刷新；防重入（已有弹窗 → false）。
+  //   opts.danger=true → 主操作钮淡玫红底（＝「按回车就走它」的默认钮记号，颜色全走主题变量）。
   var _aivConfirmOv = null;
-  function _askConfirm(getTexts, detailText) {
+  function _askConfirm(getTexts, detailText, opts) {
     return new Promise(function (resolve) {
       if (_aivConfirmOv) { resolve(false); return; }
       var ov = document.createElement('div');
@@ -2427,13 +2263,25 @@
       detail.textContent = detailText || '';
       detail.style.display = detailText ? '' : 'none';
 
+      var o = opts || {};
+      // 两钮同源基样式（常量一份，禁「取消钮抄主钮 cssText」——那会把玫红底/粗体一并抄过去）
+      var BTN_CSS = 'padding:7px 20px;border:1px solid var(--border-strong);border-radius:6px;' +
+        'background:transparent;color:var(--text-secondary);font-size:13px;';
       var btnOk = document.createElement('button');
       btnOk.type = 'button';
-      btnOk.style.cssText = 'padding:7px 20px;border:1px solid var(--border-strong);border-radius:6px;' +
-        'background:transparent;color:var(--text-secondary);font-size:13px;';
+      btnOk.style.cssText = BTN_CSS;
       var btnCancel = document.createElement('button');
       btnCancel.type = 'button';
-      btnCancel.style.cssText = btnOk.style.cssText;
+      btnCancel.style.cssText = BTN_CSS;
+      if (o.danger) {
+        // 淡玫红底 = 默认钮（回车即走这条）。色值只认主题变量 —— 亮/暗主题自动跟随。
+        btnOk.style.background = 'var(--btn-danger-bg)';
+        btnOk.style.borderColor = 'var(--btn-danger-border)';
+        btnOk.style.color = 'var(--btn-danger-text)';
+        btnOk.style.fontWeight = '600';
+        btnOk.addEventListener('mouseenter', function () { btnOk.style.background = 'var(--btn-danger-bg-hover)'; });
+        btnOk.addEventListener('mouseleave', function () { btnOk.style.background = 'var(--btn-danger-bg)'; });
+      }
 
       function _fill() {   // i18n 填充（语言切换时重刷——开着弹窗切语言不锁旧文案）
         var t = {};
@@ -2445,14 +2293,28 @@
       }
       _fill();
 
+      var _closed = false;
       function _close(result) {
+        if (_closed) return;   // 幂等：回车连发 / 按钮与键盘同批，只结算一次
+        _closed = true;
         document.removeEventListener('keydown', _onKey, true);
         window.removeEventListener('qqq-lang-change', _fill);
         if (_aivConfirmOv && _aivConfirmOv.parentNode) { try { _aivConfirmOv.parentNode.removeChild(_aivConfirmOv); } catch (e) { /* ignore */ } }
         _aivConfirmOv = null;
         resolve(result);
       }
-      var _onKey = function (e) { if (e && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); _close(false); } };
+      // 捕获阶段拦在一切下层快捷键之前（否则回车会漏到 AI 面板的「发送」等热键上）。
+      var _onKey = function (e) {
+        if (!e || _closed) return;
+        if (e.isComposing || e.keyCode === 229) return;            // 输入法组合中的回车让路
+        if (e.key === 'Escape' || e.key === 'Esc') { e.stopPropagation(); e.preventDefault(); _close(false); return; }
+        if (e.key === 'Enter') {
+          var ae = document.activeElement;
+          if (ae === btnCancel) return;                            // 用户显式把焦点挪到取消 → 意图优先
+          if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return;
+          e.stopPropagation(); e.preventDefault(); _close(true);
+        }
+      };
       btnOk.addEventListener('click', function (e) { e.stopPropagation(); _close(true); });
       btnCancel.addEventListener('click', function (e) { e.stopPropagation(); _close(false); });
       document.addEventListener('keydown', _onKey, true);
@@ -2481,7 +2343,7 @@
         ok: window._i('shell.viewport.removeBtn', '移除'),
         cancel: window._i('common.cancel', '取消'),
       };
-    }, proj.path);
+    }, proj.path, { danger: true });
   }
 
   // ---- notify: CustomEvent (same window) + postMessage (AI iframe) ----
@@ -2639,7 +2501,9 @@
   function build(host) {
     container = host;
     container.className = 'aiv-container';
-    _loadRecents();
+    // 最近文件夹首载（幂等）：模块自己订阅跨窗口变化，本文件不再持有第二份内存态
+    var _recentMod = _recents();
+    if (_recentMod) { _recentMod.ensure().catch(function () { }); }
     loadProjects();
     _loadSortPrefs();
     _loadViewportState();

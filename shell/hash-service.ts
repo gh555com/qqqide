@@ -128,6 +128,22 @@ export class HashService {
         return `hash:${absPath}|${size}|${Math.floor(mtimeMs)}`;
     }
 
+    /**
+     * hash 库计数上限（唯一入口；就绪后由 shell/main 的 idleMaintenance 调用）。
+     * 病根：缓存键含 mtime → 文件每改动一次新增一条记录，旧记录既不失效也不淘汰（慢速无界）。
+     * 认类只认「值形状」（键已 sha256 不可逆推）：{size:number} 且 xxh64(16hex) / sha256(64hex)。
+     * ★ 删掉的都是纯派生缓存：下次算同一个文件即重算一次，不会错、不丢数据。
+     */
+    async sweepCache(max = 4000, target = 3000): Promise<{ total: number; matched: number; deleted: number; freedBytes: number }> {
+        return await this.cache.sweepKvWhere((ent: any) => {
+            const v = ent && ent.v;
+            if (!v || typeof v !== 'object') { return false; }
+            if (typeof v.size !== 'number') { return false; }
+            return (typeof v.xxh64 === 'string' && /^[0-9a-f]{16}$/.test(v.xxh64))
+                || (typeof v.sha256 === 'string' && /^[0-9a-f]{64}$/.test(v.sha256));
+        }, max, target);
+    }
+
     async hashFile(absPath: string, mode: 'fast' | 'strong' | 'both' = 'fast'): Promise<HashResult> {
         const stat = await fs.promises.stat(absPath);
         const key = this.cacheKey(absPath, stat.size, stat.mtimeMs);

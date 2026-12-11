@@ -175,6 +175,7 @@
         '<div class="qqq-wq-hover-cmeta qqq-wq-media-meta"></div>' +
         '<div class="qqq-wq-hover-crow qqq-wq-play-row"><span class="qqq-wq-hover-cname">' + _T('shell.wq.cachePlay', '转码缓存') + '</span><span class="qqq-wq-hover-cval qqq-wq-play-val">--</span></div>' +
         '<div class="qqq-wq-hover-cbar qqq-wq-play-bar"><i></i></div>' +
+        '<div class="qqq-wq-hover-clean-row"><button type="button" class="qqq-wq-hover-clean">' + _T('shell.wq.cacheClean', '清理') + '</button></div>' +
       '</div>';
     document.body.appendChild(_card);
 
@@ -187,6 +188,15 @@
         if (window.qqqideQoast) {
           window.qqqideQoast.show(_T('shell.wq.resetDone', 'wq 统计已重置'), { duration: 1600 });
         }
+      });
+    }
+    // ★ 手动清理钮（两次点击确认；唯一动作机 = bridge.media.cleanCache）
+    var cleanBtn = _card.querySelector('.qqq-wq-hover-clean');
+    if (cleanBtn) {
+      cleanBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        _onCleanClick(cleanBtn);
       });
     }
     // 卡片内点击不冒泡（防触 document 外部点击判定）
@@ -276,6 +286,82 @@
     var pBytes = Number(d.playBytes) || 0;
     $pv.textContent = _fmtPair(pBytes, pMax);
     _setBar($pb, pBytes / pMax, pBytes / pMax > 0.9);
+    // 清理钮文案随读数刷新（armed 态不得停在过期体积）
+    var $cb = _card.querySelector('.qqq-wq-hover-clean');
+    if ($cb) { _cleanLabel($cb, $cb.classList.contains('qqq-wq-clean-armed')); }
+  }
+
+  // ═══ 手动清理缓存（媒体桶 h/ + 转码区 play/；永不碰 _qqqvault）═════════
+  //   两次点击确认（cacheClean → cacheCleanArmed，5s 自动复位）——防误触；
+  //   后果完全可逆（下次渲染会重新生成），但仍是删盘动作，所以不做单击直执行。
+  var _cleanArmTimer = null;
+  var _cleanBusy = false;
+
+  function _fmtSize(bytes) {
+    bytes = Number(bytes) || 0;
+    if (bytes >= 1073741824) return _trimNum(bytes / 1073741824, 2) + ' GB';
+    if (bytes >= 1048576) return _trimNum(bytes / 1048576, 1) + ' MB';
+    if (bytes >= 1024) return _trimNum(bytes / 1024, 0) + ' KB';
+    return String(bytes) + ' B';
+  }
+
+  function _cacheTotal() {
+    if (!_cacheData) return 0;
+    return (Number(_cacheData.mediaBytes) || 0) + (Number(_cacheData.playBytes) || 0);
+  }
+
+  function _cleanLabel(btn, armed) {
+    if (!btn) return;
+    btn.textContent = armed
+      ? _T('shell.wq.cacheCleanArmed', '确认清理（{size}）', { size: _fmtSize(_cacheTotal()) })
+      : _T('shell.wq.cacheClean', '清理');
+    btn.classList.toggle('qqq-wq-clean-armed', !!armed);
+  }
+
+  function _disarmClean(btn) {
+    if (_cleanArmTimer) { clearTimeout(_cleanArmTimer); _cleanArmTimer = null; }
+    _cleanLabel(btn, false);
+  }
+
+  function _onCleanClick(btn) {
+    if (_cleanBusy) return;
+    var b = window.qqqideBridge;
+    if (!b || !b.media || !b.media.cleanCache) {
+      if (window.qqqideQoast) {
+        window.qqqideQoast.show(_T('shell.wq.cacheCleanFail', '清理失败：{e}', { e: 'bridge' }), { duration: 2400 });
+      }
+      return;
+    }
+    if (!btn.classList.contains('qqq-wq-clean-armed')) {
+      _cleanLabel(btn, true);
+      if (_cleanArmTimer) clearTimeout(_cleanArmTimer);
+      _cleanArmTimer = setTimeout(function () { _cleanArmTimer = null; _cleanLabel(btn, false); }, 5000);
+      return;
+    }
+    _disarmClean(btn);
+    _cleanBusy = true;
+    btn.disabled = true;
+    Promise.resolve()
+      .then(function () { return b.media.cleanCache({}); })
+      .then(function (r) {
+        var msg;
+        if (r && r.ok) {
+          var freed = Number(r.freedBytes) || 0;
+          msg = freed > 0
+            ? _T('shell.wq.cacheCleanDone', '已清理：释放 {size}', { size: _fmtSize(freed) })
+            : _T('shell.wq.cacheCleanNone', '缓存已空');
+        } else {
+          msg = _T('shell.wq.cacheCleanFail', '清理失败：{e}', { e: String((r && r.error) || 'unknown') });
+        }
+        if (window.qqqideQoast) window.qqqideQoast.show(msg, { duration: 2600 });
+        _fetchCache();
+      })
+      .catch(function (err) {
+        if (window.qqqideQoast) {
+          window.qqqideQoast.show(_T('shell.wq.cacheCleanFail', '清理失败：{e}', { e: String((err && err.message) || err) }), { duration: 2600 });
+        }
+      })
+      .then(function () { _cleanBusy = false; btn.disabled = false; });
   }
 
   // ═══ 卡片定位 / 显隐 ═══

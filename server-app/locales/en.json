@@ -52,7 +52,8 @@
         "window": {
             "minimize": "Minimize",
             "maximize": "Maximize",
-            "close": "Close"
+            "close": "Close",
+            "toTray": "Minimize to Tray"
         },
         "zoom": {
             "in": "Increase editor font size (Ctrl+Alt+=)",
@@ -356,6 +357,7 @@
         },
         "gp": {
             "stop": "Stop",
+            "bg": "Running in background {t}",
             "start": "Start",
             "autoStart": "Auto-start",
             "runStop": "Start/Stop"
@@ -421,6 +423,13 @@
             "confirm": "Confirm exit?",
             "ok": "Confirm Exit"
         },
+        "close": {
+            "confirm": "Close this window?",
+            "ok": "Close this window"
+        },
+        "tray": {
+            "unavailable": "System tray is unavailable; the window remains on screen"
+        },
         "wq": {
             "title": "wq Probe",
             "empty": "No records yet",
@@ -431,6 +440,11 @@
             "cacheMeta": "{n} items · Hit rate {p}%",
             "cacheMetaNoHit": "{n} items",
             "cacheBroken": "Circuit broken {n}",
+            "cacheClean": "Clean",
+            "cacheCleanArmed": "Confirm clean ({size})",
+            "cacheCleanDone": "Cleaned: freed {size}",
+            "cacheCleanNone": "Cache is already empty",
+            "cacheCleanFail": "Clean failed: {e}",
             "reset": "Reset",
             "resetDone": "wq statistics reset"
         },
@@ -576,9 +590,17 @@
         "success": "Login successful",
         "timeout": "Login timed out, please try again",
         "loggedOut": "Logged out",
+        "sessionExpired": "Your device credential is no longer valid — please sign in again",
+        "sessionExpiredBtn": "Sign in again",
+        "persistFailed": "Could not save your sign-in on this machine (secure storage unavailable) — you will need to sign in again after a restart",
         "btn": "Log In",
         "loggingIn": "Logging in",
         "loggingInTip": "Logging in, click to reopen browser",
+        "rightClickTip": "Left click: sign in with your default browser · Right click: copy the sign-in link (pick your own browser)",
+        "manualCopied": "Sign-in link copied — paste it into the browser you want; this window will wait",
+        "manualCopyFail": "Couldn't copy automatically — use the button below to copy the sign-in link",
+        "manualExpired": "The sign-in link has expired — click sign in again",
+        "copyFail": "Copy failed, please try again",
         "menuTip": "Logged in — Click to open menu",
         "geFlow": "ge Flow",
         "logoutBtn": "Log Out",
@@ -589,6 +611,19 @@
         "timeoutRetry": "Login timed out. Please check your connection and try again.",
         "unavailable": "Login is currently unavailable. Please restart the IDE.",
         "openFail": "Unable to open login window. Please check your network connection.",
+        "logoutPartial": "Signed out on this device; server-side device revocation didn't complete (try again once online)",
+        "confirm": {
+            "title": "Sign in with this account?",
+            "sub": "Not you in the browser? You can switch right now.",
+            "account": "Account",
+            "device": "Device",
+            "thisMachine": "(this machine)",
+            "origin": "From",
+            "note": "Switching revokes this account for this sign-in and lets you enter a new code.",
+            "reject": "Not me, switch account",
+            "ok": "That's me",
+            "gone": "This sign-in expired, please try again"
+        },
         "secondAuthMsg": "Secondary authentication required.\nClick the button to proceed with the standard login flow (same as top-right login).",
         "secondAuthBtn": "Secondary Auth",
         "lvTipParts": "Spent {paid} + Companion {comp}",
@@ -639,6 +674,14 @@
         }
     },
     "ai": {
+        "run": {
+            "stop": "Stop",
+            "stopping": "Stopping…",
+            "running": "Running {t}",
+            "silent": "silent {t}",
+            "bytes": "output {n}",
+            "gone": "This command has already finished"
+        },
         "title": "AI",
         "send": "Send",
         "stop": "Stop",
@@ -804,6 +847,8 @@
             "allocRequeued": "— Queued messages are retained and can be retried.",
             "allocImgsRestored": "— Images restored to the edit bar. Please retry.",
             "floorOccupied": "Floor number is occupied; message not sent. Please try again.",
+            "floorNotPersisted": "Floor not persisted: this floor will disappear after restart — copy its content out now",
+            "renameUnsaved": "Rename was not written to disk (index save failed): the new name is active but may revert after a restart — please rename again later",
             "saveFloorMissed": "Failed to save floor: the floor directory on disk no longer exists (moved or deleted). Content was not saved.",
             "stallAbort": "Sending stalled (>20 minutes with no progress) and automatically terminated.",
             "stallAbortQoast": "Sending stalled (>20 minutes with no progress) and automatically terminated. Click \"Resume Task\" in the red floor box to resume.",
@@ -857,9 +902,11 @@
         "guideImagesAnalyzed": "📷 {0} images (analyzed)",
         "guideImagesPending": "📷 {0} images (visual analysis incomplete)",
         "guideFloorEnded": "Floor ended; guide not delivered this time.",
+        "guideUserStopped": "Stopped; guide not delivered this time",
         "guideAck": "Guide received",
-        "guideAckFail": "Guide confirmation failed; skipped.",
-        "guideAckTimeout": "Guide confirmation timed out; skipped.",
+        "guideAckFail": "Guide confirmation error; original text added to session",
+        "guideAckTimeout": "Guide confirmation timed out; original text added to session",
+        "guideAckGwFail": "Guide confirmation failed (gateway error); original text added to session",
         "toolsDone": "Tool execution completed",
         "toolsDoneCount": "({0} calls)",
         "roamLocate": "Locate this file in Roam",
@@ -968,6 +1015,66 @@
         "secondAuth": {
             "continueMsg": "Secondary authentication required. Complete verification to continue.",
             "qoast": "Secondary authentication required: Click the login button in the top-right corner to verify."
+        },
+        "sched": {
+            "due": "Reminder due: {0}",
+            "title": "Scheduled Send",
+            "header": "Scheduled ({0}/{1})",
+            "sendTip": "Right-click: Schedule send",
+            "hint": "Automatically sent at the scheduled time; you can change the time or withdraw before sending",
+            "empty": "Editor is empty: please write the content to be scheduled first",
+            "imageOnly": "(Image only)",
+            "draft": "No conversation for this task yet: send a normal message first to enable scheduling",
+            "noProject": "No main folder selected: please select a folder first",
+            "tooSoon": "Too soon: at least 30 seconds from now",
+            "tooFar": "Too far ahead: maximum 400 days",
+            "badTime": "Invalid time format",
+            "full": "Schedule full ({0} items): please process expired items first",
+            "saveFail": "Failed to save scheduled send record: {0}",
+            "ok": "Queued for {0} ({1} remaining)",
+            "undo": "Undo",
+            "cancelled": "Schedule cancelled",
+            "sent": "Scheduled message sent: {0}",
+            "view": "View",
+            "edit": "Click to edit time or content",
+            "save": "Save",
+            "cancel": "Cancel sending",
+            "cancelTip": "Cancel this scheduled send",
+            "confirm": "Confirm",
+            "sendNow": "Send now",
+            "sendNowQueued": "Sending started",
+            "drop": "Discard",
+            "firing": "Sending...",
+            "missedTag": "Missed",
+            "waitTag": "Waiting",
+            "imageBadge": "Img {0}",
+            "imageTip": "{0} attached image(s)",
+            "p10m": "+10 minutes",
+            "p30m": "+30 minutes",
+            "p1h": "+1 hour",
+            "p3h": "+3 hours",
+            "pNextHour": "Next hour {0}",
+            "pTomorrow9": "Tomorrow 09:00",
+            "blockedWith": "{0}: {1}",
+            "blocked": {
+                "login": "Scheduled message awaiting login: will send automatically after logging in",
+                "byok": "Scheduled message awaiting activation: exclusive to users with their own Key",
+                "fatal": "Target task interrupted: click \"Continue Task\" in the red box on the floor, scheduled messages will be sent automatically afterward",
+                "busy": "Previous floor still building: will send automatically upon completion",
+                "stopping": "Stopping previous task: will send automatically shortly",
+                "noproject": "Main folder unavailable: will send automatically once restored",
+                "owner": "Target task is on another panel: will be sent from there",
+                "switching": "Task switching in progress: will send automatically shortly",
+                "other": "Conditions not met: will retry automatically later"
+            },
+            "missed": {
+                "overdue": "Missed scheduled message: {0}",
+                "nofire": "Failed to confirm scheduled message delivery: {0}",
+                "cardOverdue": "Its send time has passed and it was not sent: waiting for your call",
+                "cardNofire": "Could not confirm whether it went out: waiting for your call",
+                "images": "Snapshot images missing, cannot send",
+                "quest": "Target task no longer exists, scheduled message cancelled"
+            }
         },
         "taskAborted": "Task aborted (layer ended abnormally)",
         "autoCompressFacts": "Auto-compress: Facts extracted per fully managed tier (one-time only; no auto-extraction within 5-layer cooldown)",
@@ -1544,8 +1651,6 @@
             "newFolder": "New Folder",
             "pasted": "Pasted",
             "feedAi": "Feed to AI",
-            "feedAiL": "Feed to AI",
-            "feedAiR": "Feed to AI →",
             "pasteTitle": "Paste {0} items",
             "pasteTitleFiles": "Paste {0} files",
             "cancelling": "Cancelling…",
@@ -1557,6 +1662,11 @@
             "filesResult": "{0} succeeded, {1} failed",
             "filesCopied": "{0} files copied",
             "pasteReadFail": "Paste failed: Unable to read files from clipboard (logged)",
+            "copyPartial": "Incomplete copy: {0} succeeded, {1} failed",
+            "copySkipped": ", skipped {0} items",
+            "copyFirst": " · First: {0}",
+            "copyLinksKept": " · {0} links retained: {1}",
+            "copyLinksFollowed": " · {0} links copied by content",
             "err": {
                 "timeout": "Read timed out (no response after multiple attempts)",
                 "timeoutUnknown": "Operation result unknown (may still be executing in the background)",
@@ -1570,6 +1680,12 @@
                 "tooLong": "Path too long",
                 "exists": "Target already exists",
                 "fail": "Operation failed",
+                "copySourceGone": "The source file disappeared or was renamed during copying",
+                "copyNotRegular": "Symbolic links and special files cannot be copied",
+                "copyLinkFailed": "Unable to create link (target drive does not support links, or lacks permissions)",
+                "copyLinkLoop": "Link points back to a parent directory (skipped to avoid infinite recursion)",
+                "copyLinkDeep": "Link nesting is too deep (skipped)",
+                "copyLinkMissing": "The target of the link does not exist",
                 "slow": "Processing is slow, still in progress…",
                 "deleteOne": "Deletion incomplete: {0} ({1})",
                 "deleteMany": "{0} items deletion incomplete (first: {1} — {2})",
@@ -1585,7 +1701,8 @@
                 "overwrite": "Overwrite",
                 "cancel": "Cancel",
                 "folderExists": "Folder \"{0}\" already exists",
-                "machineMissing": "File operation component not loaded, operation canceled"
+                "machineMissing": "File operation component not loaded, operation canceled",
+                "noTerminal": "No available terminal program found"
             }
         },
         "kopea": {
@@ -2208,6 +2325,10 @@
         "floorCap": {
             "label": "Show Floor"
         },
+        "runBudget": {
+            "label": "Per-command limit",
+            "desc": "How long a single command may run before control returns to the AI (the command keeps running in the background — it is not killed). After that you can still follow up or stop it; the hard machine limit is always 2 hours."
+        },
         "volume": {
             "label": "Volume",
             "desc": "Volume for IDE windows and all goods (goods with independent volume bypass this control)."
@@ -2216,13 +2337,9 @@
             "label": "Auto-open Markdown Preview"
         },
         "shortcut": {
-            "label": "Auto-generate Shortcut"
-        },
-        "closeToTray": {
-            "label": "Close Button = Minimize to Tray",
-            "desc": "Closing the window does not exit the app; it minimizes to the system tray and continues running. To truly exit, use the tray right-click menu or the in-app 'Exit' menu.",
-            "fail": "Tray unavailable; option disabled (close button will still show confirmation dialog)",
-            "noShell": "Current environment does not support tray (requires restarting this window to take effect)"
+            "label": "Auto-generate Shortcut",
+            "desc": "Keeps exactly one qd shortcut on the desktop — the real system Desktop location is used (C:, D:, OneDrive), and extra old icons go to the Recycle Bin (recoverable). Turning this off removes the one we created.",
+            "fail": "Desktop shortcut failed: "
         },
         "trackRun": {
             "label": "Track Command File Changes",
@@ -2431,6 +2548,35 @@
                 "recovery": "Crash Reconciliation Report"
             }
         },
+        "storage": {
+            "label": "Storage & Temp Files",
+            "desc": "Real usage per area · who rotates · last rotation",
+            "btn": "View",
+            "loading": "Loading…",
+            "noBridge": "This client does not support the storage report",
+            "noRoot": "No project open: the AI temp area and document assets cannot be measured",
+            "total": "Total {size}",
+            "last": "Last rotation {t}",
+            "missing": "Not present",
+            "trunc": "Scan hit its cap; the figure is understated",
+            "open": "Open",
+            "sweep": "Clean",
+            "sweeping": "Cleaning…",
+            "vaultNote": "Document assets (_qqqvault) are original files and are never deleted automatically; everything else is regenerable cache that rebuilds on next use.",
+            "dPlay": "Transcode cache",
+            "dBucket": "Media cache",
+            "dKv": "Lookup store (kv · hash)",
+            "dTmp": "AI temp area",
+            "dProcTmp": "Process temp (TEMP)",
+            "dChrome": "Browser disk cache",
+            "dVault": "Document assets",
+            "rPool": "Two-pool watermark · 2GB total · 6h sweep",
+            "rLru": "40MB LRU · 10min reconcile",
+            "rCap": "Record-count cap (≤4000)",
+            "rTmp": "30-day age + waterline · 60s first / 6h",
+            "rChrome": "Managed by the built-in engine",
+            "rNone": "No automatic rotation"
+        },
         "eflow": {
             "label": "E-Flow",
             "desc": "Knowledge base management for all projects (takeover / health check / uninstall)",
@@ -2564,7 +2710,6 @@
             "startHint": "Closing this window exits the session; login status will be retained for next use."
         },
         "tray": {
-            "tooltip": "qd (qqqide) · v{v} · {n} window(s)",
             "showAll": "Show All Windows",
             "newWindow": "New Window",
             "updateReady": "Update Ready · Effective after exit",

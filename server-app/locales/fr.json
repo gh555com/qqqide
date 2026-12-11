@@ -52,7 +52,8 @@
         "window": {
             "minimize": "Réduire",
             "maximize": "Agrandir",
-            "close": "Fermer"
+            "close": "Fermer",
+            "toTray": "Réduire dans la zone de notification"
         },
         "zoom": {
             "in": "Augmenter la taille de la police de l'éditeur (Ctrl+Alt+=)",
@@ -356,6 +357,7 @@
         },
         "gp": {
             "stop": "Arrêter",
+            "bg": "En cours en arrière-plan {t}",
             "start": "Démarrer",
             "autoStart": "Démarrage automatique",
             "runStop": "Marche/Arrêt"
@@ -421,6 +423,13 @@
             "confirm": "Confirmer la fermeture ?",
             "ok": "Confirmer la fermeture"
         },
+        "close": {
+            "confirm": "Fermer cette fenêtre ?",
+            "ok": "Fermer cette fenêtre"
+        },
+        "tray": {
+            "unavailable": "La zone de notification n'est pas disponible, la fenêtre reste à l'écran"
+        },
         "wq": {
             "title": "Sonde wq",
             "empty": "Aucun enregistrement pour le moment",
@@ -431,6 +440,11 @@
             "cacheMeta": "{n} éléments · Taux de succès {p}%",
             "cacheMetaNoHit": "{n} éléments",
             "cacheBroken": "Disjoncteur activé {n}",
+            "cacheClean": "Nettoyer",
+            "cacheCleanArmed": "Confirmer le nettoyage ({size})",
+            "cacheCleanDone": "Nettoyé : {size} libérés",
+            "cacheCleanNone": "Le cache est déjà vide",
+            "cacheCleanFail": "Échec du nettoyage : {e}",
             "reset": "Réinitialiser",
             "resetDone": "Statistiques wq réinitialisées"
         },
@@ -576,9 +590,17 @@
         "success": "Connexion réussie",
         "timeout": "Délai de connexion dépassé, veuillez réessayer",
         "loggedOut": "Déconnecté",
+        "sessionExpired": "L'identifiant de cet appareil n'est plus valide — veuillez vous reconnecter",
+        "sessionExpiredBtn": "Se reconnecter",
+        "persistFailed": "Impossible d'enregistrer la connexion sur cet appareil (stockage sécurisé indisponible) — il faudra vous reconnecter après un redémarrage",
         "btn": "Connexion",
         "loggingIn": "Connexion en cours",
         "loggingInTip": "Connexion en cours, cliquez pour rouvrir le navigateur",
+        "rightClickTip": "Clic gauche : se connecter avec le navigateur par défaut · Clic droit : copier le lien de connexion (choisir son navigateur)",
+        "manualCopied": "Lien de connexion copié — collez-le dans le navigateur de votre choix ; cette fenêtre attend",
+        "manualCopyFail": "La copie automatique a échoué — utilisez le bouton ci-dessous pour copier le lien",
+        "manualExpired": "Le lien de connexion a expiré — cliquez à nouveau sur se connecter",
+        "copyFail": "Échec de la copie, veuillez réessayer",
         "menuTip": "Connecté — Cliquez pour ouvrir le menu",
         "geFlow": "Flux ge",
         "logoutBtn": "Se déconnecter",
@@ -589,6 +611,19 @@
         "timeoutRetry": "Délai de connexion dépassé, veuillez vérifier votre connexion réseau et réessayer",
         "unavailable": "La fonction de connexion est temporairement indisponible, veuillez redémarrer l'IDE",
         "openFail": "Impossible d'ouvrir la fenêtre de connexion, veuillez vérifier votre connexion réseau",
+        "logoutPartial": "Déconnecté sur cet appareil ; la révocation côté serveur n'a pas abouti (réessayez une fois en ligne)",
+        "confirm": {
+            "title": "Se connecter avec ce compte ?",
+            "sub": "Ce n'est pas vous dans le navigateur ? Changez tout de suite.",
+            "account": "Compte",
+            "device": "Appareil",
+            "thisMachine": "(cet appareil)",
+            "origin": "Origine",
+            "note": "Changer révoque ce compte pour cette connexion et permet de saisir un nouveau code.",
+            "reject": "Pas moi, changer de compte",
+            "ok": "C'est bien moi",
+            "gone": "Connexion expirée, veuillez réessayer"
+        },
         "secondAuthMsg": "Une double authentification est requise\nCliquez sur le bouton pour suivre la procédure de connexion normale (identique à celle du coin supérieur droit)",
         "secondAuthBtn": "Double authentification",
         "lvTipParts": "Dépenses {paid} + Accompagnement {comp}",
@@ -639,6 +674,14 @@
         }
     },
     "ai": {
+        "run": {
+            "stop": "Arrêter",
+            "stopping": "Arrêt…",
+            "running": "En cours {t}",
+            "silent": "Silencieux {t}",
+            "bytes": "Sortie {n}",
+            "gone": "Cette commande est déjà terminée"
+        },
         "title": "IA",
         "send": "Envoyer",
         "stop": "Arrêter",
@@ -804,6 +847,8 @@
             "allocRequeued": "— Les messages en file d'attente ont été conservés, vous pouvez réessayer",
             "allocImgsRestored": "— Les images ont été replacées dans la barre d'édition, veuillez réessayer",
             "floorOccupied": "Numéro d'étage déjà utilisé, envoi annulé — veuillez réessayer",
+            "floorNotPersisted": "Étage non enregistré : il disparaîtra après un redémarrage — copiez son contenu maintenant",
+            "renameUnsaved": "Le nouveau nom n'a pas été écrit sur le disque (échec d'enregistrement de l'index) : il est actif mais peut revenir à l'ancien après un redémarrage — réessayez de renommer plus tard",
             "saveFloorMissed": "Échec de la sauvegarde de l'étage : le répertoire correspondant sur le disque n'existe plus (déplacé ou supprimé), le contenu n'a pas été enregistré",
             "stallAbort": "Envoi bloqué (>20 minutes sans progression), arrêté automatiquement",
             "stallAbortQoast": "Envoi bloqué (>20 minutes sans progression), arrêté automatiquement. Cliquez sur le cadre rouge de l'étage « Continuer la tâche » pour reprendre",
@@ -857,9 +902,11 @@
         "guideImagesAnalyzed": "📷 {0} image(s) (analysées)",
         "guideImagesPending": "📷 {0} image(s) (analyse visuelle non terminée)",
         "guideFloorEnded": "L'étage est terminé, le guidage n'a pas été envoyé cette fois",
+        "guideUserStopped": "Arrêté, ce guide n'a pas été livré",
         "guideAck": "Guidage reçu",
-        "guideAckFail": "Anomalie lors de la confirmation du guidage, ignoré",
-        "guideAckTimeout": "Délai de confirmation du guidage dépassé, ignoré",
+        "guideAckFail": "Anomalie lors de la confirmation du guide, le texte original a été ajouté à la conversation",
+        "guideAckTimeout": "Délai d'attente de confirmation du guide dépassé, le texte original a été ajouté à la conversation",
+        "guideAckGwFail": "Échec de la confirmation du guide (erreur de passerelle), le texte original a été ajouté à la conversation",
         "toolsDone": "Exécution des outils terminée",
         "toolsDoneCount": "({0} appel(s))",
         "roamLocate": "Localiser ce fichier dans Roam",
@@ -968,6 +1015,66 @@
         "secondAuth": {
             "continueMsg": "Une double authentification est requise, veuillez compléter la validation pour continuer à utiliser le service",
             "qoast": "Double authentification requise : veuillez cliquer sur le bouton de connexion en haut à droite pour compléter la validation"
+        },
+        "sched": {
+            "due": "Rappel échu : {0}",
+            "title": "Envoi planifié",
+            "header": "Planifié ({0}/{1})",
+            "sendTip": "Clic droit : envoi planifié",
+            "hint": "Envoi automatique à l'heure prévue ; vous pouvez modifier l'heure ou annuler ici avant l'envoi",
+            "empty": "Zone de saisie vide : rédigez d'abord le contenu à envoyer",
+            "imageOnly": "(Image uniquement)",
+            "draft": "Aucune conversation pour cette tâche : envoyez d'abord un message normal pour activer l'envoi planifié",
+            "noProject": "Aucun dossier principal défini : sélectionnez d'abord un dossier",
+            "tooSoon": "Trop proche : minimum 30 secondes plus tard",
+            "tooFar": "Trop loin : maximum 400 jours",
+            "badTime": "Format de l'heure incorrect",
+            "full": "File d'envoi planifié pleine ({0} messages) : traitez d'abord les messages échus",
+            "saveFail": "Échec de l'enregistrement de l'envoi planifié : {0}",
+            "ok": "Programmé pour {0} (reste {1})",
+            "undo": "Annuler",
+            "cancelled": "Envoi planifié annulé",
+            "sent": "Message planifié envoyé : {0}",
+            "view": "Voir",
+            "edit": "Cliquez pour modifier l'heure ou le contenu",
+            "save": "Enregistrer",
+            "cancel": "Annuler l'envoi",
+            "cancelTip": "Annuler cet envoi planifié",
+            "confirm": "Confirmer",
+            "sendNow": "Envoyer maintenant",
+            "sendNowQueued": "Envoi démarré",
+            "drop": "Supprimer",
+            "firing": "Envoi en cours…",
+            "missedTag": "Manqué",
+            "waitTag": "En attente",
+            "imageBadge": "Img {0}",
+            "imageTip": "{0} image(s) jointe(s)",
+            "p10m": "+10 minutes",
+            "p30m": "+30 minutes",
+            "p1h": "+1 heure",
+            "p3h": "+3 heures",
+            "pNextHour": "Prochaine heure pile {0}",
+            "pTomorrow9": "Demain 09:00",
+            "blockedWith": "{0} : {1}",
+            "blocked": {
+                "login": "Les messages planifiés attendent la connexion : envoi automatique après connexion",
+                "byok": "Les messages planifiés attendent l'activation : la clé intégrée est réservée aux utilisateurs activés",
+                "fatal": "La tâche cible a été interrompue : cliquez d'abord sur « Continuer la tâche » dans le cadre rouge de l'étage, les messages planifiés seront ensuite envoyés automatiquement",
+                "busy": "L'étage précédent est encore en construction : envoi automatique une fois terminé",
+                "stopping": "Arrêt de la tâche précédente en cours : envoi automatique ultérieur",
+                "noproject": "Dossier principal indisponible : envoi automatique après restauration",
+                "owner": "La tâche cible se trouve dans un autre panneau : l'envoi sera effectué depuis celui-ci",
+                "switching": "Changement de tâche en cours : envoi automatique ultérieur",
+                "other": "Conditions insuffisantes : nouvelle tentative automatique ultérieure"
+            },
+            "missed": {
+                "overdue": "Messages planifiés manqués : {0}",
+                "nofire": "Échec de la confirmation d'envoi du message planifié : {0}",
+                "cardOverdue": "Heure d'envoi dépassée et non envoyé : en attente de votre décision",
+                "cardNofire": "Envoi non confirmé : en attente de votre décision",
+                "images": "Images instantanées manquantes, envoi impossible",
+                "quest": "La tâche cible n'existe plus, le message planifié a été annulé"
+            }
         },
         "taskAborted": "Tâche interrompue (niveau terminé anormalement)",
         "autoCompressFacts": "Compression automatique : les faits ont été extraits selon le niveau de gestion entièrement automatisé (une seule fois, aucune extraction automatique pendant les 5 niveaux de refroidissement)",
@@ -1544,8 +1651,6 @@
             "newFolder": "Nouveau dossier",
             "pasted": "Collé",
             "feedAi": "Alimenter l'IA",
-            "feedAiL": "Alimenter l'IA",
-            "feedAiR": "Alimenter l'IA →",
             "pasteTitle": "Coller {0} élément(s)",
             "pasteTitleFiles": "Coller {0} fichier(s)",
             "cancelling": "Annulation en cours…",
@@ -1557,6 +1662,11 @@
             "filesResult": "{0} succès, {1} échec(s)",
             "filesCopied": "{0} fichier(s) copié(s)",
             "pasteReadFail": "Échec du collage : impossible de lire les fichiers du presse-papiers (journalisé)",
+            "copyPartial": "Copie incomplète : {0} copié(s), {1} échoué(s)",
+            "copySkipped": ", {0} élément(s) ignoré(s)",
+            "copyFirst": " · Premier : {0}",
+            "copyLinksKept": " · Conserver {0} liens : {1}",
+            "copyLinksFollowed": " · {0} liens copiés selon le contenu",
             "err": {
                 "timeout": "Délai de lecture dépassé (aucune réponse après plusieurs tentatives)",
                 "timeoutUnknown": "Résultat de l'opération inconnu (peut-être encore en cours d'exécution en arrière-plan)",
@@ -1570,6 +1680,12 @@
                 "tooLong": "Chemin trop long",
                 "exists": "La cible existe déjà",
                 "fail": "Échec de l'opération",
+                "copySourceGone": "Le fichier source a disparu ou a été renommé pendant la copie",
+                "copyNotRegular": "Les liens symboliques et les fichiers spéciaux ne peuvent pas être copiés",
+                "copyLinkFailed": "Impossible de créer le lien (le disque cible ne prend pas en charge les liens ou les permissions sont insuffisantes)",
+                "copyLinkLoop": "Le lien pointe vers un répertoire parent (ignoré pour éviter une récursion infinie)",
+                "copyLinkDeep": "Imbrication des liens trop profonde (ignoré)",
+                "copyLinkMissing": "La cible du lien n'existe pas",
                 "slow": "Traitement lent, en cours…",
                 "deleteOne": "Suppression incomplète : {0} ({1})",
                 "deleteMany": "{0} éléments n'ont pas été supprimés (premier : {1} — {2})",
@@ -1585,7 +1701,8 @@
                 "overwrite": "Écraser",
                 "cancel": "Annuler",
                 "folderExists": "Le dossier « {0} » existe déjà",
-                "machineMissing": "Le composant d'opération de fichier n'est pas chargé, l'opération a été annulée"
+                "machineMissing": "Le composant d'opération de fichier n'est pas chargé, l'opération a été annulée",
+                "noTerminal": "Aucun programme terminal disponible trouvé"
             }
         },
         "kopea": {
@@ -2208,6 +2325,10 @@
         "floorCap": {
             "label": "Afficher l'étage"
         },
+        "runBudget": {
+            "label": "Limite par commande",
+            "desc": "Durée maximale d'exécution d'une commande avant de rendre la main à l'IA (la commande continue en arrière-plan, elle n'est pas tuée). Ensuite vous pouvez encore la suivre ou l'arrêter ; la limite système reste toujours de 2 heures."
+        },
         "volume": {
             "label": "Volume",
             "desc": "Volume de la fenêtre IDE et de tous les goods (les goods avec volume indépendant contournent ce contrôle)."
@@ -2216,13 +2337,9 @@
             "label": "Ouvrir automatiquement l'aperçu Markdown"
         },
         "shortcut": {
-            "label": "Générer automatiquement des raccourcis"
-        },
-        "closeToTray": {
-            "label": "Bouton fermer = Réduire dans la barre d'état",
-            "desc": "La fermeture de la fenêtre n'arrête pas l'application, qui continue de s'exécuter dans la barre d'état système ; pour quitter réellement, utilisez le menu contextuel de la barre d'état ou le menu « Quitter » de l'application",
-            "fail": "Barre d'état indisponible, option désactivée (le bouton fermer affiche toujours une confirmation)",
-            "noShell": "L'environnement actuel ne prend pas en charge la barre d'état (nécessite un redémarrage de cette fenêtre)"
+            "label": "Générer automatiquement des raccourcis",
+            "desc": "Conserve exactement un raccourci qd sur le bureau — l’emplacement réel du système est utilisé (C:, D:, OneDrive) ; les icônes en trop vont à la corbeille (récupérables). Désactiver retire celui que nous avons créé.",
+            "fail": "Échec du raccourci du bureau : "
         },
         "trackRun": {
             "label": "Suivre les modifications des fichiers de commande",
@@ -2431,6 +2548,35 @@
                 "recovery": "Rapport de réconciliation après plantage"
             }
         },
+        "storage": {
+            "label": "Stockage et fichiers temporaires",
+            "desc": "Occupation réelle par zone · qui purge · dernière purge",
+            "btn": "Voir",
+            "loading": "Lecture…",
+            "noBridge": "Ce client ne prend pas en charge le rapport de stockage",
+            "noRoot": "Aucun projet ouvert : la zone temporaire IA et les ressources de documents ne sont pas mesurables",
+            "total": "Total {size}",
+            "last": "Dernière purge {t}",
+            "missing": "Absent",
+            "trunc": "Limite de scan atteinte — valeur sous-estimée",
+            "open": "Ouvrir",
+            "sweep": "Nettoyer",
+            "sweeping": "Nettoyage…",
+            "vaultNote": "Les ressources de documents (_qqqvault) sont des fichiers d'origine, jamais supprimés automatiquement ; le reste est un cache régénérable, reconstruit à l'usage.",
+            "dPlay": "Cache de transcodage",
+            "dBucket": "Cache multimédia",
+            "dKv": "Référentiel (kv · hash)",
+            "dTmp": "Zone temporaire IA",
+            "dProcTmp": "Temp du processus (TEMP)",
+            "dChrome": "Cache disque du navigateur",
+            "dVault": "Ressources de documents",
+            "rPool": "Niveau double · 2GB total · purge 6h",
+            "rLru": "LRU 40MB · réconciliation 10min",
+            "rCap": "Plafond d'enregistrements (≤4000)",
+            "rTmp": "Âge 30 j + ligne d'eau · 1er scan 60s / 6h",
+            "rChrome": "Géré par le moteur intégré",
+            "rNone": "Aucune purge automatique"
+        },
         "eflow": {
             "label": "E-Flow",
             "desc": "Gestion de la base de connaissances pour tous les projets (prise en charge / audit / désinstallation)",
@@ -2564,7 +2710,6 @@
             "startHint": "La fermeture de cette fenêtre entraîne la sortie ; l'état de connexion sera conservé pour la prochaine utilisation."
         },
         "tray": {
-            "tooltip": "qd (qqqide) · v{v} · {n} fenêtre(s)",
             "showAll": "Afficher toutes les fenêtres",
             "newWindow": "Nouvelle fenêtre",
             "updateReady": "Mise à jour prête · Effective après quitter",
