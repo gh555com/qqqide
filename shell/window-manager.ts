@@ -19,7 +19,7 @@ import { StateStore } from './state-sqlite';
 import { wsStateGetKey, wsStateSetKey } from './ipc-ws-state';
 import { extractFlags } from './boot';
 import { getUiZoom, addUiZoomListener, handleUiZoomShortcut } from './ui-zoom';
-import { trayHandleClose, markAppQuitting } from './tray';
+import { isAppQuitting, markAppQuitting } from './tray';
 
 // ── 控制台全量 buffer（所有窗口共用，供 DevTools 复制/另存为按钮） ──
 export const _consoleBuffer: string[] = [];
@@ -254,7 +254,9 @@ function _snapshotOf(win: BrowserWindow, folder: string): any | null {
     try {
         const n = _normFolder(folder);
         if (!n) return null;
-        const b = win.getBounds();
+        // ★ 最小化（收进托盘）态 getBounds 是 -32000 伪矩形 → 快照必须取 getNormalBounds，
+        //   否则「退出时整组快照 / 打开新窗时的存活快照」会把屏幕外坐标写进恢复集
+        const b = win.isMinimized() ? win.getNormalBounds() : win.getBounds();
         return {
             mainFolder: n,
             bounds: { x: b.x, y: b.y, w: b.width, h: b.height, maximized: win.isMaximized() },
@@ -365,6 +367,75 @@ function _saveOpenWindowsNow(closingWin: BrowserWindow, stateStore: StateStore):
 }// ★ 关闭确认旁路：菜单退出时设置，跳过 Alt+F4 确认框
 export function bypassCloseConfirm(win: BrowserWindow): void {
     (win as any).__qqqCloseBypass = true;
+}
+
+/** 还有几个别的主窗（判定确认框文案：最后一个窗 = 退出程序）。 */
+function _countOtherMainWindows(win: BrowserWindow): number {
+    let n = 0;
+    try {
+        for (const w of BrowserWindow.getAllWindows()) {
+            try {
+                if (w === win || w.isDestroyed()) { continue; }
+                if (!(w as any).__qqqMainWindow || (w as any).__qqqPlayerWin) { continue; }
+                n++;
+            } catch { /* ignore */ }
+        }
+    } catch { /* ignore */ }
+    return n;
+}
+
+/** 渲染层是否真的活着（3s 内能执行一句 JS 即算活）。 */
+function _rendererAlive(win: BrowserWindow): Promise<boolean> {
+    return new Promise((resolve) => {
+        let done = false;
+        const finish = (v: boolean) => { if (!done) { done = true; clearTimeout(to); resolve(v); } };
+        const to = setTimeout(() => finish(false), 3000);
+        try { (to as any).unref?.(); } catch { /* ignore */ }
+        try {
+            win.webContents.executeJavaScript('1', true).then(() => finish(true), () => finish(false));
+        } catch { finish(false); }
+    });
+}
+
+/** ★ 关闭确认的失联兜底：确认框请求发出 15s 后仍无回执且渲染层真的不响应 → 强拆。
+ *  为什么必须强拆：渲染层卡死的窗今天就已经关不掉（确认框根本弹不出来）；再叠上托盘，
+ *  就会得到一个永远清不掉的僵尸窗。
+ *  为什么不是无差别强拆：探针能答话 = 窗活着（用户只是没点）→ 保留弹框继续等，绝不自作主张关窗。 */
+function _armCloseHeal(win: BrowserWindow): void {
+    const t = setTimeout(() => {
+        try {
+            if (win.isDestroyed()) { return; }
+            if (!(win as any).__qqqConfirmArmed) { return; }    // 已确认 / 已取消
+            if (!win.isVisible()) { return; }                   // 看不见就不动（用户可能在托盘里）
+        } catch { return; }
+        _rendererAlive(win).then((alive) => {
+            try {
+                if (win.isDestroyed()) { return; }
+                if (!(win as any).__qqqConfirmArmed) { return; }
+                if (alive) {
+                    try { console.warn('[close] confirm dialog unanswered but renderer alive — keep waiting win=' + win.id); } catch { /* ignore */ }
+                    return;
+                }
+                (win as any).__qqqConfirmArmed = false;
+                try { console.warn('[close] renderer unresponsive with confirm armed → force destroy win=' + win.id); } catch { /* ignore */ }
+                win.destroy();
+            } catch { /* ignore */ }
+        });
+    }, 15000);
+    try { (t as any).unref?.(); } catch { /* ignore */ }
+}
+
+/** 请求关闭（唯一入口）：✕ / Alt+F4 / 任务栏关闭 / 托盘列表行尾 × 全走这里。
+ *  确认框文案按上下文分两种：还有别的主窗 = 「关闭此窗口？」；最后一个窗 = 「退出 qd (qqqide)？」。 */
+export function promptCloseConfirm(win: BrowserWindow): void {
+    if (!win || win.isDestroyed()) { return; }
+    // ★ 武装键盘：确认框弹出期间 Enter=确认 / Escape=取消
+    (win as any).__qqqConfirmArmed = true;
+    const last = _countOtherMainWindows(win) === 0;
+    if (!win.webContents.isDestroyed()) {
+        try { win.webContents.send('qqqide:confirm-close', { last: last }); } catch { /* ignore */ }
+    }
+    _armCloseHeal(win);
 }
 
 /** ★ 真退出唯一路径（应用内菜单退出 / 托盘「退出」共用）：
@@ -532,18 +603,19 @@ export function openDevToolsTracked(win: BrowserWindow): void {
         // ★ 不在 ready-to-show 就 show() — 等 boot 完成加载面板到 100% 才由 boot.ts 调用 show()
     });
 
-    // ★ 关闭确认：Alt+F4 / 右上角 X → 通知 renderer 弹自定义确认框；菜单退出 → 跳过
-    //   ★ 托盘优先（设置开 → 收进托盘，不弹确认）：隐藏不销毁，真退出只走托盘/菜单两条显式入口
+    // ★ 关闭确认：Alt+F4 / 右上角 X / 任务栏关闭 → 通知 renderer 弹自定义确认框；菜单退出 → 跳过
+    //   ★ 关闭永远是「真关闭」：托盘不接管 close（收进托盘只归标题栏那个 ● 钮）——
+    //     一个按钮只做一件事，不存在「取决于现在有几个窗口」的隐藏规则。
+    //   ★ 已进入退出流程（系统关机/注销 session-end、quitAll、before-quit）→ 一律放行：
+    //     关机时若还弹确认框，系统就卡在这一窗上（这一步以前只有托盘接管分支在管，分支拆了必须补回）。
     win.on('close', (e) => {
-        if (!(win as any).__qqqCloseBypass && trayHandleClose(win)) {
-            e.preventDefault();
-            return;
-        }
-        if ((win as any).__qqqCloseBypass) {
+        if ((win as any).__qqqCloseBypass || isAppQuitting()) {
             // ★ 窗口即将销毁（X 关闭/确认退出路径）— 立即捕获最终 bounds + 窗口列表（2026-08-09 修复:
             //   旧实现依赖 before-quit saveAllOpenWindows, 但 X 关闭时窗口已销毁 → open_windows 永不保存）
             try {
-                const b = win.getBounds();
+                // ★ 最小化（收进托盘）态 getBounds 是 -32000 伪矩形 → 落盘几何必须取 getNormalBounds，
+                //   否则下次启动窗口被恢复成屏幕外
+                const b = win.isMinimized() ? win.getNormalBounds() : win.getBounds();
                 const obj = { x: b.x, y: b.y, w: b.width, h: b.height, maximized: win.isMaximized() };
                 stateStore.setNow('qqqide', 'window_bounds', obj).catch(() => { });
                 wsStateSetKey('windowBounds', obj).catch(() => { });
@@ -556,12 +628,7 @@ export function openDevToolsTracked(win: BrowserWindow): void {
             return; // 菜单退出已设旁路，直接放行
         }
         e.preventDefault();
-        // ★ 武装键盘：确认框弹出期间 Enter=确认 / Escape=取消
-        (win as any).__qqqConfirmArmed = true;
-        // 通知 renderer 弹出确认框（renderer 样式同设置面板）
-        if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
-            try { win.webContents.send('qqqide:confirm-close'); } catch (_) { }
-        }
+        promptCloseConfirm(win);
     });
 
     // ★ 确认框键盘键入（Enter=确认退出 / Escape=取消）— before-input-event 在浏览器进程捕获，
@@ -619,7 +686,7 @@ export function openDevToolsTracked(win: BrowserWindow): void {
         }
     });
 
-    // ★ 系统关机/注销（Windows）：先标记真退出，close 到达时绝不再收进托盘（否则关机卡住 + 丢落盘）
+    // ★ 系统关机/注销（Windows）：先标记退出意图 → 紧跟而来的 close 一律放行（不弹确认框、不丢落盘）
     //   Electron 22 上该事件挂在 webContents（win32），不在 BrowserWindow/app
     try { win.webContents.on('session-end' as any, () => { markAppQuitting('session-end'); }); } catch { /* ignore */ }
 

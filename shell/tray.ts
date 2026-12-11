@@ -1,34 +1,39 @@
 // Copyright (C) 2025-2026 Sichuan Dream Technology Co., Ltd. All Rights Reserved.
 
 // ============================================================================
-// tray.ts — 托盘域（关闭按钮 = 收进托盘 / 唤回 / 真退出）
+// tray.ts — 托盘域（收进托盘 / 唤回 / 真退出）
 //
 // 语义（唯一真理源）：
-//   · 设置项 window.closeToTray（一般页最末）默认关；打开后主窗 X / Alt+F4 / 任务栏关闭
-//     → 收进托盘（隐藏不销毁，进程继续），不弹关闭确认框。
-//   · ★ 托盘图标「按需在场」：只有真的把窗口收进托盘之后才出现在托盘区；没有隐藏窗就
-//     立即（宽限后）消失——开关打开不等于常驻图标。全部窗口都在屏幕上时，进程的退出入口
-//     由应用内菜单承担（托盘不是必须的 UI）。
+//   · 收进托盘 = 标题栏那个 ● 钮（唯一入口 qqqide:window:to-tray）。点击后窗口从屏幕上消失
+//     （最小化 + 摘掉任务栏按钮），进程继续跑：窗口 / 项目锁 / 草稿 / 编队槽位 / 打开序快照全保留。
+//   · ★ 关闭按钮（✕）永远是「真关闭」：不再接管 close——没有任何设置项，也不存在「忘了关开关」。
+//   · ★ 托盘图标「按需在场」：只有托盘里真的躺着窗口（_hidden.size > 0）时才出现在托盘区；
+//     最后一个托盘窗被唤回后宽限 PRESENCE_LINGER_MS 撤掉图标。屏幕上的窗口与托盘里的窗口
+//     两边各管各的（4 个在任务栏 + 4 个在托盘 = 合法状态）。
+//   · 悬停列表 = 托盘窗集合（只列我放进去的那些，一行一个 + 行尾 ×）：
+//     点行 = 亮那一窗；点 × = 先亮出来、再走与 ✕ 完全相同的那条关闭确认链（同一函数，禁第二套）。
 //   · 真退出只有两条显式入口：托盘菜单「退出」+ 应用内菜单退出（都走 quitAllApp 单一路径）。
-//   · 唤回路径全部收敛到 revealWindow（钳屏 → restore → show → 前置 → 解节流）。
-//   · 菜单一分为二：右键菜单只留通用项（显示全部窗口 / 新建窗口 / 更新就绪 / 退出）；
-//     窗口列表（哪个窗 = 哪个任务）改为「光标悬停托盘图标 → 贴图标右缘弹出竖排列表 → 点一项即亮该窗」。
-//     悬停通道不可用（非 win32 / 取不到图标矩形 / 浮层建不起来）时，右键菜单自动把窗口列表补回来。
-//   · 悬停浮层在场即不挂图标文字提示（tooltip）——提示框会压在同一位置盖住列表。
+//   · 唤回路径全部收敛到 revealWindow（撤 skipTaskbar → restore → 钳屏 → show → 还原最大化/全屏 →
+//     抬顶 → 夺焦 → 解节流 → 亮后渲染层自检）；禁第二套 restore+show。
+//   · 右键菜单只留通用项（显示全部窗口 / 新建窗口 / 更新就绪 / 退出）；窗口列表归悬停浮层。
+//     悬停通道不可用（非 win32 / 取不到图标矩形 / 浮层建不起来）时，菜单自动把窗口列表补回来。
+//   · 托盘不挂图标文字提示（tooltip）：Windows 上悬停浮层就是列表本体（系统提示框会压在同一位置
+//     盖住列表），其余平台压根不出图标（● 钮不渲染）——所以整条 tooltip 机器不存在，别再建。
 //   · 浮层的预热窗口绝不许挡真退出：最后一个主窗关闭时一并销毁，别无主残留。
 //
 // 铁律：
-//   · 关闭链顺序：先收起窗口、后建图标。图标解码 + Shell_NotifyIcon 是主线程同步系统调用，
-//     挡在收起前面 = 用户按下关闭到窗口消失之间那一下停顿（体感“关不干净”）。
-//   · 托盘建不起来 = 绝不允许把窗口留在托盘里：全部亮回 + 设置项真实回滚 + 如实告警。
+//   · 收进托盘的顺序：先收起窗口、后建图标。图标解码 + Shell_NotifyIcon 是主线程同步系统调用，
+//     挡在收起前面 = 用户按下按钮到窗口消失之间那一下停顿（体感“关不干净”）。
+//   · ★ 托盘建不起来 = 绝不允许把窗口留在托盘里（藏了又没出口 = 失联）：全部亮回 + 如实告警，
+//     这条没有开关可回滚了——答案只能是「当场不藏」。
 //   · ★ Win32 收起托盘不用 hide()，改用 minimize() + setSkipTaskbar(true)。hide 之后的窗一旦被
 //     进程外的激活（编队热键 broker 的 SetForegroundWindow/SW_SHOW，任何版本的工具都算）弄成可见，
 //     Chromium 的可见性状态机与 OS 就脱节 → 窗口能看不能点（假死）。最小化窗 IsWindowVisible 恒 true，
 //     外部只能走 SW_RESTORE——那是 Chromium 天天处理的正常还原路径 → 这类假死窗结构上不再出现。
 //   · 外部把「已收起」的窗还原回屏幕（编队热键就是这么干的）→ 本进程立即吸收（_absorb）：撤
 //     skipTaskbar、解节流、清隐藏标记、按需撤图标。绝不留「窗口回来了、托盘还挂着」的分裂状态。
-//   · 隐藏不销毁：窗口 / 项目锁 / 草稿 / 编队槽位 / 打开序快照全部保留。
-//   · 系统关机/注销（query-session-end / session-end）一律放行真退出。
+//   · 系统关机/注销：session-end 先 markAppQuitting（本模块持有唯一退出意图）→ window-manager 的
+//     close 链查 isAppQuitting() 一律放行（不再弹确认框，否则系统卡在这一窗上）。
 // ============================================================================
 
 import { app, BrowserWindow, Menu, MenuItemConstructorOptions, Tray, nativeImage, nativeTheme, screen, ipcMain } from 'electron';
@@ -36,25 +41,22 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { mi } from './main-i18n';
 import { getDataDir } from './portable-paths';
-import { StateStore } from './state-sqlite';
 
 // ── 状态 ──
 let _deps: TrayDeps | null = null;
-let _store: StateStore | null = null;
-let _enabled = false;                  // 设置值（唯一真值 = 主进程内存 + stateStore）
 let _tray: Tray | null = null;
 let _trayOk = false;                   // 托盘图标可用（创建成功）
 let _trayErr = '';
-const _hidden = new Set<number>();     // 已收进托盘的窗口（插入序 = 隐藏序）
+const _hidden = new Set<number>();     // 已收进托盘的窗口（插入序 = 收起序）
 let _lastMainId: number | null = null; // 主窗焦点历史（唤回「最近一个」的依据）
-let _balloonShown = false;             // 首次隐藏提示（每次会话一次）
-let _quitting = false;                 // 真退出/系统会话结束中 → close 一律放行
+let _balloonShown = false;             // 首次收起提示（每次会话一次）
+let _quitting = false;                 // 真退出/系统会话结束中
 let _patrol: NodeJS.Timeout | null = null;
-let _menuTimer: NodeJS.Timeout | null = null;
-let _presenceTimer: NodeJS.Timeout | null = null;   // 托盘「按需在场」：无隐藏窗后的收尾宽限
+
+let _presenceTimer: NodeJS.Timeout | null = null;   // 托盘「按需在场」：无托盘窗后的收尾宽限
 let _ipcDone = false;
 
-// ── 悬停浮层状态（窗口列表的唯一展示面）──
+// ── 悬停浮层状态（托盘窗列表的唯一展示面）──
 let _popup: BrowserWindow | null = null;
 let _popupIds: number[] = [];          // 行序 → 主窗 id 快照（点击回执按它映射）
 let _popupSig = '';                    // 内容指纹（同内容不重载 → 反复悬停不闪）
@@ -75,15 +77,11 @@ let _themeHooked = false;
 
 export interface TrayDeps {
     root: string;                       // 包根（portable.root）
-    appVersion: string;
-    store: StateStore;
     getMainWindow: () => BrowserWindow | null;
     onNewWindow: () => void;            // 托盘「新建窗口」（沿用主进程建窗链）
     onQuitAll: () => void;              // 托盘「退出」（= 应用内菜单退出同一条路径）
+    onRequestClose: (win: BrowserWindow) => void;   // 行尾 ×：亮出来后走关闭确认链（唯一实现 = window-manager）
 }
-
-const STATE_NS = 'qqqide';
-const STATE_KEY = 'close_to_tray';
 
 // ── 日志（托盘域现场；主进程 stdout 有黑洞场景，落 Logs/tray.log）──
 function _log(msg: string): void {
@@ -108,6 +106,17 @@ function _mainWindows(): BrowserWindow[] {
 
 function _isMainWindow(win: BrowserWindow): boolean {
     try { return !!win && !win.isDestroyed() && !!((win as any).__qqqMainWindow) && !((win as any).__qqqPlayerWin); } catch { return false; }
+}
+
+/** 托盘窗（= 被收进托盘的那些），按收起序 */
+function _trayWindows(): BrowserWindow[] {
+    const out: BrowserWindow[] = [];
+    const wins = _mainWindows();
+    for (const id of Array.from(_hidden)) {
+        const w = wins.find((x) => x.id === id);
+        if (w) { out.push(w); }
+    }
+    return out;
 }
 
 // ── 图标（唯一源 = 品牌 exe 图标 shell/icon.ico；按帧取像）──
@@ -179,8 +188,7 @@ function _iconPath(): string {
 
 let _iconImg: Electron.NativeImage | null = null;   // 图标图像缓存（构建一次，全程复用）
 
-/** 图标图像（唯一构建点）：品牌 ico 逐帧装配只做一次（无 ico 时回落 PNG 重采样）。
- *  ★ 关闭按钮路径不许付第二次构建账（图标构建 + Shell_NotifyIcon 曾挡在 hide 之前 = 那一下停顿）。 */
+/** 图标图像（唯一构建点）：品牌 ico 逐帧装配只做一次（无 ico 时回落 PNG 重采样）。 */
 function _iconImage(): Electron.NativeImage | null {
     if (_iconImg && !_iconImg.isEmpty()) { return _iconImg; }
     _iconImg = _buildIconImage();
@@ -246,13 +254,6 @@ function _winLabel(win: BrowserWindow): string {
     return 'qqqide';
 }
 
-function _tooltip(): string {
-    const n = _mainWindows().length;
-    return _label('main.tray.tooltip', 'qd (qqqide) · v{v} · {n} 个窗口', {
-        v: _deps ? _deps.appVersion : '',
-        n: String(n),
-    });
-}
 
 // ── 唤醒（唯一入口：一切唤回路径都过这里）──
 function _clampToVisible(win: BrowserWindow): void {
@@ -280,7 +281,7 @@ function _clampToVisible(win: BrowserWindow): void {
 /** 亮窗后的渲染层自检（唯一判据 = document.visibilityState）。
  *  假死态 = OS 与 Electron 都认为可见，而渲染层仍 hidden（Chromium 不给它派输入/重绘 → 能看不能点）。
  *  真机探针实测：正常态单发 show() 即 visible；异常态下再 show() 是空操作 → 只能错开时间重做
- *  hide→show（同一拍 hide+show 反而会造出假死，所以恒留 ≥300ms 间隔）。
+ *  minimize→restore（同一拍 hide+show 反而会造出假死，所以恒留 ≥300ms 间隔）。
  *  误判防线：只在「刚从托盘唤回 + 当前是前台窗」时采信——前台窗不可能被遮挡，
  *  visibilityState 不会因遮挡而假报 hidden。 */
 function _verifyRevealed(win: BrowserWindow): void {
@@ -294,8 +295,6 @@ function _verifyRevealed(win: BrowserWindow): void {
                 try {
                     if (win.isDestroyed() || !win.isVisible()) { return; }
                     _log('reveal-verify: renderer still hidden (ghost) win=' + id + ' → spaced re-show');
-                    // ★ 修复手段与「收起」同源：最小化 → 错开 → 还原
-                    //   （同一拍的 hide+show 本身就是造出假死的手法，已在文件头禁掉）
                     win.minimize();
                     const t2 = setTimeout(() => {
                         try {
@@ -324,7 +323,7 @@ export function revealWindow(win: BrowserWindow | null): boolean {
         const wasMax = !!(win as any).__qqqTrayWasMax;
         const wasFs = !!(win as any).__qqqTrayWasFs;
         const wasHidden = _hidden.has(win.id);
-        // ★ 与 hide 同拍会造出假死态（实测）：离刚隐藏不足 220ms → 错开再亮
+        // ★ 与收起同拍会造出假死态（实测）：离刚收起不足 220ms → 错开再亮
         const hidAt = Number((win as any).__qqqTrayHidAt || 0);
         if (hidAt && Date.now() - hidAt < 220) {
             (win as any).__qqqTrayHidAt = 0;
@@ -351,14 +350,14 @@ export function revealWindow(win: BrowserWindow | null): boolean {
         try { win.webContents.setBackgroundThrottling(true); } catch { /* ignore */ }
         _hidden.delete(win.id);
         if (wasHidden) { _verifyRevealed(win); }
-        _log('reveal win=' + win.id + ' hidden=' + _hidden.size);
+        _log('reveal win=' + win.id + ' tray=' + _hidden.size);
     } catch { /* ignore */ }
     _syncPresence();
-    _scheduleMenu();
     return true;
 }
 
-/** 唤回「最近一个」：隐藏序末位 → 焦点历史 → 主窗 → 任一主窗 */
+/** 唤回「最近一个」：托盘窗（收起序末位）→ 焦点历史 → 主窗 → 任一主窗。
+ *  ★ 图标在场 ⇔ 托盘里有窗，所以正常情况下第一档必中；后三档只防「图标与集合短暂不同步」。 */
 export function revealMostRecentWindow(): boolean {
     const wins = _mainWindows();
     if (!wins.length) { return false; }
@@ -380,11 +379,22 @@ export function revealMostRecentWindow(): boolean {
     return revealWindow(target);
 }
 
-/** 唤回全部主窗（托盘双击 / 「显示全部窗口」） */
+/** 屏幕上是否还有「用户真能看见」的主窗（收进托盘的不算；播放器/浏览器宿主/diff 窗也不算）。
+ *  唤回谓词唯一源：二次启动、登录回调、一键继问都要先问它，禁各写一份 `!isVisible && !isWindowHiddenInTray`
+ *  （写成两份就会漂：一份忘了叠托盘态，桌面图标再点一次就成“没反应”）。 */
+export function hasVisibleMainWindow(): boolean {
+    return _mainWindows().some((w) => {
+        try { return w.isVisible() && !_hidden.has(w.id); } catch { return false; }
+    });
+}
+
+/** 唤回全部主窗（托盘双击 / 「显示全部窗口」）：先亮托盘窗，再亮其余 */
 export function revealAllWindows(): number {
-    const wins = _mainWindows().slice().reverse();   // 后创建的先亮（置顶序自然）
+    const tray = _trayWindows().slice().reverse();      // 后收起的先亮（置顶序自然）
+    const rest = _mainWindows().filter((w) => !_hidden.has(w.id));
     let n = 0;
-    for (const w of wins) { if (revealWindow(w)) { n++; } }
+    for (const w of tray) { if (revealWindow(w)) { n++; } }
+    for (const w of rest) { if (revealWindow(w)) { n++; } }
     return n;
 }
 
@@ -392,51 +402,44 @@ export function isWindowHiddenInTray(win: BrowserWindow | null): boolean {
     try { return !!win && !win.isDestroyed() && _hidden.has(win.id); } catch { return false; }
 }
 
+
 /** 外部把「已收起的窗」还原回屏幕（编队热键 broker 的 SW_RESTORE / 其它工具）→ 立即吸收：
  *  撤 skipTaskbar、恢复后台节流、清隐藏标记、按需撤托盘图标。窗口回到屏幕就该是个正常窗，
  *  绝不能留「窗口回来了、托盘还挂着、任务栏没按钮」的分裂状态。幂等（不在集合里直接返回）。 */
 function _absorb(id: number, why: string): void {
     if (!_hidden.has(id)) { return; }
     const w = _mainWindows().find((x) => x.id === id) || null;
-    if (!w) { _hidden.delete(id); _syncPresence(); _scheduleMenu(); return; }
+    if (!w) { _hidden.delete(id); _syncPresence(); return; }
     try { w.setSkipTaskbar(false); } catch { /* ignore */ }
     try { w.webContents.setBackgroundThrottling(true); } catch { /* ignore */ }
     try { (w as any).__qqqTrayWasMax = false; (w as any).__qqqTrayWasFs = false; } catch { /* ignore */ }
     _hidden.delete(id);
-    _log('absorb win=' + id + ' via ' + why + ' hidden=' + _hidden.size);
+    _log('absorb win=' + id + ' via ' + why + ' tray=' + _hidden.size);
     _syncPresence();
-    _scheduleMenu();
 }
 
-// ── 隐藏（关闭按钮收进托盘）──
+// ── 收起（● 按钮 → 托盘）──
 function _hideToTray(win: BrowserWindow): void {
     const t0 = Date.now();
     try {
         (win as any).__qqqTrayHidAt = Date.now();
         (win as any).__qqqTrayWasMax = win.isMaximized();
         (win as any).__qqqTrayWasFs = win.isFullScreen();
-        // ★ 隐藏期不节流（Chromium 对 hidden 页把 timer/rAF 压到 1s 级）：托盘驻留期间
+        // ★ 托盘驻留期不节流（Chromium 对 hidden/最小化页把 timer/rAF 压到 1s 级）：
         //   AI 任务/终端/Roam watcher 照常全速跑；revealWindow 负责恢复 true。
         try { win.webContents.setBackgroundThrottling(false); } catch { /* ignore */ }
-        // ★ 全屏窗直接 hide→show 易黑屏：先退全屏，唤醒时按记忆还原（H8）
+        // ★ 全屏窗直接藏→显示易黑屏：先退全屏，唤醒时按记忆还原
         try { if (win.isFullScreen()) { win.setFullScreen(false); } } catch { /* ignore */ }
-        // ★ 若关闭确认框正弹着（用户先开设置再点 X）：一并收起，唤醒时不留残影
+        // ★ 若关闭确认框正弹着：一并收起，唤醒时不留残影
         try { win.webContents.send('qqqide:confirm-close-dismiss', true); } catch { /* ignore */ }
-        // ★ Win32 不用 hide()：见文件头铁律——hide 后的窗被外部激活会造出「能看不能点」的假死窗。
+        // ★ 不用 hide()：见文件头铁律——hide 后的窗被外部激活会造出「能看不能点」的假死窗。
         //   最小化 + 摘掉任务栏按钮 = 视觉上同样“收进托盘”，但外部只能 SW_RESTORE（正常路径）。
-        if (process.platform === 'win32') {
-            try { win.setSkipTaskbar(true); } catch (e: any) { _log('skipTaskbar failed win=' + win.id + ' ' + ((e && e.message) || e)); }
-            win.minimize();
-        } else {
-            win.hide();
-        }
+        //   平台门在 sendWindowToTray 里（非 win32 拿不到这个入口）→ 这里不存在第二套 hide() 分支：
+        //   留一条 = 将来谁放开平台门，谁就重新踩出假死窗。
+        try { win.setSkipTaskbar(true); } catch (e: any) { _log('skipTaskbar failed win=' + win.id + ' ' + ((e && e.message) || e)); }
+        win.minimize();
         _hidden.add(win.id);
-        // ★ 托盘现建推到下一拍：图标解码/三档缩放 + Shell_NotifyIcon 都是主线程同步系统调用，
-        //   挡在 hide 之前会把「窗口消失」推迟 ~10~200ms（体感 = 关不干净、中间顿一下）。
-        //   建不起来由 _syncPresence 的失败分支统一回滚（亮回窗口 + 开关关掉 + 如实告警）。
-        _syncPresenceSoon();
-        _scheduleMenu();
-        _log('hide win=' + win.id + ' hidden=' + _hidden.size + ' enabled=' + _enabled + ' ' + (Date.now() - t0) + 'ms');
+        _log('hide win=' + win.id + ' tray=' + _hidden.size + ' ' + (Date.now() - t0) + 'ms');
     } catch (e: any) {
         _log('hide failed win=' + (win && win.id) + ' ' + ((e && e.message) || e));
         try { _hidden.delete(win.id); } catch { /* ignore */ }
@@ -453,49 +456,54 @@ function _balloonOnce(): void {
             content: _label('main.tray.balloonBody', '窗口已收进托盘。单击托盘图标可唤回，右键可退出。'),
             ...(icon ? { icon } : {}),
         });
-    } catch { /* Win10+ 焦点助手可能吞掉：静默，设置项描述兜底 */ }
+    } catch { /* Win10+ 焦点助手可能吞掉：静默，按钮提示与菜单兜底 */ }
 }
 
 /**
- * 关闭事件入口（window-manager 的 close 处理器调用）。
- * 返回 true = 已接管（收进托盘，调用方不要再弹确认框）。
+ * 收进托盘（唯一入口：标题栏 ● 钮 → IPC → 这里）。
+ * 返回诚实结果：建不起图标 → 窗口已经亮回、reason 说明原因（调用方如实上屏）。
  */
-export function trayHandleClose(win: BrowserWindow): boolean {
-    // ★ 不看 _trayOk：托盘不常驻（无隐藏窗时图标根本不存在），首次隐藏才现建现用
-    if (!_enabled || _quitting) { return false; }
-    if (process.platform === 'darwin') { return false; }          // mac 语义：红点本就不退（设置项隐藏）
-    if (!_isMainWindow(win)) { return false; }
+export function sendWindowToTray(win: BrowserWindow | null): { ok: boolean; reason?: string } {
+    if (!win || win.isDestroyed()) { return { ok: false, reason: 'no-window' }; }
+    if (_quitting) { return { ok: false, reason: 'quitting' }; }
+    if (process.platform !== 'win32') { return { ok: false, reason: 'unsupported-platform' }; }
+    if (!_isMainWindow(win)) { return { ok: false, reason: 'not-main-window' }; }
+    if (_hidden.has(win.id)) { return { ok: true } };            // 幂等
     try {
-        // ★ 原生模态对话框在场 → 窗口被禁用（isEnabled=false）：此时隐藏会把用户困在看不见的对话框上
-        if (!win.isEnabled()) { return false; }
+        // ★ 原生模态对话框在场 → 窗口被禁用：此时收起会把用户困在看不见的对话框上
+        if (!win.isEnabled()) { return { ok: false, reason: 'modal-open' }; }
     } catch { /* ignore */ }
-    // ★ 顺序铁律：先藏、后建图标（用户按下关闭后窗口必须立刻消失）。
-    //   托盘建不起来由 _syncPresence 失败分支兜底：窗口全部亮回 + 开关真实回滚 + 如实告警
-    //   ——「绝不出现藏了又没出口」，但代价不再落在用户的第一次点击上。
     _hideToTray(win);
-    return _hidden.has(win.id);
+    if (!_hidden.has(win.id)) { return { ok: false, reason: 'hide-failed' }; }
+    // ★ 顺序铁律：先收起（上一步），后建图标（这一拍）。建不起来 = _syncPresence 里的回滚
+    //   （窗口全部亮回 + 全窗如实告警），这里只把真相回给调用方。
+    _syncPresence();
+    if (!_trayOk) { return { ok: false, reason: _trayErr || 'tray-unavailable' }; }
+    return { ok: true };
 }
 
-export function isCloseToTrayEnabled(): boolean { return _enabled; }
-
-/** 真退出 / 系统会话结束标记：此后一切 close 一律放行（绝不隐藏） */
+/** 真退出 / 系统会话结束标记：此后 ● 钮一律拒绝收窗 */
 export function markAppQuitting(reason: string): void {
     if (_quitting) { return; }
     _quitting = true;
     _log('quit-intent (' + reason + ')');
 }
 
-// ── 悬停浮层：托盘图标上方/下方就地弹出的窗口列表（右键菜单的另一半）──
+/** 退出意图（系统关机/注销 / quitAll / before-quit 都会打标）。
+ *  ★ close 链必须查它：关机到达的 close 若还去弹确认框，会把系统关机卡在这里。 */
+export function isAppQuitting(): boolean { return _quitting; }
+
+// ── 悬停浮层：托盘图标上方就地弹出的「托盘窗列表」──
 // 为什么是轮询：Electron 的 Tray 只有 mac 才发 mouse-enter，Windows 侧只能
-//   光标点 + tray.getBounds() 命中测试（100ms 一次，取不到矩形就整体让位给菜单兜底）。
+//   光标点 + tray.getBounds() 命中测试（取不到矩形就整体让位给菜单兜底）。
 const POPUP_W = 292;
 const POPUP_ROW_H = 26;
 const POPUP_PAD = 5;
 const POPUP_MAX_ROWS = 12;
 const POPUP_GAP = 2;          // 浮层与图标之间的空气（贴紧 = 视觉上属于这个图标）
 const RECT_TTL_MS = 800;      // 图标矩形缓存（移动任务栏/换分辨率 → 最多 0.8s 自愈）
-const PRESENCE_LINGER_MS = 1200;  // 最后一个隐藏窗被唤回后，图标再驻留这么久才撤（防抖动/防「刚点完就没」）
-const HOVER_POLL_MS = 50;     // 光标采样（原 100ms：肉眼可感的“慢半拍”）
+const PRESENCE_LINGER_MS = 1200;  // 最后一个托盘窗被唤回后，图标再驻留这么久才撤（防抖动/防「刚点完就没」）
+const HOVER_POLL_MS = 50;     // 光标采样
 const HOVER_DWELL_MS = 60;    // 驻留判定（防路过误弹，同时不许拖沓）
 const HOVER_LEAVE_MS = 300;   // 离开宽限（够从图标走到浮层）
 
@@ -514,8 +522,7 @@ function _cacheRect(b: any): void {
 }
 
 /** 图标原始矩形。Windows 的 Shell_NotifyIconGetRect 在 Win11 溢出区可能返空，
- *  此时退回最近一次点击事件回填的矩形；两者皆无 = 悬停通道不可用（菜单兜底）。
- *  50ms 采样不必每拍都问系统（getBounds 是 ms 级系统调用）→ 缓存 RECT_TTL_MS。 */
+ *  此时退回最近一次点击事件回填的矩形；两者皆无 = 悬停通道不可用（菜单兜底）。 */
 function _trayRaw(): Electron.Rectangle | null {
     const now = Date.now();
     if (_rectCache && now - _rectAt < RECT_TTL_MS) { return _rectCache; }
@@ -567,6 +574,7 @@ function _popupHtml(rows: string): string {
     const hv = dark ? '#3d342c' : '#f0e2d4';      // 暖色高亮（全仓禁蓝）
     const hvfg = dark ? '#ffffff' : '#141414';
     const sb = dark ? '#555555' : '#c9c9c9';
+    const xbg = dark ? '#8f3b3b' : '#dc322f';     // 行尾 × 悬停底（同主题红）
     const cap = POPUP_MAX_ROWS * POPUP_ROW_H;
     return '<!doctype html><html><head><meta charset="utf-8">'
         + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">'
@@ -580,14 +588,22 @@ function _popupHtml(rows: string): string {
         + '#list::-webkit-scrollbar{width:8px}'
         + '#list::-webkit-scrollbar-thumb{background:' + sb + ';border-radius:4px}'
         + '#list::-webkit-scrollbar-track{background:transparent}'
-        + '.it{display:flex;align-items:center;height:' + POPUP_ROW_H + 'px;padding:0 8px;border-radius:4px;'
-        + 'color:' + fg + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+        + '.it{display:flex;align-items:center;height:' + POPUP_ROW_H + 'px;padding:0 5px 0 8px;border-radius:4px;'
+        + 'color:' + fg + ';white-space:nowrap}'
         + '.it:hover{background:' + hv + ';color:' + hvfg + '}'
+        + '.nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+        + '.x{flex:0 0 auto;width:18px;height:18px;margin-left:6px;border-radius:3px;display:flex;'
+        + 'align-items:center;justify-content:center;font-size:11px;line-height:1;opacity:.45}'
+        + '.x:hover{opacity:1;background:' + xbg + ';color:#fff}'
         + '</style></head><body><div id="box"><div id="list">' + rows + '</div></div>'
         + '<script>'
         + 'document.addEventListener("mousedown",function(e){'
-        + 'var n=e.target;while(n&&n.getAttribute&&n.getAttribute("data-i")===null){n=n.parentNode}'
-        + 'if(n&&n.getAttribute){try{window.qqqTrayPopup.pick(parseInt(n.getAttribute("data-i"),10))}catch(_){}}'
+        // ★ 行尾 × 先分流：否则「点 ×」会被当成「点了这一行」（先亮窗再关，看着像闪一下）
+        + 'var x=null,n=e.target;'
+        + 'while(n&&n.getAttribute){if(n.getAttribute("data-x")!==null){x=n.getAttribute("data-x");break}n=n.parentNode}'
+        + 'if(x!==null){e.preventDefault();try{window.qqqTrayPopup.kill(parseInt(x,10))}catch(_){}return}'
+        + 'var m=e.target;while(m&&m.getAttribute&&m.getAttribute("data-i")===null){m=m.parentNode}'
+        + 'if(m&&m.getAttribute){try{window.qqqTrayPopup.pick(parseInt(m.getAttribute("data-i"),10))}catch(_){}}'
         + '},true);'
         + 'document.addEventListener("contextmenu",function(e){e.preventDefault();try{window.qqqTrayPopup.close()}catch(_){}});'
         + '</script></body></html>';
@@ -622,6 +638,7 @@ function _createPopup(): BrowserWindow | null {
             },
         });
         _popup = w;
+        _popupBroken = false;      // 建得起来就清掉上次的失败标记（否则菜单永远多出一份窗口列表）
         try { w.webContents.on('will-navigate', (e: any) => { try { e.preventDefault(); } catch { /* ignore */ } }); } catch { /* ignore */ }
         try { w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); } catch { /* ignore */ }
         try {
@@ -689,8 +706,7 @@ function _placePopup(): void {
     let x = Math.round(r.x + r.width / 2 - POPUP_W / 2);
     x = Math.max(wa.x + 4, Math.min(x, wa.x + wa.width - POPUP_W - 4));
     // 垂直：图标在下半屏 → 向上展开，否则向下。向上展开时恒贴「图标上缘」与「工作区下缘」中
-    //   更靠上的一条（底部任务栏的图标本就落在 workArea 之外，只按图标算会压住任务栏、只按
-    //   workArea 算会多浮二十余像素——取两者对齐 = 像系统自带托盘面板一样贴在任务栏上）。
+    //   更靠上的一条并留 2px 空气（底部任务栏的图标本就落在 workArea 之外）。
     const above = (r.y + r.height / 2) > (wa.y + wa.height / 2);
     let y: number;
     if (above) {
@@ -720,10 +736,10 @@ function _applyRows(rows: string, done: () => void): void {
     } catch { done(); }
 }
 
-/** 弹列表（预热过 = 只换 DOM 再亮；从未加载过 = 导航一次） */
+/** 弹列表（只列托盘窗；预热过 = 只换 DOM 再亮；从未加载过 = 导航一次） */
 function _showPopup(): void {
     if (_menuOpen || !_trayRect() || _filling) { return; }
-    const wins = _mainWindows();
+    const wins = _trayWindows();
     if (!wins.length) { return; }
     if (_popupVisible()) { return; }
     const w0 = _createPopup();
@@ -734,7 +750,9 @@ function _showPopup(): void {
     _popupH = shown * POPUP_ROW_H + POPUP_PAD * 2 + 2;
     const rows = wins.map((w, i) => {
         const t = _esc(_winLabel(w));
-        return '<div class="it" data-i="' + i + '">' + t + '</div>';   // 禁挂 title：悬停行不再弹系统提示框
+        // 禁挂 title：悬停行不再弹系统提示框（会盖住相邻行）
+        return '<div class="it" data-i="' + i + '"><span class="nm">' + t + '</span>'
+            + '<span class="x" data-x="' + i + '">&#x2715;</span></div>';
     }).join('');
     const sig = (nativeTheme.shouldUseDarkColors ? 'd' : 'l') + '|' + wins.map((w) => w.id + '\u0000' + _winLabel(w)).join('\u0001');
     if (sig === _popupSig) { _doShowPopup(); return; }
@@ -772,7 +790,7 @@ function _armHide(): void {
     try { (_hoverLeave as any).unref?.(); } catch { /* ignore */ }
 }
 
-/** 巡检吸收（事件兜底）：隐藏窗若已经不在最小化/不可见态，说明它被外部还原回屏幕了。
+/** 巡检吸收（事件兜底）：托盘窗若已经不在最小化/不可见态，说明它被外部还原回屏幕了。
  *  等 1.2s 让最小化落定再判（避免刚 minimize 的瞬态误清）。 */
 function _absorbRestored(): void {
     if (!_hidden.size) { return; }
@@ -782,11 +800,8 @@ function _absorbRestored(): void {
         if (!w) { _hidden.delete(id); _syncPresence(); continue; }
         const hidAt = Number((w as any).__qqqTrayHidAt || 0);
         if (hidAt && now - hidAt < 1200) { continue; }
-        if (process.platform === 'win32') {
-            if (w.isVisible() && !w.isMinimized()) { _absorb(id, 'poll'); }
-        } else if (w.isVisible()) {
-            _absorb(id, 'poll');
-        }
+        // 收起手段恒为 minimize（非 win32 不提供该功能）→ 判据只有一条
+        if (w.isVisible() && !w.isMinimized()) { _absorb(id, 'poll'); }
     }
 }
 
@@ -824,11 +839,11 @@ function _stopHoverWatch(): void {
 // ── 托盘图标本身 ──
 function _buildMenu(): Menu {
     const items: MenuItemConstructorOptions[] = [];
-    const wins = _mainWindows();
+    const tray = _trayWindows();
     // ★ 窗口列表归悬停浮层；只有悬停通道不可用（非 win32 / 取不到图标矩形 / 浮层建不起来）
     //   时才在菜单里补回来——绝不出现「列表无处可看」
-    if ((!_hoverAvailable() || _popupBroken) && wins.length) {
-        for (const w of wins) {
+    if ((!_hoverAvailable() || _popupBroken) && tray.length) {
+        for (const w of tray) {
             items.push({
                 label: _winLabel(w),
                 click: () => { revealWindow(w); },
@@ -838,7 +853,7 @@ function _buildMenu(): Menu {
     }
     items.push({
         label: _label('main.tray.showAll', '显示全部窗口'),
-        enabled: wins.length > 0,
+        enabled: tray.length > 0,
         click: () => { revealAllWindows(); },
     });
     items.push({
@@ -880,7 +895,6 @@ function _popupMenu(): void {
     try {
         const menu = _buildMenu();
         _menuOpen = true;
-        // 原生菜单关掉后恢复悬停（延时一点：菜单关闭瞬间光标还在图标上是常态）
         try { menu.on('menu-will-close', () => { setTimeout(() => { _menuOpen = false; }, 180); }); } catch { /* ignore */ }
         _tray.popUpContextMenu(menu);
     } catch { _menuOpen = false; }
@@ -889,23 +903,6 @@ function _popupMenu(): void {
     setTimeout(() => { _menuOpen = false; }, 180);
 }
 
-// ★ 图标文字提示只在「没有悬停列表」的平台挂着（非 win32）：Windows 上悬停浮层就是列表本身，
-//   再挂 tooltip 只会让系统提示框压在同一位置盖住列表（用户看到的“没对齐”）。
-function _refreshMenu(): void {
-    if (!_tray || _tray.isDestroyed()) { return; }
-    if (process.platform === 'win32') { return; }
-    try { _tray.setToolTip(_tooltip()); } catch { /* ignore */ }
-}
-
-function _scheduleMenu(): void {
-    if (!_tray || _tray.isDestroyed()) { return; }
-    if (_menuTimer) { return; }
-    _menuTimer = setTimeout(() => {
-        _menuTimer = null;
-        _refreshMenu();
-    }, 120);
-    try { (_menuTimer as any).unref?.(); } catch { /* ignore */ }
-}
 
 function _createTray(): boolean {
     if (_tray && !_tray.isDestroyed()) { _trayOk = true; return true; }
@@ -936,10 +933,9 @@ function _createTray(): boolean {
             _hidePopup();
             _popupMenu();
         });
-        _refreshMenu();
         _startPatrol();
         _startHoverWatch();
-        // 预热浮层（不挡启动：托盘就位 1.5s 后、空闲时建）
+        // 预热浮层（托盘就位 1.5s 后、空闲时建）
         const warm = setTimeout(_prewarmPopup, 1500);
         try { (warm as any).unref?.(); } catch { /* ignore */ }
         _log('created (platform=' + process.platform + ') build+create=' + (Date.now() - t0) + 'ms');
@@ -966,7 +962,6 @@ function _destroyTray(): void {
     _tray = null;
     _trayOk = false;
     if (_patrol) { clearInterval(_patrol); _patrol = null; }
-    if (_menuTimer) { clearTimeout(_menuTimer); _menuTimer = null; }
     _log('destroyed');
 }
 
@@ -984,37 +979,11 @@ function _afterLastMainClosed(): void {
     } catch { /* ignore */ }
 }
 
-/** 图标对象是否还活着。★ 不能用 getBounds 当健康判据：Win11 默认把新图标折进「隐藏的图标」区，
- *  弹出层未开时矩形恒为空（假阳）；Linux 托盘宿主同理。对象活着 = 健康，图标重挂由 Electron 自己的
- *  TaskbarCreated 处理负责。 */
-function _trayHealthy(): boolean {
-    return !!(_tray && !_tray.isDestroyed());
-}
-
-/** 托盘在场条件 = 仍有隐藏窗（★ 开关打开不等于常驻：没把窗口收进托盘就永不显示图标）。
- *  最后一个隐藏窗被唤回后宽限 PRESENCE_LINGER_MS 再撤（防反复藏/唤造成图标抖动）。
- *  关掉开关但仍有隐藏窗 → 图标照旧保留（那是唯一的唤回/退出出口，直到隐藏窗被清空）。*/
-function _syncPresenceSoon(): void {
-    setImmediate(() => { try { _syncPresence(); } catch { /* ignore */ } });
-}
-
-/** ★ 兜底铁律：托盘建不起来 = 绝不允许把窗口留在托盘里（藏了又没出口 = 失联）。
- *  全部亮回 + 开关真实回滚 + 全窗如实告警——宁可回落原确认框语义。 */
-function _rollbackHidden(): void {
-    if (!_hidden.size) { return; }
-    const reason = _trayErr || 'tray-unavailable';
-    _trayOk = false;
-    _enabled = false;
-    _persist(false);
-    _log('tray unavailable → rollback hide(s): ' + reason);
-    _broadcast({ on: false, reason: reason });
-    for (const id of Array.from(_hidden)) {
-        const w = _mainWindows().find((x) => x.id === id) || null;
-        if (w) { revealWindow(w); } else { _hidden.delete(id); }
-    }
-}
-
+/** 托盘在场条件 = 仍有托盘窗（没有窗口收进去就永不显示图标）。
+ *  最后一个托盘窗被唤回后宽限 PRESENCE_LINGER_MS 再撤（防反复藏/唤造成图标抖动）。
+ *  ★ 这里也是「托盘建不起来」的唯一兜底点：藏了却建不出图标 = 失联，必须当场亮回 + 告警。 */
 function _syncPresence(): void {
+    if (_rollingBack) { return; }        // 回滚中（见 _rollbackHidden）：不再触发建图标/再回滚
     const need = _hidden.size > 0;
     if (need) {
         if (_presenceTimer) { clearTimeout(_presenceTimer); _presenceTimer = null; }
@@ -1031,9 +1000,39 @@ function _syncPresence(): void {
     try { (_presenceTimer as any).unref?.(); } catch { /* ignore */ }
 }
 
+/** 全窗广播「托盘不可用」（渲染层如实上屏，禁静默） */
+function _notifyUnavailable(reason: string): void {
+    for (const w of BrowserWindow.getAllWindows()) {
+        try {
+            if (!w.isDestroyed() && !w.webContents.isDestroyed()) { w.webContents.send('qqqide:tray:failed', { reason: reason }); }
+        } catch { /* ignore */ }
+    }
+}
+
+/** ★ 兜底铁律：托盘建不起来 = 绝不允许把窗口留在托盘里（藏了又没出口 = 失联）。
+ *  全部亮回 + 全窗如实告警——没有开关可回滚了，答案只能是「当场不藏」。
+ *  ★ 回滚期间禁再进 _syncPresence：revealWindow 会回调它 → 建图标又失败 → 再回滚，
+ *    同一批窗被反复告警（递归）。回滚自己就是那次收敛，收尾统一调一次。 */
+let _rollingBack = false;
+function _rollbackHidden(): void {
+    if (_rollingBack || !_hidden.size) { return; }
+    _rollingBack = true;
+    const reason = _trayErr || 'tray-unavailable';
+    _trayOk = false;
+    _log('tray unavailable → rollback hide(s): ' + reason);
+    _notifyUnavailable(reason);
+    try {
+        for (const id of Array.from(_hidden)) {
+            const w = _mainWindows().find((x) => x.id === id) || null;
+            if (w) { revealWindow(w); } else { _hidden.delete(id); }
+        }
+    } finally { _rollingBack = false; }
+    _syncPresence();
+}
+
 // ★ 巡检兜底：图标对象被系统/宿主弄死（非 explorer 重启那类——那由 Electron 的 TaskbarCreated 自愈）
-//   → 幂等重建。判据只用 isDestroyed（矩形不可作判据，见 _trayHealthy）。
-//   ★ 最终失联兜底 = 二次启动：桌面/开始菜单再点一次图标 → second-instance → revealMostRecentWindow（全平台恒有效）。
+//   → 幂等重建。判据只用 isDestroyed（矩形不可作判据：Win11 溢出区矩形恒空 = 假阳）。
+//   ★ 最终失联兜底 = 二次启动：桌面/开始菜单再点一次图标 → second-instance → revealMostRecentWindow。
 function _startPatrol(): void {
     if (_patrol) { return; }
     _patrol = setInterval(() => {
@@ -1041,61 +1040,17 @@ function _startPatrol(): void {
             if (_tray && !_tray.isDestroyed()) { return; }
             _tray = null;
             _trayOk = false;
-            _syncPresence();      // 无隐藏窗就不再重建（按需在场）
-            if (_hidden.size > 0 && !_trayOk) { _log('patrol: tray gone and rebuild failed (hidden=' + _hidden.size + ')'); }
+            _syncPresence();      // 无托盘窗就不再重建（按需在场）
+            if (_hidden.size > 0 && !_trayOk) { _log('patrol: tray gone and rebuild failed (tray=' + _hidden.size + ')'); }
         } catch { /* ignore */ }
     }, 60 * 1000);
     try { (_patrol as any).unref?.(); } catch { /* ignore */ }
 }
 
-// ── 设置值 ──
-function _persist(v: boolean): void {
-    try {
-        if (_store) { _store.set(STATE_NS, STATE_KEY, { on: v, ts: Date.now() }).catch(() => { }); }
-    } catch { /* ignore */ }
-}
-
-function _broadcast(payload: { on: boolean; reason?: string }): void {
-    for (const w of BrowserWindow.getAllWindows()) {
-        try {
-            if (!w.isDestroyed() && !w.webContents.isDestroyed()) { w.webContents.send('qqqide:close-to-tray:changed', payload); }
-        } catch { /* ignore */ }
-    }
-}
-
-/** 设置写入（唯一入口）：托盘建不起来 → 不落盘、如实返回失败 */
-export async function setCloseToTray(on: boolean, reason?: string): Promise<{ ok: boolean; on: boolean; reason?: string }> {
-    const want = !!on;
-    if (want && process.platform === 'darwin') {
-        _enabled = false;
-        _persist(false);
-        _syncPresence();
-        return { ok: false, on: false, reason: 'unsupported-platform' };
-    }
-    _enabled = want;
-    _persist(want);
-    // ★ 不在开启时建图标做「验证」（托盘按需在场，图标此刻不该出现）：可用性由首次隐藏兜底——
-    //   真建不起来就当场回滚为关 + 告警（见 trayHandleClose），绝不「静默藏了又没出口」。
-    _syncPresence();
-    _broadcast({ on: _enabled, reason: reason });
-    _log('set enabled=' + _enabled);
-    return { ok: true, on: _enabled };
-}
-
-export function getCloseToTray(): { on: boolean; trayOk: boolean; hidden: number; supported: boolean } {
-    // supported = 该平台是否提供「关闭即收进托盘」（mac 不提供：红点本就不退出）
-    return { on: _enabled, trayOk: _trayOk, hidden: _hidden.size, supported: process.platform !== 'darwin' };
-}
-
-// ── IPC（本域唯一注册点；bridge = preload.ts 的 window.* 三件）──
+// ── IPC（本域唯一注册点）──
 function _registerIpc(): void {
     if (_ipcDone) { return; }
     _ipcDone = true;
-    ipcMain.handle('qqqide:close-to-tray:get', () => getCloseToTray());
-    ipcMain.handle('qqqide:close-to-tray:set', async (_e: any, on: boolean) => {
-        const r = await setCloseToTray(!!on);
-        return r;
-    });
     // 悬停浮层回执：行号 → 亮该窗（id 快照按弹层时刻抓，行号与窗口一一对应）
     ipcMain.on('qqqide:tray-popup:pick', (_e: any, i: any) => {
         const id = _popupIds[Number(i) || 0];
@@ -1104,13 +1059,22 @@ function _registerIpc(): void {
         const w = _mainWindows().find((x) => x.id === id) || null;
         revealWindow(w);
     });
+    // 行尾 ×：先亮出来（否则确认框画在看不见的窗上）→ 再走与 ✕ 同一条关闭确认链
+    ipcMain.on('qqqide:tray-popup:kill', (_e: any, i: any) => {
+        const id = _popupIds[Number(i) || 0];
+        _hidePopup();
+        if (!id) { return; }
+        const w = _mainWindows().find((x) => x.id === id) || null;
+        if (!w) { return; }
+        revealWindow(w);
+        try { if (_deps) { _deps.onRequestClose(w); } } catch { /* ignore */ }
+    });
     ipcMain.on('qqqide:tray-popup:close', () => { _hidePopup(); });
 }
 
 // ── 初始化 ──
 export async function initTray(deps: TrayDeps): Promise<void> {
     _deps = deps;
-    _store = deps.store;
     _registerIpc();
     // 焦点历史（唤回「最近一个」的依据；与 player-host 的选窗历史互不干涉）
     try {
@@ -1120,13 +1084,12 @@ export async function initTray(deps: TrayDeps): Promise<void> {
         app.on('browser-window-created', (_e, w) => {
             const wid = w.id;
             try {
-                w.on('closed', () => { _hidden.delete(wid); _syncPresence(); _scheduleMenu(); _afterLastMainClosed(); });
-                w.on('show', () => { _absorb(wid, 'show'); _syncPresence(); _scheduleMenu(); });
+                w.on('closed', () => { _hidden.delete(wid); _syncPresence(); _afterLastMainClosed(); });
+                w.on('show', () => { _absorb(wid, 'show'); _syncPresence(); });
                 // ★ 外部还原（编队热键/第三方工具）也要吸收：否则窗口回来了托盘还挂着
                 w.on('restore', () => { _absorb(wid, 'restore'); });
                 // ★ 预热浮层是一个真实 BrowserWindow——最后一个主窗真正关闭时必须一并收掉，
-                //   否则 window-all-closed 永不触发（进程无主残留）。用 close（早于销毁）而不是 closed，
-                //   确保在 Electron 统计“窗口是否全关”之前就消失；误收也无害（下次悬停重建）。
+                //   否则 window-all-closed 永不触发（进程无主残留）。用 close（早于销毁）而不是 closed。
                 w.on('close', () => {
                     try {
                         const others = _mainWindows().filter((x) => x !== w && !x.isDestroyed() && x.isVisible());
@@ -1134,18 +1097,11 @@ export async function initTray(deps: TrayDeps): Promise<void> {
                     } catch { /* ignore */ }
                 });
             } catch { /* ignore */ }
-            _scheduleMenu();
         });
-
     } catch { /* ignore */ }
 
-    // 启动恢复（主进程真值）：stateStore → 内存。★ 不建图标（按需在场：恢复后的进程没有
-    //   任何隐藏窗，托盘图标此刻不该出现；用户一点 X 就现建现用）
-    let stored: any = null;
-    try { stored = await deps.store.get(STATE_NS, STATE_KEY); } catch { /* ignore */ }
-    const on = !!(stored && (stored.on === true || stored === true));
-    _enabled = on && process.platform !== 'darwin';
-    _log('init done enabled=' + _enabled + ' hidden=0 tray=absent');
+    // ★ 启动即无托盘窗 → 不建图标（按需在场）：用户点 ● 才现建现用
+         _log('init done tray=absent');
 }
 
 /** 退出收尾（主进程 before-quit 调用）：先标记放行再销毁图标 */

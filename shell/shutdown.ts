@@ -202,14 +202,44 @@ export function registerExitHandlers(
         }
     }
 
-    let _flushedOnce = false;
+    // ── 退出链状态机（2026-12-10 修「版本号不再递增」的真实根因）──────────────────────
+    //   事故形态：退出发起者有**两个**——托盘 _afterLastMainClosed()（最后一个主窗 closed 时）
+    //   与 window-all-closed（Electron 自己）。旧代码用 `_flushedOnce` 让第二次 before-quit
+    //   直接 return（**不** preventDefault）→ 进程在链中某个 await 上被当场杀掉，
+    //   于是「④ 打开序快照 / ⑤ 项目锁 / ⑥ 版本递增 / ⑦ 兜底 flush」全部没跑。
+    //   证据（Data/Logs/main.log，同一台机）：
+    //     · 12-09 14:54 及更早（由 quitAllApp 发起、无第二发起者）：`[shutdown] saved N open window(s)`
+    //       + `[auto-version] x → y` 都在，crash-net 记 cleanFrom=before-quit；
+    //     · 12-09 15:57 起（✕ 关最后一窗 → 托盘先发起）：只有 `[window-all-closed] FIRED`，
+    //       上面两行**一次都没出现过**，crash-net 改记 cleanFrom=will-quit。
+    //   现语义：链在跑 → 一律 preventDefault（结构上不可能被任何第二个发起者截断）；链已完成 → 才放行。
+    let _chainState: 'idle' | 'running' | 'done' = 'idle';
+    let _chainStep = 'idle';
+    let _chainAt = 0;
+    const CHAIN_TIMEOUT_MS = 8000;   // 链挂住也必须退：到点强退 + 如实记日志（禁静默卡死）
 
     // before-quit: graceful cleanup
     app.on('before-quit', async (event) => {
-        if (_flushedOnce) return;
-        _flushedOnce = true;
+        if (_chainState === 'done') { return; }        // 已完成 → 放行（收尾由 app.exit 做）
         event.preventDefault();
-        // ★ 托盘域：真退出开闸（此后任何 close 一律放行，绝不再收进托盘）+ 销毁图标
+        if (_chainState === 'running') { return; }     // 进行中 → 拦住，绝不截断清理链
+        _chainState = 'running';
+        _chainAt = Date.now();
+
+        const _wd = setTimeout(() => {
+            console.warn('[shutdown] graceful chain TIMEOUT at step ' + _chainStep +
+                ' → force exit (其余清理未完成，禁当正常路径)');
+            try { app.exit(0); } catch { /* ignore */ }
+        }, CHAIN_TIMEOUT_MS);
+        try { (_wd as any).unref?.(); } catch { /* ignore */ }
+
+        // ⓪ 版本递增必须是第一件事：它自身零依赖（3 个小文件同步写），
+        //    排在任何 await 之后时，链一旦被打断用户就再也看不到版本变化（本次事故正是如此）。
+        _chainStep = '0:auto-version';
+        try { autoIncrementVersion(portableRoot); } catch { /* ignore */ }
+
+        _chainStep = '1:tray';
+        // ★ 托盘域：真退出开闸（此后任何 close 一律放行，不再弹确认框）+ 销毁图标
         try { shutdownTray(); } catch { /* ignore */ }
 
         // ① stop python broker
@@ -234,6 +264,7 @@ export function registerExitHandlers(
 
 
         // ①d 收口后台命令作业（park 的前提是宿主还在：退出后没人能查/杀/执行 2h 上限）
+        _chainStep = '2:subprocess';
         try {
             const { killAllRunJobs } = require('./qz-spawn');
             const r = await killAllRunJobs('quit');
@@ -244,10 +275,12 @@ export function registerExitHandlers(
         } catch { /* ignore */ }
 
         // ② flush state (SQLite + qgf FS)
+        _chainStep = '3:flush-sync';
         try { _flushStateSync('before-quit'); } catch { /* ignore */ }
         try { _flushQgfSync('before-quit'); } catch { /* ignore */ }
 
         // ③ async flush
+        _chainStep = '4:flush-async';
         try {
             await stateStore.flush();
         } catch (err) {
@@ -263,26 +296,43 @@ export function registerExitHandlers(
         });
 
         // ④ save open windows for next-startup multi-window restore
+        _chainStep = '5:snapshot';
         try { saveAllOpenWindows(stateStore, _windowProjectMap); } catch { /* ignore */ }
 
         // ⑤ clean project lock files — 校验 instanceId+winId 释放（绝不误删他人实例的锁）
         //   ★ 2026-08-13 幽灵锁事故：map 遍历会漏掉 _windowProjectMap 未注册的残留条目
         //   → 改遍历 _held 全量释放（closed 漏跑场景退出时兜底清干净）
+        _chainStep = '6:locks';
         try { releaseAllProjectLocks(); } catch (_) { }
 
-        // ⑥ auto-increment version for next boot cache-busting
-        try { autoIncrementVersion(portableRoot); } catch { /* ignore */ }
+        // ⑥ 版本递增：已前移到 ⓪（链首）。原因是它排在 await 之后时会被截断丢掉——2026-12-10 事故。
+        //   禁在此处再调一次：一个退出只递增一次，双调会让版本一次跳两级。
 
         // ⑦ 最后一枪：兜底 sync flush（防 async flush→exit 之间写入的数据丢失）
         //    will-quit 不适用于此（app.exit 会跳过 will-quit），改用双写锁保险。
+        _chainStep = '7:final-flush';
         try { _flushStateSync('exit'); } catch { /* ignore */ }
         try { _flushQgfSync('exit'); } catch { /* ignore */ }
 
         // ★ 天罗地网: 正常退出标记 — app.exit 跳过 will-quit, 必须在此处显式标记
         try { crashNetMarkCleanQuit('before-quit'); } catch { /* ignore */ }
 
+        _chainStep = 'done';
+        clearTimeout(_wd);
+        _chainState = 'done';
+        console.log('[shutdown] graceful chain complete in ' + (Date.now() - _chainAt) + 'ms');
+
         app.exit(0);
         setTimeout(() => { process.exit(0); }, 500);
+    });
+
+    // ★ 绊线：能走到 will-quit 就说明退出链没跑完（正常路径走 app.exit，不经过这里）。
+    //   以前这一断路是「静默」的——版本号不涨却查不到任何痕迹，花了半天靠日志考古才定位。
+    app.on('will-quit', () => {
+        if (_chainState !== 'done') {
+            console.warn('[shutdown] will-quit with chain=' + _chainState + ' step=' + _chainStep +
+                ' — 清理链未跑完（版本递增已在 ⓪，但④⑤⑦ 可能缺；这是 bug，不是正常路径）');
+        }
     });
 
     // SIGINT/SIGTERM
@@ -328,6 +378,9 @@ export function registerExitHandlers(
     });
 
     // All windows closed → quit
+    //   ★ 保持不动：它现在是「第二个发起者」，已由上面的状态机挡住（preventDefault，不截断链）。
+    //     禁把这里删成唯一发起者——最后一个窗口关闭时托盘 _afterLastMainClosed 会先发起，
+    //     两者必须都能发起，靠状态机统一收口，而不是靠「谁先谁赢」。
     app.on('window-all-closed', () => {
         console.log('[window-all-closed] FIRED — all windows closed, quitting');
         if (process.platform !== 'darwin') { try { crashNetNoteQuitSource('window-all-closed'); } catch { /* ignore */ } app.quit(); }
