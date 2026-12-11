@@ -172,12 +172,94 @@ test('行内代码不跨行：多行 code span 按字面显示（有意取舍）
 test('表格：分隔行判定不误吞分隔线 / 尊重 \\| 转义', () => {
   const render = load();
 
-  assert.ok(!/<table>/.test(render('上。\n\n---\n\n下。')), '纯 --- 是分隔线，不是表格');
+  assert.ok(!/<table[ >]/.test(render('上。\n\n---\n\n下。')), '纯 --- 是分隔线，不是表格');
   assert.ok(/<hr>/.test(render('上。\n\n---\n\n下。')), '纯 --- 必须仍是 <hr>');
-  assert.ok(!/<table>/.test(render('上。\n\n:---:\n\n下。')), '居中分隔线也不得变表格');
+  assert.ok(!/<table[ >]/.test(render('上。\n\n:---:\n\n下。')), '居中分隔线也不得变表格');
 
   // 转义竖线：一个单元格内的 \| 不得拆列
   const html = render('| a | b |\n| --- | --- |\n| x \\| y | z |');
   assert.strictEqual((html.match(/<td>/g) || []).length, 2, '\\| 是字面竖线，不增加列数');
   assert.ok(plain(html).includes('x | y'), '转义竖线内容必须保留');
+});
+
+// ════════════════════════════════════════════════════════════════════
+// 动作标 ==…==（2026-12-10 定案）：==文字== 缺省 1 级 / ==[2]文字== / ==[3]文字==
+// 守的是什么：标红「你要做的事」是渲染层契约，一旦退化就是错误标注或裸符号外泄。
+//   本组钉五件事：① 三级与缺省级正确 ② 未闭合/跨行/内边空白一律字面（坏一行不坏全篇）
+//   ③ 代码块·行内代码·公式免疫 ④ 散文 a == b 不误触发 ⑤ 客户端与网页镜像同语义（禁漂移）。
+// ════════════════════════════════════════════════════════════════════
+
+function markLevels(html) {
+  const out = [];
+  const re = /<mark class="md-task md-task-(\d)"([^>]*)>([\s\S]*?)<\/mark>/g;
+  let m;
+  while ((m = re.exec(html))) out.push({ lv: m[1], body: plain(m[3]) });
+  return out;
+}
+
+test('动作标：三级 + 缺省级 + 越界级回退 1 级', () => {
+  const render = load();
+  const got = markLevels(render('==[1]给密钥== 与 ==[2]点确认== 与 ==[3]看一眼== 与 ==默认== 与 ==[9]越界=='));
+  assert.deepStrictEqual(got.map(x => x.lv), ['1', '2', '3', '1', '1']);
+  assert.deepStrictEqual(got.map(x => x.body), ['给密钥', '点确认', '看一眼', '默认', '越界']);
+});
+
+test('动作标：未闭合 / 跨行 / 内边空白一律字面输出（零误伤）', () => {
+  const render = load();
+  for (const md of ['请 ==部署一下 然后继续', '==第一行\n第二行==', '== 带空格 ==', '====', '==  ==']) {
+    assert.strictEqual(markLevels(render(md)).length, 0, '不得产出 mark：' + JSON.stringify(md));
+    assert.ok(render(md).includes('=='), '原文 == 必须原样可见：' + JSON.stringify(md));
+  }
+});
+
+test('动作标：代码块 / 行内代码 / 公式免疫', () => {
+  const render = load();
+  assert.strictEqual(markLevels(render('```\nif (a == b) { x == y }\n```')).length, 0, '代码块内不得标红');
+  assert.strictEqual(markLevels(render('用 `==x==` 这个写法')).length, 0, '行内代码内不得标红');
+  const math = render('公式 $a == b$ 与 ==要你确认==');
+  assert.strictEqual(markLevels(math).length, 1, '公式内的 == 不计入，只标正文那一处');
+});
+
+test('动作标：散文里的比较运算不误触发', () => {
+  const render = load();
+  for (const md of ['判断 if (a == b) 是否成立', 'a == b == c 这种情况', 'x === y 混排']) {
+    assert.strictEqual(markLevels(render(md)).length, 0, '不误标：' + md);
+  }
+});
+
+test('动作标：表格单元格内可用且不破表', () => {
+  const render = load();
+  const html = render('| 事项 | 谁做 |\n|---|---|\n| ==[1]给密钥== | 你 |\n| 写代码 | 我 |');
+  assert.strictEqual((html.match(/<td>/g) || []).length, 4, '两行两列恒定，标红不得拆列');
+  assert.strictEqual(markLevels(html).length, 1);
+  assert.strictEqual(markLevels(html)[0].body, '给密钥');
+});
+
+test('动作标：streamTail 只净化打字期尾巴，终稿字面保真', () => {
+  const render = load();
+  const md = '这是 ==[2]要你';
+  const streaming = render(md, { streamTail: true });
+  assert.ok(!streaming.includes('=='), '流式期不得闪裸符号');
+  assert.ok(plain(streaming).includes('要你'), '未完成的正文不得丢字');
+  assert.ok(render(md).includes('==[2]'), '终稿（不带 streamTail）必须字面保真');
+});
+
+test('动作标：客户端与网页镜像同语义（gaea 在盘时才校验，禁漂移）', () => {
+  const webPath = path.join(__dirname, '..', '..', '..', 'gaea', 'web', 'static', 'docs-md-render.js');
+  if (!fs.existsSync(webPath)) return;   // 仓库外环境（无 gaea 检出）→ 跳过，不算失败
+  const sandbox = { window: {} };
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(webPath, 'utf8'), sandbox);
+  const webRender = sandbox.window.DocsMdRender.render;
+  const client = load();
+  const samples = [
+    '==[1]给密钥== 与 ==[2]点确认== 与 ==[3]看一眼==',
+    '==默认级== 单标记',
+    '未闭合 ==部署一下 继续',
+    '散文 if (a == b) 不误标',
+    '| 事项 | 谁 |\n|---|---|\n| ==[2]点这里== | 你 |',
+  ];
+  for (const md of samples) {
+    assert.deepStrictEqual(markLevels(webRender(md)), markLevels(client(md)), '两侧标红语义必须一致：' + md.slice(0, 24));
+  }
 });

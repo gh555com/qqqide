@@ -253,6 +253,9 @@ async function executeTool(name, args, ownerAgent) {
         case 'run_command': _result = executeRunCommand(args, ownerAgent); break;
         case 'run_status': _result = executeRunStatus(args); break;
         case 'run_kill': _result = executeRunKill(args); break;
+        case 'schedule_at': _result = executeScheduleAdd(args); break;
+        case 'schedule_list': _result = executeScheduleList(args); break;
+        case 'schedule_cancel': _result = executeScheduleCancel(args); break;
         case 'delete_file': _result = executeDeleteFile(args); break;
         case 'find_files': _result = executeFindFiles(args); break;
         case 'fetch_webpage': _result = executeFetchWebpage(args, ownerAgent); break;

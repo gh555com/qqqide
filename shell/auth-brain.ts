@@ -325,6 +325,18 @@ class AuthBrain {
         notifyAuthReady();
     }
 
+    /** ★ 激活状态落盘（认证态唯一真理源 = 本文件的 auth.enc）。
+     *  为什么必须落：purchased 只在登录/协议握手时由服务器带下来；用户用完免费额度再买 ——
+     *  不落盘则下次启动 purchased=false → 激活用户也要现查一次（零缓存失效），
+     *  且渲染层那句「查到激活就落盘」当年指向一个不存在的函数（悬空引用，实锤）。 */
+    async markPurchased(): Promise<boolean> {
+        if (!this.authData || this.authData.purchased) { return !!this.authData; }
+        this.authData.purchased = true;
+        try { await this._persist(); } catch { /* 落盘失败不阻断：下次现查仍能拿到真值 */ }
+        this._broadcast('purchased');
+        return true;
+    }
+
     // ★ 身份链 B+：退出 = 三处同时断开
     //   ① 本机（auth.enc 与内存、余额/LV 缓存）  ② 服务端设备记录（device 行吊销）
     //   ③ 浏览器（自 B+ 起不再是身份决定者：浏览器副本只用于一次性授权，不参与日常身份）
@@ -819,6 +831,11 @@ export function registerAuthBrainIpc(brain: AuthBrain): void {
     ipcMain.handle('qqqide:auth:invalidate', async () => {
         brain.notifyInvalidFromRenderer();
         return true;
+    });
+
+    // ★ 激活状态落盘（不是第二套身份入口：不许写 token/phone，只把已有会话的 purchased 置真并写 auth.enc）
+    ipcMain.handle('qqqide:auth:mark-purchased', async () => {
+        try { return { ok: await brain.markPurchased() }; } catch { return { ok: false }; }
     });
 
 

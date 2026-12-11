@@ -66,7 +66,13 @@ test('gate: 两入口共用唯一闸门 + 闸门与发送目标同源', () => {
   const busy = INPUT.match(/_limitQoast\('send-busy'\)/g) || [];
   assert.strictEqual(busy.length, 1, '忙提示散落（应只在闸门内 1 处，发现 ' + busy.length + '）');
   assert.ok(!/_sendActive\(questActiveId\)/.test(INPUT), '闸门未与发送目标同源（仍在读全局 questActiveId）');
-  assert.match(INPUT, /var _qid = _panelSendTarget\(\);[\s\S]*?_sendActive\(_qid\)/, '闸门未按发送目标判忙');
+  // ★ 2026-12-10：判定机改名 _sendGateCode(_qidIn)（定时发送到点也过这道门，显式带 quest）——
+  //   同源不变：目标 id 只能由 _qidIn / _panelSendTarget() 派生，忙判用这个 local，绝不读全局 questActiveId。
+  var _gateIdx = INPUT.indexOf('function _sendGateCode(');
+  assert.ok(_gateIdx > 0, '发送闸门判定机 _sendGateCode 缺失');
+  var _gateBody = INPUT.slice(_gateIdx, INPUT.indexOf('\n}', _gateIdx));
+  assert.match(_gateBody, /var _qid = _qidIn \|\| _panelSendTarget\(\);/, '闸门未与发送目标同源（目标 id 必须由 _qidIn / _panelSendTarget 派生）');
+  assert.match(_gateBody, /_sendActive\(_qid\)/, '闸门未按发送目标判忙');
   assert.match(INPUT, /if \(_agGate && _agGate\._stopState === 'fatal'\)/, 'fatal 未在冻结前预拦（会白清编辑框）');
 });
 

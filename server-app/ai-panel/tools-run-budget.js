@@ -81,6 +81,8 @@ function _fmtParked(result, budgetMs) {
     if (result.jobId) {
         lines.push('下一步：run_status({"job_id":"' + result.jobId + '"}) 查看进度；run_kill({"job_id":"' + result.jobId + '"}) 结束它。');
     }
+    // ★ 2026-12-10：不要用「再等一次」代替「过一会儿再看」——那正是 18 分钟 / 33 分钟空等的成因
+    lines.push('如果只是「过一阵再看结果」：用 schedule_at({"when":"+5m","title":"回看 job ' + (result.jobId || '<id>') + '"}) 登记到期提醒，然后结束这一轮——禁写 sleep 脚本等待。');
     return lines.join('\n');
 }
 

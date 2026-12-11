@@ -52,6 +52,7 @@ const QQQ = {    // ---- app info ----
         getState: () => ipcRenderer.invoke('qqqide:auth:get-state'),
         // ★ 渲染层转达「服务端说这份凭据已死」（401 DEVICE_REVOKED）——登出权仍在主进程（渲染层只是信使）
         invalidate: () => ipcRenderer.invoke('qqqide:auth:invalidate'),
+        markPurchased: () => ipcRenderer.invoke('qqqide:auth:mark-purchased'),
         // ★ 退出登录
         logout: () => ipcRenderer.invoke('qqqide:auth:logout'),
         // ★ billing 事件 → 刷新 LV
@@ -160,7 +161,12 @@ const QQQ = {    // ---- app info ----
         close: () => ipcRenderer.invoke('qqqide:window:close'),
         closeConfirmed: () => ipcRenderer.invoke('qqqide:window:close-confirmed'),
         closeConfirmDismissed: () => ipcRenderer.invoke('qqqide:window:close-confirm-dismissed'),
-        onCloseConfirm: (cb: () => void) => { const h = () => { try { cb(); } catch (_) {} }; ipcRenderer.on('qqqide:confirm-close', h); return () => ipcRenderer.removeListener('qqqide:confirm-close', h); },
+        // ★ 确认框上下文：{ last } = 是否最后一个主窗（决定文案「退出 qd (qqqide)？」/「关闭此窗口？」）
+        onCloseConfirm: (cb: (p: { last?: boolean }) => void) => {
+            const h = (_e: unknown, p: any) => { try { cb({ last: !!(p && p.last === true) }); } catch (_) {} };
+            ipcRenderer.on('qqqide:confirm-close', h);
+            return () => ipcRenderer.removeListener('qqqide:confirm-close', h);
+        },
         onCloseConfirmDismiss: (cb: (force?: boolean) => void) => { const h = (_e: unknown, force?: boolean) => { try { cb(!!force); } catch (_) {} }; ipcRenderer.on('qqqide:confirm-close-dismiss', h); return () => ipcRenderer.removeListener('qqqide:confirm-close-dismiss', h); },
         isMaximized: () => ipcRenderer.invoke('qqqide:window:isMaximized'),
         setTitle: (s: string) => ipcRenderer.invoke('qqqide:window:setTitle', s),
@@ -176,13 +182,15 @@ const QQQ = {    // ---- app info ----
             ipcRenderer.on('qqqide:wing:restore', h);
             return () => ipcRenderer.removeListener('qqqide:wing:restore', h);
         },
-        // ★ 关闭按钮 = 收进托盘（设置/状态真源在主进程——渲染层只读写镜像，禁另存）
-        getCloseToTray: () => ipcRenderer.invoke('qqqide:close-to-tray:get'),
-        setCloseToTray: (on: boolean) => ipcRenderer.invoke('qqqide:close-to-tray:set', !!on),
-        onCloseToTrayChanged: (cb: (p: { on: boolean; reason?: string }) => void) => {
-            const h = (_e: unknown, p: any) => { try { cb({ on: !!(p && p.on), reason: (p && p.reason) || '' }); } catch (_) {} };
-            ipcRenderer.on('qqqide:close-to-tray:changed', h);
-            return () => ipcRenderer.removeListener('qqqide:close-to-tray:changed', h);
+        // ★ 收进托盘：唯一入口（标题栏 ● 钮）。无可配置项——托盘图标只在真有窗口在里面时出现。
+        //   traySupported = 该平台是否提供（mac 不提供：红点本就不退出，再叠托盘 = 两套退出语义）
+        toTray: () => ipcRenderer.invoke('qqqide:window:to-tray'),
+        traySupported: (() => { try { return process.platform === 'win32'; } catch (_) { return false; } })(),
+        // 托盘不可用（建不起来）→ 窗口已亮回，如实上屏
+        onTrayFailed: (cb: (p: { reason?: string }) => void) => {
+            const h = (_e: unknown, p: any) => { try { cb({ reason: (p && p.reason) || '' }); } catch (_) {} };
+            ipcRenderer.on('qqqide:tray:failed', h);
+            return () => ipcRenderer.removeListener('qqqide:tray:failed', h);
         },
     },
 
@@ -360,11 +368,23 @@ const QQQ = {    // ---- app info ----
         kill: (tag: string) => ipcRenderer.invoke('qqqide:qz:kill', tag),
         // 后台作业（parked）：status / kill / list —— run_status / run_kill 的唯一底层通道
         job: (req: { op: 'status' | 'kill' | 'list'; jobId?: string }) => ipcRenderer.invoke('qqqide:qz:job', req),
-        which: (cmd: string) => ipcRenderer.invoke('qqqide:qz:which', cmd),
-        ghrunAlive: () => ipcRenderer.invoke('qqqide:qz:ghrunAlive'),
-        runnerAlive: () => ipcRenderer.invoke('qqqide:qz:runnerAlive'),
-    },
-
+        which: (cmd: string) => ipcRenderer.invoke('qqqide:qz:which', cmd),
+        ghrunAlive: () => ipcRenderer.invoke('qqqide:qz:ghrunAlive'),
+        runnerAlive: () => ipcRenderer.invoke('qqqide:qz:runnerAlive'),
+    },
+
+    // ---- schedule（到期日程：把「等 N 分钟」从进程里搬出去的唯一通道）----
+    schedule: {
+        add: (req: any) => ipcRenderer.invoke('qqqide:schedule:op', { ...(req || {}), op: 'add' }),
+        list: (req?: any) => ipcRenderer.invoke('qqqide:schedule:op', { ...(req || {}), op: 'list' }),
+        cancel: (id: string) => ipcRenderer.invoke('qqqide:schedule:op', { op: 'cancel', id }),
+        onDue: (cb: (items: any[]) => void) => {
+            const h = (_e: unknown, items: any[]) => { try { cb(items || []); } catch (_) { } };
+            ipcRenderer.on('qqqide:schedule:due', h);
+            return () => { try { ipcRenderer.removeListener('qqqide:schedule:due', h); } catch (_) { } };
+        },
+    },
+
     // ---- lsp (language intelligence — spawns language servers for diagnostics) ----
     lsp: {
         startLanguage: (lang: string, rootUri: string) => ipcRenderer.invoke('qqqide:lsp:startLanguage', lang, rootUri),

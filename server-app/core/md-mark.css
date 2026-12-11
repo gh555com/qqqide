@@ -1,0 +1,28 @@
+/* Copyright (C) 2025-2026 Sichuan Dream Technology Co., Ltd. All Rights Reserved. */
+/* ============================================================================
+   md-mark.css — 「你要做的事」动作标的唯一配色/样式源（2026-12-10 定案）
+   产物来自 core/md-render.js 的 ==…== 规则：<mark class="md-task md-task-1|2|3">
+   三级 = 重要性递减（1 最要紧 / 3 只作提示），颜色全部落在「红 → 橙红 → 琥珀」，
+   禁蓝（与全局视觉铁律一致）；黑白双主题各一套变量，改色只改本文件。
+   消费面（同源引入，禁各自复写）：
+     · ai-panel/index.html  （左中右三栏共用同一份渲染机 → 一处生效）
+     · goods/mdview/mdview.html（md 预览，查找高亮 mark.md-hit 与本块互不干扰）
+   网页侧（gaea 分享阅读页 / 文档中心）无法引用本目录，同语义镜像在
+   gaea/web/templates/share.html 的内联样式块 —— 改本文件必须同改那侧配色。
+   ============================================================================ */
+:root {
+  --md-task1-fg:#a51c14;--md-task1-bg:rgba(178,38,28,.11);--md-task1-bd:rgba(165,28,20,.45);
+  --md-task2-fg:#963d07;--md-task2-bg:rgba(194,65,12,.11);--md-task2-bd:rgba(150,61,7,.45);
+  --md-task3-fg:#745004;--md-task3-bg:rgba(150,101,11,.12);--md-task3-bd:rgba(116,80,4,.45);
+}
+[data-theme="dark"] {
+  --md-task1-fg:#ff7a6e;--md-task1-bg:rgba(255,107,94,.15);--md-task1-bd:rgba(255,122,110,.48);
+  --md-task2-fg:#ffab63;--md-task2-bg:rgba(255,154,82,.14);--md-task2-bd:rgba(255,171,99,.45);
+  --md-task3-fg:#e3b95c;--md-task3-bg:rgba(224,176,80,.14);--md-task3-bd:rgba(227,185,92,.42);
+}
+/* 1 级（默认；模型不带编号时的唯一落点）= 你不做就卡住 */
+mark.md-task{background:var(--md-task1-bg);color:var(--md-task1-fg);border-bottom:1.5px solid var(--md-task1-bd);font-weight:600;padding:0 3px;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+/* 2 级 = 尽快但不阻塞 */
+mark.md-task-2{background:var(--md-task2-bg);color:var(--md-task2-fg);border-bottom-color:var(--md-task2-bd)}
+/* 3 级 = 知晓即可 */
+mark.md-task-3{background:var(--md-task3-bg);color:var(--md-task3-fg);border-bottom-color:var(--md-task3-bd)}

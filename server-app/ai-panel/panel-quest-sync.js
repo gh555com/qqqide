@@ -39,6 +39,12 @@ async function _handleSyncMessage(msg) {
         // ★ 已开则原地刷新（含新豆沙包状态）——禁止关闭
         if (typeof refreshQuestDropIfOpen === 'function') refreshQuestDropIfOpen();
         return;
+    }
+    // ★ 定时发送表变更（第三发送通道）——唯一真理在盘上，广播只是加速器：
+    //   任一面板改了就重读。草稿面板也要收到（定时条目也可能坐在草稿上），故必须在本行之前。
+    if (msg.type === 'sched-changed') {
+        if (typeof window._sdOnSyncChanged === 'function') { try { window._sdOnSyncChanged(); } catch (_) { } }
+        return;
     }
     if (_isDraft(questActiveId)) return;
     // [silent] sync recv

@@ -1268,15 +1268,24 @@ function bootAiOverlay() {
         clipBox.appendChild(wrapper);
         contentEl.appendChild(clipBox);
 
+        // ★ 列宽上限（2026-12-10 用户定案，同 AI 面板 --md-col-cap 口径 = 30em）：
+        //   1) 测量必须在单元格 nowrap 下做完（此时 offsetWidth = max-content = 该列真实需要宽），
+        //      量到的值封顶 30em 后写进 colgroup；
+        //   2) colgroup 定死后再把单元格放回 white-space:normal + overflow-wrap:break-word，
+        //      于是超长内容只在本列内折行（无空格路径/URL 也断得开），整表自然宽 = min(可用宽, 列数 × 30em)；
+        //   3) 固定布局 + width:auto 让整表恒收在可用宽内——「打开即 4 屏宽、再被缩成芝麻字」从此不再出现。
+        //   两个循环都是零分支直线代码；缺 --md-cols 之类的外部状态一概不依赖（上限是局部常量）。
+        var _OV_TABLE_COL_EM = 30;   // 单列上限（em）：30em ≈ 60 半角字符 / 30 汉字
         var tables2 = wrapper.querySelectorAll('table');
         for (var t2i = 0; t2i < tables2.length; t2i++) {
           var tb = tables2[t2i];
+          var _colCapPx = _OV_TABLE_COL_EM * (parseFloat(tb.style.fontSize) || 13);
           var firstRow = tb.querySelector('tr');
           if (firstRow) {
             var colWidths = [];
             var rowCells = firstRow.children;
             for (var rci = 0; rci < rowCells.length; rci++) {
-              colWidths.push(rowCells[rci].offsetWidth);
+              colWidths.push(Math.min(Math.ceil(rowCells[rci].offsetWidth), _colCapPx));
             }
             tb.style.tableLayout = 'fixed';
             tb.style.width = 'auto';
@@ -1291,17 +1300,31 @@ function bootAiOverlay() {
             } else {
               tb.appendChild(colgroup);
             }
+            // 换行只在列宽定死之后打开（测量期必须 nowrap；作者显式写死的 pre 之类保持原样）
+            for (var wci = 0; wci < cells.length; wci++) {
+              var wc = cells[wci];
+              if (!wc.style.whiteSpace || wc.style.whiteSpace === 'nowrap') {
+                wc.style.whiteSpace = 'normal';
+                wc.style.overflowWrap = 'break-word';
+              }
+            }
           }
         }
 
         var natW = wrapper.scrollWidth, natH = wrapper.scrollHeight;
-        // fitZoom: 表格缩放后刚好不超出 clipBox 边界（可能 <1 需缩小，也可能 >1 表格本就小于视口）
-        var fitZoom = Math.min(_availW / Math.max(1, natW), _availH / Math.max(1, natH));
+        // fitZoom：宽度必须装得下（否则横向被裁 = 真丢失）；高度装不下时**不再缩字**——
+        //   缩字 = 不可读，纵向溢出一律交给拖拽/十字键平移（_ovTablePanMode 已武装）。
+        //   旧写法按「宽高都要装下」取 min，长表因此被缩到 3~8px（用户投诉的正是这个），故高度项取 max(1, hFit)。
+        var _wFit = _availW / Math.max(1, natW);
+        var _hFit = _availH / Math.max(1, natH);
+        var fitZoom = Math.min(_wFit, Math.max(1, _hFit));
         // _initZoom: 重置按钮用 — 取 fitZoom 和 1.0 中较小者（至多原样，不放大）
         _initZoom = Math.min(1, fitZoom);
         // 初始缩放：放大两级（1.25²=1.5625），但绝不超出边界 fitZoom
         zoomScale = Math.min(_OV_ZOOM_MAX, _initZoom * 1.5625, fitZoom);
         applyZoom();
+        // 比视口高时顶对齐（表头恒在视口内，余下靠纵向拖拽）；装得下则维持居中观感
+        if (natH * zoomScale > _availH + 1) clipBox.style.alignItems = 'flex-start';
 
         overlay.style.visibility = '';
         _ovNavSync();

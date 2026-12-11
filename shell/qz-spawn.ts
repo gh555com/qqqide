@@ -201,10 +201,10 @@ function _normalizeBrief(brief: { cmd: string; args?: string[]; shell?: boolean 
     var isSelfCmd = cmdLower === 'cmd' || cmdLower === 'cmd.exe' || /^cmd(\.exe)?\s+\/c(\s|$)/.test(cmdLower);
          if (hasMeta && !isSelfCmd && cmdLower !== 'sh' && brief.shell !== false) {
         if (IS_WIN) {
-            // ★ Windows: 不再 cmd /c 包装 + ^ 转义（F79 实证：引号模式下 ^ 转义失效、
-            //   新 cmd 实例继承 spawn cwd → cd /d 失效 + 相对路径落错目录）。
-            //   整串 + shell:true → ghrun shell 通道（v0.2.0）→ cmd.exe /d /s /c "整串"
-            //   单层引号 → cd 生效 + Job Object 内核级内存保护同时拿到。
+            // ★ Windows: 不再 cmd /c 包装 + ^ 转义（引号模式下 ^ 转义失效、新 cmd 实例继承
+            //   spawn cwd → cd /d 失效 + 相对路径落错目录）。整串原样留在 brief.cmd 里，
+            //   由执行层自己拼 cmd.exe /d /s /c "整串"（单层引号 → cd 生效）。
+            //   ★ 注：整串命令实际由 node 层执行（分派器见 _spawnCore 的 shell:true 分支）。
             return;
         }
         // POSIX: sh -c 包装（argv 直传，无引号剥离问题）
@@ -1132,9 +1132,15 @@ export class QzSpawn {
             return _capOutput(await nodeTier(brief, this.appRoot));
         }
 
-        // ★ shell:true = 整串命令（Windows cmd 解析）→ 走 ghrun shell 通道
-        //   （ghrun v0.2.0: raw_arg 原样拼接 cmd.exe /d /s /c "<整串>"，
-        //    /s 剥最外层引号 → cd 正确 + Job Object 内核级内存保护同时拿到）
+        // ★ shell:true = 整串命令（AI run_command 的主体）→ 恒走 node 层。
+        //   这是取舍，不是遗漏，三条硬理由：
+        //     ① 流式（onStdoutChunk）只有 node 层有——ghrun 协议是「终局整包」，
+        //        整串命令全落 ghrun = 命令卡实时条（运行时长/静默/字节）直接失效；
+        //     ② 一次性 stdin（stdinData）只有 node 层有，ghrun 协议无 stdin 通道；
+        //     ③ park / 预算 / 毒名单 / survivedPids 都长在 node 层的裁决机上。
+        //   反方向（为拿 Job Object 内核级内存保护把整串塞给 ghrun）需要先给 ghrun
+        //   加流式协议——那是独立一件工程，不是改一行；在那之前，内存体检由 JS 树枚举兜（_treeMemBytes）。
+        //   ghrun 仍服务于「带元字符、且不是整串」的调用（见上方 _hasMeta 分支与下方 Tier 1）。
         if (brief.shell === true) {
             return _capOutput(await nodeTier(brief, this.appRoot));
         }
@@ -1433,8 +1439,12 @@ export async function startCapProbe(
         const startedAt = Date.now();
         const run: ProbeRunner = async (cmd, args, timeoutMs) => {
             const t0 = Date.now();
+            // ★ 探活对象 = 应用真正会跑的那个二进制：先过解析阶梯（引擎目录优先，PATH 兜底）。
+            //   探裸命令名等于只测「用户系统 PATH 里有没有它」——本机没装 git 时包内 git 被判死，
+            //   能力闸再按 basename 归一，连 engines/git 的绝对路径也一起拦（2026-12-11 事故）。
+            const resolved = resolveBinary(cmd, qzSpawn.appRoot) || cmd;
             const r = await qzSpawn.spawn({
-                cmd, args: args.slice(),
+                cmd: resolved, args: args.slice(),
                 timeout: timeoutMs,
                 stallMs: timeoutMs,
                 inheritEnv: true,

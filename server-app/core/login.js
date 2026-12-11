@@ -272,13 +272,6 @@
     _lvTickLastTs = now;
     _fetchLv();
   }
-  var _fbTickLastTs = 0;
-  function _fetchFreeBudgetTick() {             // billing → 免费预算拉取 ≥60s 节流
-    var now = Date.now();
-    if (now - _fbTickLastTs < 60000) return;
-    _fbTickLastTs = now;
-    if (typeof fetchFreeBudget === 'function') fetchFreeBudget();
-  }
 
   async function _fetchBalance(force) {
     if (!_authData || !_authData.token) return;
@@ -321,7 +314,6 @@
     window.addEventListener('message', function (e) {
       if (e.data && e.data.type === 'qqq-lv-tick') {
         var costWge = e.data.geCost || 0;
-        var isFree = !!e.data.freeWindow;
         if (costWge > 0) {
           _lvLastBillingTs = Date.now();
           // ★ 2026-10-01 修复「ge 余额 373/374 反复横跳」：禁止渲染层「整数余额 − 小数费用」本地扣减——
@@ -344,9 +336,6 @@
         } catch (_) { }
         // 本地拉取 LV（兼容旧版无中心大脑时；≥60s 节流——高频计费不再每笔打服务器）
         _fetchLvTick();
-        if (isFree) {
-          try { _fetchFreeBudgetTick(); } catch (_) { }
-        }
       }
     });
   }
@@ -1431,10 +1420,6 @@
         _startBalancePoll();
         _startLvPoll();       // ★ LV 周期刷新（挂机陪伴折算可见）
         setTimeout(function () { _fetchLv(); }, 200);
-        // 触发状态栏免费预算刷新（≥60s 节流）
-        setTimeout(function () {
-          try { _fetchFreeBudgetTick(); } catch (e) { }
-        }, 400);
       }
       try {
         if (window.qqqideBridge && window.qqqideBridge.cloud && window.qqqideBridge.cloud.setAuth) {
@@ -1863,8 +1848,14 @@
               var _wasNew = !(_authData && _authData.purchased);
               if (_authData) _authData.purchased = true;
               if (_wasNew) {
-                _persistAuthAsync();                                         // 落盘：激活后下次启动直接命中本地缓存（零请求）
-                try { _notifyStateChange(); } catch (e) { }                  // 新激活 → 广播（各门/锁 UI 即时解灰）
+                // ★ 落盘 = 壳层 auth-brain.markPurchased（auth.enc 唯一写者；渲染层从没有本地持久化入口）。
+                //   不落盘的代价：下次启动 purchased=false → 激活用户也要现查一次（零缓存失效）。
+                try {
+                  if (window.qqqideBridge && window.qqqideBridge.auth && window.qqqideBridge.auth.markPurchased) {
+                    window.qqqideBridge.auth.markPurchased();
+                  }
+                } catch (e) { }
+                try { _notifyStateChange(); } catch (e) { }
               }
               return true;
             }

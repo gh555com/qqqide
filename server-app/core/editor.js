@@ -1048,12 +1048,36 @@
         // ★ 复用已有 model：只同步语言，绝不重写内容——
         //   同一文件 split view 共享 model，覆盖内容会销毁另一编辑器未保存的编辑 + 误触发 dirty
         if (model.getLanguageId() !== initialLang) { monaco.editor.setModelLanguage(model, initialLang); }
+        // ★ 复用 ≠ 可以不看盘：这个 model 可能来自上一次生命周期（陈旧内容）。
+        //   干净缓冲（无未保存编辑）→ 一律以本次刚读到的磁盘内容为准，绝不把旧内容当现状上屏；
+        //   脏缓冲（另一格有未保存编辑）→ 保留缓冲内容（真值冲突交给外部修改机器，禁静默覆盖用户编辑）。
+        if (!_paneDirtyMap[filePath]) {
+          var _reuseCur = '';
+          try { _reuseCur = model.getValue(); } catch (_) { }
+          if (_reuseCur !== contentStr) {
+            _globalRefreshLock = true; window.__qqqGlobalRefreshLock = true;
+            try {
+              model.applyEdits([{ range: model.getFullModelRange(), text: contentStr, forceMoveMarkers: true }]);
+            } finally { _globalRefreshLock = false; window.__qqqGlobalRefreshLock = false; }
+          }
+        }
       }
       // ★ model 引用计数：同一 model 被多编辑器共享（split view），
       //   最后一个编辑器 dispose 时才真正 dispose model（防提前销毁共享 model）
       try { _modelRefs[model.id] = (_modelRefs[model.id] || 0) + 1; } catch (_) {}
 
-      const ed = monaco.editor.create(host, Object.assign({
+      // ★ 外壳宿主机：面包屑条 + Monaco 容器先在宿主里铺好，编辑器直接生在容器内。
+      //   禁「先建在宿主、事后搬进容器」——Monaco 的销毁链假定编辑器根节点恒为创建容器的直接子节点
+      //   （_detachModel 用 removeChild 直摘），被搬动过就会抛 "not a child" → onDidDispose 永不触发
+      //   → 簿记不清 + model 引用计数不归零 → 旧模型常驻 → 重开同一文件显示旧内容（2026-12-10 实锤）。
+      var _mountEl = host;
+      try {
+        if (window.qqqEditorBreadcrumb && window.qqqEditorBreadcrumb.mountHost) {
+          _mountEl = window.qqqEditorBreadcrumb.mountHost(host, filePath) || host;
+        }
+      } catch (_) { _mountEl = host; }
+
+      const ed = monaco.editor.create(_mountEl, Object.assign({
         model: model,
         theme: (window.qqqideTheme && window.qqqideTheme.getMonacoTheme()) || 'vs',
         readOnly: (opts && opts.readOnly) || false,
@@ -1063,6 +1087,9 @@
       // ★ 初始化阶段屏蔽 onDidChangeModelContent — 防 model 复用
       //   applyEdits 或后续 setup 触发 _markDirty → 打开即带星号。
       ed._isRefreshing = true;
+      // ★ 离场结清（幂等）要靠它拿回自己的 model：dispose 抛错时 onDidDispose 不触发，
+      //   只有这里记着的引用能让引用计数照样归零（旧模型常驻 = 重开显示旧内容的根因）。
+      try { ed.__qqqModel = model; } catch (_) {}
 
       // 首个创建的编辑器 = 兜底实例（getEditorInstance 回落）
       if (!_monacoRef) _monacoRef = monaco;
@@ -1116,9 +1143,9 @@
         delete window.qqqPendingEditorPositions[filePath];
       }
 
-      // ── 面包屑导航条 ──
-      if (window.qqqEditorBreadcrumb && window.qqqEditorBreadcrumb.create) {
-        window.qqqEditorBreadcrumb.create(host, filePath, ed, monaco);
+      // ── 面包屑悬浮按钮行（条与 Monaco 容器已由 mountHost 先铺好；此处只补按钮，禁再搬 DOM）──
+      if (window.qqqEditorBreadcrumb && window.qqqEditorBreadcrumb.finish) {
+        try { window.qqqEditorBreadcrumb.finish(host, filePath, ed, monaco); } catch (_) { }
       }
 
       // ---- Dirty state tracking per pane ----
@@ -1244,47 +1271,14 @@
       //   自动预览常在 Monaco 挂载前打开（disk 模式先出首帧）；缺此收敛，预览停在磁盘模式、脏缓冲编辑不实时。
       try { if (window.qqqMdPreview && window.qqqMdPreview.onEditorMounted) window.qqqMdPreview.onEditorMounted(filePath); } catch (_) {}
       // ★ 记录 mtime，用于聚焦时检测外部修改
-      try { var _stPane = await bridge.fs.stat(filePath); if (_stPane) _openedMtime[filePath] = { mtimeMs: _stPane.mtimeMs, size: _stPane.size }; } catch (_) {}
+      //   ★ 脏缓冲例外：内容不由盘面决定时不动既有基线（否则等于替用户在「未保存编辑 vs 新盘面」之间静默选边）
+      if (!_paneDirtyMap[filePath]) {
+        try { var _stPane = await bridge.fs.stat(filePath); if (_stPane) _openedMtime[filePath] = { mtimeMs: _stPane.mtimeMs, size: _stPane.size }; } catch (_) {}
+      }
       ed.onDidDispose(function () {
-        // ★ split view：同路径另一编辑器仍存活 → 保留共享 dirty/mtime 状态（防保存后星号残留）
-        //   ★ 2026-09-26 修正：存活判定改问「幸存集合」（旧单槽比对在关掉后挂载那台时会误判无人在世）
-        var _set = _paneEdSets[filePath];
-        if (_set) { _set.delete(ed); if (_set.size === 0) delete _paneEdSets[filePath]; }
-        var _stillOpen = !!(_set && _set.size > 0);
-        // ★ 条件删除 + 重指向：槽位属于自己 → 交给幸存编辑器（getEditorForFile/refreshLiveContent 消费）
-        if (_paneEditors[filePath] === ed) {
-          if (_set && _set.size > 0) { try { _paneEditors[filePath] = _set.values().next().value; } catch (_) { delete _paneEditors[filePath]; } }
-          else delete _paneEditors[filePath];
-        }
-        if (_activePaneEd === ed) _activePaneEd = null;
-        if (!_stillOpen) delete _openedMtime[filePath];
-        if (!_stillOpen) delete _paneDirtyMap[filePath];
-        // ★ 外部修改机器 v2：最后一个同路径编辑器关闭 → 清「脏快照 store + 冲突态」
-        //   （陈旧快照残留会被重开/他窗拉取再现旧内容——「关掉再开还原」病灶）
-        if (!_stillOpen) {
-          try { _removeDirty(filePath); } catch (_) { }
-          try { if (_conflictState[filePath]) delete _conflictState[filePath]; } catch (_) { }
-        }
-        // ★ model 引用计数归零 → 真正 dispose（防提前销毁 split view 共享 model）
-        try {
-          if (model && !model.isDisposed()) {
-            var _refs = (_modelRefs[model.id] || 1) - 1;
-            if (_refs <= 0) { delete _modelRefs[model.id]; model.dispose(); }
-            else { _modelRefs[model.id] = _refs; }
-          }
-        } catch (_) {}
-        if (window.qqqCharUndo) window.qqqCharUndo.detach(ed);
-        // ★ 中心管线 disposed（仅做簿记清理）
-        if (window.qqqViewportMachine && window.qqqViewportMachine.transition) {
-          try { window.qqqViewportMachine.transition('disposed', ed); } catch (_) {}
-        }
-        var ma = _minimapActions.get(ed);
-        if (ma) { try { ma.disposable.dispose(); } catch (_) { } _minimapActions.delete(ed); }
-        var fa = _feedToAiActions.get(ed);
-        if (fa) { try { fa.disposable.dispose(); } catch (_) { } _feedToAiActions.delete(ed); }
-        // 从跟踪列表移除
-        var idx = _allMonacoEditors.indexOf(ed);
-        if (idx >= 0) _allMonacoEditors.splice(idx, 1);
+        // ★ 离场结清唯一入口（幂等；disposePaneEditor 的 finally 也调它——
+        //   dispose 抛错时 onDidDispose 不触发，靠 finally 拦住「旧模型常驻」）
+        _finalizeEditorGone(filePath, ed);
       });
       return ed;
     } catch (e) {
@@ -1820,8 +1814,12 @@
   //   触发：轮询 5s + 窗口聚焦 + tab 激活 + AI 写推送（shell-rpc → notifyExternalWrite）
   async function _checkDirtyAndRefreshPane(filePath, ed) {
     filePath = _normFP(filePath);   // ★ 路径归一：_openedMtime / dirty 快照键必须与挂载口径一致
-    if (!filePath || !isElectron || !bridge || !ed) return;
+    if (!filePath || !isElectron || !bridge) return;
     if (_extBusy[filePath] || _savingPaths[filePath]) return;   // 在飞去重 / 自身保存中不检测
+    // ★ 死记录自愈：簿记里那台已销毁（历史 dispose 抛错遗留）→ 换存活实例或清槽，
+    //   否则一条死记录就能把本路径的外部修改检测永久哑掉（零可见信号）。
+    ed = _liveEdFor(filePath) || ed;
+    if (!ed) return;
     var m0 = null;
     try { m0 = ed.getModel ? ed.getModel() : null; } catch (_) { }
     if (!m0 || m0.isDisposed()) return;
@@ -1883,7 +1881,7 @@
     var fpKeys = Object.keys(_paneEditors);
     for (var i = 0; i < fpKeys.length; i++) {
       var fp = fpKeys[i];
-      var ed = _paneEditors[fp];
+      var ed = _liveEdFor(fp);   // ★ 死记录自愈（同上）
       if (ed) _checkDirtyAndRefreshPane(fp, ed);
     }
   }
@@ -1915,6 +1913,70 @@
     } catch (_) {}
   }
 
+  // ── 编辑器离场结清（幂等）：onDidDispose 与 disposePaneEditor 双入口共用 ──
+  //   历史病灶：外壳把 Monaco 根节点搬进包装层 → ed.dispose() 抛 "not a child" → onDidDispose 永不触发
+  //   → _paneEditors 留死实例（本路径外部修改检测永哑）+ model 引用计数不归零（旧模型常驻 → 重开显示旧内容）。
+  //   结清一律不依赖 dispose 是否成功：谁先到谁做，后到的空转。
+  function _finalizeEditorGone(filePath, ed) {
+    if (!ed || ed.__qqqGone) return false;
+    ed.__qqqGone = true;
+    filePath = _normFP(filePath);
+    var model = null;
+    try { model = ed.__qqqModel || null; } catch (_) { }
+    // 1) 存活集合 + 单槽重指向
+    var _set = _paneEdSets[filePath];
+    if (_set) { try { _set.delete(ed); } catch (_) { } if (_set.size === 0) delete _paneEdSets[filePath]; }
+    var _stillOpen = !!(_set && _set.size > 0);
+    if (_paneEditors[filePath] === ed) {
+      if (_set && _set.size > 0) { try { _paneEditors[filePath] = _set.values().next().value; } catch (_) { delete _paneEditors[filePath]; } }
+      else delete _paneEditors[filePath];
+    }
+    if (_activePaneEd === ed) _activePaneEd = null;
+    // 2) 路径级簿记：最后一个编辑器离场才清（split view 另一格还活着 → 保留）
+    if (!_stillOpen) {
+      delete _openedMtime[filePath];
+      delete _paneDirtyMap[filePath];
+      try { _removeDirty(filePath); } catch (_) { }
+      try { if (_conflictState[filePath]) delete _conflictState[filePath]; } catch (_) { }
+    }
+    // 3) model 引用计数归零 → 真正 dispose（防提前销毁 split view 共享 model）
+    try {
+      if (model && !model.isDisposed()) {
+        var _refs = (_modelRefs[model.id] || 1) - 1;
+        if (_refs <= 0) { delete _modelRefs[model.id]; model.dispose(); }
+        else { _modelRefs[model.id] = _refs; }
+      }
+    } catch (_) { }
+    // 4) 外围动作 / 登记表 / 中心管线
+    try { if (window.qqqCharUndo && window.qqqCharUndo.detach) window.qqqCharUndo.detach(ed); } catch (_) { }
+    if (window.qqqViewportMachine && window.qqqViewportMachine.transition) {
+      try { window.qqqViewportMachine.transition('disposed', ed); } catch (_) { }
+    }
+    var ma = _minimapActions.get(ed);
+    if (ma) { try { ma.disposable.dispose(); } catch (_) { } _minimapActions.delete(ed); }
+    var fa = _feedToAiActions.get(ed);
+    if (fa) { try { fa.disposable.dispose(); } catch (_) { } _feedToAiActions.delete(ed); }
+    var idx = _allMonacoEditors.indexOf(ed);
+    if (idx >= 0) _allMonacoEditors.splice(idx, 1);
+    return _stillOpen;
+  }
+
+  // ★ 存活取：簿记里那台若已销毁（历史 dispose 抛错遗留的死记录），换存活实例或清槽——
+  //   一条死记录不允许把本路径的外部修改检测永久关掉（静默失败 = 事故）。
+  function _liveEdFor(filePath) {
+    var ed = _paneEditors[filePath];
+    var _alive = function (x) { try { var m = x && x.getModel ? x.getModel() : null; return !!m && !m.isDisposed(); } catch (_) { return false; } };
+    if (ed && _alive(ed)) return ed;
+    var set = _paneEdSets[filePath];
+    if (set) {
+      var found = null;
+      try { set.forEach(function (x) { if (!found && _alive(x)) found = x; }); } catch (_) { }
+      if (found) { _paneEditors[filePath] = found; return found; }
+    }
+    if (ed) { try { if (_paneEditors[filePath] === ed) delete _paneEditors[filePath]; } catch (_) { } }
+    return null;
+  }
+
   // ★ pane 精确取编辑器：paneEl 内挂载实例优先（split view 同路径多编辑器）。
   //   ★ 2026-09-26 修正：给了 paneEl 就只认「本格挂着的那台」——本格没有（尚未挂载/已销毁/读失败）
   //   → 返回 null。旧实现回落单槽 _paneEditors[filePath]（= 最后挂载那台，很可能在另一个分组）：
@@ -1936,7 +1998,7 @@
     var keys = Object.keys(_paneEditors);
     for (var i = 0; i < keys.length; i++) {
       var fp = keys[i];
-      var ed = _paneEditors[fp];
+      var ed = _liveEdFor(fp);   // ★ 死记录不参与、且顺手清槽/重指向
       if (ed) { try { _checkDirtyAndRefreshPane(fp, ed); } catch (_) { } }
     }
   }
@@ -2058,8 +2120,24 @@
         try { window.qqqViewportMachine.transition('closing', ed, filePath); } catch (_) {}
       }
       try { ed.updateOptions({ automaticLayout: false }); } catch (_) {}
-      try { ed.dispose(); } catch (_) {}
-      // ★ model 不在此 dispose——由 onDidDispose 引用计数归零时销毁（防 split view 共享 model 被提前销毁）
+      // ★ 销毁前先把编辑器根节点归位：Monaco 的 _detachModel 假定根节点恒为创建容器的直接子节点
+      //   （用 removeChild 直摘，只校验 contains 不校验 parent）。被外壳搬动过 → 抛 "not a child"
+      //   → onDidDispose 永不触发 → 簿记不清 + model 引用计数不归零（旧模型常驻 → 重开显示旧内容）。
+      try {
+        var _root = ed.getDomNode ? ed.getDomNode() : null;
+        var _cont = ed.getContainerDomNode ? ed.getContainerDomNode() : null;
+        if (_root && _cont && _root.parentNode && _root.parentNode !== _cont) _cont.appendChild(_root);
+      } catch (_) { }
+      try { ed.dispose(); }
+      catch (err) {
+        // 上屏而非静默：dispose 失败本身就是事故（旧实现 catch(_){} 把整条链吞成“看着正常”）
+        console.warn('[editor] dispose failed（簿记仍会结清）:', filePath, err && err.message);
+      }
+      finally {
+        // ★ 结清不依赖 dispose 是否成功（唯一入口幂等）——model 不在此直接 dispose，
+        //   而是由引用计数归零时销毁（防 split view 共享 model 被提前销毁）
+        _finalizeEditorGone(filePath, ed);
+      }
     },
     // ★ 窗口快照：获取所有打开 editor 的光标位置
     getAllEditorPositions() {

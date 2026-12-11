@@ -52,7 +52,8 @@
         "window": {
             "minimize": "Réduire",
             "maximize": "Agrandir",
-            "close": "Fermer"
+            "close": "Fermer",
+            "toTray": "Réduire dans la zone de notification"
         },
         "zoom": {
             "in": "Augmenter la taille de la police de l'éditeur (Ctrl+Alt+=)",
@@ -422,6 +423,13 @@
             "confirm": "Confirmer la fermeture ?",
             "ok": "Confirmer la fermeture"
         },
+        "close": {
+            "confirm": "Fermer cette fenêtre ?",
+            "ok": "Fermer cette fenêtre"
+        },
+        "tray": {
+            "unavailable": "La zone de notification n'est pas disponible, la fenêtre reste à l'écran"
+        },
         "wq": {
             "title": "Sonde wq",
             "empty": "Aucun enregistrement pour le moment",
@@ -432,11 +440,11 @@
             "cacheMeta": "{n} éléments · Taux de succès {p}%",
             "cacheMetaNoHit": "{n} éléments",
             "cacheBroken": "Disjoncteur activé {n}",
-      "cacheClean": "Nettoyer",
-      "cacheCleanArmed": "Confirmer le nettoyage ({size})",
-      "cacheCleanDone": "Nettoyé : {size} libérés",
-      "cacheCleanNone": "Le cache est déjà vide",
-      "cacheCleanFail": "Échec du nettoyage : {e}",
+            "cacheClean": "Nettoyer",
+            "cacheCleanArmed": "Confirmer le nettoyage ({size})",
+            "cacheCleanDone": "Nettoyé : {size} libérés",
+            "cacheCleanNone": "Le cache est déjà vide",
+            "cacheCleanFail": "Échec du nettoyage : {e}",
             "reset": "Réinitialiser",
             "resetDone": "Statistiques wq réinitialisées"
         },
@@ -666,14 +674,14 @@
         }
     },
     "ai": {
-    "run": {
-      "stop": "Arrêter",
-      "stopping": "Arrêt…",
-      "running": "En cours {t}",
-      "silent": "Silencieux {t}",
-      "bytes": "Sortie {n}",
-      "gone": "Cette commande est déjà terminée"
-    },
+        "run": {
+            "stop": "Arrêter",
+            "stopping": "Arrêt…",
+            "running": "En cours {t}",
+            "silent": "Silencieux {t}",
+            "bytes": "Sortie {n}",
+            "gone": "Cette commande est déjà terminée"
+        },
         "title": "IA",
         "send": "Envoyer",
         "stop": "Arrêter",
@@ -1007,6 +1015,66 @@
         "secondAuth": {
             "continueMsg": "Une double authentification est requise, veuillez compléter la validation pour continuer à utiliser le service",
             "qoast": "Double authentification requise : veuillez cliquer sur le bouton de connexion en haut à droite pour compléter la validation"
+        },
+        "sched": {
+            "due": "Rappel échu : {0}",
+            "title": "Envoi planifié",
+            "header": "Planifié ({0}/{1})",
+            "sendTip": "Clic droit : envoi planifié",
+            "hint": "Envoi automatique à l'heure prévue ; vous pouvez modifier l'heure ou annuler ici avant l'envoi",
+            "empty": "Zone de saisie vide : rédigez d'abord le contenu à envoyer",
+            "imageOnly": "(Image uniquement)",
+            "draft": "Aucune conversation pour cette tâche : envoyez d'abord un message normal pour activer l'envoi planifié",
+            "noProject": "Aucun dossier principal défini : sélectionnez d'abord un dossier",
+            "tooSoon": "Trop proche : minimum 30 secondes plus tard",
+            "tooFar": "Trop loin : maximum 400 jours",
+            "badTime": "Format de l'heure incorrect",
+            "full": "File d'envoi planifié pleine ({0} messages) : traitez d'abord les messages échus",
+            "saveFail": "Échec de l'enregistrement de l'envoi planifié : {0}",
+            "ok": "Programmé pour {0} (reste {1})",
+            "undo": "Annuler",
+            "cancelled": "Envoi planifié annulé",
+            "sent": "Message planifié envoyé : {0}",
+            "view": "Voir",
+            "edit": "Cliquez pour modifier l'heure ou le contenu",
+            "save": "Enregistrer",
+            "cancel": "Annuler l'envoi",
+            "cancelTip": "Annuler cet envoi planifié",
+            "confirm": "Confirmer",
+            "sendNow": "Envoyer maintenant",
+            "sendNowQueued": "Envoi démarré",
+            "drop": "Supprimer",
+            "firing": "Envoi en cours…",
+            "missedTag": "Manqué",
+            "waitTag": "En attente",
+            "imageBadge": "Img {0}",
+            "imageTip": "{0} image(s) jointe(s)",
+            "p10m": "+10 minutes",
+            "p30m": "+30 minutes",
+            "p1h": "+1 heure",
+            "p3h": "+3 heures",
+            "pNextHour": "Prochaine heure pile {0}",
+            "pTomorrow9": "Demain 09:00",
+            "blockedWith": "{0} : {1}",
+            "blocked": {
+                "login": "Les messages planifiés attendent la connexion : envoi automatique après connexion",
+                "byok": "Les messages planifiés attendent l'activation : la clé intégrée est réservée aux utilisateurs activés",
+                "fatal": "La tâche cible a été interrompue : cliquez d'abord sur « Continuer la tâche » dans le cadre rouge de l'étage, les messages planifiés seront ensuite envoyés automatiquement",
+                "busy": "L'étage précédent est encore en construction : envoi automatique une fois terminé",
+                "stopping": "Arrêt de la tâche précédente en cours : envoi automatique ultérieur",
+                "noproject": "Dossier principal indisponible : envoi automatique après restauration",
+                "owner": "La tâche cible se trouve dans un autre panneau : l'envoi sera effectué depuis celui-ci",
+                "switching": "Changement de tâche en cours : envoi automatique ultérieur",
+                "other": "Conditions insuffisantes : nouvelle tentative automatique ultérieure"
+            },
+            "missed": {
+                "overdue": "Messages planifiés manqués : {0}",
+                "nofire": "Échec de la confirmation d'envoi du message planifié : {0}",
+                "cardOverdue": "Heure d'envoi dépassée et non envoyé : en attente de votre décision",
+                "cardNofire": "Envoi non confirmé : en attente de votre décision",
+                "images": "Images instantanées manquantes, envoi impossible",
+                "quest": "La tâche cible n'existe plus, le message planifié a été annulé"
+            }
         },
         "taskAborted": "Tâche interrompue (niveau terminé anormalement)",
         "autoCompressFacts": "Compression automatique : les faits ont été extraits selon le niveau de gestion entièrement automatisé (une seule fois, aucune extraction automatique pendant les 5 niveaux de refroidissement)",
@@ -2257,10 +2325,10 @@
         "floorCap": {
             "label": "Afficher l'étage"
         },
-    "runBudget": {
-      "label": "Limite par commande",
-      "desc": "Durée maximale d'exécution d'une commande avant de rendre la main à l'IA (la commande continue en arrière-plan, elle n'est pas tuée). Ensuite vous pouvez encore la suivre ou l'arrêter ; la limite système reste toujours de 2 heures."
-    },
+        "runBudget": {
+            "label": "Limite par commande",
+            "desc": "Durée maximale d'exécution d'une commande avant de rendre la main à l'IA (la commande continue en arrière-plan, elle n'est pas tuée). Ensuite vous pouvez encore la suivre ou l'arrêter ; la limite système reste toujours de 2 heures."
+        },
         "volume": {
             "label": "Volume",
             "desc": "Volume de la fenêtre IDE et de tous les goods (les goods avec volume indépendant contournent ce contrôle)."
@@ -2272,12 +2340,6 @@
             "label": "Générer automatiquement des raccourcis",
             "desc": "Conserve exactement un raccourci qd sur le bureau — l’emplacement réel du système est utilisé (C:, D:, OneDrive) ; les icônes en trop vont à la corbeille (récupérables). Désactiver retire celui que nous avons créé.",
             "fail": "Échec du raccourci du bureau : "
-        },
-        "closeToTray": {
-            "label": "Bouton fermer = Réduire dans la barre d'état",
-            "desc": "La fermeture de la fenêtre n'arrête pas l'application, qui continue de s'exécuter dans la barre d'état système ; pour quitter réellement, utilisez le menu contextuel de la barre d'état ou le menu « Quitter » de l'application",
-            "fail": "Barre d'état indisponible, option désactivée (le bouton fermer affiche toujours une confirmation)",
-            "noShell": "L'environnement actuel ne prend pas en charge la barre d'état (nécessite un redémarrage de cette fenêtre)"
         },
         "trackRun": {
             "label": "Suivre les modifications des fichiers de commande",
@@ -2648,7 +2710,6 @@
             "startHint": "La fermeture de cette fenêtre entraîne la sortie ; l'état de connexion sera conservé pour la prochaine utilisation."
         },
         "tray": {
-            "tooltip": "qd (qqqide) · v{v} · {n} fenêtre(s)",
             "showAll": "Afficher toutes les fenêtres",
             "newWindow": "Nouvelle fenêtre",
             "updateReady": "Mise à jour prête · Effective après quitter",

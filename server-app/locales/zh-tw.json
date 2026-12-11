@@ -52,7 +52,8 @@
         "window": {
             "minimize": "最小化",
             "maximize": "最大化",
-            "close": "關閉"
+            "close": "關閉",
+            "toTray": "最小化至系統匣"
         },
         "zoom": {
             "in": "放大編輯器字體（Ctrl+Alt+=）",
@@ -422,6 +423,13 @@
             "confirm": "確認退出？",
             "ok": "確認退出"
         },
+        "close": {
+            "confirm": "關閉此視窗？",
+            "ok": "關閉此視窗"
+        },
+        "tray": {
+            "unavailable": "系統匣不可用，視窗已保留在螢幕上"
+        },
         "wq": {
             "title": "wq 探針",
             "empty": "暫無記錄",
@@ -432,11 +440,11 @@
             "cacheMeta": "{n} 項 · 命中率 {p}%",
             "cacheMetaNoHit": "{n} 項",
             "cacheBroken": "熔斷 {n}",
-      "cacheClean": "清理",
-      "cacheCleanArmed": "確認清理（{size}）",
-      "cacheCleanDone": "已清理：釋放 {size}",
-      "cacheCleanNone": "快取已空",
-      "cacheCleanFail": "清理失敗：{e}",
+            "cacheClean": "清理",
+            "cacheCleanArmed": "確認清理（{size}）",
+            "cacheCleanDone": "已清理：釋放 {size}",
+            "cacheCleanNone": "快取已空",
+            "cacheCleanFail": "清理失敗：{e}",
             "reset": "重設",
             "resetDone": "wq 統計已重設"
         },
@@ -666,14 +674,14 @@
         }
     },
     "ai": {
-    "run": {
-      "stop": "結束",
-      "stopping": "正在結束…",
-      "running": "執行中 {t}",
-      "silent": "靜默 {t}",
-      "bytes": "輸出 {n}",
-      "gone": "這條命令已經結束了"
-    },
+        "run": {
+            "stop": "結束",
+            "stopping": "正在結束…",
+            "running": "執行中 {t}",
+            "silent": "靜默 {t}",
+            "bytes": "輸出 {n}",
+            "gone": "這條命令已經結束了"
+        },
         "title": "AI",
         "send": "傳送",
         "stop": "停止",
@@ -1007,6 +1015,66 @@
         "secondAuth": {
             "continueMsg": "需進行二次認證，完成驗證後即可繼續使用",
             "qoast": "需進行二次認證：請點擊右上角登入按鈕完成驗證"
+        },
+        "sched": {
+            "due": "日程到期：{0}",
+            "title": "定時發送",
+            "header": "定時 ({0}/{1})",
+            "sendTip": "右鍵：定時發送",
+            "hint": "到點自動發出；發出前可在這裡改時間或撤回",
+            "empty": "編輯框為空：先寫下要定時發送的內容",
+            "imageOnly": "（僅圖片）",
+            "draft": "該任務還沒有對話：先正常發一條，之後就能定時發送",
+            "noProject": "還沒有主資料夾：先選一個資料夾",
+            "tooSoon": "太近了：至少 30 秒之後",
+            "tooFar": "太遠了：最長 400 天",
+            "badTime": "時間格式不對",
+            "full": "定時發送已滿 {0} 條：先處理掉已到期的",
+            "saveFail": "定時發送記錄寫入失敗：{0}",
+            "ok": "已排在 {0} 發出（還有 {1}）",
+            "undo": "復原",
+            "cancelled": "已取消定時",
+            "sent": "定時消息已發出：{0}",
+            "view": "查看",
+            "edit": "點擊改時間或內容",
+            "save": "儲存",
+            "cancel": "取消發送",
+            "cancelTip": "取消這條定時發送",
+            "confirm": "確定",
+            "sendNow": "現在發",
+            "sendNowQueued": "已開始發出",
+            "drop": "丟棄",
+            "firing": "正在發出…",
+            "missedTag": "錯過",
+            "waitTag": "等待",
+            "imageBadge": "圖{0}",
+            "imageTip": "隨信圖片 {0} 張",
+            "p10m": "+10 分鐘",
+            "p30m": "+30 分鐘",
+            "p1h": "+1 小時",
+            "p3h": "+3 小時",
+            "pNextHour": "下一個整點 {0}",
+            "pTomorrow9": "明天 09:00",
+            "blockedWith": "{0}：{1}",
+            "blocked": {
+                "login": "定時消息在等登入：登入後自動發出",
+                "byok": "定時消息在等激活：自帶 Key 為激活用戶專享",
+                "fatal": "目標任務已中斷：先點樓層紅框「繼續任務」，定時消息隨後自動發出",
+                "busy": "上一樓層還在建：完成後自動發出",
+                "stopping": "正在停止上一條：稍後自動發出",
+                "noproject": "主資料夾不可用：恢復後自動發出",
+                "owner": "目標任務在其他面板：由那邊發出",
+                "switching": "任務切換中：稍後自動發出",
+                "other": "條件不足：稍後自動重試"
+            },
+            "missed": {
+                "overdue": "錯過的定時消息：{0}",
+                "nofire": "定時消息未能確認發出：{0}",
+                "cardOverdue": "已過發出時刻且沒能自動發出：等你決定",
+                "cardNofire": "未能確認是否已送出：等你決定",
+                "images": "快照圖片缺失，無法發出",
+                "quest": "目標任務已不存在，定時消息已取消"
+            }
         },
         "taskAborted": "任務中斷（樓層異常結束）",
         "autoCompressFacts": "自動壓縮：已按全託管檔位提取事實（僅此一次，5 層冷卻內不再自動提取）",
@@ -2257,10 +2325,10 @@
         "floorCap": {
             "label": "顯示樓層"
         },
-    "runBudget": {
-      "label": "單條命令上限",
-      "desc": "一條命令跑多久就把控制權交還給 AI（命令繼續在背景跑，不是殺它）。超出後仍可在背景追問/結束，機器硬上限恆為 2 小時。"
-    },
+        "runBudget": {
+            "label": "單條命令上限",
+            "desc": "一條命令跑多久就把控制權交還給 AI（命令繼續在背景跑，不是殺它）。超出後仍可在背景追問/結束，機器硬上限恆為 2 小時。"
+        },
         "volume": {
             "label": "音量",
             "desc": "IDE 視窗及所有 goods 的音量（獨立音量 goods 採旁路處理，不受此控制）。"
@@ -2272,12 +2340,6 @@
             "label": "自動產生捷徑",
             "desc": "桌面上恆保留恰好一個 qd 捷徑（桌面在 C 盤 / D 盤 / OneDrive 都依系統真值；多餘的舊圖示收進資源回收筒，可還原）。關閉會收走我們建立的那個。",
             "fail": "桌面捷徑處理失敗："
-        },
-        "closeToTray": {
-            "label": "關閉按鈕 = 最小化至系統匣",
-            "desc": "關閉視窗時不結束程式，最小化至系統匣繼續運作；若要真正結束請使用系統匣右鍵選單或應用程式內選單「結束」",
-            "fail": "系統匣不可用，已關閉此選項（關閉按鈕仍會顯示確認對話框）",
-            "noShell": "目前環境不支援系統匣（需重新啟動本視窗後方可使用）"
         },
         "trackRun": {
             "label": "追蹤指令檔案變更",
@@ -2648,7 +2710,6 @@
             "startHint": "關閉此視窗即退出；登入狀態將保留至下次使用。"
         },
         "tray": {
-            "tooltip": "qd (qqqide) · v{v} · {n} 個視窗",
             "showAll": "顯示全部視窗",
             "newWindow": "新增視窗",
             "updateReady": "更新已就緒 · 退出後生效",

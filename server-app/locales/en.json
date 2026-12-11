@@ -52,7 +52,8 @@
         "window": {
             "minimize": "Minimize",
             "maximize": "Maximize",
-            "close": "Close"
+            "close": "Close",
+            "toTray": "Minimize to Tray"
         },
         "zoom": {
             "in": "Increase editor font size (Ctrl+Alt+=)",
@@ -422,6 +423,13 @@
             "confirm": "Confirm exit?",
             "ok": "Confirm Exit"
         },
+        "close": {
+            "confirm": "Close this window?",
+            "ok": "Close this window"
+        },
+        "tray": {
+            "unavailable": "System tray is unavailable; the window remains on screen"
+        },
         "wq": {
             "title": "wq Probe",
             "empty": "No records yet",
@@ -432,11 +440,11 @@
             "cacheMeta": "{n} items · Hit rate {p}%",
             "cacheMetaNoHit": "{n} items",
             "cacheBroken": "Circuit broken {n}",
-      "cacheClean": "Clean",
-      "cacheCleanArmed": "Confirm clean ({size})",
-      "cacheCleanDone": "Cleaned: freed {size}",
-      "cacheCleanNone": "Cache is already empty",
-      "cacheCleanFail": "Clean failed: {e}",
+            "cacheClean": "Clean",
+            "cacheCleanArmed": "Confirm clean ({size})",
+            "cacheCleanDone": "Cleaned: freed {size}",
+            "cacheCleanNone": "Cache is already empty",
+            "cacheCleanFail": "Clean failed: {e}",
             "reset": "Reset",
             "resetDone": "wq statistics reset"
         },
@@ -666,14 +674,14 @@
         }
     },
     "ai": {
-    "run": {
-      "stop": "Stop",
-      "stopping": "Stopping…",
-      "running": "Running {t}",
-      "silent": "silent {t}",
-      "bytes": "output {n}",
-      "gone": "This command has already finished"
-    },
+        "run": {
+            "stop": "Stop",
+            "stopping": "Stopping…",
+            "running": "Running {t}",
+            "silent": "silent {t}",
+            "bytes": "output {n}",
+            "gone": "This command has already finished"
+        },
         "title": "AI",
         "send": "Send",
         "stop": "Stop",
@@ -1007,6 +1015,66 @@
         "secondAuth": {
             "continueMsg": "Secondary authentication required. Complete verification to continue.",
             "qoast": "Secondary authentication required: Click the login button in the top-right corner to verify."
+        },
+        "sched": {
+            "due": "Reminder due: {0}",
+            "title": "Scheduled Send",
+            "header": "Scheduled ({0}/{1})",
+            "sendTip": "Right-click: Schedule send",
+            "hint": "Automatically sent at the scheduled time; you can change the time or withdraw before sending",
+            "empty": "Editor is empty: please write the content to be scheduled first",
+            "imageOnly": "(Image only)",
+            "draft": "No conversation for this task yet: send a normal message first to enable scheduling",
+            "noProject": "No main folder selected: please select a folder first",
+            "tooSoon": "Too soon: at least 30 seconds from now",
+            "tooFar": "Too far ahead: maximum 400 days",
+            "badTime": "Invalid time format",
+            "full": "Schedule full ({0} items): please process expired items first",
+            "saveFail": "Failed to save scheduled send record: {0}",
+            "ok": "Queued for {0} ({1} remaining)",
+            "undo": "Undo",
+            "cancelled": "Schedule cancelled",
+            "sent": "Scheduled message sent: {0}",
+            "view": "View",
+            "edit": "Click to edit time or content",
+            "save": "Save",
+            "cancel": "Cancel sending",
+            "cancelTip": "Cancel this scheduled send",
+            "confirm": "Confirm",
+            "sendNow": "Send now",
+            "sendNowQueued": "Sending started",
+            "drop": "Discard",
+            "firing": "Sending...",
+            "missedTag": "Missed",
+            "waitTag": "Waiting",
+            "imageBadge": "Img {0}",
+            "imageTip": "{0} attached image(s)",
+            "p10m": "+10 minutes",
+            "p30m": "+30 minutes",
+            "p1h": "+1 hour",
+            "p3h": "+3 hours",
+            "pNextHour": "Next hour {0}",
+            "pTomorrow9": "Tomorrow 09:00",
+            "blockedWith": "{0}: {1}",
+            "blocked": {
+                "login": "Scheduled message awaiting login: will send automatically after logging in",
+                "byok": "Scheduled message awaiting activation: exclusive to users with their own Key",
+                "fatal": "Target task interrupted: click \"Continue Task\" in the red box on the floor, scheduled messages will be sent automatically afterward",
+                "busy": "Previous floor still building: will send automatically upon completion",
+                "stopping": "Stopping previous task: will send automatically shortly",
+                "noproject": "Main folder unavailable: will send automatically once restored",
+                "owner": "Target task is on another panel: will be sent from there",
+                "switching": "Task switching in progress: will send automatically shortly",
+                "other": "Conditions not met: will retry automatically later"
+            },
+            "missed": {
+                "overdue": "Missed scheduled message: {0}",
+                "nofire": "Failed to confirm scheduled message delivery: {0}",
+                "cardOverdue": "Its send time has passed and it was not sent: waiting for your call",
+                "cardNofire": "Could not confirm whether it went out: waiting for your call",
+                "images": "Snapshot images missing, cannot send",
+                "quest": "Target task no longer exists, scheduled message cancelled"
+            }
         },
         "taskAborted": "Task aborted (layer ended abnormally)",
         "autoCompressFacts": "Auto-compress: Facts extracted per fully managed tier (one-time only; no auto-extraction within 5-layer cooldown)",
@@ -2257,10 +2325,10 @@
         "floorCap": {
             "label": "Show Floor"
         },
-    "runBudget": {
-      "label": "Per-command limit",
-      "desc": "How long a single command may run before control returns to the AI (the command keeps running in the background — it is not killed). After that you can still follow up or stop it; the hard machine limit is always 2 hours."
-    },
+        "runBudget": {
+            "label": "Per-command limit",
+            "desc": "How long a single command may run before control returns to the AI (the command keeps running in the background — it is not killed). After that you can still follow up or stop it; the hard machine limit is always 2 hours."
+        },
         "volume": {
             "label": "Volume",
             "desc": "Volume for IDE windows and all goods (goods with independent volume bypass this control)."
@@ -2272,12 +2340,6 @@
             "label": "Auto-generate Shortcut",
             "desc": "Keeps exactly one qd shortcut on the desktop — the real system Desktop location is used (C:, D:, OneDrive), and extra old icons go to the Recycle Bin (recoverable). Turning this off removes the one we created.",
             "fail": "Desktop shortcut failed: "
-        },
-        "closeToTray": {
-            "label": "Close Button = Minimize to Tray",
-            "desc": "Closing the window does not exit the app; it minimizes to the system tray and continues running. To truly exit, use the tray right-click menu or the in-app 'Exit' menu.",
-            "fail": "Tray unavailable; option disabled (close button will still show confirmation dialog)",
-            "noShell": "Current environment does not support tray (requires restarting this window to take effect)"
         },
         "trackRun": {
             "label": "Track Command File Changes",
@@ -2648,7 +2710,6 @@
             "startHint": "Closing this window exits the session; login status will be retained for next use."
         },
         "tray": {
-            "tooltip": "qd (qqqide) · v{v} · {n} window(s)",
             "showAll": "Show All Windows",
             "newWindow": "New Window",
             "updateReady": "Update Ready · Effective after exit",

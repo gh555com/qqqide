@@ -134,12 +134,19 @@ function _enqueueSend(questId, intent) {
     var _pool = parent && parent.__qqq_agentPool;
     if (!_pool) { if (!parent) return Promise.resolve(null); _pool = parent.__qqq_agentPool = {}; }
     var _ag = _pool[_k];
-    if (!_ag) { _ag = _pool[_k] = { _chainBusy: false, _sendChain: null }; }
-    var _run = function () {
-        _ag._chainBusy = true;
-        return _executeSend(intent).catch(function (err) {
-            console.warn('[pipeline] send failed:', err && err.message);
-        }).then(function (result) {
+    if (!_ag) { _ag = _pool[_k] = { _chainBusy: false, _sendChain: null }; }    var _run = function () {
+        _ag._chainBusy = true;
+        return _executeSend(intent).catch(function (err) {
+            console.warn('[pipeline] send failed:', err && err.message);
+        }).then(function (result) {
+            // ★ 定时发送兵底：跑完了却从未开建楼层（被任何一道闸门拦下 / 楼层分配失败）
+            //   → 原路退回定时条（blocking + 5s 重试），绝不静默忾失。唯一兵底点，
+            //   不靠在 _executeSend 里给每个 return 逐个打补丁（漏一个就是一条消息蒸发）。
+            if (intent.fromSchedule && !intent._schedStarted && !intent._schedBailed) {
+                // 码用 'other' 而不是 'busy'：这里已经不知道具体卡在哪道闸门，谎称「上一楼层还在建」
+                // 会把人指向一个根本不存在的正在建楼（q503 事故里就是这么误导的）。
+                try { if (typeof _schedOnBlocked === 'function') _schedOnBlocked(intent.schedSid, 'other'); } catch (_) { }
+            }
             // ★ 链对象可能已迁移（草稿晋升 _sendChainMigrate）→ 复位当前持有链的对象，
             //   否则新键 _chainBusy 永久 true（发送永久显示忙碌）。闭包 _ag 是旧对象，
             //   必须按链引用遍历归属（池内 quest 数十个，发送完成时一次 O(n) 零压力）。
@@ -325,6 +332,33 @@ async function _executeSend(intent) {
     // ★ 捕获链键基线：草稿晋升后迁移到新键（_sendChainMigrate）
     var _lockQid = questId;
 
+    // ═══ 定时发送预闸门（第三发送通道；唯一插入点）═══
+    //   intent.fromSchedule 由 panel-sched 构造。到点时先问一遍与服务端无关的本地条件
+    //   （登录/激活/主文件夹/归属/fatal）——不满足就**原路退回定时条**（blocking + 5s 重试），
+    //   绝不在这条链里静默丢掉（丢一条“确定会发出”的消息 = 事故）。
+    //   闸门本体只有一份：panel-input._sendGateCode（交互发送与定时发送同源）。
+    if (intent.fromSchedule) {
+        var _sgCode = '';
+        try { _sgCode = (typeof _sdGateCode === 'function') ? (_sdGateCode(questId) || '') : ''; } catch (_) { _sgCode = ''; }
+        if (_sgCode) {
+            intent._schedBailed = true;   // 已带具体原因退回 → 链尾兵底不再拿 'busy' 覆盖它
+            try { if (typeof _schedOnBlocked === 'function') _schedOnBlocked(intent.schedSid, _sgCode); } catch (_) { }
+            return;
+        }
+        // ★ 开建前复核（2026-12-11）：意图可以长时间排在链上（前面有长楼 / 还排着队列消息），
+        //   这段时间里用户可能点了 ×、点了「现在发」（= 新一次开火）、或删了任务。
+        //   没这道复核，旧意图会照常开楼 —— 卡面写着「已取消 / 已错过、等你决定」，楼却建出来了。
+        //   判据 = 盘上那条的 tok 是否就是本次开火的 tok（一条意图只有一次生命）。
+        var _preCode = '';
+        try { _preCode = (typeof window._sdBeforeStart === 'function') ? (await window._sdBeforeStart(intent) || '') : ''; } catch (_) { _preCode = ''; }
+        if (_preCode === 'inert') { intent._schedBailed = true; return; }   // 已作废：静默退场（盘上已经没有它了）
+        if (_preCode) {                                                      // other / quest-missing → 原路退回定时条
+            intent._schedBailed = true;
+            try { if (typeof _schedOnBlocked === 'function') _schedOnBlocked(intent.schedSid, _preCode); } catch (_) { }
+            return;
+        }
+    }
+
     // ═══ 目标任务 agent 解析：任务全程只认局部指针 _tgt ═══
     //   ★ 铁律：面板指针 _activeAgent 只表示「面板正在显示的任务」（唯一由 switchQuest /
     //   草稿晋升 / _unloadQuest 改写），链任务执行期绝不改写它；任务自身 agent 一律经此解析。
@@ -348,6 +382,11 @@ async function _executeSend(intent) {
     //   不建楼层/无红框 = 用户无任何恢复途径）。归还后消息回到队列条可见可编辑；用户点红框
     //   「继续任务」恢复完成后 finally 排水自动续发（网络恢复即自动发完，不点则待命）。
     var _requeueFromQueue = function () {
+        // ★ 定时发送永不归队（2026-12-11）：它的载荷住在 {项目}/_qqq/scheduled/ 里，
+        //   「退回定时条（blocking + 5s 重试）」才是它唯一的恢复途径。
+        //   而 intent 建的时候 fromQueue=true（复用「不碰编辑框」语义）→ 旧代码每个闸门都会
+        //   额外塞一份进队列 → 队列通道与定时通道各发一次 = 同一句话两个楼层。
+        if (intent.fromSchedule) return;
         try {
             // ★ 2026-10-03 根治（q401 事故·幽灵队列条 + 归错队）：归队目标恒为「本意图的目标 agent」。
             //   旧实现经 window._queue 访问器（解析面板当前 _activeAgent）——后台 quest 的链任务运行期
@@ -392,7 +431,8 @@ async function _executeSend(intent) {
     //   并行链下会被后一次冻结覆盖；随身引用天然归属本意图，此处无需任何全局清理。
     var _pressRejectRollback = function () {
         try {
-            if (sendType !== 'normal' || intent.fromQueue) return false;
+            // ★ 定时发送的图片属于「快照矿」（还在 _qqq/scheduled/ 里），绝不回条
+            if (sendType !== 'normal' || intent.fromQueue || intent.fromSchedule) return false;
             if (!images || images.length === 0) return false;
             if (questId !== questActiveId) return false;
             return _restoreImagesToStrip(images);
@@ -729,7 +769,7 @@ async function _executeSend(intent) {
     // ★ 编辑框/图片条清理由「按下即冻结」发送入口同步完成（panel-input.js _freezeAndSendFromInput）——
     //   此处不再迟到清理（2026-09-30）：旧实现在晋升/附件处理窗口之后清空编辑框，会擦掉窗口内用户新键入的
     //   草稿并抢走窗口内新贴的图片；图片也不再活读，此处无清理对象。仅保留豆沙包草稿标记清除。
-    if (sendType === 'normal' && qid === questActiveId && !intent.fromQueue) {
+    if (sendType === 'normal' && qid === questActiveId && !intent.fromQueue && !intent.fromSchedule) {
         if (parent && parent.__qqq_draftFlags && parent.__qqq_draftFlags[qid]) {
             delete parent.__qqq_draftFlags[qid];
             if (typeof _broadcast === 'function') _broadcast('draft-changed', qid);
@@ -843,9 +883,17 @@ async function _executeSend(intent) {
                 }
             }
         }
+        // ═══ 定时发送回执：楼层真的开建了 ═══
+        //   此刻起「消息已离手」——用户气泡已在卡里、楼层目录已物化、图片已落盘。
+        //   回执点必须在这里（而不是链尾）：楼层可能跑几十分钟，定时条不能等它；
+        //   也不能更早（楼层分配抛错时必须能退回 blocking 重试，不能谎报已发出）。
+        if (intent.fromSchedule && !intent._schedStarted) {
+            intent._schedStarted = true;
+            try { if (typeof window._schedOnStarted === 'function') window._schedOnStarted(intent.schedSid); } catch (_) { }
+        }
 
-        // ★ recovery 楼层也需要设 _floorStartIdx（修复重启后楼层数据全部丢失的严重 bug）
-        //   否则 recovery 楼层始终沿用旧值 0 → all.json 保存整个 conversation → 重启后重复拼接 → 数据损坏
+        // ★ recovery 楼层也需要设 _floorStartIdx（修复重启后楼层数据全部丢失的严重 bug）
+        //   否则 recovery 楼层始终沿用旧值 0 → all.json 保存整个 conversation → 重启后重复拼接 → 数据损坏
         var _floorStartIdx = agent.conversation.length;
         agent._floorStartIdx = _floorStartIdx;
         // ★ 推进 passby 基线：新楼层开始时，将刚完成的上一楼层计入基线（仅楼层号变化时推进）

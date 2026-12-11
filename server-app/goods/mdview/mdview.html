@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>mdview</title>
 <link rel="stylesheet" href="../../vendor/katex/katex.min.css">
+<!-- 动作标（「你要做的事」==…==）样式唯一源（与 AI 面板同源引入，禁在本文件复写配色） -->
+<link rel="stylesheet" href="../../core/md-mark.css">
 <style>
 /* ═══════════════════════════════════════════════════════════════════════════
    mdview — Markdown 实时预览（编辑器伴生侧栏视图）
@@ -109,9 +111,11 @@ a.qqq-path-link.qqq-path-ok:hover { text-decoration:underline; background:rgba(1
 .img-info { position:absolute; bottom:4px; right:4px; font-size:11px; color:#fff; background:rgba(0,0,0,0.7); padding:2px 8px; border-radius:3px; opacity:0; pointer-events:none; z-index:5; transition:opacity 0.1s; }
 .table-wrap:hover .img-info { opacity:1; }
 .table-wrap.img-wrap { border:none; background:transparent; margin:8px 0; }
-.table-inner { overflow-x:auto; padding:8px 10px; }
-.table-inner table { width:auto; min-width:100%; font-size:13px; }
-.table-inner th,.table-inner td { padding:4px 8px; text-align:left; white-space:nowrap; }
+/* ★ 表格排版（与 ai-panel/index.html 同源镜像，改任一侧必须同改另一侧）：单元格恒换行 + 整表宽 = min(容器宽, 列数 × 30em)，
+   --md-cols 由 core/md-render.js 按表头列数内联；overflow-x:auto 仅作畸形内容兜底。 */
+.table-inner { --md-col-cap:30em; overflow-x:auto; padding:8px 10px; }
+.table-inner table { width:100%; max-width:calc(var(--md-cols,4) * var(--md-col-cap,30em)); font-size:13px; }
+.table-inner th,.table-inner td { padding:4px 8px; text-align:left; white-space:normal; }
 .table-wrap>pre { border:none; margin:0; border-radius:0; background:transparent; }
 
 /* ═══ 状态条（文件缺失 / 超大文档暂停）+ 刷新 ═══ */

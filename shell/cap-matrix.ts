@@ -21,7 +21,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-export const CAP_SCHEMA = 3;
+// 画像口径变了就 +1：旧画像自动失效重探（不需要人手动删 cap-profile.json，也不留 24h 错结论信任期）。
+// v4（2026-12-11）：探活对象改为「过解析阶梯后的二进制」（内嵌优先），v3 的裸命令名结论一律作废。
+export const CAP_SCHEMA = 4;
 /** 探活单项硬上限：超过 = 这个程序在这台机器上不可用（不是慢，是坏） */
 export const PROBE_HARD_MS = 3000;
 /** 毒名单条目寿命（过期自带衰减：系统升级/装补丁会改变事实） */

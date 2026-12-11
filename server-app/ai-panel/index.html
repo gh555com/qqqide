@@ -37,7 +37,8 @@ html{forced-color-adjust:none!important;width:100%}
    见下方「横向例外」段；纵向一切维持本段不变。
    纪律：组件禁再自注入滚动条样式（历史散落声明已并入本块并删除）；要隐藏某容器滚动条，
    用更高特异性显式覆盖（范例 #messages）。新增滚动容器零配置自动入列。
-   ★ 横条清单（用户定案：面板内唯一正当横滚区 = 表格 .table-inner / 含 table 的 .table-wrap）——其余容器一律禁出横条：
+   ★ 横条清单（用户定案 2026-12-10 改判：表格单元格恒换行，面板内已无任何正当横滚区；
+   .table-wrap / .table-inner 的 overflow-x:auto 仅作畸形内容兜底，正常永不出现横条）——其余容器一律禁出横条：
    超长消息 .msg-long · 工具结果 .msg-flow-tool-result · byok 设置窗 #byok-panel 三处显式 overflow-x:hidden 钉死
    （后两者只声明 overflow-y:auto 时 overflow-x 会被计算成 auto = 横条隐患源）；队列卡缩略图行 .bk-row2 恒换行零横条
    （与输入框图片条 #image-strip 同款）；代码块（pre-wrap+break-all）与 #messages/.quest-drop/#btn-row/.bk-pop/#input 本就 hidden。 */
@@ -510,9 +511,70 @@ a.msg-err-recovery-light{display:inline-block;font-size:18px;color:#fff;animatio
 /* ★ 块复制按钮（代码框 / 表格）——位置=块底部正中（与图片三按钮同位）；图标=面包屑复制钮同款（qqq-icons 手绘 SVG qqi-copy；纯图标零 i18n） */
 .block-copy-btn{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;justify-content:center;height:22px;padding:0 10px;box-sizing:border-box;font-size:13px;line-height:1;color:#fff;background:rgba(0,0,0,0.7);border-radius:3px;opacity:0;pointer-events:none;user-select:none;z-index:5;transition:opacity 0.08s 0s}
 .table-wrap:hover .block-copy-btn{opacity:1;pointer-events:auto}
-.block-copy-btn:hover{background:var(--orange,#cb4b16)}.table-wrap.img-wrap{border:none;background:transparent;margin:8px 0}.table-inner{overflow-x:auto;padding:8px 10px}.table-inner table{width:auto;min-width:100%;font-size:13px}.table-inner th,.table-inner td{padding:4px 8px;text-align:left;white-space:nowrap}.table-wrap>pre{border:none;margin:0;border-radius:0;background:transparent}.ctx-files{font-size:11px;opacity:.7;padding:4px 0;border-bottom:1px solid var(--border-color)}.ctx-files{font-size:11px;opacity:.7;padding:4px 0;border-bottom:1px solid var(--border-color)}
+.block-copy-btn:hover{background:var(--orange,#cb4b16)}.table-wrap.img-wrap{border:none;background:transparent;margin:8px 0}/* ★ 表格排版（唯一实现，护栏见 arch/AI.txt §9）：单元格恒 white-space:normal —— 一列再长也只在本列内换行，绝不把整表撑出面板；
+   整表宽 = min(容器宽, 列数 × --md-col-cap)——--md-cols 由 core/md-render.js 按表头列数内联，30em ≈ 60 半角字符 / 30 汉字（宽容器里也不许单列吃满屏）。
+   md 预览窗 goods/mdview/mdview.html 同源镜像，改任一侧必须同改另一侧。 */
+.table-inner{--md-col-cap:30em;overflow-x:auto;padding:8px 10px}.table-inner table{width:100%;max-width:calc(var(--md-cols,4) * var(--md-col-cap,30em));font-size:13px}.table-inner th,.table-inner td{padding:4px 8px;text-align:left;white-space:normal}.table-wrap>pre{border:none;margin:0;border-radius:0;background:transparent}.ctx-files{font-size:11px;opacity:.7;padding:4px 0;border-bottom:1px solid var(--border-color)}.ctx-files{font-size:11px;opacity:.7;padding:4px 0;border-bottom:1px solid var(--border-color)}
 
 .ctx-files span{background:var(--card-bg);padding:1px 6px;border-radius:3px;margin-right:4px}
+/* ── 定时发送条（第三发送通道：Send / Queue / Schedule；右键 Send 进入）
+   与排队条并列但不共享：排队 = 「一有空就发」，定时 = 「到点才发」——两条互不占用名额。
+   ★ 2026-12-10 用户定案：整条镶 q2 家族同款「粗金虚线边框」（2px dashed var(--yellow) + 金色外发光）——
+     原先只有一条 1px 实线底边，浅/暗两主题下都糊进输入区底色，看不出这块面板到哪儿结束。
+     取值全部复用 q2 政务下拉那套（--yellow 双主题各自一档），不新增配色、禁蓝。
+     边框恒四边闭合：q2 是下开口贴下拉体，这里独立成块，缺边会显断角。
+   ★ 内层卡片/按钮零改动：金框只标「面板边界」，状态色（imminent/blocked/missed）仍只落在卡片上，两套语义不混。 */
+#sched-strip{display:none;box-sizing:border-box;padding:5px 8px 6px;margin:0;border:2px dashed var(--yellow);border-radius:6px;
+  background:linear-gradient(90deg,rgba(255,211,2,.14) 0%,rgba(255,211,2,.05) 38%,rgba(255,211,2,.02) 100%),var(--card-bg);
+  box-shadow:0 0 12px rgba(255,211,2,.20)}
+[data-theme="dark"] #sched-strip{
+  background:linear-gradient(90deg,rgba(255,211,2,.13) 0%,rgba(255,211,2,.05) 38%,rgba(255,211,2,.02) 100%),var(--card-bg);
+  box-shadow:0 0 14px rgba(255,211,2,.24)}
+/* 面板身份色只给钟图标：12px 小字用 --yellow 在浅主题对比度不足，正文仍走 --text-primary */
+.sd-header .qqi,.sd-menu-hdr .qqi{color:var(--yellow)}
+.sd-header{display:flex;align-items:center;gap:6px;padding:2px 4px 5px;font-size:12px;font-weight:600;color:var(--text-primary);user-select:none}
+.sd-hdr-count{flex-shrink:0}
+.sd-hdr-spacer{flex:1}
+.sd-card{background:var(--card-bg);border:1px solid var(--border-color);border-radius:6px;padding:6px 9px;margin:4px 0;font-size:12px;cursor:pointer;user-select:none;transition:background .12s,border-color .12s}
+.sd-card:hover{background:var(--base3)}
+.sd-card.imminent{border-color:#cb4b16}
+.sd-card.blocked{border-color:#cb4b16}
+.sd-card.missed{border-color:var(--red)}
+.sd-card.firing{opacity:.7;cursor:default}
+.sd-row1{display:flex;align-items:center;gap:6px}
+.sd-left{flex-shrink:0;font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:700;color:#cb4b16;min-width:64px}
+.sd-card.missed .sd-left{color:var(--red)}
+.sd-text{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-primary)}
+.sd-img{flex-shrink:0;font-size:11px;color:var(--base01)}
+.sd-x{flex-shrink:0;border:none;background:transparent;color:var(--base01);font-size:16px;line-height:1;cursor:pointer;padding:0 3px}
+.sd-x:hover{color:var(--red)}
+.sd-why{font-size:11px;color:var(--base01);padding:4px 0 0 70px;line-height:1.45}
+.sd-card.missed .sd-why,.sd-card.blocked .sd-why{color:#cb4b16}
+.sd-edit{margin-top:7px}
+.sd-ta{width:100%;min-height:42px;font-size:13px;padding:7px 9px;border:1px solid var(--border-color);border-radius:3px;background:var(--background-color);color:var(--text-primary);resize:none;outline:none;margin-bottom:5px;line-height:1.5;overflow-y:hidden;font-family:inherit;box-sizing:border-box}
+.sd-time{width:100%;font-size:12px;padding:4px 7px;border:1px solid var(--border-color);border-radius:3px;background:var(--background-color);color:var(--text-primary);font-family:inherit;margin-bottom:5px;accent-color:#cb4b16;box-sizing:border-box}
+.sd-actions{display:flex;gap:12px;justify-content:flex-end;padding-top:3px}
+.sd-actions button{padding:4px 12px;font-size:12px;border:1px solid var(--border-color);border-radius:4px;background:var(--card-bg);color:var(--text-primary);cursor:pointer}
+.sd-actions button:hover{background:var(--base3)}
+/* 右键浮层（唯一入口：右键 Send）—— 先量后位，越界自动翻到按钮下方
+   ★ 与面板同族金虚线框（2px dashed var(--yellow)）；box-sizing 全局 border-box ⇒ 宽高都含边框，下面「先量后位」
+     的 offsetWidth/offsetHeight 读数仍准（改边框粗细不会把浮层顶出边界）。
+   ★ 外形宽 268→270 不是「变宽了」：内容宽恒 252px（270 − 2×7 padding − 2×2 边框 = 改前 268 − 2×7 − 2×1），
+     即 F2 那轮为 12px 字号重新量过的两列预设钮宽度逐像素不回退（少 4px 会让长译文先吃省略号）。 */
+.sd-menu{position:fixed;left:-9999px;top:-9999px;z-index:99999;background:linear-gradient(90deg,rgba(255,211,2,.12) 0%,rgba(255,211,2,.04) 38%,rgba(255,211,2,.02) 100%),var(--card-bg);border:2px dashed var(--yellow);border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,0.18),0 0 14px rgba(255,211,2,.22);padding:7px;font-size:13px;color:var(--text-primary);width:270px;user-select:none}
+[data-theme="dark"] .sd-menu{box-shadow:0 6px 18px rgba(0,0,0,0.55),0 0 16px rgba(255,211,2,.26)}
+.sd-menu-hdr{display:flex;align-items:center;gap:6px;font-weight:700;font-size:12px;padding:2px 4px 6px;color:var(--text-primary)}
+.sd-menu-prev{padding:4px 7px;margin-bottom:6px;background:var(--base3);border-radius:3px;font-size:12px;color:var(--text-primary);max-height:40px;overflow:hidden;white-space:pre-wrap;word-break:break-word;opacity:.85}
+.sd-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.sd-grid button{padding:6px 8px;font-size:12px;border:1px solid var(--border-color);border-radius:3px;background:var(--card-bg);color:var(--text-primary);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sd-grid button:hover:not(:disabled){background:var(--base3)}
+.sd-grid button:disabled{opacity:.35;cursor:default}
+.sd-menu-custom{display:flex;gap:5px;align-items:center;margin-top:7px;border-top:1px solid var(--border-color);padding-top:7px}
+.sd-menu-custom input{flex:1;min-width:0;font-size:12px;padding:4px 7px;border:1px solid var(--border-color);border-radius:3px;background:var(--background-color);color:var(--text-primary);font-family:inherit;accent-color:#cb4b16}
+.sd-menu-custom button{padding:5px 10px;font-size:12px;border:1px solid var(--border-color);border-radius:3px;background:var(--card-bg);color:var(--text-primary);cursor:pointer;white-space:nowrap}
+.sd-menu-custom button:hover:not(:disabled){background:var(--base3)}
+.sd-menu-custom button:disabled{opacity:.35;cursor:default}
+.sd-menu-tip{font-size:11px;color:var(--base01);padding:6px 4px 0;line-height:1.45}
 /* 排队信封 — 背包卡片 */
 #queue-strip{display:block;padding:0 0 4px;border-bottom:1px solid var(--border-color);margin-bottom:4px}
 .queue-header{display:flex;align-items:center;gap:6px;padding:2px 4px 4px;font-size:11px;font-weight:600;color:var(--text-primary);user-select:none}
@@ -643,18 +705,33 @@ a.msg-err-recovery-light{display:inline-block;font-size:18px;color:#fff;animatio
 /* ★ quest 切换保护态：全屏蒙板接管一切鼠标事件，键盘由 _switching 守卫拦截 */
 #qqq-switch-overlay.show{display:block!important}
 #messages.qqq-switching{opacity:.35;transition:opacity .15s}
-/* ★ quest 切换提示「召回中」——蒙板期面板正中胶囊：[q{n}] [任务名] [● 召回中]（脉冲点示活）
-   静态 DOM 预置 + 纯 opacity 动画（合成层，零布局开销）；露面时机由 JS 延迟控制（快切不闪） */
-#qqq-switch-hint{position:absolute;inset:0;margin:auto;width:max-content;height:max-content;max-width:86%;display:none;align-items:center;gap:15px;padding:13.5px 27px;border-radius:9px;background:var(--card-bg);border:1px solid var(--border-color);box-shadow:0 6px 27px rgba(0,0,0,.16);font-family:Tahoma,sans-serif,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:19.5px;line-height:1.4;color:var(--text-primary);pointer-events:none}
+/* ★ quest 提示（唯一实现 _swHintArm）——两种形态由 mode-* 类切换，DOM 恒静态：
+   switch（真实任务 → 真实任务）：上=当前任务名（压暗）· 中缝=金色向下箭头+示活点 · 下=目标任务名（主色）
+   recall（启动恢复 / 从 ~New quest~ 空草稿切出）：只显目标任务名 + ● 召回中
+   露面时机由 JS 延迟 180ms 控制（快切不闪）；纯 opacity 入场（合成层，零布局开销） */
+#qqq-switch-hint{position:absolute;inset:0;margin:auto;width:max-content;height:max-content;max-width:92%;display:none;flex-direction:column;align-items:stretch;gap:10px;padding:14px 22px;border-radius:9px;background:var(--card-bg);border:1px solid var(--border-color);box-shadow:0 6px 27px rgba(0,0,0,.16);font-family:Tahoma,sans-serif,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:17px;line-height:1.35;color:var(--text-primary);pointer-events:none}
 [data-theme="dark"] #qqq-switch-hint{box-shadow:0 6px 27px rgba(0,0,0,.5)}
 #qqq-switch-hint.on{display:flex;animation:qqqSwHintIn .18s ease-out}
 @keyframes qqqSwHintIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-#qqq-switch-hint .sw-hint-q{flex-shrink:0;font-size:30px;font-weight:700;color:#e8a030}
-#qqq-switch-hint .sw-hint-t{min-width:0;max-width:255px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#qqq-switch-hint .sw-hint-s{flex-shrink:0;display:inline-flex;align-items:center;gap:9px}
+/* 两行任务名：名字尽量长（只在胶囊撞到面板宽时才压到省略号，绝不换行撑高） */
+#qqq-switch-hint .sw-hint-row{display:flex;align-items:baseline;gap:12px;min-width:0;max-width:100%}
+#qqq-switch-hint .sw-hint-from{opacity:.55}
+#qqq-switch-hint .sw-hint-q{flex:none;min-width:44px;font-size:15px;font-weight:700;color:#e8a030;font-variant-numeric:tabular-nums}
+#qqq-switch-hint .sw-hint-t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 中缝：向下箭头（方向）+ 脉冲点（还活着）——各管一件事，禁互相兼职
+   ★ 箭头必须压在胶囊正中的竖轴上（实测：箭头+圆点成组居中含偏 10px）——圆点改绝对定位挂在轴右侧 */
+#qqq-switch-hint .sw-hint-mid{position:relative;display:flex;align-items:center;justify-content:center;gap:9px}
+#qqq-switch-hint .sw-hint-arrow{flex:none;display:block;width:16px;height:16px;color:#e8a030}
+#qqq-switch-hint .sw-hint-dot{flex:none;width:10.5px;height:10.5px;border-radius:50%;background:#e8a030;animation:qqqSwHintPulse 1.1s ease-in-out infinite}
+#qqq-switch-hint .sw-hint-mid .sw-hint-dot{position:absolute;left:calc(50% + 13px);top:50%;transform:translateY(-50%)}
+#qqq-switch-hint .sw-hint-s{display:inline-flex;align-items:center;justify-content:center;gap:9px}
 #qqq-switch-hint .sw-hint-stext{opacity:.8}
-#qqq-switch-hint .sw-hint-dot{width:10.5px;height:10.5px;border-radius:50%;background:#e8a030;animation:qqqSwHintPulse 1.1s ease-in-out infinite}
 @keyframes qqqSwHintPulse{0%,100%{opacity:.2}50%{opacity:1}}
+/* 形态门（只此两行）：switch 藏状态行；recall 藏来源行与中缝 */
+#qqq-switch-hint.mode-switch .sw-hint-s{display:none}
+#qqq-switch-hint.mode-recall .sw-hint-from,#qqq-switch-hint.mode-recall .sw-hint-mid{display:none}
+/* 空内容行折叠——置最后：源序压过上面所有 default display（空行比不提示更坏） */
+#qqq-switch-hint .is-empty{display:none}
 /* ── 空白面板：一键任务卡（唯一消费方 panel-tasks.js）──────────────────────────
    只在「~New quest~ 空白草稿」出现：绝对定位盖住空 #messages，入场即内容，退场零残留。
    配色全部走主题变量（禁自带颜色）；图标走 qqq-icons（禁 emoji）。 */
@@ -754,6 +831,8 @@ a.msg-err-recovery-light{display:inline-block;font-size:18px;color:#fff;animatio
 })();
 </script>
 <link rel="stylesheet" href="../core/emoji-font.css">
+<!-- 动作标（「你要做的事」==…==）样式唯一源 —— 三栏 / md 预览 / 分享预览共用 -->
+<link rel="stylesheet" href="../core/md-mark.css">
 </head>
 <body>
 <!-- ★ console 全量捕获：iframe → window.top 共享数组 -->
@@ -834,6 +913,7 @@ var _orig={};
 </div>
 <div id="input-area">
   <button id="bullet-btn" title="子弹" data-i18n-title="ai.bulletTip"><img src="../img/zd4.png" alt="子弹" style="opacity:0.75"></button>
+  <div id="sched-strip"></div>
   <div id="queue-strip"></div>
   <div id="image-strip"></div>
   <div id="input-limit-warn" data-i18n="ai.inputLimitWarn">键入已达上限 58KB，无法继续键入</div>
@@ -859,11 +939,13 @@ var _orig={};
     <button id="guide-btn" disabled><svg width="15" height="15" viewBox="0 0 15 15"><path d="M7.5 1.5L13.5 7.5L7.5 13.5L1.5 7.5Z" fill="none" stroke="currentColor" stroke-width="1" shape-rendering="crispEdges"/><path d="M7.5 5.5L9.5 7.5L7.5 9.5L5.5 7.5Z" fill="none" stroke="currentColor" stroke-width="1" shape-rendering="crispEdges"/></svg></button>
     <button id="queue-btn" disabled><svg width="14" height="14" viewBox="0 0 14 14"><rect x="2.5" y="1.5" width="9" height="4" fill="none" stroke="currentColor" stroke-width="1" shape-rendering="crispEdges"/><line x1="2.5" y1="7.5" x2="11.5" y2="7.5" stroke="currentColor" stroke-width="1" shape-rendering="crispEdges"/><rect x="2.5" y="9.5" width="9" height="4" fill="none" stroke="currentColor" stroke-width="1" shape-rendering="crispEdges"/></svg></button>
     <button id="ctx-btn" disabled>--</button>
-    <button id="send-btn">Send</button>
+    <button id="send-btn" title="右键：定时发送" data-i18n-title="ai.sched.sendTip">Send</button>
   </div>
 </div>
-<!-- ★ quest 切换全屏蒙板：阻绝一切鼠标操作（内含居中「召回中」提示，JS 延迟露面） -->
-<div id="qqq-switch-overlay" style="display:none;position:fixed;inset:0;z-index:99999;cursor:default;background:rgba(0,0,0,0.03)"><div id="qqq-switch-hint"><span class="sw-hint-q"></span><span class="sw-hint-t"></span><span class="sw-hint-s"><span class="sw-hint-dot"></span><span class="sw-hint-stext"></span></span></div></div>
+<!-- ★ quest 切换全屏蒙板：阻绝一切鼠标操作（内含居中提示，JS 延迟露面、按 _swHintMode 切形态）
+     行序恒为 来源 / 中缝 / 目标 / 状态——形态只切 class，禁在 JS 里搬家 DOM
+     初始 class=mode-recall（新面板未加载 JS 时最保守的形态：只显目标任务名） -->
+<div id="qqq-switch-overlay" style="display:none;position:fixed;inset:0;z-index:99999;cursor:default;background:rgba(0,0,0,0.03)"><div id="qqq-switch-hint" class="mode-recall"><span class="sw-hint-row sw-hint-from"><span class="sw-hint-q"></span><span class="sw-hint-t"></span></span><span class="sw-hint-mid"><svg class="sw-hint-arrow" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8V13.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M3.9 9.4L8 13.5L12.1 9.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sw-hint-dot"></span></span><span class="sw-hint-row sw-hint-to"><span class="sw-hint-q"></span><span class="sw-hint-t"></span></span><span class="sw-hint-s"><span class="sw-hint-dot"></span><span class="sw-hint-stext"></span></span></div></div>
 <!-- 上下文压缩确认面板 -->
 <div id="ctx-panel" style="display:none">
   <div class="ctx-panel-overlay"></div>
@@ -932,6 +1014,7 @@ if (!window.parent.__qqq_agentPool) window.parent.__qqq_agentPool = {};
 <script src="tools-exec.js"></script>
 <script src="tools-run-budget.js"></script>
 <script src="tools-run-strip.js"></script>
+<script src="tools-schedule.js"></script>
 <script src="tools-exec-effect.js"></script>
 <script src="agent-envelope.js"></script>
 <script src="agent-loop.js"></script>
@@ -971,6 +1054,8 @@ if (!window.parent.__qqq_agentPool) window.parent.__qqq_agentPool = {};
 <script src="panel-floor-indicator.js"></script>
 <script src="panel-pipeline.js"></script>
 <script src="panel-send.js"></script>
+<!-- ★ 定时发送（第三发送通道，右键 Send 进入）：唯一机器 + 唯一 UI；盘上真理 _qqq/scheduled/sends.json -->
+<script src="panel-sched.js"></script>
 <!-- ★ 外拖文本提取机（唯一真理源 core/drag-text.js；AI 面板/inbox 共享，panel-drop 依赖） -->
 <script src="../core/drag-text.js"></script>
 <script src="panel-drop.js"></script>

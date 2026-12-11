@@ -52,7 +52,8 @@
         "window": {
             "minimize": "Minimizar",
             "maximize": "Maximizar",
-            "close": "Cerrar"
+            "close": "Cerrar",
+            "toTray": "Minimizar a la bandeja"
         },
         "zoom": {
             "in": "Aumentar tamaño de fuente del editor (Ctrl+Alt+=)",
@@ -422,6 +423,13 @@
             "confirm": "¿Confirmar salida?",
             "ok": "Confirmar salida"
         },
+        "close": {
+            "confirm": "¿Cerrar esta ventana?",
+            "ok": "Cerrar esta ventana"
+        },
+        "tray": {
+            "unavailable": "La bandeja del sistema no está disponible, la ventana permanece en pantalla"
+        },
         "wq": {
             "title": "Sonda wq",
             "empty": "Sin registros por ahora",
@@ -432,11 +440,11 @@
             "cacheMeta": "{n} elementos · Tasa de acierto {p}%",
             "cacheMetaNoHit": "{n} elementos",
             "cacheBroken": "Interruptor disparado {n}",
-      "cacheClean": "Limpiar",
-      "cacheCleanArmed": "Confirmar limpieza ({size})",
-      "cacheCleanDone": "Limpiado: {size} liberados",
-      "cacheCleanNone": "La caché ya está vacía",
-      "cacheCleanFail": "Error al limpiar: {e}",
+            "cacheClean": "Limpiar",
+            "cacheCleanArmed": "Confirmar limpieza ({size})",
+            "cacheCleanDone": "Limpiado: {size} liberados",
+            "cacheCleanNone": "La caché ya está vacía",
+            "cacheCleanFail": "Error al limpiar: {e}",
             "reset": "Restablecer",
             "resetDone": "Estadísticas de wq restablecidas"
         },
@@ -666,14 +674,14 @@
         }
     },
     "ai": {
-    "run": {
-      "stop": "Detener",
-      "stopping": "Deteniendo…",
-      "running": "En ejecución {t}",
-      "silent": "Sin salida {t}",
-      "bytes": "Salida {n}",
-      "gone": "Este comando ya ha terminado"
-    },
+        "run": {
+            "stop": "Detener",
+            "stopping": "Deteniendo…",
+            "running": "En ejecución {t}",
+            "silent": "Sin salida {t}",
+            "bytes": "Salida {n}",
+            "gone": "Este comando ya ha terminado"
+        },
         "title": "IA",
         "send": "Enviar",
         "stop": "Detener",
@@ -1007,6 +1015,66 @@
         "secondAuth": {
             "continueMsg": "Se requiere autenticación de dos factores. Completa la verificación para continuar.",
             "qoast": "Se requiere autenticación de dos factores: haz clic en el botón de inicio de sesión en la esquina superior derecha para completar la verificación."
+        },
+        "sched": {
+            "due": "Recordatorio vencido: {0}",
+            "title": "Envío programado",
+            "header": "Programado ({0}/{1})",
+            "sendTip": "Clic derecho: Envío programado",
+            "hint": "Se envía automáticamente a la hora indicada; antes del envío, puede modificar la hora o retirar aquí",
+            "empty": "Cuadro de edición vacío: escriba primero el contenido a enviar programadamente",
+            "imageOnly": "(Solo imágenes)",
+            "draft": "Esta tarea aún no tiene conversación: envíe un mensaje normal primero para habilitar el envío programado",
+            "noProject": "Aún no hay carpeta principal: seleccione una carpeta primero",
+            "tooSoon": "Demasiado pronto: al menos 30 segundos después",
+            "tooFar": "Demasiado lejano: máximo 400 días",
+            "badTime": "Formato de hora incorrecto",
+            "full": "Cola de envío programado llena ({0} mensajes): procese primero los vencidos",
+            "saveFail": "Error al guardar el registro de envío programado: {0}",
+            "ok": "Programado para enviar a las {0} (quedan {1})",
+            "undo": "Deshacer",
+            "cancelled": "Envío programado cancelado",
+            "sent": "Mensaje programado enviado: {0}",
+            "view": "Ver",
+            "edit": "Haga clic para cambiar la hora o el contenido",
+            "save": "Guardar",
+            "cancel": "Cancelar envío",
+            "cancelTip": "Cancelar este envío programado",
+            "confirm": "Confirmar",
+            "sendNow": "Enviar ahora",
+            "sendNowQueued": "Envío iniciado",
+            "drop": "Descartar",
+            "firing": "Enviando…",
+            "missedTag": "Perdido",
+            "waitTag": "Esperando",
+            "imageBadge": "Img {0}",
+            "imageTip": "{0} imagen(es) adjunta(s)",
+            "p10m": "+10 minutos",
+            "p30m": "+30 minutos",
+            "p1h": "+1 hora",
+            "p3h": "+3 horas",
+            "pNextHour": "Próxima hora en punto {0}",
+            "pTomorrow9": "Mañana 09:00",
+            "blockedWith": "{0}: {1}",
+            "blocked": {
+                "login": "Los mensajes programados esperan inicio de sesión: se enviarán automáticamente tras iniciar sesión",
+                "byok": "Los mensajes programados esperan activación: exclusivos para usuarios con clave propia",
+                "fatal": "Tarea objetivo interrumpida: haga clic en el recuadro rojo del piso para «Continuar tarea», los mensajes programados se enviarán automáticamente después",
+                "busy": "El piso anterior aún se está construyendo: se enviará automáticamente al finalizar",
+                "stopping": "Deteniendo la tarea anterior: se enviará automáticamente más tarde",
+                "noproject": "Carpeta principal no disponible: se enviará automáticamente tras la recuperación",
+                "owner": "La tarea objetivo está en otro panel: será enviada desde allí",
+                "switching": "Cambio de tarea en progreso: se enviará automáticamente más tarde",
+                "other": "Condiciones insuficientes: reintento automático más tarde"
+            },
+            "missed": {
+                "overdue": "Mensajes programados perdidos: {0}",
+                "nofire": "No se pudo confirmar el envío del mensaje programado: {0}",
+                "cardOverdue": "Se pasó la hora y no se envió: esperando tu decisión",
+                "cardNofire": "No se pudo confirmar el envío: esperando tu decisión",
+                "images": "Faltan las imágenes de la instantánea, no se puede enviar",
+                "quest": "La tarea objetivo ya no existe, el mensaje programado ha sido cancelado"
+            }
         },
         "taskAborted": "Tarea interrumpida (el nivel terminó de forma anómala)",
         "autoCompressFacts": "Compresión automática: hechos extraídos según el nivel de gestión total (solo esta vez, no se volverá a extraer automáticamente durante el enfriamiento de 5 capas)",
@@ -2257,10 +2325,10 @@
         "floorCap": {
             "label": "Mostrar piso"
         },
-    "runBudget": {
-      "label": "Límite por comando",
-      "desc": "Cuánto puede ejecutarse un comando antes de devolver el control a la IA (el comando sigue en segundo plano, no se mata). Después aún puedes consultarlo o detenerlo; el límite del sistema es siempre de 2 horas."
-    },
+        "runBudget": {
+            "label": "Límite por comando",
+            "desc": "Cuánto puede ejecutarse un comando antes de devolver el control a la IA (el comando sigue en segundo plano, no se mata). Después aún puedes consultarlo o detenerlo; el límite del sistema es siempre de 2 horas."
+        },
         "volume": {
             "label": "Volumen",
             "desc": "Volumen de la ventana del IDE y de todos los goods (los goods con volumen independiente pasan por bypass y no se ven afectados por este control)."
@@ -2272,12 +2340,6 @@
             "label": "Generar automáticamente accesos directos",
             "desc": "Mantiene exactamente un acceso directo de qd en el escritorio — se usa la ubicación real del sistema (C:, D:, OneDrive); los iconos sobrantes van a la papelera (recuperables). Al desactivarlo se retira el que creamos.",
             "fail": "Error del acceso directo del escritorio: "
-        },
-        "closeToTray": {
-            "label": "Botón de cerrar = Minimizar a la bandeja",
-            "desc": "Al cerrar la ventana, el programa no se cierra, sino que se minimiza a la bandeja del sistema para seguir ejecutándose. Para salir completamente, use el menú contextual de la bandeja o la opción «Salir» del menú de la aplicación.",
-            "fail": "La bandeja no está disponible; esta opción se ha desactivado (el botón de cerrar seguirá mostrando un cuadro de confirmación).",
-            "noShell": "El entorno actual no admite la bandeja del sistema (requiere reiniciar esta ventana para estar disponible)."
         },
         "trackRun": {
             "label": "Rastrear cambios en archivos de comandos",
@@ -2648,7 +2710,6 @@
             "startHint": "Cerrar esta ventana significa salir; el estado de inicio de sesión se conservará para el próximo uso."
         },
         "tray": {
-            "tooltip": "qd (qqqide) · v{v} · {n} ventanas",
             "showAll": "Mostrar todas las ventanas",
             "newWindow": "Nueva ventana",
             "updateReady": "Actualización lista · Efectiva tras salir",

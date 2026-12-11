@@ -235,9 +235,13 @@
         _gitPoll.bin = gitBin;   // 会话级缓存: 每轮每仓库 2 次 IPC → 全程 2 次
       }
       _gitPoll.spawns++;
+      // ★ 2026-12-10 硬化的第 1 处（PR#29 的规则，取规则不取补丁）：
+      //   仓库 .git/config 里写了 core.fsmonitor=<程序> 时，`git status` 会去执行它 ——
+      //   克隆来的、解包来的、别人递来的目录都能这么干（本地 = 我们已经在跑的进程权限）。
+      //   所以所有自动 git 调用一律在命令行上钉死关闭，不依赖对方的配置。
       var r = await bridge.qz.spawn({
         cmd: _gitPoll.bin,
-        args: ['-C', proj.path, 'status', '--porcelain'],
+        args: ['-c', 'core.fsmonitor=false', '-C', proj.path, 'status', '--porcelain'],
         timeout: 20000   // 8s→20s: 大仓库给它跑完的机会（超时不再常态误判）
       });
       if (!r || r.exitCode !== 0) {

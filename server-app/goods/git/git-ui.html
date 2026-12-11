@@ -329,19 +329,25 @@ function _gitBadgeKick(args, r) {
 }
 
 // ═══ core git spawn ═══
+// ★ 2026-12-10 硬化的第 2 处（PR#29 的规则，取规则不取补丁）：
+//   一律在命令行上钉死 `-c core.fsmonitor=false`。仓库 .git/config 里那个值可以是任意程序，
+//   `git status` / `diff` 会执行它 —— 克隆/解包来的目录等于一条外部命令执行路径。
+//   加了之后 _gitBadgeKick 仍拿「原始 args」判子命令（不能在前面多出 -c 两个词）。
+var _GIT_HARDEN = ['-c', 'core.fsmonitor=false'];
 async function _gitCmd(args, opts) {
   opts = opts || {};
   if (!bridge || !bridge.qz) return { stdout: '', stderr: 'No bridge', exitCode: 1 };
+  var _a = _GIT_HARDEN.concat(args || []);
   try {
     var result = await bridge.qz.spawn({
       cmd: _gitExePath || (await _initGitExe()),
-      args: args, cwd: opts.cwd || _gitRoot, timeout: opts.timeout || 30000, shell: false
+      args: _a, cwd: opts.cwd || _gitRoot, timeout: opts.timeout || 30000, shell: false
     });
     _gitBadgeKick(args, result);
     return result;
   } catch(e) {
-    if (_gitExePath.indexOf('/components/git/') >= 0) {
-      try { var _r2 = await bridge.qz.spawn({ cmd: 'git', args: args, cwd: opts.cwd || _gitRoot, timeout: opts.timeout || 30000, shell: false }); _gitBadgeKick(args, _r2); return _r2; } catch(e2) {}
+    if (String(_gitExePath || '').indexOf('/components/git/') >= 0) {
+      try { var _r2 = await bridge.qz.spawn({ cmd: 'git', args: _a, cwd: opts.cwd || _gitRoot, timeout: opts.timeout || 30000, shell: false }); _gitBadgeKick(args, _r2); return _r2; } catch(e2) {}
     }
     return { stdout: '', stderr: e.message || String(e), exitCode: 1 };
   }

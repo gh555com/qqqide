@@ -58,7 +58,7 @@ import * as fs from 'fs';
 import { loadBootConfig, extractFlags, bootSequence, getWebappBaseUrl, ensureLocalWebapp, onUiReady, scheduleOldSlotCleanup, BootMode, BootConfig } from './boot';
 import { initMainI18n, refreshMainI18nLang, mi } from './main-i18n';
 import { APP_VERSION, checkForcedUpdate } from './version';
-import { editorFontSize, setEditorFontSize, createWindow, _windowProjectMap, _projectWindowMap, recordWindowOpen, setPackRoot, packWsKey, quitAllApp, bypassCloseConfirm } from './window-manager';
+import { editorFontSize, setEditorFontSize, createWindow, _windowProjectMap, _projectWindowMap, recordWindowOpen, setPackRoot, packWsKey, quitAllApp, bypassCloseConfirm, promptCloseConfirm } from './window-manager';
 import { claimProject, registerProjectLockIpc } from './project-lock';
 import { initAssetProtocol, hydrateAssetRootsFromState } from './asset-protocol';
 import { registerFsIpc } from './ipc-fs';
@@ -104,7 +104,7 @@ import { registerKmdIpc } from './ipc-kmd';
 import { registerQmdIpc } from './ipc-qmd';
 import { registerSysPyIpc } from './ipc-syspy';
 import { initUiZoom, registerUiZoomIpc } from './ui-zoom';
-import { initTray, revealMostRecentWindow, revealAllWindows, revealWindow, isWindowHiddenInTray } from './tray';
+import { initTray, revealMostRecentWindow, revealAllWindows, revealWindow, isWindowHiddenInTray, hasVisibleMainWindow } from './tray';
 
 import { setAuthPhone, setAuthToken } from './auth-state';
 import { startWqPing, stopWqPing, notifyAuthReady, setCurrentlyPlaying, triggerPlayingPing, setWqPingStateStore } from './wq-ping';
@@ -123,6 +123,7 @@ import { registerSecureIpc } from './ipc-secure';
 import { applyMenuSchema, MenuSchema } from './menu-builder';
 import { MonacoHost } from './monaco-host';
 import { QzSpawn, registerQzSpawnIpc, startCapProbe } from './qz-spawn';
+import { registerScheduleIpc, startScheduleMachine } from './schedule';
 import { CacheStore } from './cache-store';
 import { HashService } from './hash-service';
 import { MediaService } from './media-service';
@@ -403,7 +404,7 @@ function _redactAuthUrl(u: string): string {
 function handleLegacyAuthProtocolUrl(url: string): void {
     console.log('[protocol] handleLegacyAuthProtocolUrl: ' + _redactAuthUrl(url));
     // ★ 登录回调 / 一键继问可能落在隐藏窗口：先亮窗（否则结果看不见）
-    try { if (!BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w.isVisible() && !isWindowHiddenInTray(w))) { revealMostRecentWindow(); } } catch { /* ignore */ }
+    try { if (!hasVisibleMainWindow()) { revealMostRecentWindow(); } } catch { /* ignore */ }
     try {
         const parsed = new URL(url);
         if (parsed.hostname === 'auth') {
@@ -422,7 +423,7 @@ function handleLegacyAuthProtocolUrl(url: string): void {
             const shareId = ((parsed.pathname || '').replace(/^\/+/, '') || parsed.searchParams.get('id') || '').toLowerCase();
             console.log('[protocol] share deep link, id=' + (shareId || 'MISSING'));
             if (/^[a-z0-9]{12}$/.test(shareId)) {
-                try { if (!BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w.isVisible() && !isWindowHiddenInTray(w))) { revealMostRecentWindow(); } } catch { /* ignore */ }
+                try { if (!hasVisibleMainWindow()) { revealMostRecentWindow(); } } catch { /* ignore */ }
                 for (const w of BrowserWindow.getAllWindows()) {
                     if (w.isDestroyed() || w.webContents.isDestroyed()) { continue; }
                     try { w.webContents.send('qqqide:sync:message', 'share-open', { id: shareId }); } catch { /* ignore */ }
@@ -560,6 +561,10 @@ function registerAllIpc(): void {
     registerGitDiffIpc(portable.root, bootConfig);
     registerSmartSearchIpc(indexService);
     registerStateHandlersIpc(stateStore, stateCloud, _projectStateStores, _qgfInstances, () => mainWindow);
+    // ★ 到期日程（2026-12-10）：把「等 N 分钟再做」从进程里搬出去 —— 唯一存储 = StateStore
+    //   （ns 'qqqide' / key 'schedule'），到期只广播提醒、永不 spawn（详 shell/schedule.ts 铁律）。
+    registerScheduleIpc(stateStore);
+    startScheduleMachine(stateStore);
     registerUserDataIpc();   // 云同步上传/下载（老 qqq AQ 模式：Pull-Merge-Push 零丢失）
     registerMacUpdateIpc();
     registerUpdateHealthIpc(portable.root);   // 升级健康快照（设置面板「升级健康位」数据源）
@@ -1014,13 +1019,11 @@ app.whenReady().then(async () => {
     //   target=_blank 链接点击会弹裸窗口（2026-08-21 事故：overlay 链接双开浏览器+空窗口）
     hardenWebContents(bootConfig);
 
-    // ★ 托盘域（关闭按钮 = 收进托盘 / 唤回 / 真退出）——必须在任何窗口可关之前就位：
-    //   设置值真源在主进程（stateStore），启动即恢复；托盘建不起来则设置自动回滚为关。
+    // ★ 托盘域（收进托盘 / 唤回 / 真退出）——必须在任何窗口可关之前就位：
+    //   无配置项、无持久状态、无 tooltip：托盘图标只在真有窗口被收进去时出现（按需在场）。
     try {
         await initTray({
             root: portable.root,
-            appVersion: APP_VERSION,
-            store: stateStore,
             getMainWindow: () => mainWindow,
             onNewWindow: () => {
                 try {
@@ -1032,6 +1035,8 @@ app.whenReady().then(async () => {
                 } catch (e: any) { console.warn('[tray] new window failed: ' + ((e && e.message) || e)); }
             },
             onQuitAll: () => { quitAllApp(stateStore); },
+            // 托盘列表行尾 ×：窗口已亮出 → 走与标题栏 ✕ 完全相同的那条关闭确认链
+            onRequestClose: (w) => { promptCloseConfirm(w); },
         });
     } catch (e: any) { console.warn('[tray] init failed: ' + ((e && e.message) || e)); }
 

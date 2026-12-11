@@ -1631,7 +1631,8 @@ var AgentLoop = (function () {
             //   全量渲染 _buf 会导致前半部分重复出现两次
             var _trailStart = this._streamSplitCursor || 0;
             var _trailing = this._streamBuf ? this._streamBuf.slice(_trailStart) : '';
-            aiDiv._lastParaEl.innerHTML = _rm(_trailing);
+            // ★ streamTail：打字期未闭合的 == 先藏住（避免半截标记闪成裸符号）；终稿渲染不带该参数
+            aiDiv._lastParaEl.innerHTML = _rm(_trailing, { streamTail: true });
         }
         aiDiv._dirty = false;
         // ★ 渲染后滚到底（尊重用户手动上滚，不用 force）

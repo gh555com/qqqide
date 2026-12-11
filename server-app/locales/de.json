@@ -52,7 +52,8 @@
         "window": {
             "minimize": "Minimieren",
             "maximize": "Maximieren",
-            "close": "Schließen"
+            "close": "Schließen",
+            "toTray": "In Tray minimieren"
         },
         "zoom": {
             "in": "Editor-Schrift vergrößern (Strg+Alt+=)",
@@ -422,6 +423,13 @@
             "confirm": "Beenden bestätigen?",
             "ok": "Beenden bestätigen"
         },
+        "close": {
+            "confirm": "Dieses Fenster schließen?",
+            "ok": "Dieses Fenster schließen"
+        },
+        "tray": {
+            "unavailable": "Systemtray nicht verfügbar, Fenster bleibt auf dem Bildschirm"
+        },
         "wq": {
             "title": "wq-Sonde",
             "empty": "Keine Aufzeichnungen",
@@ -432,11 +440,11 @@
             "cacheMeta": "{n} Einträge · Trefferquote {p}%",
             "cacheMetaNoHit": "{n} Einträge",
             "cacheBroken": "Unterbrechung {n}",
-      "cacheClean": "Bereinigen",
-      "cacheCleanArmed": "Bereinigen bestätigen ({size})",
-      "cacheCleanDone": "Bereinigt: {size} freigegeben",
-      "cacheCleanNone": "Cache ist bereits leer",
-      "cacheCleanFail": "Bereinigen fehlgeschlagen: {e}",
+            "cacheClean": "Bereinigen",
+            "cacheCleanArmed": "Bereinigen bestätigen ({size})",
+            "cacheCleanDone": "Bereinigt: {size} freigegeben",
+            "cacheCleanNone": "Cache ist bereits leer",
+            "cacheCleanFail": "Bereinigen fehlgeschlagen: {e}",
             "reset": "Zurücksetzen",
             "resetDone": "wq-Statistik wurde zurückgesetzt"
         },
@@ -666,14 +674,14 @@
         }
     },
     "ai": {
-    "run": {
-      "stop": "Beenden",
-      "stopping": "Wird beendet…",
-      "running": "Läuft {t}",
-      "silent": "Still {t}",
-      "bytes": "Ausgabe {n}",
-      "gone": "Dieser Befehl ist bereits beendet"
-    },
+        "run": {
+            "stop": "Beenden",
+            "stopping": "Wird beendet…",
+            "running": "Läuft {t}",
+            "silent": "Still {t}",
+            "bytes": "Ausgabe {n}",
+            "gone": "Dieser Befehl ist bereits beendet"
+        },
         "title": "KI",
         "send": "Senden",
         "stop": "Stoppen",
@@ -1007,6 +1015,66 @@
         "secondAuth": {
             "continueMsg": "Zweite Authentifizierung erforderlich, nach Abschluss der Verifizierung können Sie weiter verwenden",
             "qoast": "Zweite Authentifizierung erforderlich: Bitte klicken Sie auf die Anmeldeschaltfläche oben rechts, um die Verifizierung abzuschließen"
+        },
+        "sched": {
+            "due": "Erinnerung fällig: {0}",
+            "title": "Geplanter Versand",
+            "header": "Geplant ({0}/{1})",
+            "sendTip": "Rechtsklick: Geplant senden",
+            "hint": "Automatischer Versand zur geplanten Zeit; vor dem Versand können Sie hier die Zeit ändern oder den Vorgang widerrufen",
+            "empty": "Eingabefeld ist leer: Bitte zuerst den Inhalt für den geplanten Versand eingeben",
+            "imageOnly": "(Nur Bilder)",
+            "draft": "Für diese Aufgabe gibt es noch keine Konversation: Senden Sie zuerst eine normale Nachricht, danach ist geplanter Versand möglich",
+            "noProject": "Kein Hauptordner ausgewählt: Bitte zuerst einen Ordner wählen",
+            "tooSoon": "Zu bald: Mindestens 30 Sekunden in der Zukunft",
+            "tooFar": "Zu weit in der Zukunft: maximal 400 Tage",
+            "badTime": "Ungültiges Zeitformat",
+            "full": "Geplante Nachrichten voll ({0}): Bitte zuerst abgelaufene Einträge bearbeiten",
+            "saveFail": "Fehler beim Speichern des geplanten Versands: {0}",
+            "ok": "Geplant für {0} (noch {1} ausstehend)",
+            "undo": "Rückgängig machen",
+            "cancelled": "Geplanter Versand storniert",
+            "sent": "Geplante Nachricht gesendet: {0}",
+            "view": "Anzeigen",
+            "edit": "Klicken, um Zeit oder Inhalt zu ändern",
+            "save": "Speichern",
+            "cancel": "Versand abbrechen",
+            "cancelTip": "Diesen geplanten Versand stornieren",
+            "confirm": "Bestätigen",
+            "sendNow": "Jetzt senden",
+            "sendNowQueued": "Versand gestartet",
+            "drop": "Verwerfen",
+            "firing": "Wird gesendet…",
+            "missedTag": "Verpasst",
+            "waitTag": "Warten",
+            "imageBadge": "Bild {0}",
+            "imageTip": "{0} Bild(er) im Anhang",
+            "p10m": "+10 Minuten",
+            "p30m": "+30 Minuten",
+            "p1h": "+1 Stunde",
+            "p3h": "+3 Stunden",
+            "pNextHour": "Nächste volle Stunde {0}",
+            "pTomorrow9": "Morgen 09:00",
+            "blockedWith": "{0}: {1}",
+            "blocked": {
+                "login": "Geplante Nachricht wartet auf Anmeldung: Wird nach dem Login automatisch gesendet",
+                "byok": "Geplante Nachricht wartet auf Aktivierung: Eigener Key ist für aktivierte Benutzer vorbehalten",
+                "fatal": "Zielaufgabe unterbrochen: Klicken Sie zuerst im roten Rahmen der Etage auf „Aufgabe fortsetzen“, die geplante Nachricht wird anschließend automatisch gesendet",
+                "busy": "Vorherige Etage noch im Aufbau: Wird nach Abschluss automatisch gesendet",
+                "stopping": "Vorherige Aufgabe wird gestoppt: Wird später automatisch gesendet",
+                "noproject": "Hauptordner nicht verfügbar: Wird nach Wiederherstellung automatisch gesendet",
+                "owner": "Zielaufgabe befindet sich in einem anderen Panel: Versand erfolgt von dort",
+                "switching": "Aufgabenwechsel läuft: Wird später automatisch gesendet",
+                "other": "Bedingungen nicht erfüllt: Automatischer Wiederholungsversuch später"
+            },
+            "missed": {
+                "overdue": "Verpasste geplante Nachricht: {0}",
+                "nofire": "Geplante Nachricht konnte nicht bestätigt werden: {0}",
+                "cardOverdue": "Sendezeit überschritten und nicht automatisch gesendet: wartet auf deine Entscheidung",
+                "cardNofire": "Versand nicht bestätigt: wartet auf deine Entscheidung",
+                "images": "Snapshot-Bilder fehlen, Versand nicht möglich",
+                "quest": "Zielaufgabe existiert nicht mehr, geplante Nachricht wurde storniert"
+            }
         },
         "taskAborted": "Aufgabe unterbrochen (Ebene abnormal beendet)",
         "autoCompressFacts": "Automatische Komprimierung: Fakten wurden gemäß der voll verwalteten Stufe extrahiert (nur einmalig, keine automatische Extraktion innerhalb von 5 Ebenen-Abkühlzeit)",
@@ -2257,10 +2325,10 @@
         "floorCap": {
             "label": "Ebene anzeigen"
         },
-    "runBudget": {
-      "label": "Limit pro Befehl",
-      "desc": "Wie lange ein einzelner Befehl laufen darf, bevor die Steuerung an die KI zurückgeht (der Befehl läuft im Hintergrund weiter und wird nicht beendet). Danach lässt er sich weiter verfolgen oder stoppen; das harte Systemlimit bleibt 2 Stunden."
-    },
+        "runBudget": {
+            "label": "Limit pro Befehl",
+            "desc": "Wie lange ein einzelner Befehl laufen darf, bevor die Steuerung an die KI zurückgeht (der Befehl läuft im Hintergrund weiter und wird nicht beendet). Danach lässt er sich weiter verfolgen oder stoppen; das harte Systemlimit bleibt 2 Stunden."
+        },
         "volume": {
             "label": "Lautstärke",
             "desc": "Lautstärke für IDE-Fenster und alle Goods (Goods mit eigener Lautstärkeregelung werden umgangen und nicht hiervon gesteuert)."
@@ -2272,12 +2340,6 @@
             "label": "Verknüpfungen automatisch generieren",
             "desc": "Hält genau eine qd-Verknüpfung auf dem Desktop — maßgeblich ist der systemweite Desktop-Pfad (C:, D:, OneDrive); überzählige alte Symbole wandern in den Papierkorb (wiederherstellbar). Ausschalten entfernt die von uns erstellte.",
             "fail": "Desktop-Verknüpfung fehlgeschlagen: "
-        },
-        "closeToTray": {
-            "label": "Schließen-Schaltfläche = In Tray minimieren",
-            "desc": "Beim Schließen des Fensters wird das Programm nicht beendet, sondern im System-Tray weiter ausgeführt. Zum tatsächlichen Beenden verwenden Sie das Kontextmenü im Tray oder das Menü „Beenden“ in der App.",
-            "fail": "Tray nicht verfügbar, Option wurde deaktiviert (Schließen-Schaltfläche zeigt weiterhin Bestätigungsdialog)",
-            "noShell": "Die aktuelle Umgebung unterstützt kein Tray (nach Neustart dieses Fensters verfügbar)"
         },
         "trackRun": {
             "label": "Änderungen an Befehlsdateien verfolgen",
@@ -2648,7 +2710,6 @@
             "startHint": "Das Schließen dieses Fensters beendet die Sitzung; der Login-Status bleibt für die nächste Nutzung erhalten."
         },
         "tray": {
-            "tooltip": "qd (qqqide) · v{v} · {n} Fenster",
             "showAll": "Alle Fenster anzeigen",
             "newWindow": "Neues Fenster",
             "updateReady": "Update bereit · Wird nach Beendigung wirksam",

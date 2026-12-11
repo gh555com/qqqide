@@ -52,7 +52,8 @@
         "window": {
             "minimize": "最小化",
             "maximize": "最大化",
-            "close": "关闭"
+            "close": "关闭",
+            "toTray": "收进托盘"
         },
         "zoom": {
             "in": "放大编辑器字体（Ctrl+Alt+=）",
@@ -356,6 +357,7 @@
         },
         "gp": {
             "stop": "关停",
+            "bg": "后台运行中 {t}",
             "start": "启动",
             "autoStart": "自启动",
             "runStop": "启停"
@@ -421,6 +423,13 @@
             "confirm": "确认退出？",
             "ok": "确认退出"
         },
+        "close": {
+            "confirm": "关闭此窗口？",
+            "ok": "关闭此窗口"
+        },
+        "tray": {
+            "unavailable": "系统托盘不可用，窗口已留在屏幕上"
+        },
         "wq": {
             "title": "wq 探针",
             "empty": "暂无记录",
@@ -431,6 +440,11 @@
             "cacheMeta": "{n} 项 · 命中 {p}%",
             "cacheMetaNoHit": "{n} 项",
             "cacheBroken": "熔断 {n}",
+            "cacheClean": "清理",
+            "cacheCleanArmed": "确认清理（{size}）",
+            "cacheCleanDone": "已清理：释放 {size}",
+            "cacheCleanNone": "缓存已空",
+            "cacheCleanFail": "清理失败：{e}",
             "reset": "重置",
             "resetDone": "wq 统计已重置"
         },
@@ -582,6 +596,11 @@
         "btn": "登录",
         "loggingIn": "登录中",
         "loggingInTip": "登录中，点击重新打开浏览器",
+        "rightClickTip": "左键：用默认浏览器登录 · 右键：复制登录链接（自己选浏览器）",
+        "manualCopied": "登录链接已复制 — 粘到你想用的浏览器里完成登录，本窗口会等你",
+        "manualCopyFail": "自动复制没成功 — 点下面的按钮复制登录链接",
+        "manualExpired": "登录链接已过期，请重新点击登录",
+        "copyFail": "复制失败，请再试一次",
         "menuTip": "已登录 — 点击打开菜单",
         "geFlow": "ge 流水",
         "logoutBtn": "退出登录",
@@ -655,6 +674,14 @@
         }
     },
     "ai": {
+        "run": {
+            "stop": "结束",
+            "stopping": "正在结束…",
+            "running": "运行中 {t}",
+            "silent": "静默 {t}",
+            "bytes": "输出 {n}",
+            "gone": "这条命令已经结束了"
+        },
         "title": "AI",
         "send": "发送",
         "stop": "停止",
@@ -988,6 +1015,64 @@
         "secondAuth": {
             "continueMsg": "需进行二次认证，完成验证后即可继续使用",
             "qoast": "需进行二次认证：请点击右上角登录按钮完成验证"
+        },
+        "sched": {
+            "due": "日程到期：{0}",
+            "title": "定时发送",
+            "header": "定时 ({0}/{1})",
+            "sendTip": "右键：定时发送",
+            "hint": "到点自动发出；发出前可在这里改时间或撤回",
+            "empty": "编辑框为空：先写下要定时发送的内容",
+            "imageOnly": "（仅图片）",
+            "draft": "该任务还没有对话：先正常发一条，之后就能定时发送",
+            "noProject": "还没有主文件夹：先选一个文件夹",
+            "tooSoon": "太近了：至少 30 秒之后",
+            "tooFar": "太远了：最长 400 天",
+            "badTime": "时间格式不对",
+            "full": "定时发送已满 {0} 条：先处理掉已到期的",
+            "saveFail": "定时发送记录写入失败：{0}",
+            "ok": "已排在 {0} 发出（还有 {1}）",
+            "undo": "撤销",
+            "cancelled": "已取消定时",
+            "sent": "定时消息已发出：{0}",
+            "view": "查看",
+            "edit": "点击改时间或内容",
+            "save": "保存",
+            "cancel": "取消发送",
+            "cancelTip": "取消这条定时发送",
+            "confirm": "确定",
+            "sendNow": "现在发",
+            "sendNowQueued": "已开始发出",
+            "drop": "丢弃",
+            "firing": "正在发出…",
+            "missedTag": "错过",
+            "waitTag": "等待",
+            "imageBadge": "图{0}",
+            "imageTip": "随信图片 {0} 张",
+            "p10m": "+10 分钟",
+            "p30m": "+30 分钟",
+            "p1h": "+1 小时",
+            "p3h": "+3 小时",
+            "pNextHour": "下一个整点 {0}",
+            "pTomorrow9": "明天 09:00",
+            "blockedWith": "{0}：{1}",
+            "blocked": {
+                "login": "定时消息在等登录：登录后自动发出",
+                "byok": "定时消息在等激活：自带 Key 为激活用户专享",
+                "fatal": "目标任务已中断：先点楼层红框「继续任务」，定时消息随后自动发出",
+                "busy": "上一楼层还在建：完成后自动发出",
+                "stopping": "正在停止上一条：稍后自动发出",
+                "noproject": "主文件夹不可用：恢复后自动发出",
+                "owner": "目标任务在其他面板：由那边发出",
+                "switching": "任务切换中：稍后自动发出",
+                "other": "条件不足：稍后自动重试"
+            },
+            "missed": {
+                "overdue": "错过的定时消息：{0}",
+                "nofire": "定时消息未能确认发出：{0}",
+                "images": "快照图片缺失，无法发出",
+                "quest": "目标任务已不存在，定时消息已取消"
+            }
         },
         "taskAborted": "任务中断（楼层异常结束）",
         "autoCompressFacts": "自动压缩：已按全托管档位提取事实（仅此一次，5 层冷却内不再自动提取）",
@@ -2238,6 +2323,10 @@
         "floorCap": {
             "label": "显示楼层"
         },
+        "runBudget": {
+            "label": "单条命令上限",
+            "desc": "一条命令跑多久就把控制权交还给 AI（命令继续在后台跑，不是杀它）。超出后仍可在后台追问/结束，机器硬上限恒为 2 小时。"
+        },
         "volume": {
             "label": "音量",
             "desc": "IDE 窗口及所有 goods 的音量（独立音量 goods 走旁路，不受此控制）。"
@@ -2249,12 +2338,6 @@
             "label": "自动生成快捷方式",
             "desc": "桌面上恒保留恰好一个 qd 快捷方式（桌面在 C 盘 / D 盘 / OneDrive 都按系统真值走；多余的旧图标收进回收站，可恢复）。关闭会收走我们创建的那个。",
             "fail": "桌面快捷方式处理失败："
-        },
-        "closeToTray": {
-            "label": "关闭按钮 = 收进托盘",
-            "desc": "关闭窗口时不退出程序，收进系统托盘继续运行；真要退出请用托盘右键菜单或应用内菜单「退出」",
-            "fail": "托盘不可用，已关闭该选项（关闭按钮仍弹确认框）",
-            "noShell": "当前环境不支持托盘（需重启本窗口后可用）"
         },
         "trackRun": {
             "label": "追踪命令文件变更",
@@ -2461,6 +2544,35 @@
             "diagF.crash": "崩溃网事件流",
             "diagF.recovery": "崩溃对账报告"
         },
+        "storage": {
+            "label": "存储与临时文件",
+            "desc": "各域真实占用 · 谁在轮转 · 上次轮转",
+            "btn": "查看",
+            "loading": "读取中…",
+            "noBridge": "当前客户端不支持存储体检",
+            "noRoot": "没有打开的项目：AI 临时区与文档资产无法统计",
+            "total": "合计 {size}",
+            "last": "上次轮转 {t}",
+            "missing": "不存在",
+            "trunc": "扫描触顶，读数偏小",
+            "open": "打开",
+            "sweep": "清理",
+            "sweeping": "清理中…",
+            "vaultNote": "文档资产（_qqqvault）是原始文件，永不自动删；其余都是可再生缓存，删了下次用到即重建。",
+            "dPlay": "转码缓存",
+            "dBucket": "媒体缓存",
+            "dKv": "命中库（kv · hash）",
+            "dTmp": "AI 临时区",
+            "dProcTmp": "进程临时（TEMP）",
+            "dChrome": "浏览器盘缓存",
+            "dVault": "文档资产",
+            "rPool": "双池水位 · 总 2GB · 6h 收尾",
+            "rLru": "40MB LRU · 10min 对账",
+            "rCap": "记录数封顶（≤4000）",
+            "rTmp": "30 天年龄 + 水位线 · 60s 首扫 / 6h",
+            "rChrome": "内置浏览器内核自管",
+            "rNone": "不自动轮转"
+        },
         "eflow": {
             "label": "E-Flow",
             "desc": "一切项目的知识库管理（接管 / 体检 / 卸载）",
@@ -2594,7 +2706,6 @@
             "startHint": "关闭本窗口即退出；登录状态会保留到下次使用。"
         },
         "tray": {
-            "tooltip": "qd (qqqide) · v{v} · {n} 个窗口",
             "showAll": "显示全部窗口",
             "newWindow": "新建窗口",
             "updateReady": "更新已就绪 · 退出后生效",

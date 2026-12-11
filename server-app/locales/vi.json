@@ -52,7 +52,8 @@
         "window": {
             "minimize": "Thu nhỏ",
             "maximize": "Phóng to",
-            "close": "Đóng"
+            "close": "Đóng",
+            "toTray": "Thu nhỏ vào khay"
         },
         "zoom": {
             "in": "Phóng to phông chữ trình soạn thảo (Ctrl+Alt+=)",
@@ -422,6 +423,13 @@
             "confirm": "Xác nhận thoát?",
             "ok": "Xác nhận thoát"
         },
+        "close": {
+            "confirm": "Đóng cửa sổ này?",
+            "ok": "Đóng cửa sổ này"
+        },
+        "tray": {
+            "unavailable": "Khay hệ thống không khả dụng, cửa sổ vẫn được giữ trên màn hình"
+        },
         "wq": {
             "title": "Thăm dò wq",
             "empty": "Chưa có bản ghi",
@@ -432,11 +440,11 @@
             "cacheMeta": "{n} mục · Tỷ lệ hit {p}%",
             "cacheMetaNoHit": "{n} mục",
             "cacheBroken": "Ngắt mạch {n}",
-      "cacheClean": "Dọn dẹp",
-      "cacheCleanArmed": "Xác nhận dọn dẹp ({size})",
-      "cacheCleanDone": "Đã dọn: giải phóng {size}",
-      "cacheCleanNone": "Bộ nhớ đệm đã trống",
-      "cacheCleanFail": "Dọn dẹp thất bại: {e}",
+            "cacheClean": "Dọn dẹp",
+            "cacheCleanArmed": "Xác nhận dọn dẹp ({size})",
+            "cacheCleanDone": "Đã dọn: giải phóng {size}",
+            "cacheCleanNone": "Bộ nhớ đệm đã trống",
+            "cacheCleanFail": "Dọn dẹp thất bại: {e}",
             "reset": "Đặt lại",
             "resetDone": "Thống kê wq đã được đặt lại"
         },
@@ -666,14 +674,14 @@
         }
     },
     "ai": {
-    "run": {
-      "stop": "Dừng",
-      "stopping": "Đang dừng…",
-      "running": "Đang chạy {t}",
-      "silent": "Im lặng {t}",
-      "bytes": "Đầu ra {n}",
-      "gone": "Lệnh này đã kết thúc"
-    },
+        "run": {
+            "stop": "Dừng",
+            "stopping": "Đang dừng…",
+            "running": "Đang chạy {t}",
+            "silent": "Im lặng {t}",
+            "bytes": "Đầu ra {n}",
+            "gone": "Lệnh này đã kết thúc"
+        },
         "title": "AI",
         "send": "Gửi",
         "stop": "Dừng",
@@ -1007,6 +1015,66 @@
         "secondAuth": {
             "continueMsg": "Cần xác thực hai yếu tố, sau khi hoàn thành xác minh bạn có thể tiếp tục sử dụng",
             "qoast": "Cần xác thực hai yếu tố: Vui lòng nhấp nút đăng nhập ở góc trên bên phải để hoàn thành xác minh"
+        },
+        "sched": {
+            "due": "Đến hạn nhắc việc: {0}",
+            "title": "Gửi hẹn giờ",
+            "header": "Hẹn giờ ({0}/{1})",
+            "sendTip": "Chuột phải: Gửi hẹn giờ",
+            "hint": "Tự động gửi khi đến giờ; Có thể sửa thời gian hoặc thu hồi trước khi gửi",
+            "empty": "Ô soạn thảo trống: Hãy nhập nội dung cần gửi hẹn giờ trước",
+            "imageOnly": "(Chỉ ảnh)",
+            "draft": "Nhiệm vụ này chưa có cuộc trò chuyện: Hãy gửi một tin bình thường trước, sau đó bạn có thể gửi hẹn giờ",
+            "noProject": "Chưa có thư mục chính: Hãy chọn một thư mục trước",
+            "tooSoon": "Quá gần: Ít nhất phải sau 30 giây nữa",
+            "tooFar": "Quá xa: Tối đa 400 ngày",
+            "badTime": "Sai định dạng thời gian",
+            "full": "Danh sách gửi hẹn giờ đã đầy {0} tin: Hãy xử lý các tin đã hết hạn trước",
+            "saveFail": "Không thể ghi nhật ký gửi hẹn giờ: {0}",
+            "ok": "Đã xếp hàng gửi lúc {0} (còn {1})",
+            "undo": "Hoàn tác",
+            "cancelled": "Đã hủy hẹn giờ",
+            "sent": "Tin nhắn hẹn giờ đã được gửi: {0}",
+            "view": "Xem",
+            "edit": "Nhấn để sửa thời gian hoặc nội dung",
+            "save": "Lưu",
+            "cancel": "Hủy gửi",
+            "cancelTip": "Hủy tin nhắn hẹn giờ này",
+            "confirm": "Xác nhận",
+            "sendNow": "Gửi ngay",
+            "sendNowQueued": "Đã bắt đầu gửi",
+            "drop": "Loại bỏ",
+            "firing": "Đang gửi…",
+            "missedTag": "Bỏ lỡ",
+            "waitTag": "Đang chờ",
+            "imageBadge": "Ảnh {0}",
+            "imageTip": "Kèm {0} ảnh",
+            "p10m": "+10 phút",
+            "p30m": "+30 phút",
+            "p1h": "+1 giờ",
+            "p3h": "+3 giờ",
+            "pNextHour": "Giờ chẵn tiếp theo {0}",
+            "pTomorrow9": "Ngày mai 09:00",
+            "blockedWith": "{0}: {1}",
+            "blocked": {
+                "login": "Tin nhắn hẹn giờ đang chờ đăng nhập: Sẽ tự động gửi sau khi đăng nhập",
+                "byok": "Tin nhắn hẹn giờ đang chờ kích hoạt: Key riêng chỉ dành cho người dùng đã kích hoạt",
+                "fatal": "Nhiệm vụ mục tiêu bị gián đoạn: Nhấn vào khung đỏ ở tầng để \"Tiếp tục nhiệm vụ\", tin nhắn hẹn giờ sẽ tự động gửi sau đó",
+                "busy": "Tầng trước vẫn đang xây dựng: Sẽ tự động gửi khi hoàn thành",
+                "stopping": "Đang dừng nhiệm vụ trước: Sẽ tự động gửi sau ít phút",
+                "noproject": "Thư mục chính không khả dụng: Sẽ tự động gửi sau khi khôi phục",
+                "owner": "Nhiệm vụ mục tiêu nằm ở bảng điều khiển khác: Sẽ được gửi từ bên đó",
+                "switching": "Đang chuyển đổi nhiệm vụ: Sẽ tự động gửi sau ít phút",
+                "other": "Điều kiện chưa đủ: Sẽ tự động thử lại sau"
+            },
+            "missed": {
+                "overdue": "Tin nhắn hẹn giờ đã bỏ lỡ: {0}",
+                "nofire": "Không thể xác nhận đã gửi tin nhắn hẹn giờ: {0}",
+                "cardOverdue": "Đã quá giờ gửi và không tự động gửi được: đang chờ bạn quyết định",
+                "cardNofire": "Chưa xác nhận được đã gửi hay chưa: đang chờ bạn quyết định",
+                "images": "Thiếu ảnh chụp nhanh, không thể gửi",
+                "quest": "Nhiệm vụ mục tiêu không còn tồn tại, tin nhắn hẹn giờ đã bị hủy"
+            }
         },
         "taskAborted": "Nhiệm vụ bị gián đoạn (tầng kết thúc bất thường)",
         "autoCompressFacts": "Tự động nén: Đã trích xuất sự kiện theo chế độ quản lý hoàn toàn (chỉ một lần, không tự động trích xuất trong thời gian chờ 5 tầng)",
@@ -2257,10 +2325,10 @@
         "floorCap": {
             "label": "Hiển thị tầng"
         },
-    "runBudget": {
-      "label": "Giới hạn mỗi lệnh",
-      "desc": "Một lệnh được chạy bao lâu trước khi trả quyền điều khiển cho AI (lệnh vẫn tiếp tục chạy nền, không bị kill). Sau đó vẫn có thể theo dõi hoặc dừng; giới hạn cứng của máy luôn là 2 giờ."
-    },
+        "runBudget": {
+            "label": "Giới hạn mỗi lệnh",
+            "desc": "Một lệnh được chạy bao lâu trước khi trả quyền điều khiển cho AI (lệnh vẫn tiếp tục chạy nền, không bị kill). Sau đó vẫn có thể theo dõi hoặc dừng; giới hạn cứng của máy luôn là 2 giờ."
+        },
         "volume": {
             "label": "Âm lượng",
             "desc": "Âm lượng cho cửa sổ IDE và tất cả goods (goods có âm lượng riêng sẽ đi đường bypass, không bị kiểm soát bởi cài đặt này)."
@@ -2272,12 +2340,6 @@
             "label": "Tự động tạo lối tắt",
             "desc": "Luôn giữ đúng một lối tắt qd trên màn hình nền — dùng đúng vị trí thật của hệ thống (C:, D:, OneDrive); các biểu tượng cũ dư thừa được đưa vào Thùng rác (có thể khôi phục). Tắt sẽ thu hồi lối tắt do chúng tôi tạo.",
             "fail": "Xử lý lối tắt màn hình nền thất bại: "
-        },
-        "closeToTray": {
-            "label": "Nút đóng = Thu vào khay hệ thống",
-            "desc": "Khi đóng cửa sổ, chương trình không thoát mà thu vào khay hệ thống để tiếp tục chạy; để thực sự thoát, hãy dùng menu chuột phải trên khay hệ thống hoặc menu «Thoát» trong ứng dụng",
-            "fail": "Khay hệ thống không khả dụng, đã tắt tùy chọn này (nút đóng vẫn hiện hộp xác nhận)",
-            "noShell": "Môi trường hiện tại không hỗ trợ khay hệ thống (cần khởi động lại cửa sổ này để sử dụng)"
         },
         "trackRun": {
             "label": "Theo dõi thay đổi tệp lệnh",
@@ -2648,7 +2710,6 @@
             "startHint": "Đóng cửa sổ này đồng nghĩa với việc thoát; trạng thái đăng nhập sẽ được giữ lại cho lần sử dụng tiếp theo."
         },
         "tray": {
-            "tooltip": "qd (qqqide) · v{v} · {n} cửa sổ",
             "showAll": "Hiển thị tất cả cửa sổ",
             "newWindow": "Tạo cửa sổ mới",
             "updateReady": "Cập nhật đã sẵn sàng · Có hiệu lực sau khi thoát",

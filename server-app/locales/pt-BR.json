@@ -52,7 +52,8 @@
         "window": {
             "minimize": "Minimizar",
             "maximize": "Maximizar",
-            "close": "Fechar"
+            "close": "Fechar",
+            "toTray": "Minimizar para a bandeja"
         },
         "zoom": {
             "in": "Aumentar fonte do editor (Ctrl+Alt+=)",
@@ -422,6 +423,13 @@
             "confirm": "Confirmar saída?",
             "ok": "Confirmar saída"
         },
+        "close": {
+            "confirm": "Fechar esta janela?",
+            "ok": "Fechar esta janela"
+        },
+        "tray": {
+            "unavailable": "A bandeja do sistema não está disponível, a janela permaneceu na tela"
+        },
         "wq": {
             "title": "Sonda wq",
             "empty": "Nenhum registro ainda",
@@ -432,11 +440,11 @@
             "cacheMeta": "{n} itens · Taxa de acerto {p}%",
             "cacheMetaNoHit": "{n} itens",
             "cacheBroken": "Disjuntor ativado {n}",
-      "cacheClean": "Limpar",
-      "cacheCleanArmed": "Confirmar limpeza ({size})",
-      "cacheCleanDone": "Limpo: {size} liberados",
-      "cacheCleanNone": "O cache já está vazio",
-      "cacheCleanFail": "Falha ao limpar: {e}",
+            "cacheClean": "Limpar",
+            "cacheCleanArmed": "Confirmar limpeza ({size})",
+            "cacheCleanDone": "Limpo: {size} liberados",
+            "cacheCleanNone": "O cache já está vazio",
+            "cacheCleanFail": "Falha ao limpar: {e}",
             "reset": "Redefinir",
             "resetDone": "Estatísticas do wq redefinidas"
         },
@@ -666,14 +674,14 @@
         }
     },
     "ai": {
-    "run": {
-      "stop": "Parar",
-      "stopping": "Parando…",
-      "running": "Em execução {t}",
-      "silent": "Sem saída {t}",
-      "bytes": "Saída {n}",
-      "gone": "Este comando já terminou"
-    },
+        "run": {
+            "stop": "Parar",
+            "stopping": "Parando…",
+            "running": "Em execução {t}",
+            "silent": "Sem saída {t}",
+            "bytes": "Saída {n}",
+            "gone": "Este comando já terminou"
+        },
         "title": "IA",
         "send": "Enviar",
         "stop": "Parar",
@@ -1007,6 +1015,66 @@
         "secondAuth": {
             "continueMsg": "Autenticação secundária necessária. Conclua a verificação para continuar usando",
             "qoast": "Autenticação secundária necessária: clique no botão de login no canto superior direito para concluir a verificação"
+        },
+        "sched": {
+            "due": "Lembrete vencido: {0}",
+            "title": "Envio Agendado",
+            "header": "Agendado ({0}/{1})",
+            "sendTip": "Botão direito: envio agendado",
+            "hint": "Envio automático no horário; antes do envio, você pode alterar o horário ou cancelar aqui",
+            "empty": "Campo de edição vazio: escreva primeiro o conteúdo a ser enviado",
+            "imageOnly": "(Somente imagem)",
+            "draft": "Esta tarefa ainda não tem conversa: envie uma mensagem normal primeiro para habilitar o envio agendado",
+            "noProject": "Nenhuma pasta principal selecionada: selecione uma pasta primeiro",
+            "tooSoon": "Muito próximo: mínimo de 30 segundos",
+            "tooFar": "Muito distante: máximo de 400 dias",
+            "badTime": "Formato de hora inválido",
+            "full": "Agenda cheia com {0} mensagens: processe primeiro as vencidas",
+            "saveFail": "Falha ao gravar registro de envio agendado: {0}",
+            "ok": "Agendado para {0} (restam {1})",
+            "undo": "Desfazer",
+            "cancelled": "Agendamento cancelado",
+            "sent": "Mensagem agendada enviada: {0}",
+            "view": "Ver",
+            "edit": "Clique para alterar horário ou conteúdo",
+            "save": "Salvar",
+            "cancel": "Cancelar envio",
+            "cancelTip": "Cancelar este envio agendado",
+            "confirm": "Confirmar",
+            "sendNow": "Enviar agora",
+            "sendNowQueued": "Envio iniciado",
+            "drop": "Descartar",
+            "firing": "Enviando…",
+            "missedTag": "Perdido",
+            "waitTag": "Aguardando",
+            "imageBadge": "Img {0}",
+            "imageTip": "{0} imagem(ns) anexada(s)",
+            "p10m": "+10 minutos",
+            "p30m": "+30 minutos",
+            "p1h": "+1 hora",
+            "p3h": "+3 horas",
+            "pNextHour": "Próxima hora cheia {0}",
+            "pTomorrow9": "Amanhã às 09:00",
+            "blockedWith": "{0}: {1}",
+            "blocked": {
+                "login": "Mensagem agendada aguardando login: envio automático após login",
+                "byok": "Mensagem agendada aguardando ativação: exclusiva para usuários com chave própria",
+                "fatal": "Tarefa alvo interrompida: clique em \"Continuar tarefa\" na caixa vermelha do andar; a mensagem agendada será enviada automaticamente depois",
+                "busy": "Andar anterior ainda em construção: envio automático após conclusão",
+                "stopping": "Parando a tarefa anterior: envio automático em breve",
+                "noproject": "Pasta principal indisponível: envio automático após restauração",
+                "owner": "Tarefa alvo em outro painel: envio realizado por lá",
+                "switching": "Alternância de tarefa em andamento: envio automático em breve",
+                "other": "Condições insuficientes: nova tentativa automática em breve"
+            },
+            "missed": {
+                "overdue": "Mensagens agendadas perdidas: {0}",
+                "nofire": "Falha ao confirmar envio da mensagem agendada: {0}",
+                "cardOverdue": "Passou do horário e não foi enviado automaticamente: aguardando sua decisão",
+                "cardNofire": "Não foi possível confirmar o envio: aguardando sua decisão",
+                "images": "Imagens de instantâneo ausentes, não foi possível enviar",
+                "quest": "Tarefa alvo não existe mais, mensagem agendada cancelada"
+            }
         },
         "taskAborted": "Tarefa interrompida (camada terminou anormalmente)",
         "autoCompressFacts": "Compressão automática: fatos extraídos conforme o nível de gerenciamento total (apenas uma vez, sem extração automática durante o resfriamento de 5 camadas)",
@@ -2257,10 +2325,10 @@
         "floorCap": {
             "label": "Exibir andar"
         },
-    "runBudget": {
-      "label": "Limite por comando",
-      "desc": "Por quanto tempo um comando pode rodar antes de devolver o controle à IA (o comando continua em segundo plano, não é encerrado). Depois disso você ainda pode acompanhar ou encerrar; o limite rígido do sistema é sempre 2 horas."
-    },
+        "runBudget": {
+            "label": "Limite por comando",
+            "desc": "Por quanto tempo um comando pode rodar antes de devolver o controle à IA (o comando continua em segundo plano, não é encerrado). Depois disso você ainda pode acompanhar ou encerrar; o limite rígido do sistema é sempre 2 horas."
+        },
         "volume": {
             "label": "Volume",
             "desc": "Volume da janela do IDE e de todos os goods (goods com volume independente ignoram esta configuração)."
@@ -2272,12 +2340,6 @@
             "label": "Gerar atalho automaticamente",
             "desc": "Mantém exatamente um atalho do qd na área de trabalho — usa o local real do sistema (C:, D:, OneDrive); ícones antigos extras vão para a Lixeira (recuperáveis). Desativar remove o que criamos.",
             "fail": "Falha no atalho da área de trabalho: "
-        },
-        "closeToTray": {
-            "label": "Botão fechar = Minimizar para a bandeja",
-            "desc": "Ao fechar a janela, o programa não é encerrado, mas minimizado para a bandeja do sistema. Para sair realmente, use o menu de contexto da bandeja ou a opção \"Sair\" no menu do aplicativo.",
-            "fail": "Bandeja indisponível; opção desativada (o botão fechar ainda exibe confirmação)",
-            "noShell": "O ambiente atual não suporta bandeja (reinicie esta janela para usar)"
         },
         "trackRun": {
             "label": "Rastrear alterações em arquivos de comando",
@@ -2648,7 +2710,6 @@
             "startHint": "Fechar esta janela encerra a sessão; o status de login será preservado para o próximo uso."
         },
         "tray": {
-            "tooltip": "qd (qqqide) · v{v} · {n} janela(s)",
             "showAll": "Mostrar todas as janelas",
             "newWindow": "Nova janela",
             "updateReady": "Atualização pronta · Efetiva após sair",

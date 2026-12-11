@@ -15,7 +15,7 @@ import { crashNetNoteQuitSource } from './crash-net';
 import { mi } from './main-i18n';
 import { addAssetRoot, _assetFileWorkspaceRoots, diskFreeBatch } from './asset-protocol';
 import { _windowProjectMap, _projectWindowMap, createWindow, editorFontSize, saveEditorFontSize, setEditorFontSize, broadcastEditorFontSize, bypassCloseConfirm, updateWingMinSize, setWindowWingState, recordWindowOpen, openDevToolsTracked, quitAllApp } from './window-manager';
-import { revealWindow } from './tray';
+import { revealWindow, sendWindowToTray } from './tray';
 import { StateStore } from './state-sqlite';
 import { DownloadService } from './download-service';
 import { injectDevToolsConsoleButtons } from './devtools-inject';
@@ -493,13 +493,19 @@ if (-not $ok) { throw 'SetFileDropList failed' }
         const absPath = path.resolve(p);
         try {
             if (process.platform === 'win32') {
+                // ★ 2026-12-10（PR#27 的规则，取规则不取补丁）：路径绝不进「会被再解析一次」的字符串。
+                //   旧写法把路径放进 PowerShell 双引号字符串里（外面再包 -LiteralPath 的单引号）——
+                //   那层双引号会让 PowerShell 对路径里的 `$` 与反引号做变量/转义插值；cmd 那一支更危险
+                //   （路径里的 %VAR% 会被展开）。
+                //   现在路径只作为一个 PowerShell 单引号字面量出现在 -WorkingDirectory 参数上（' 已按 '' 加倍），
+                //   子进程自己的命令行里根本没有路径 —— 任何一层都没有可插值的位置。
                 const safePath = absPath.replace(/'/g, "''");
                 if (termType === 'powershell') {
-                    const psScript = `Start-Process powershell.exe -ArgumentList '-NoExit','-Command',"Set-Location -LiteralPath '${safePath}'" -Verb RunAs`;
+                    const psScript = `Start-Process powershell.exe -ArgumentList '-NoExit' -WorkingDirectory '${safePath}' -Verb RunAs`;
                     const okPs = await _spawnProbe('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
                     return okPs ? { ok: true, terminal: 'powershell' } : { ok: false, error: 'spawn-failed' };
                 }
-                const psScript = `Start-Process cmd.exe -ArgumentList '/k','cd /d """${safePath}"""' -Verb RunAs`;
+                const psScript = `Start-Process cmd.exe -ArgumentList '/k' -WorkingDirectory '${safePath}' -Verb RunAs`;
                 const okCmd = await _spawnProbe('powershell.exe', ['-NoProfile', '-Command', psScript], { windowsHide: true, shell: false });
                 return okCmd ? { ok: true, terminal: 'cmd' } : { ok: false, error: 'spawn-failed' };
             }
@@ -711,6 +717,13 @@ if (-not $ok) { throw 'SetFileDropList failed' }
 
     // ---- window management ----
     ipcMain.handle('qqqide:window:minimize', (e) => { BrowserWindow.fromWebContents(e.sender)?.minimize(); });
+    // ★ 收进托盘（标题栏 ● 钮唯一入口）：结果诚实回给渲染层——
+    //   托盘建不起来时窗口已经亮回，渲染层如实上屏（禁「不见了也没图标」的静默失联）
+    ipcMain.handle('qqqide:window:to-tray', (e) => {
+        const win = BrowserWindow.fromWebContents(e.sender);
+        if (!win || win.isDestroyed()) { return { ok: false, reason: 'no-window' }; }
+        return sendWindowToTray(win);
+    });
     ipcMain.handle('qqqide:window:maximize', (e) => { BrowserWindow.fromWebContents(e.sender)?.maximize(); });
     ipcMain.handle('qqqide:window:unmaximize', (e) => { BrowserWindow.fromWebContents(e.sender)?.unmaximize(); });
     ipcMain.handle('qqqide:window:close', (e) => {

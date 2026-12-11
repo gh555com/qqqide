@@ -12,12 +12,22 @@
 // ============================================================================
 
 // Markdown renderer (lightweight)
-function renderMarkdown(src) {
+// opt.streamTail：流式未完成段落的预览模式（见 core/md-mark.css 同批改动）——只影响「打字期尾巴」，
+//   把尚未闭合的最后一个 == 先藏起来，避免半截标记闪成裸符号；终稿调用不带该参数 → 字面保真。
+function renderMarkdown(src, opt) {
     if (!src) return '';
     // 规范化：3+ 连续换行 → 2 换行（消除多余空行）
     // ★ 换行归一（2026-09-07 q242 f148 事故防御）：上游偶发把换行输出成 \r 或 \r\r\n 时，
     //   标题/表格/列表正则全部失明（. 吞 \r、$ 失效）→ 先统一为 \n 再走其余规则
     var _src = src.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n');
+    // ★ 流式尾巴净化：== 计数为奇数 = 最后一个开标记还没闭合 → 连同可能的 [n] 一起摘掉
+    //   （只服务打字期预览；终稿不给 streamTail，未闭合的 == 按字面原样显示，零信息丢失）
+    if (opt && opt.streamTail) {
+        if ((_src.split('==').length - 1) % 2 === 1) {
+            var _mp = _src.lastIndexOf('==');
+            _src = _src.slice(0, _mp) + _src.slice(_mp + 2).replace(/^\[\d\]/, '');
+        }
+    }
     const codeBlocks = [];
     let s = _src.replace(/```(\w*)\n?([\s\S]*?)```/g, function (_, lang, code) {
         const idx = codeBlocks.length;
@@ -169,6 +179,18 @@ function renderMarkdown(src) {
     s = s.replace(/^# (.+)$/gm, function (m, t) { return _hWrap(m, 'h1', t); });
     // HR
     s = s.replace(/^---+$/gm, function () { return _blk('<hr>'); });
+    // ★ 动作标（2026-12-10）：==…== → 「你要做的事」标红（==文字== 缺省 1 级 / ==[2]文字== / ==[3]文字==）
+    //   位置铁律：必须在本行之后（代码块 / 行内代码 / 公式此前已抽成 \x00??n\x00 占位符 → 天然免疫，
+    //   == 永不误伤代码与公式）；必须在 Bold 之前（标记内允许 **粗体**）；必须在表格 / 列表扫描之前
+    //   （标记产物不含竖线，不破表）。
+    //   守卫：① 开闭两侧边界（前非 \w 非 = / 后非 \w 非 =）——散文里的 a == b 不误触发；
+    //         ② 内容首尾恒非空白、禁含 = 、禁跨行——未闭合 / 跨行一律字面输出（坏一行，不坏全篇）；
+    //         ③ 定级只认 2/3，缺省与越界一律 1 级（模型漏写编号 → 退化成最要紧，绝不静默降级）。
+    //   样式唯一源：core/md-mark.css（禁在此写颜色、禁在别处再定义第二套）。
+    s = s.replace(/(^|[^=\w])==(?:\[(\d)\])?([^\s=](?:[^\n=]*[^\s=])?)==(?=[^=\w]|$)/g, function (m, pre, lv, body) {
+        var _lv = (lv === '2' || lv === '3') ? lv : '1';
+        return pre + '<mark class="md-task md-task-' + _lv + '">' + body + '</mark>';
+    });
     // Bold, italic
     s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/\*(.+?)\*/g, '<em>$1</em>');
@@ -257,12 +279,17 @@ function renderMarkdown(src) {
                 var _bj = _li + 2;
                 var _body = [];
                 while (_bj < _ln && _lines[_bj].trim() && _hasCellPipe(_lines[_bj])) { _body.push(_lines[_bj]); _bj++; }
-                var ths = _splitRowCells(_hr).map(function (c) { return '<th>' + c + '</th>'; }).join('');
+                var _hCells = _splitRowCells(_hr);
+                var ths = _hCells.map(function (c) { return '<th>' + c + '</th>'; }).join('');
                 var trs = _body.map(function (r) {
                     var tds = _splitRowCells(r).map(function (c) { return '<td>' + c + '</td>'; }).join('');
                     return '<tr>' + tds + '</tr>';
                 }).join('');
-                var rawTable = '<table><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table>';
+                // ★ 表格宽度上限（2026-12-10 定案）：列数内联成 --md-cols，由两处 CSS 镜像
+                //   （ai-panel/index.html + goods/mdview/mdview.html）算「整表宽 = min(容器宽, 列数 × 30em)」。
+                //   30em ≈ 60 半角字符 / 30 汉字——即单列排版宽度的上限；单元格恒换行（CSS 侧 white-space:normal），
+                //   于是长散文列只在本列内折行，绝不把整表撑出面板（面板宽 420~480px，本上限在面板里永不生效，只作用于宽容器）。
+                var rawTable = '<table style="--md-cols:' + Math.max(1, _hCells.length) + '"><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table>';
                 _out.push(_blk('<div class="table-wrap">' +
                     '<span class="table-view-btn">View</span>' +
                     '<div class="table-inner">' + rawTable + '</div></div>'));
