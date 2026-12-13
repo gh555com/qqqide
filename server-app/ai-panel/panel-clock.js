@@ -758,6 +758,9 @@ function closeQuestDrop() {
     if (bar) bar.classList.remove('quest-expanded');
     // ★ 筛选文本自动清空挂起结算（2026-10-11 用户定案）：到点时下拉仍开着 → 挂起；此刻关闭 = 静默清空（绝不在用户注视下突变列表）
     if (_q2FilterClearPending) _q2FilterClearNow();
+    // ★ 筛选记忆浮层随下拉生灭（2026-12-12）：收起即销毁元素——不留残影遮挡下一轮
+    _q2HistHide();
+    if (_q2HistEl) { _q2HistEl.remove(); _q2HistEl = null; }
 }
 // ★ 悬浮守卫 v2（2026-09-26 F4）：双诉求并治——① 一楼问题：光标豆腐块→列表迁移途中不误关
 //   ② 离开意图：离开区域 / 离开整个面板 / 区域外点按 / 窗口失焦 → 尽快收（不无限续期）。
@@ -843,6 +846,172 @@ function _q2ArmFilterClear() {
         _q2FilterClearNow();
     }, Q2_FILTER_AUTOCLEAR_MS);
 }
+// ═══ 筛选框记忆（2026-12-12）：q2 下拉筛选框的历史筛选词 ═══
+// 与 goods search 填空框同一套记忆语义（OS 级 ai.sq3 · 跨窗口秒级同步 · 行首 × 删单条）：
+//   聚焦且输入为空 → 浮出历史（绝对定位盖住列表体，不改布局）；点一条 = 回填并置顶；↑↓ 选 / Enter 取。
+//   写入时机只认「这个词真的被用过」：① 从历史回填 ② Enter 提交 ③ 带着筛选词选中了条目。
+//   ★ 键入中不浮历史：下拉体本身在实时筛选，浮层会盖住用户正要看的命中列表。
+var Q2_HIST_KEY = 'ai.questDropFilterHistory';
+var Q2_HIST_MAX = 50;            // 记忆条数上限（新→旧）
+var Q2_HIST_SHOW = 12;           // 一次最多浮出几条（余量走内滚）
+var _q2Hist = [];                // 内存副本（本面板即唯一写者）
+var _q2HistLoaded = false;       // 首次读盘完成标记（桥未就绪不置位 → 下次聚焦重试）
+var _q2HistSubscribed = false;   // 跨窗口同步只订一次
+var _q2HistEl = null;            // 浮层 DOM（随下拉生灭）
+var _q2HistSel = -1;             // 键盘选中行（-1 = 无）
+
+function _q2HistBridge() {
+    try {
+        var b = (window.parent && window.parent.qqqideBridge) || window.qqqideBridge;
+        return (b && b.aiState && typeof b.aiState.get === 'function') ? b.aiState : null;
+    } catch (_) { return null; }
+}
+function _q2HistClean(arr) {
+    var out = [];
+    for (var i = 0; i < arr.length && out.length < Q2_HIST_MAX; i++) {
+        var v = String(arr[i] == null ? '' : arr[i]).trim();
+        if (v && out.indexOf(v) === -1) out.push(v);
+    }
+    return out;
+}
+function _q2HistLoad() {
+    if (_q2HistLoaded) return;
+    var st = _q2HistBridge();
+    if (!st) return;                       // 桥未就绪：本次不加载，下次聚焦再试
+    _q2HistLoaded = true;
+    if (!_q2HistSubscribed && typeof st.onChanged === 'function') {
+        _q2HistSubscribed = true;
+        try {
+            st.onChanged(function (msg) {   // 别的窗口写了历史 → 本窗口内存刷新（多窗口大脑不分裂）
+                if (!msg || msg.key !== Q2_HIST_KEY || msg.deleted) return;
+                if (!Array.isArray(msg.value)) return;
+                _q2Hist = _q2HistClean(msg.value);
+                if (_q2HistShown()) _q2HistRender();
+            });
+        } catch (_) { }
+    }
+    Promise.resolve(st.get(Q2_HIST_KEY)).then(function (v) {
+        if (Array.isArray(v) && !_q2Hist.length) _q2Hist = _q2HistClean(v);
+        _q2HistShow();                     // 读盘晚于聚焦 → 仍在筛选框里就补显（否则等下次聚焦）
+    }).catch(function () { });
+}
+function _q2HistSave() {
+    var st = _q2HistBridge();
+    if (!st || typeof st.set !== 'function') return;
+    try { Promise.resolve(st.set(Q2_HIST_KEY, _q2Hist.slice())).catch(function () { }); } catch (_) { }
+}
+function _q2HistPush(v) {
+    v = String(v == null ? '' : v).trim();
+    if (!v) return;
+    var arr = _q2Hist.filter(function (x) { return x !== v; });   // 同词去重后置顶
+    arr.unshift(v);
+    if (arr.length > Q2_HIST_MAX) arr.length = Q2_HIST_MAX;
+    _q2Hist = arr;
+    _q2HistSave();
+}
+function _q2HistShown() { return !!(_q2HistEl && _q2HistEl.classList.contains('show')); }
+function _q2HistHide() {
+    _q2HistSel = -1;
+    if (!_q2HistEl) return;
+    _q2HistEl.classList.remove('show');
+    _q2HistEl.innerHTML = '';
+}
+function _q2HistEnsure() {
+    if (_q2HistEl && _q2HistEl.parentNode) return _q2HistEl;
+    if (!_questDrop) return null;
+    var head = _questDrop.querySelector('.quest-drop-head');
+    if (!head) return null;
+    var el = document.createElement('div');
+    el.className = 'quest-drop-hist';
+    el.addEventListener('mousedown', function (e) { e.stopPropagation(); });   // 行内自己裁决；空白处不下沉到列表体
+    head.appendChild(el);
+    _q2HistEl = el;
+    return el;
+}
+function _q2HistShow() {
+    // 只在「筛选框持有焦点 + 输入为空 + 下拉开着」时浮出（编辑姿态以外一律不打扰）
+    if (!_questDrop || !_questSearchFocused || _questSearchText) { _q2HistHide(); return; }
+    _q2HistLoad();
+    if (!_q2Hist.length) { _q2HistHide(); return; }
+    var el = _q2HistEnsure();
+    if (!el) return;
+    _q2HistRender();
+    if (!_q2Hist.length) { _q2HistHide(); return; }
+    el.classList.add('show');
+    // 高度按下拉可视余量收敛（浮层在头部之下，超出会被 .quest-drop 的 overflow 裁掉）
+    var head = el.parentNode;
+    var avail = _questDrop.clientHeight - (head ? head.offsetHeight : 0) - 6;
+    el.style.maxHeight = Math.max(72, Math.min(300, avail)) + 'px';
+}
+function _q2HistRender() {
+    if (!_q2HistEl) return;
+    var el = _q2HistEl;
+    el.innerHTML = '';
+    _q2HistSel = -1;
+    var n = Math.min(_q2Hist.length, Q2_HIST_SHOW);
+    for (var i = 0; i < n; i++) {
+        (function (val) {
+            var row = document.createElement('div');
+            row.className = 'quest-drop-hist-item';
+            row.setAttribute('data-v', val);
+            var gx = document.createElement('span');
+            gx.className = 'quest-drop-hist-x';   // 行首 × = 删这一条记忆（就地重绘：焦点留在筛选框、浮层照旧展开）
+            gx.title = _qq('common.delete', '\u5220\u9664');
+            gx.setAttribute('data-i18n-title', 'common.delete');
+            if (window.qqqIcons && window.qqqIcons.el) gx.appendChild(window.qqqIcons.el('close'));
+            gx.addEventListener('mousedown', function (e) {
+                e.preventDefault();      // 不许失焦（焦点留在筛选框，浮层照旧展开）
+                e.stopPropagation();     // 不许变成「选中该条并回填」
+                _q2Hist = _q2Hist.filter(function (y) { return y !== val; });
+                _q2HistSave();
+                if (!_q2Hist.length) { _q2HistHide(); var d = _questDrop && _questDrop.querySelector('.quest-drop-search'); if (d) { try { d.focus(); } catch (_) { } } return; }
+                _q2HistRender();
+            });
+            row.appendChild(gx);
+            var tx = document.createElement('span');
+            tx.className = 'quest-drop-hist-t';
+            tx.textContent = val;
+            row.appendChild(tx);
+            row.addEventListener('mousedown', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                _q2HistApply(val);
+            });
+            el.appendChild(row);
+        })(_q2Hist[i]);
+    }
+}
+function _q2HistApply(val) {
+    if (!_questDrop) return;
+    var inp = _questDrop.querySelector('.quest-drop-search');
+    if (!inp) return;
+    inp.value = val;
+    _questSearchText = val;
+    _q2HistPush(val);                 // 用过的置顶
+    _q2HistHide();
+    _q2CancelFilterClear();           // 人回到筛选流：撤销上一轮待清空
+    renderQuestDrop();
+    try { inp.focus(); } catch (_) { }
+}
+function _q2HistNav(dir) {
+    if (!_q2HistShown() || !_q2HistEl) return;
+    var rows = _q2HistEl.children;
+    if (!rows.length) return;
+    _q2HistSel += dir;
+    if (_q2HistSel < 0) _q2HistSel = rows.length - 1;
+    if (_q2HistSel >= rows.length) _q2HistSel = 0;
+    for (var i = 0; i < rows.length; i++) rows[i].classList[i === _q2HistSel ? 'add' : 'remove']('sel');
+}
+function _q2HistPick() {
+    if (!_q2HistShown() || !_q2HistEl || _q2HistSel < 0) return false;
+    var row = _q2HistEl.children[_q2HistSel];
+    if (!row) return false;
+    var val = row.getAttribute('data-v');
+    if (!val) return false;
+    _q2HistApply(val);
+    return true;
+}
+
 function _q2ArmClose() {
     if (_questDropPinned) return;                       // ★ 钉住态：永不进入自动关闭倒计时
     clearTimeout(_questDropTimer);
@@ -942,6 +1111,7 @@ async function renderQuestDrop() {
             item.onclick = function (e) {
                 e.stopPropagation();
                 _q2CancelFilterClear();   // ★ 选中 = 仍在筛选流：先撤销上一轮待清空（防 closeQuestDrop 结算掉），选定后重新起表
+                if (_questSearchText) _q2HistPush(_questSearchText);   // ★ 带着筛选词选中 = 这个词有用 → 记进记忆（2026-12-12）
                 closeQuestDrop();
                 switchQuest(s.id);
                 _q2ArmFilterClear();      // ★ 筛选后选中起表（2026-10-11 用户定案）：60s 未回筛选框 → 判「找到了」自动清空
@@ -1010,7 +1180,8 @@ async function openQuestDrop() {
     search.value = _questSearchText;
     search.oninput = function () {
         _questSearchText = search.value;
-        if (!_questSearchText) _q2CancelFilterClear();   // 已手动清空 → 撤销待清任务（空文本无可清）
+        if (!_questSearchText) { _q2CancelFilterClear(); _q2HistShow(); }   // 已手动清空 → 撤销待清任务（空文本无可清）+ 浮出记忆
+        else _q2HistHide();                                                 // 键入中让位给实时筛选结果
         renderQuestDrop();
     };
     // ★ 搜索框获得焦点 = 编辑姿态（2026-10-11 用户定案）：光标移出下拉/离开整个面板都不自动收；
@@ -1018,9 +1189,27 @@ async function openQuestDrop() {
     search.addEventListener('focus', function () {
         _questSearchFocused = true;
         _q2CancelFilterClear();   // ★ 回到筛选框（2026-10-11 用户定案）：撤销待清空——用户仍在扫，筛选文本保留
+        _q2HistShow();            // ★ 聚焦且空 → 浮出历史筛选词（2026-12-12）
+    });
+    // ★ 记忆浮层的键盘操作（2026-12-12）：↑↓ 选 / Enter 取 / Esc 只收浮层（下拉保持）
+    search.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!_q2HistShown()) return;
+            e.preventDefault();
+            _q2HistNav(e.key === 'ArrowDown' ? 1 : -1);
+        } else if (e.key === 'Enter') {
+            if (_q2HistPick()) { e.preventDefault(); return; }
+            if (_questSearchText) _q2HistPush(_questSearchText);   // Enter = 有意提交 → 记进记忆
+        } else if (e.key === 'Escape') {
+            if (!_q2HistShown()) return;
+            e.preventDefault();
+            e.stopPropagation();   // 只收浮层：不下沉到「Esc 收整个下拉」
+            _q2HistHide();
+        }
     });
     search.addEventListener('blur', function () {
         _questSearchFocused = false;
+        _q2HistHide();
         _q2SearchBlurAt = Date.now();   // ★ 编辑姿态收尾戳（跨帧点击时窗口失焦与元素失焦顺序不定，400ms 收尾窗兜底）
         // ★ 失焦不再直接关（2026-10-11）：交还指针裁决——指针仍在区域内则保持（点菜单内空白不误关），指针在外由倒计时尽快收
         setTimeout(function () {

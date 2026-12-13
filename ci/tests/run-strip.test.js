@@ -20,6 +20,7 @@ const BUDGET = path.join(ROOT, 'server-app', 'ai-panel', 'tools-run-budget.js');
 const QZ_SPAWN = path.join(ROOT, 'shell', 'qz-spawn.ts');
 const INDEX_HTML = path.join(ROOT, 'server-app', 'ai-panel', 'index.html');
 const DEFAULTS = path.join(ROOT, 'server-app', 'core', 'defaults.js');
+const TOOL_DEFS = path.join(ROOT, 'server-app', 'ai-panel', 'tools-defs.js');
 const SETTINGS = path.join(ROOT, 'server-app', 'core', 'settings.js');
 
 function loadStrip(extra) {
@@ -46,12 +47,24 @@ function mkEl(tag) {
     removeChild(c) { const i = el.children.indexOf(c); if (i >= 0) el.children.splice(i, 1); c.parentNode = null; return c; },
     addEventListener(t, f) { (el.listeners[t] = el.listeners[t] || []).push(f); },
     setAttribute(k, v) { el.attrs[k] = v; },
+    removeAttribute(k) { delete el.attrs[k]; },
     fire(t) { (el.listeners[t] || []).forEach((f) => f({ preventDefault() { }, stopPropagation() { } })); },
   };
   return el;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 实时条节点靠 data-role 定位（不靠下标：条子会随需求加行，下标断言只会变成维护负担）
+function findRole(root, role) {
+  if (!root) return null;
+  if (root.attrs && root.attrs['data-role'] === role) return root;
+  for (const c of root.children || []) {
+    const hit = findRole(c, role);
+    if (hit) return hit;
+  }
+  return null;
+}
 
 test('行为：挂条 → 轮询壳层数字 → 点结束走 job kill → 撤条/驱逐即停表', { timeout: 15000 }, async () => {
   const killCalls = [];
@@ -67,11 +80,9 @@ test('行为：挂条 → 轮询壳层数字 → 点结束走 job kill → 撤�
     },
   };
   const doc = { createElement: (t) => mkEl(t) };
-  const t = (k, fb, p) => {
-    let s = fb;
-    if (p) Object.keys(p).forEach((kk) => { s = s.split('{' + kk + '}').join(String(p[kk])); });
-    return s;
-  };
+  // ★ 现场复现（2026-12-11）：面板的 window._i 只有两个形参，第三参被静默丢掉。
+  //   实时条必须自己在回退路径插值 —— 否则用户看到的就是「运行中 {t}」。
+  const t = (k, fb) => fb;
   const { runStripBegin } = loadStrip({
     document: doc, getBridge: () => bridge, _i: t,
     setInterval, clearInterval, setTimeout, clearTimeout,
@@ -91,13 +102,16 @@ test('行为：挂条 → 轮询壳层数字 → 点结束走 job kill → 撤�
   assert.equal(strip.el.attrs['data-job'], 'j-1');
 
   await sleep(60);
-  const tSpan = strip.el.children[1];
-  const mSpan = strip.el.children[2];
+  const tSpan = findRole(strip.el, 'rs-t');
+  const mSpan = findRole(strip.el, 'rs-m');
   assert.ok(jobCalls >= 1, '必须向壳层问过状态');
   assert.ok(/12s/.test(tSpan.textContent), '时长用壳层事实（不是本地钟）：' + tSpan.textContent);
+  assert.ok(tSpan.textContent.indexOf('{') < 0, '占位符绝不上屏（_i 旧版只有两参的现场）：' + tSpan.textContent);
   assert.ok(/3s/.test(mSpan.textContent) && /1\.2 KB/.test(mSpan.textContent), '静默/字节都得从壳层拿：' + mSpan.textContent);
+  assert.ok(mSpan.textContent.indexOf('{') < 0, '占位符绝不上屏：' + mSpan.textContent);
+  assert.equal(strip.el.attrs['data-idle'], '0', '3s 静默不是警示态');
 
-  const btn = strip.el.children[3];
+  const btn = findRole(strip.el, 'rs-stop');
   btn.fire('click');
   await sleep(20);
   assert.deepStrictEqual(killCalls, ['j-1'], '点结束 = 结束这一条命令（走作业表 kill）');
@@ -192,7 +206,7 @@ test('后台模式：park 后条子留下继续计时，作业跑完自己收', 
   const src = fs.readFileSync(STRIP, 'utf8');
   assert.ok(/r\.status === 'parked'[\s\S]{0,80}toBackground\(\)/.test(src), 'park 后必须转后台模式（而不是撒条）——那正是用户最需要结束的时刻');
   assert.ok(/if \(strip && !keep\)/.test(src), '非 parked 仍然收条（禁留常驻元素）');
-  assert.ok(/last\.running === false\) \{ end\(\); \}/.test(src), '后台作业自己跑完 → 条子自己收（禁留假“运行中”）');
+  assert.ok(/last\.running === false\) \{ end\(\); return; \}/.test(src), '后台作业自己跑完 → 条子自己收（禁留假“运行中”）');
   assert.ok(/ai\.run\.bg/.test(src), '后台口径要有自己的文案键');
 });
 
@@ -201,4 +215,227 @@ test('面板：实时条脚本已登记 + 样式在唯一 CSS 处', () => {
   assert.ok(/<script src="tools-run-strip\.js"><\/script>/.test(html), 'index.html 必须加载实时条模块');
   assert.ok(/\.run-strip\{/.test(html) && /\.run-strip \.rs-stop/.test(html), '实时条样式必须存在');
   assert.ok(!/#[0-9a-fA-F]{6}[^;]*\.run-strip/.test(html), '样式必须走主题变量（禁硬编码颜色）');
+});
+
+test('零字节：说「尚无输出」而不是「静默 == 已运行」，静默 ≥10s 进警示态', { timeout: 15000 }, async () => {
+  const bridge = {
+    qz: {
+      job: async (req) => (req.op === 'kill'
+        ? { ok: true, killed: true, stillAlive: false }
+        : { ok: true, running: true, elapsedMs: 13000, silentMs: 12500, stdoutBytes: 0 }),
+      kill: async () => true,
+    },
+  };
+  const contentWrap = mkEl('div');
+  const agent = { _activeAiDiv: { _contentWrap: contentWrap, _lastParaEl: null } };
+  const { runStripBegin } = loadStrip({
+    document: { createElement: (t) => mkEl(t) }, getBridge: () => bridge, _i: (k, fb) => fb,
+    setTimeout, clearTimeout,
+  });
+  const strip = runStripBegin(agent, { jobId: 'j-zero' });
+  try {
+    await sleep(60);
+    const mSpan = findRole(strip.el, 'rs-m');
+    assert.strictEqual(mSpan.textContent, '尚无输出', '零字节不得把两个相同数字并排：' + mSpan.textContent);
+    assert.equal(strip.el.attrs['data-idle'], '1', '静默 ≥ 10s 必须看得见（空心环节点）');
+    assert.strictEqual(strip.el.attrs['role'], 'status', '条子必须可被读屏识别为状态区');
+  } finally { try { strip.end(); } catch (_) { } }
+});
+
+test('结束不干净：如实上屏「结束未完成」并允许再点一次（禁写成已结束）', { timeout: 15000 }, async () => {
+  const bridge = {
+    qz: {
+      job: async (req) => (req.op === 'kill'
+        ? { ok: true, killed: true, stillAlive: true }
+        : { ok: true, running: true, elapsedMs: 8000, silentMs: 500, stdoutBytes: 640 }),
+      kill: async () => true,
+    },
+  };
+  const contentWrap = mkEl('div');
+  const agent = { _activeAiDiv: { _contentWrap: contentWrap, _lastParaEl: null } };
+  const { runStripBegin } = loadStrip({
+    document: { createElement: (t) => mkEl(t) }, getBridge: () => bridge, _i: (k, fb) => fb,
+    setTimeout, clearTimeout,
+  });
+  const strip = runStripBegin(agent, { jobId: 'j-stuck' });
+  try {
+    await sleep(60);
+    const btn = findRole(strip.el, 'rs-stop');
+    btn.fire('click');
+    await sleep(60);
+    assert.strictEqual(findRole(strip.el, 'rs-m').textContent, '结束未完成，仍在运行', '杀不干净必须上屏');
+    assert.equal(btn.disabled, false, '允许再点一次（人可能想重试）');
+    assert.equal(btn.textContent, '结束', '钮文字回到可点状态');
+  } finally { try { strip.end(); } catch (_) { } }
+});
+
+test('宿主 i18n：面板 _i 必须是三参（params 透传 + 自插值）', () => {
+  const html = fs.readFileSync(INDEX_HTML, 'utf8');
+  assert.ok(/window\._i = function \(key, fallback, params\)/.test(html), '面板 _i 必须接受第三参（旧版两参 = 带参文案全露占位符）');
+  assert.ok(/parent\._i\(key, fallback, params\)/.test(html), 'params 必须透传给父窗口（core/i18n.js 的插值在那里）');
+  const strip = fs.readFileSync(STRIP, 'utf8');
+  assert.ok(/s = s\.split\('\{' \+ k \+ '\}'\)\.join\(String\(params\[k\]\)\)/.test(strip), '消费方也要自己插值一道（不依赖宿主版本）');
+});
+
+test('i18n：实时条三个新文案键已在 13 语言里登记（bg / noOutput / killFail）', () => {
+  const dir = path.join(ROOT, 'server-app', 'locales');
+  const langs = ['zh', 'zh-tw', 'en', 'ja', 'ko', 'de', 'fr', 'es', 'ru', 'ar', 'hi', 'vi', 'pt-BR'];
+  for (const l of langs) {
+    const j = JSON.parse(fs.readFileSync(path.join(dir, l + '.json'), 'utf8'));
+    const run = (j.ai && j.ai.run) || {};
+    for (const k of ['bg', 'noOutput', 'killFail']) {
+      assert.ok(typeof run[k] === 'string' && run[k].length > 0, '[' + l + '] ai.run.' + k + ' 缺失（缺键 = 那个语言回落中文）');
+    }
+    assert.ok(run.bg.indexOf('{t}') >= 0, '[' + l + '] bg 必须带 {t} 占位符');
+  }
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// 2026-12-11：条子要说清「哪条命令 / 为什么跑 / 大概多久」
+// ════════════════════════════════════════════════════════════════════════════
+
+function mkStripEnv(bridge) {
+  const contentWrap = mkEl('div');
+  const agent = { _activeAiDiv: { _contentWrap: contentWrap, _lastParaEl: null } };
+  const { runStripBegin } = loadStrip({
+    document: { createElement: (t) => mkEl(t) }, getBridge: () => bridge,
+    // 宿主旧版（两参）：条子必须自己在回退路径插值，占位符绝不上屏
+    _i: (k, fb) => fb, setTimeout, clearTimeout,
+  });
+  return { agent, contentWrap, runStripBegin };
+}
+
+test('说清三个事实：哪条命令 / 为什么跑 / 大概多久（同一份工具调用的事实）', { timeout: 15000 }, async () => {
+  const bridge = {
+    qz: {
+      job: async () => ({ ok: true, running: true, elapsedMs: 6200, silentMs: 800, stdoutBytes: 0, logPath: '' }),
+      kill: async () => true,
+    },
+  };
+  const { agent, runStripBegin } = mkStripEnv(bridge);
+  const cmd = 'node ci/check-syntax.js';
+  const purpose = '跑一遍语法检查，确认刚改的这两个文件还能编过';
+  const strip = runStripBegin(agent, { jobId: 'j-say', cmd, purpose, etaSec: 30, budgetMs: 120000 });
+  try {
+    await sleep(60);
+    const why = findRole(strip.el, 'rs-why');
+    const cmdEl = findRole(strip.el, 'rs-cmd');
+    assert.ok(why && why.textContent === purpose, '为什么跑必须上屏（模型写的那句话原文）');
+    assert.ok(cmdEl && cmdEl.textContent === cmd, '正在执行哪条命令必须上屏');
+    assert.equal(cmdEl.title, cmd, '全文进 title（长了就被省略号截，但能悬停看全）');
+    assert.equal(cmdEl.attrs.dir, 'ltr', '命令恒左起（阿拉伯语界面也不倒着排）');
+    const m = findRole(strip.el, 'rs-m').textContent;
+    assert.ok(m.indexOf('预计 ~30s') >= 0, '自报预计必须上屏：' + m);
+    assert.ok(m.indexOf('{') < 0, '占位符绝不上屏：' + m);
+    assert.ok(!/\.innerHTML\s*=/.test(fs.readFileSync(STRIP, 'utf8')), '命令与模型的话都是不可信输入：实时条禁拼 HTML（只走 textContent）');
+  } finally { try { strip.end(); } catch (_) { } }
+});
+
+test('超过预估如实说超；没自报只说预算上限（禁编数字）', { timeout: 15000 }, async () => {
+  const bridge = {
+    qz: {
+      job: async () => ({ ok: true, running: true, elapsedMs: 12000, silentMs: 12000, stdoutBytes: 0 }),
+      kill: async () => true,
+    },
+  };
+  const { agent, runStripBegin } = mkStripEnv(bridge);
+  // ① 自报 5s，实际跑了 12s → 必须说超过预估（不能说「预计 ~5s」假装没超）
+  const s1 = runStripBegin(agent, { jobId: 'j-over', cmd: 'x', etaSec: 5 });
+  // ② 没自报 → 只报预算上限（这是到点会交还控制权的真实数字，不是猜测）
+  const s2 = runStripBegin(agent, { jobId: 'j-limit', cmd: 'y', budgetMs: 120000 });
+  try {
+    await sleep(60);
+    assert.ok(/已超预估/.test(findRole(s1.el, 'rs-m').textContent), '超时后必须如实改口：' + findRole(s1.el, 'rs-m').textContent);
+    assert.ok(/上限 2m00s/.test(findRole(s2.el, 'rs-m').textContent), '没有预计时必须说预算上限：' + findRole(s2.el, 'rs-m').textContent);
+  } finally { try { s1.end(); } catch (_) { } try { s2.end(); } catch (_) { } }
+});
+
+test('日志钮：壳层没给落点就不显示；点开就地看尾巴（再点收起），「在文件夹」才调系统定位', { timeout: 15000 }, async () => {
+  let opened = '';
+  const bridge = {
+    qz: {
+      job: async () => ({ ok: true, running: true, elapsedMs: 3000, silentMs: 200, stdoutBytes: 10, logPath: 'D:/proj/_qqq/tmp/run-1.log', stdoutTail: 'line-1\nline-2', stderrTail: '' }),
+      kill: async () => true,
+    },
+    shell: { showItemInFolder: (p) => { opened = p; return true; }, openPath: (p) => { opened = 'open:' + p; return true; } },
+  };
+  const noLogBridge = { qz: { job: async () => ({ ok: true, running: true, elapsedMs: 3000, silentMs: 200, stdoutBytes: 10, logPath: '' }), kill: async () => true } };
+  const envA = mkStripEnv(noLogBridge);
+  const envB = mkStripEnv(bridge);
+  const noLog = envA.runStripBegin(envA.agent, { jobId: 'j-nolog', cmd: 'a' });
+  const withLog = envB.runStripBegin(envB.agent, { jobId: 'j-log', cmd: 'b' });
+  try {
+    // 两档同时验：壳层没落点 → 钮隐藏；有了 → 钮可见且可点
+    await sleep(80);
+    const logBtn = findRole(withLog.el, 'rs-log');
+    assert.ok(logBtn, '日志钮必须存在（但可以隐藏）');
+    assert.equal(logBtn.attrs.hidden, undefined, '壳层给了 logPath → 钮必须可见');
+    assert.equal(findRole(noLog.el, 'rs-log').attrs.hidden, '', '壳层没给 logPath → 不摆一个点了没反应的钮');
+    logBtn.fire('click');
+    // ★ 2026-12-11 现场：旧实现只调系统 API（explorer 不上前台 / 文件还没生成 / API 静默失败 = 用户看到「点了没反应」）。
+    //   主路径改成「就地看尾巴」：一定有画面；副路径才是去文件夹看全量。
+    const box = findRole(withLog.el, 'rs-logbox');
+    assert.ok(box, '点日志必须在条子里就地展开（零 OS 依赖，三平台一致）');
+    assert.equal(findRole(box, 'rs-logtail').textContent, 'line-1\nline-2', '尾巴就是壳层状态里的原文（不是本地编的）');
+    assert.equal(opened, '', '展开本身不调系统 API');
+    findRole(box, 'rs-reveal').fire('click');
+    assert.equal(opened, 'D:/proj/_qqq/tmp/run-1.log', '「在文件夹」才调系统定位（不依赖 .log 文件关联）');
+    logBtn.fire('click');
+    assert.equal(findRole(withLog.el, 'rs-logbox'), null, '再点一次收起（少就是多：不常驻占位）');
+  } finally { try { noLog.end(); } catch (_) { } try { withLog.end(); } catch (_) { } }
+});
+
+test('日志尾巴：零输出说「尚无输出」；stderr 单独成段（两路都不丢）', { timeout: 15000 }, async () => {
+  const bridge = {
+    qz: {
+      job: async () => ({ ok: true, running: true, elapsedMs: 9000, silentMs: 9000, stdoutBytes: 0, logPath: 'D:/p/run-2.log', stdoutTail: 'out-line', stderrTail: 'err-line' }),
+      kill: async () => true,
+    },
+  };
+  const emptyBridge = { qz: { job: async () => ({ ok: true, running: true, elapsedMs: 2000, silentMs: 2000, stdoutBytes: 0, logPath: 'D:/p/run-3.log', stdoutTail: '', stderrTail: '' }), kill: async () => true } };
+  const envA = mkStripEnv(bridge);
+  const envB = mkStripEnv(emptyBridge);
+  const s1 = envA.runStripBegin(envA.agent, { jobId: 'j-both', cmd: 'x' });
+  const s2 = envB.runStripBegin(envB.agent, { jobId: 'j-empty', cmd: 'y' });
+  try {
+    await sleep(80);
+    findRole(s1.el, 'rs-log').fire('click');
+    findRole(s2.el, 'rs-log').fire('click');
+    const t1 = findRole(findRole(s1.el, 'rs-logbox'), 'rs-logtail').textContent;
+    assert.ok(t1.indexOf('out-line') >= 0 && t1.indexOf('err-line') >= 0 && t1.indexOf('stderr') >= 0, 'stdout 与 stderr 都要给，且标明哪段是 stderr：' + t1);
+    const t2 = findRole(findRole(s2.el, 'rs-logbox'), 'rs-logtail').textContent;
+    assert.equal(t2, '尚无输出', '零字节时不能是一片空白（用户会以为按钮坏了）：' + t2);
+  } finally { try { s1.end(); } catch (_) { } try { s2.end(); } catch (_) { } }
+});
+
+test('接线：命令原文 / 为什么跑 / 预计 三项都下到壳层（后台作业自己也能说清身份）', () => {
+  const exec = fs.readFileSync(EXEC_EFFECT, 'utf8');
+  const n = (exec.match(/\{ purpose: _purpose, etaSec: _etaSec, budgetMs: _budgetMs \}/g) || []).length;
+  assert.equal(n, 4, 'ssh / 数组 / 整串 / posix 四条路径都必须带上三项，实际 ' + n);
+  assert.ok(/args\.purpose \|\| args\.why \|\| args\.reason/.test(exec), 'purpose 缺省要有回落（禁因一个可选字段丢整条命令的说明）');
+  assert.ok(/ssh ' \+ String\(args\.ssh\)\.trim\(\) \+ ' › ' \+ _dispCmd/.test(exec), 'SSH 命令要在命令行里写清远端主机');
+  const strip = fs.readFileSync(STRIP, 'utf8');
+  assert.ok(/if \(label\) brief\.label = String\(label\)/.test(strip), '命令原文必须随 brief 下到壳层');
+  assert.ok(/if \(meta && meta\.purpose\) brief\.purpose = String\(meta\.purpose\)/.test(strip), '为什么跑必须随 brief 下到壳层');
+  const qz = fs.readFileSync(QZ_SPAWN, 'utf8');
+  assert.ok(/cmd: _jobLabel\(brief\), purpose: String\(brief\.purpose \|\| ''\)/.test(qz), '作业记录必须存命令与目的（run_status 后来要回答「这个 job 是什么」）');
+  assert.ok(/cmd: rec\.cmd \|\| '', purpose: rec\.purpose \|\| '',/.test(qz), '状态回传必须带命令与目的');
+  assert.ok(/label\?: string;/.test(qz) && /purpose\?: string;/.test(qz), 'SpawnBrief 必须声明两个新字段（禁隐式塞未声明字段）');
+  const defs = fs.readFileSync(TOOL_DEFS, 'utf8');
+  assert.ok(/required: \['command', 'purpose'\]/.test(defs), 'purpose 必须进 required：不然模型会省掉那一行（人就看到一个光秃的计时条）');
+  assert.ok(/etaSec: \{ type: 'number'/.test(defs), 'etaSec 必须是数字参数（说清「大概多久」）');
+});
+
+test('i18n：预计/超预估/上限/日志/在文件夹 六键 ×13 语言齐（占位符一个不能丢）', () => {
+  const dir = path.join(ROOT, 'server-app', 'locales');
+  const langs = ['zh', 'zh-tw', 'en', 'ja', 'ko', 'de', 'fr', 'es', 'ru', 'ar', 'hi', 'vi', 'pt-BR'];
+  const need = { eta: '{t}', etaOver: '{t}', limit: '{t}', log: null, logTip: null, reveal: null };
+  for (const l of langs) {
+    const j = JSON.parse(fs.readFileSync(path.join(dir, l + '.json'), 'utf8'));
+    const run = (j.ai && j.ai.run) || {};
+    for (const k of Object.keys(need)) {
+      assert.ok(typeof run[k] === 'string' && run[k].length > 0, '[' + l + '] ai.run.' + k + ' 缺失');
+      if (need[k]) assert.ok(run[k].indexOf(need[k]) >= 0, '[' + l + '] ai.run.' + k + ' 必须保留 ' + need[k] + '：' + run[k]);
+    }
+  }
 });

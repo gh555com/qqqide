@@ -306,6 +306,17 @@ async function executeRunCommand(args, ownerAgent) {
     args.command = args.command || args.cmd || '';
     args.cwd = args.cwd || args.workdir || '';
 
+    // ★ 实时条要回答的三个问题（2026-12-11 用户现场）：跑的是哪条命令 / 为什么跑 / 大概多久。
+    //   三样都来自「这一次工具调用自己」：命令原文 + 模型写下的一句话（用户语言）+ 自报预估。
+    //   刻意不额外发一次模型调用：模型本来就知道自己为什么跑这条命令，多问一遍只会多等一个来回
+    //   且更容易编；而命令原文与预估是请求里现成的事实。
+    var _dispCmd = String(args.command || '').trim();
+    if (args.ssh) _dispCmd = 'ssh ' + String(args.ssh).trim() + ' › ' + _dispCmd;
+    var _purpose = String(args.purpose || args.why || args.reason || '').replace(/\s+/g, ' ').trim();
+    if (_purpose.length > 200) _purpose = _purpose.slice(0, 200) + '…';
+    var _etaSec = Number(args.etaSec != null ? args.etaSec : args.eta);
+    if (!isFinite(_etaSec) || _etaSec <= 0) _etaSec = 0;
+
     // ★ 在飞登记：本次命令的标签挂到 agent（停止按钮/强杀可按标签树杀底层进程）
     var _spawnTag = '';
     if (ownerAgent) {
@@ -367,7 +378,7 @@ async function executeRunCommand(args, ownerAgent) {
                 budgetMs: _budgetMs,
                 logPath: _logPath,
                 shell: false
-            });
+            }, _dispCmd, { purpose: _purpose, etaSec: _etaSec, budgetMs: _budgetMs });
         } else {
             // Normal (non-SSH) mode
             var cmd = args.command || '';
@@ -410,7 +421,7 @@ async function executeRunCommand(args, ownerAgent) {
                         budgetMs: _budgetMs,
                         logPath: _logPath,
                         shell: false
-                    });
+                    }, _dispCmd, { purpose: _purpose, etaSec: _etaSec, budgetMs: _budgetMs });
                 } else {
                     result = await runStripSpawn(ownerAgent, {
                         cmd: cmd,
@@ -423,7 +434,7 @@ async function executeRunCommand(args, ownerAgent) {
                         budgetMs: _budgetMs,
                         logPath: _logPath,
                         shell: true
-                    });
+                    }, _dispCmd, { purpose: _purpose, etaSec: _etaSec, budgetMs: _budgetMs });
                 }
             } else {
                 // POSIX: parse command into cmd + args for proper spawn (shell:false)
@@ -449,7 +460,7 @@ async function executeRunCommand(args, ownerAgent) {
                     budgetMs: _budgetMs,
                     logPath: _logPath,
                     shell: false
-                });
+                }, _dispCmd, { purpose: _purpose, etaSec: _etaSec, budgetMs: _budgetMs });
             }
         }
 

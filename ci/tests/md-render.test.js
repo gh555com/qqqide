@@ -263,3 +263,29 @@ test('动作标：客户端与网页镜像同语义（gaea 在盘时才校验，
     assert.deepStrictEqual(markLevels(webRender(md)), markLevels(client(md)), '两侧标红语义必须一致：' + md.slice(0, 24));
   }
 });
+
+// ── 动作标样式（2026-12-11 用户定案「去下划线」）─────────────────────────────
+// 守的是什么：级别只靠「前景色 + 淡底 + 字重」区分。一旦有人回潮加 text-decoration /
+//   border / 左竖线，动作标就跟可点链接撞脸（用户原话：加了下划线容易跟点击链接混淆）。
+// 双侧同检：客户端 core/md-mark.css + gaea 分享页内联镜像，任意一侧回潮即红。
+function taskRuleLines(css) {
+  const noComment = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  return noComment.split('\n').filter(function (l) { return /^\s*mark\.md-task/.test(l); });
+}
+function assertNoLinkLike(label, lines) {
+  assert.ok(lines.length >= 3, label + '：必须找到 1/2/3 三级规则');
+  for (const line of lines) {
+    const brief = line.trim().slice(0, 70);
+    assert.ok(!/text-decoration\s*:\s*(?!none)/i.test(line), label + '：禁 text-decoration（防与可点链接混淆）→ ' + brief);
+    // 只招线条类 border（border / border-bottom …）；border-radius 是圆角，不算线条，放行
+    assert.ok(!/border(?:-(?:top|right|bottom|left|block|inline)(?:-[a-z]+)?)?\s*:/i.test(line), label + '：禁 border / border-bottom（下划线观感即来自此）→ ' + brief);
+    assert.ok(!/underline/i.test(line), label + '：禁 underline → ' + brief);
+  }
+}
+test('动作标样式：禁下划线 / 禁边框（级别只靠前景色 + 淡底 + 字重）', () => {
+  const cssPath = path.join(__dirname, '..', '..', 'server-app', 'core', 'md-mark.css');
+  assertNoLinkLike('客户端 md-mark.css', taskRuleLines(fs.readFileSync(cssPath, 'utf8')));
+  const sharePath = path.join(__dirname, '..', '..', '..', 'gaea', 'web', 'templates', 'share.html');
+  if (!fs.existsSync(sharePath)) return;   // 仓库外环境（无 gaea 检出）→ 跳过，不算失败
+  assertNoLinkLike('网页 share.html 镜像', taskRuleLines(fs.readFileSync(sharePath, 'utf8')));
+});

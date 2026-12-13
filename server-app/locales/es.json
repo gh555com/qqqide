@@ -680,7 +680,16 @@
             "running": "En ejecución {t}",
             "silent": "Sin salida {t}",
             "bytes": "Salida {n}",
-            "gone": "Este comando ya ha terminado"
+            "gone": "Este comando ya ha terminado",
+            "bg": "En segundo plano {t}",
+            "noOutput": "sin salida aún",
+            "killFail": "detención incompleta — sigue en ejecución",
+            "reveal": "En la carpeta",
+            "eta": "~{t} aprox.",
+            "etaOver": "supera lo estimado ({t})",
+            "limit": "límite {t}",
+            "log": "Registro",
+            "logTip": "Mostrar el registro de este comando en su carpeta"
         },
         "title": "IA",
         "send": "Enviar",

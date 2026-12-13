@@ -90,9 +90,10 @@ test('壳层契约：park / 裁决机 / 失速探针 / 日志 / 作业 IPC 都�
 
 test('渲染层契约：四处 spawn 全带预算/作业/日志，parked 先落定', () => {
   const src = fs.readFileSync(EXEC_EFFECT, 'utf8');
-  const budget = (src.match(/budgetMs: _budgetMs/g) || []).length;
-  const jobId = (src.match(/jobId: _spawnTag/g) || []).length;
-  const logPath = (src.match(/logPath: _logPath/g) || []).length;
+  // 只数「brief 字段」（带尾逗号）：2026-12-11 起同一个字面量还出现在 runStripSpawn 的 meta 参数里
+  const budget = (src.match(/budgetMs: _budgetMs,/g) || []).length;
+  const jobId = (src.match(/jobId: _spawnTag,/g) || []).length;
+  const logPath = (src.match(/logPath: _logPath,/g) || []).length;
   assert.equal(budget, 4, 'run_command 的 4 条 spawn 路径（ssh/数组/整串/posix）都要带预算，实际 ' + budget);
   assert.equal(jobId, 4, '四条路径都要带 jobId，实际 ' + jobId);
   assert.equal(logPath, 4, '四条路径都要带日志落点，实际 ' + logPath);

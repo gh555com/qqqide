@@ -75,6 +75,9 @@ function _fmtParked(result, budgetMs) {
     lines.push('这不是失败——**不要重跑**（重跑会产生第二份副作用）。');
     lines.push('pid=' + (result.pid || 0) + ' · 已运行 ' + _fmtMs(result.durationMs) + ' · 已静默 ' + _fmtMs(result.silentMs || 0));
     if (result.jobId) lines.push('job_id=' + result.jobId);
+    // ★ 后台作业必须能自报「我是哪条命令、当初为什么跑」（2026-12-11）：后面追问时不再靠猜
+    if (result.cmd) lines.push('命令: ' + String(result.cmd));
+    if (result.purpose) lines.push('目的: ' + String(result.purpose));
     if (result.logPath) lines.push('日志: ' + result.logPath + (result.logErrPath ? '（stderr: ' + result.logErrPath + '）' : ''));
     if (tail) lines.push('--- stdout 尾巴 ---\n' + tail);
     if (errTail) lines.push('--- stderr 尾巴 ---\n' + errTail);
@@ -92,6 +95,8 @@ function _fmtJobStatus(r) {
     var lines = [];
     lines.push(r.running ? '[RUNNING] 作业仍在运行' : '[EXITED] 作业已结束');
     lines.push('job_id=' + r.jobId + ' · pid=' + (r.pid || 0));
+    if (r.cmd) lines.push('命令: ' + String(r.cmd));
+    if (r.purpose) lines.push('目的: ' + String(r.purpose));
     lines.push('已运行 ' + _fmtMs(r.elapsedMs) + ' · 已静默 ' + _fmtMs(r.silentMs) + (r.running ? '' : ' · exitCode=' + r.exitCode));
     if (r.killReason) lines.push('killReason=' + r.killReason);
     if (r.stillAlive === true) lines.push('⚠ 树杀后进程仍在（可能杀不干净），pid=' + (r.pid || 0));
@@ -118,7 +123,9 @@ async function executeRunStatus(args) {
         if (!l || l.ok === false) return 'Error: ' + ((l && l.error) || 'list failed');
         if (!l.items || !l.items.length) return '(no background jobs)';
         return l.items.map(function (it) {
-            return (it.running ? '[RUNNING] ' : '[EXITED] ') + it.jobId + ' · pid=' + it.pid + ' · ' + _fmtMs(it.elapsedMs) + ' · 静默 ' + _fmtMs(it.silentMs);
+            var s = (it.running ? '[RUNNING] ' : '[EXITED] ') + it.jobId + ' · pid=' + it.pid + ' · ' + _fmtMs(it.elapsedMs) + ' · 静默 ' + _fmtMs(it.silentMs);
+            if (it.cmd) { var c = String(it.cmd); s += ' · ' + (c.length > 80 ? c.slice(0, 80) + '…' : c); }
+            return s;
         }).join('\n');
     }
     var r = await bridge.qz.job({ op: 'status', jobId: id });

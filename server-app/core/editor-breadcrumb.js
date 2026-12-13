@@ -404,11 +404,15 @@
       oldMc.remove();
     }
 
-    // hostPane = flex 列（条在上、Monaco 容器在下）；position:relative 给悬浮按钮当定位基准
+    // hostPane = flex 列（条在上、Monaco 容器在下）
     hostPane.style.display = 'flex';
     hostPane.style.flexDirection = 'column';
-    hostPane.style.position = 'relative';
     hostPane.style.overflow = 'hidden';
+    // ★ 禁覆盖宿主的定位方式：宿主常是 position:absolute + inset 铺满（shell-rpc 的 editorMount 就是），
+    //   改成 relative 会让 inset 当场失效、高度塌成内容高度 → Monaco 只剩几像素高 → 文件“打开是空白”
+    //   （2026-12-11 实机：宿主 1341px → 45px、容器 5px，模型内容 31 行却一行都看不见）。
+    //   悬浮按钮的定位基准由容器 [data-qqq-editor-monaco]（CSS 自带 position:relative）承担，不靠宿主。
+    try { if (getComputedStyle(hostPane).position === 'static') hostPane.style.position = 'relative'; } catch (_) { }
 
     createBar(hostPane, filePath);
 

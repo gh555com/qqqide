@@ -14,7 +14,8 @@
   --base0:#7a7874;--base1:#a8a6a2;--base2:#eee8d5;--base3:#fdf6e3;
   --yellow:#b58900;--orange:#cb4b16;--red:#dc322f;--magenta:#c83070;
   --violet:#7e6c8e;--blue:#e8a030;--cyan:#2a9a78;--green:#859900;
-  --a4-cell:#f7f1e2;  /* A4 逐文件体积网格格色（淡奶白，唯一色；双主题各一档） */
+  --a4-cell:#ffffff;  /* A4 逐文件体积网格格色（奶白，格子唯一色；双主题各一档） */
+  --a4-seam:#cfc3a2;  /* A4 网格缝色（只隔开 2px 格，让奶白格在 #eee8d5 卡底上真看得清；不是第二种类别色） */
 }
 [data-theme="dark"] {
   --background-color:#1e1e1e;--card-bg:#2a2a2a;--text-primary:#dcd8d0;--border-color:#333333;
@@ -22,7 +23,8 @@
   --base0:#a8a49c;--base1:#6a6660;--base2:#2a2a2a;--base3:#1e1e1e;
   --yellow:#d4a017;--orange:#e07020;--red:#ff4444;--magenta:#b85872;
   --violet:#a08060;--blue:#d4a017;--cyan:#5ab890;--green:#8fbc5a;
-  --a4-cell:#3a352d;  /* A4 逐文件体积网格格色（奶白对色，唯一色） */
+  --a4-cell:#413b30;  /* A4 逐文件体积网格格色（奶白对色，格子唯一色） */
+  --a4-seam:#17160f;  /* A4 网格缝色（对色 = 更深一档，让格子在暗卡底上真看得清） */
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html{forced-color-adjust:none!important;width:100%}
@@ -156,6 +158,21 @@ body{font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color E
 [data-theme="dark"] .quest-drop-search:focus{background:#3f3830}
 .quest-drop-search::placeholder{color:var(--base01);opacity:.6}
 [data-theme="dark"] .quest-drop-search::placeholder{color:#7a7670}
+/* ── 筛选框记忆：历史筛选词浮层（2026-12-12）——与 goods search 填空框同款记忆的面板版
+   贴筛选框下沿、右半宽（左边界 = 加号列右缘 = 输入框起点）；绝对定位盖住列表体，不改布局；
+   高度由 panel-clock 按 .quest-drop 可视余量内联收敛（_q2HistShow），内部走本面板统一 5px 滚动条 ── */
+.quest-drop-hist{display:none;position:absolute;top:100%;left:33.333%;right:0;z-index:130;background:#f3ecd8;border:1px solid var(--border-color);border-top:none;box-shadow:0 5px 12px rgba(0,0,0,.16);overflow-y:auto;overflow-x:hidden}
+[data-theme="dark"] .quest-drop-hist{background:#26231f;border-color:#3d3832;box-shadow:0 5px 14px rgba(0,0,0,.55)}
+.quest-drop-hist.show{display:block}
+.quest-drop-hist-item{display:flex;align-items:center;gap:6px;padding:6px 12px 6px 4px;font-size:16px;line-height:1.45;color:var(--text-primary);cursor:default}
+.quest-drop-hist-item:hover,.quest-drop-hist-item.sel{background:var(--background-color)}
+[data-theme="dark"] .quest-drop-hist-item:hover,[data-theme="dark"] .quest-drop-hist-item.sel{background:#3f3830}
+.quest-drop-hist-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* × 命中矩形撑满行高（光标进矩形即变红，不必精确点在 12px 图标上）；负 margin 吃掉行内上下 padding */
+.quest-drop-hist-x{width:18px;flex:none;align-self:stretch;display:flex;align-items:center;justify-content:center;margin:-6px 0;color:var(--base01);opacity:.55}
+.quest-drop-hist-x .qqi{width:12px;height:12px}
+.quest-drop-hist-item:hover .quest-drop-hist-x{opacity:.85}
+.quest-drop-hist-item:hover .quest-drop-hist-x:hover{color:#dc322f;opacity:1}
 /* 下拉条目 */
 .quest-drop-item{padding:6px 12px;font-size:16px;color:var(--text-primary);white-space:normal;overflow:visible;cursor:default;line-height:1.45;margin-bottom:12px;display:flex;align-items:flex-start;position:relative}
 .quest-drop-item:last-child{margin-bottom:0}
@@ -303,14 +320,30 @@ body{font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color E
 .msg-ai{padding:8px 0;word-break:break-word;overflow-x:hidden}
 .msg-ai h1,.msg-ai h2,.msg-ai h3{margin:8px 0 4px;line-height:1.3}
 .msg-ai h1{font-size:1.25em}.msg-ai h2{font-size:1.12em}.msg-ai h3{font-size:1.05em}
-/* ★ 在飞命令实时条（tools-run-strip.js 唯一渲染）：运行时长 / 静默 / 字节 + 单条命令结束钮 */
-.run-strip{display:flex;align-items:center;gap:8px;margin:8px 0 2px;padding:5px 9px;border:1px solid var(--border-color);border-radius:4px;background:var(--card-bg);font-size:12px;line-height:1.5;color:var(--base01);font-variant-numeric:tabular-nums;max-width:100%;width:fit-content}
+/* ★ 在飞命令实时条（tools-run-strip.js 唯一渲染）：
+   第 1 行 = 时长 / 静默 / 字节 / 预计 + 日志·结束；第 2 行 = 为什么跑；第 3 行 = 正在执行哪一条命令 */
+.run-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 2px;padding:5px 9px;border:1px solid var(--border-color);border-radius:4px;background:var(--card-bg);font-size:12px;line-height:1.5;color:var(--base01);font-variant-numeric:tabular-nums;max-width:100%;width:fit-content;min-width:min(100%,240px)}
 .run-strip .rs-dot{width:6px;height:6px;border-radius:50%;background:var(--orange);flex:0 0 auto;animation:rs-pulse 1.6s ease-in-out infinite}
 .run-strip .rs-t{color:var(--text-primary);white-space:nowrap}
-.run-strip .rs-m{white-space:nowrap}
-.run-strip .rs-stop{margin-left:2px;padding:1px 8px;border:1px solid var(--border-color);border-radius:3px;background:transparent;color:var(--text-primary);font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.run-strip .rs-m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:52ch}
+.run-strip .rs-why{flex:1 1 100%;min-width:0;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.run-strip .rs-cmd{flex:1 1 100%;min-width:0;font-family:ui-monospace,Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:11px;color:var(--base01);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext}
+.run-strip .rs-log{margin-inline-start:auto;padding:1px 8px;border:1px solid var(--border-color);border-radius:3px;background:transparent;color:var(--base01);font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.run-strip .rs-log:hover{border-color:var(--orange);color:var(--orange)}
+.run-strip .rs-stop{padding:1px 8px;border:1px solid var(--border-color);border-radius:3px;background:transparent;color:var(--text-primary);font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}
 .run-strip .rs-stop:hover:not([disabled]){border-color:var(--orange);color:var(--orange)}
 .run-strip .rs-stop[disabled]{opacity:.55;cursor:default}
+.run-strip [hidden]{display:none}
+/* 静默 ≥10s：圆点变空心环 + 停止脉动 —— 只是把「没有输出」显性化（不是判定卡死） */
+.run-strip[data-idle="1"] .rs-dot{background:transparent;border:1px solid var(--orange);box-sizing:border-box;animation:none}
+.run-strip[data-idle="1"] .rs-m{color:var(--base01)}
+/* 日志展开（点「日志」就地看尾巴；再点收起）——内容来自壳层，零 OS 依赖 */
+.run-strip .rs-logbox{flex:1 1 100%;min-width:0;margin-top:2px}
+.run-strip .rs-loghead{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--base01);min-width:0}
+.run-strip .rs-logpath{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;direction:ltr;text-align:left}
+.run-strip .rs-reveal{margin-inline-start:auto;padding:1px 7px;border:1px solid var(--border-color);border-radius:3px;background:transparent;color:var(--base01);font-size:11px;font-family:inherit;cursor:pointer;white-space:nowrap}
+.run-strip .rs-reveal:hover{border-color:var(--orange);color:var(--orange)}
+.run-strip .rs-logtail{margin:4px 0 0;padding:5px 7px;max-height:180px;overflow:auto;border:1px solid var(--border-color);border-radius:3px;font-family:ui-monospace,Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:11px;line-height:1.45;white-space:pre-wrap;word-break:break-all;color:var(--text-primary);direction:ltr;text-align:left}
 @keyframes rs-pulse{0%,100%{opacity:1}50%{opacity:.35}}
 @media (prefers-reduced-motion: reduce){.run-strip .rs-dot{animation:none}}
 .msg-ai p{margin:6px 0}
@@ -406,11 +439,12 @@ a.msg-err-recovery-light{display:inline-block;font-size:18px;color:#fff;animatio
 .msg-a4.has-files{display:flex}
 .msg-a4-row{position:relative;display:flex;align-items:center;padding:3px 6px;border-radius:3px;cursor:pointer;gap:4px;min-height:22px}
 /* ── A4 逐文件体积网格（每行一个文件，格子 = 1KB）──
-   格规格与上下文背包拆解卡完全同源：2px 格 + 1px 缝 = 步进 3px（.ctx-bd-bar i）；恒一色（--a4-cell），不像背包那样按类分色。
+   格规格与上下文背包拆解卡完全同源：2px 格 + 1px 缝 = 步进 3px（.ctx-bd-bar i）；格子恒一色（--a4-cell），不像背包那样按类分色。
+   缝色（--a4-seam）只负责把相邻格隔开：与卡片底同色时 2px 格根本看不出（2026-12-11 用户实锤「太浅看不清」）→ 缝比卡底深一档，格比卡底亮一档，纹路才立得住。
    起点 = 卡片左缘零缝（left:-8px 抵掉卡片 8px 内边距，落在边框内缘）；宽度 = 格数 × 3px（JS 写内联宽度）；
    max-width:calc(100% + 16px) = 左溢 8 + 右内边距 8 → 格条最远只到卡片右缘（再多的格子画了也看不到）；
    格子只是背景 → 文字层 z-index:1 恒在格上。 */
-.msg-a4-grid{position:absolute;left:-8px;top:0;bottom:0;max-width:calc(100% + 16px);z-index:0;pointer-events:none;background-image:repeating-linear-gradient(90deg,var(--a4-cell) 0 2px,transparent 2px 3px)}
+.msg-a4-grid{position:absolute;left:-8px;top:0;bottom:0;max-width:calc(100% + 16px);z-index:0;pointer-events:none;background-image:repeating-linear-gradient(90deg,var(--a4-cell) 0 2px,var(--a4-seam) 2px 3px)}
 .msg-a4-fname,.msg-a4-count,.msg-a4-stats{position:relative;z-index:1}
 .msg-a4-row:hover{background:var(--base2)}
 .msg-a4-fname{font-family:ui-monospace,Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:12px;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
@@ -808,10 +842,19 @@ a.msg-err-recovery-light{display:inline-block;font-size:18px;color:#fff;animatio
     if (e.data && e.data.type === 'qqq-lang-change') translateUi();
   });
 
-  // ★ i18n 助手（供全面板 JS 用）: _i(key, fb) / _qq(key, fb, params) —— 代理父窗口，{name} 插值
-  window._i = function (key, fallback) {
-    try { if (parent && parent._i) return parent._i(key, fallback); } catch (_) { }
-    return (fallback !== undefined && fallback !== null) ? fallback : key;
+  // ★ i18n 助手（供全面板 JS 用）: _i(key, fb, params) / _qq(key, fb, params) —— 代理父窗口，{name} 插值
+  //   ★ 2026-12-11：`_i` 过去只有两个形参 —— 第三参（插值表）被静默丢掉，
+  //    凡是经 `_i` 的带参文案都会把 {t}/{n} 原样上屏（命令实时条「运行中 {t}」现场）。
+  //     现在 `_i` 与父窗口 core/i18n.js 同签名：params 透传，并在回退路径自己插值
+  //     （父窗口是旧版时也不会漏 —— 消费方不该依赖宿主版本）。
+  window._i = function (key, fallback, params) {
+    var s = null;
+    try { if (parent && parent._i) s = parent._i(key, fallback, params); } catch (_) { }
+    if (s === undefined || s === null || s === '') s = (fallback !== undefined && fallback !== null) ? fallback : key;
+    if (params && typeof s === 'string') {
+      Object.keys(params).forEach(function (k) { s = s.split('{' + k + '}').join(String(params[k])); });
+    }
+    return s;
   };
   window._qq = function (key, fallback, params) {
     var s = null;

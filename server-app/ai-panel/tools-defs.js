@@ -234,18 +234,20 @@ var TOOL_DEFINITIONS = [
         type: 'function',
         function: {
             name: 'run_command',
-            description: 'Run a shell command. Returns stdout+stderr. Returns control after `timeout` seconds (default 120): if the command is still running it keeps running in the BACKGROUND and you get job_id + log path + output tail — that is NOT a failure and you must NOT rerun it; use run_status / run_kill. timeout: 0 = wait until it exits (hard cap 2h, stall 15min). Prefer search_text/search_content/find_files for code search. Use fetch_webpage for web content. SSH: base64 auto-escape, write commands naturally.',
+            description: 'Run a shell command. Returns stdout+stderr. Returns control after `timeout` seconds (default 120): if the command is still running it keeps running in the BACKGROUND and you get job_id + log path + output tail — that is NOT a failure and you must NOT rerun it; use run_status / run_kill. timeout: 0 = wait until it exits (hard cap 2h, stall 15min). The user watches every command live, so `purpose` (why it runs) and `etaSec` (how long) are part of the call, not optional decoration. Prefer search_text/search_content/find_files for code search. Use fetch_webpage for web content. SSH: base64 auto-escape, write commands naturally.',
             parameters: {
                 type: 'object',
                 properties: {
                     command: { type: 'string', description: 'Command to execute. When ssh is set, write as if running directly on the remote host — do NOT add ssh/quoting wrappers yourself.' },
+                    purpose: { type: 'string', description: 'One short sentence in the SAME language as your reply: WHY this command runs and what it is doing. It is shown live next to the running command, so the user never has to guess what the box is doing. Write it for a human (e.g. "跑一遍语法检查，确认刚才改的文件没编译错"), not a log line — no path dumps, no restating the flags.' },
+                    etaSec: { type: 'number', description: 'Rough expected runtime in seconds — an honest estimate (5 for ls, 30 for a test run, 300 for a build). Shown as "预计 ~30s" and the UI says so itself if it overruns. Omit only when you truly cannot guess.' },
                     cwd: { type: 'string', description: 'Working directory (optional). When ssh is set, applied on remote host.' },
                     timeout: { type: 'number', description: 'Seconds to keep this tool call open before the process is parked in the background (default 120). 0 = wait until it exits. Declare more (600~1800) only for known-long work (builds / installs); leave default for unknown or hang-prone commands.' },
                     ssh: { type: 'string', description: 'Optional: SSH destination in user@host or user@host:port format. When set, the command runs on this remote host via SSH with automatic base64 escaping (zero quoting hell). Example: "user@server-host" or "user@server-host:port"' },
                     sshJump: { type: 'string', description: 'Optional: SSH jump host (ProxyJump) when the target is behind a bastion. Example: "user@bastion-host". Only meaningful when ssh is also set.' },
                     reason: { type: 'string', description: 'Optional: briefly explain why dedicated tools (search_text/search_content/find_files) cannot do this job. Used only for audit logging.' }
                 },
-                required: ['command']
+                required: ['command', 'purpose']
             }
         }
     },

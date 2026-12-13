@@ -680,7 +680,16 @@
             "running": "Läuft {t}",
             "silent": "Still {t}",
             "bytes": "Ausgabe {n}",
-            "gone": "Dieser Befehl ist bereits beendet"
+            "gone": "Dieser Befehl ist bereits beendet",
+            "bg": "Läuft im Hintergrund {t}",
+            "noOutput": "noch keine Ausgabe",
+            "killFail": "Stopp unvollständig — läuft noch",
+            "reveal": "Im Ordner",
+            "eta": "ca. {t}",
+            "etaOver": "über Schätzung (war {t})",
+            "limit": "Limit {t}",
+            "log": "Log",
+            "logTip": "Protokoll dieses Befehls im Ordner zeigen"
         },
         "title": "KI",
         "send": "Senden",

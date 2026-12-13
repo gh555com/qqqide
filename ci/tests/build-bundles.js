@@ -30,6 +30,8 @@ const ENTRIES = [
   { name: 'hash-service', src: path.join(ROOT, 'shell', 'hash-service.ts') },
   { name: 'media-service', src: path.join(ROOT, 'shell', 'media-service.ts') },
   { name: 'storage-report', src: path.join(ROOT, 'shell', 'storage-report.ts') },
+  { name: 'bin-resolve', src: path.join(ROOT, 'shell', 'bin-resolve.ts') },
+  { name: 'portable-paths', src: path.join(ROOT, 'shell', 'portable-paths.ts') },
   { name: 'qz-spawn', src: path.join(ROOT, 'shell', 'qz-spawn.ts') },
   { name: 'zip-read', src: path.join(ROOT, 'shell', 'zip-read.ts') },
   { name: 'cap-matrix', src: path.join(ROOT, 'shell', 'cap-matrix.ts') },

@@ -21,7 +21,8 @@ var A4_BINARY_EXT = new RegExp('\\.(png|jpg|jpeg|gif|ico|webp|svgz|woff2?|ttf|eo
 
 // ═══ A4 逐文件体积网格（行背景格：1 格 = 1KB，靠尺寸反推文件行数）═══
 //   格规格与上下文背包拆解卡同源：2px 格 + 1px 缝 = 步进 3px（.msg-a4-grid 的 repeating-linear-gradient 同值）；
-//   恒一色（--a4-cell 淡奶白 / 暗主题取对色），不像背包按类分色。
+//   格子恒一色（--a4-cell 奶白 / 暗主题取对色），不像背包按类分色；缝色 --a4-seam 比卡底深一档，
+//   只负责把相邻格隔开（缝与卡底同色时 2px 格在米色卡上根本看不出）。
 //   体积真值 = 记录时刻的磁盘 stat（二进制/超 512KB 内容会落 null，stat 照样有值）；
 //   写后 stat 拿不到（已删除 / 桥不可用）→ 回落内容字节数；两者全无 → 0 格（不画，绝不猜）。
 var A4_GRID_BYTES_PER_CELL = 1024; // 1 格 = 1KB

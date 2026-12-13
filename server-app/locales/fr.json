@@ -680,7 +680,16 @@
             "running": "En cours {t}",
             "silent": "Silencieux {t}",
             "bytes": "Sortie {n}",
-            "gone": "Cette commande est déjà terminée"
+            "gone": "Cette commande est déjà terminée",
+            "bg": "En arrière-plan {t}",
+            "noOutput": "aucune sortie pour l'instant",
+            "killFail": "arrêt incomplet — toujours en cours",
+            "reveal": "Dans le dossier",
+            "eta": "~{t} estimé",
+            "etaOver": "dépasse l'estimation ({t})",
+            "limit": "limite {t}",
+            "log": "Journal",
+            "logTip": "Afficher le journal de cette commande dans son dossier"
         },
         "title": "IA",
         "send": "Envoyer",

@@ -680,7 +680,16 @@
             "running": "Running {t}",
             "silent": "silent {t}",
             "bytes": "output {n}",
-            "gone": "This command has already finished"
+            "gone": "This command has already finished",
+            "bg": "Running in background {t}",
+            "noOutput": "no output yet",
+            "killFail": "stop incomplete — still running",
+            "reveal": "In folder",
+            "eta": "est. ~{t}",
+            "etaOver": "over est. (was {t})",
+            "limit": "limit {t}",
+            "log": "Log",
+            "logTip": "Show this command's log in its folder"
         },
         "title": "AI",
         "send": "Send",

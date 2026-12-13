@@ -680,7 +680,16 @@
             "running": "Đang chạy {t}",
             "silent": "Im lặng {t}",
             "bytes": "Đầu ra {n}",
-            "gone": "Lệnh này đã kết thúc"
+            "gone": "Lệnh này đã kết thúc",
+            "bg": "Chạy nền {t}",
+            "noOutput": "chưa có đầu ra",
+            "killFail": "chưa dừng được — vẫn đang chạy",
+            "reveal": "Trong thư mục",
+            "eta": "khoảng {t}",
+            "etaOver": "vượt dự kiến ({t})",
+            "limit": "giới hạn {t}",
+            "log": "Nhật ký",
+            "logTip": "Hiện nhật ký của lệnh này trong thư mục"
         },
         "title": "AI",
         "send": "Gửi",
