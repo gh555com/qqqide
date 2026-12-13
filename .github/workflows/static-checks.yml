@@ -10,6 +10,7 @@ name: Static checks
 on:
   workflow_dispatch:
   push:
+    branches: [qq, main]
     paths:
       - 'server-app/**'
       - 'shell/**'
