@@ -27,6 +27,7 @@ import { getDataDir, getAppRoot } from './portable-paths';
 import { getAuthPhone } from './auth-state';
 import { mainWindowShownResolved } from './ipc-secure';   // ★ 钥匙串调用窗口门（linux/mac）
 import { getComponentBin } from './component-checker';
+import { resolveGhrunBin } from './bin-resolve';
 import { vigSnapshot, vigSet, winthereExternal } from './vig';
 import { playerHostVigExternal, mergePlayerVig } from './player-vig';
 import { crashNetSummary } from './crash-net';
@@ -326,21 +327,8 @@ function collectEng(): Record<string, number> {
     const out: Record<string, number> = { eng_r: 0, eng_p: 0, eng_ff: 0, eng_yt: 0 };
     try {
         const root = getAppRoot();
-        // eng_r: ghrun（Rust 引擎）——与 qz-spawn resolveGhrunBin 同款三级探测
-        const ext = process.platform === 'win32' ? '.exe' : '';
-        const cands: string[] = [];
-        const envBin = process.env.QQQIDE_QDIR_GHRUN;
-        if (envBin) cands.push(envBin);
-        const qdir = process.env.QQQIDE_QDIR;
-        if (qdir) cands.push(path.join(qdir, 'ghrun' + ext));
-        cands.push(path.join(root, 'engines', 'ghrun' + ext));
-        cands.push(path.join(root, 'resources', 'app', 'engines', 'ghrun' + ext));
-        // ★ mac .app 布局兜底（2026-09-19）: root=Contents/MacOS，engines 实挂 Resources/app/engines
-        try {
-            const ap = require('electron').app.getAppPath();
-            cands.push(path.join(ap, 'engines', 'ghrun' + ext));
-        } catch { /* ignore */ }
-        for (const c of cands) { try { if (fs.existsSync(c)) { out.eng_r = 1; break; } } catch { /* skip */ } }
+        // eng_r: ghrun（Rust 引擎）——只问唯一解析阶栋（禁在这里再维护一份候选表）
+        try { out.eng_r = resolveGhrunBin(root) ? 1 : 0; } catch { /* ignore */ }
         // eng_p / eng_ff / eng_yt: 组件真理源 manifest（component-checker 唯一入口）
         try { out.eng_p = getComponentBin(root, 'python') ? 1 : 0; } catch { /* ignore */ }
         try { out.eng_ff = getComponentBin(root, 'ffmpeg') ? 1 : 0; } catch { /* ignore */ }

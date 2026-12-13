@@ -23,7 +23,11 @@ import * as path from 'path';
 
 // 画像口径变了就 +1：旧画像自动失效重探（不需要人手动删 cap-profile.json，也不留 24h 错结论信任期）。
 // v4（2026-12-11）：探活对象改为「过解析阶梯后的二进制」（内嵌优先），v3 的裸命令名结论一律作废。
-export const CAP_SCHEMA = 4;
+// v5（2026-12-11）：解析阶梯在发布布局下漏展开引擎子目录 → v4 把包内 git 判成了死；测量对象修好后，
+//   所有 v4 结论一律作废重探（含「发布包里 git 不可用」这条错判）。
+// v6（2026-12-11）：删掉「stat 型探测」这条旁路 —— 它自带第二份路径表（process.cwd()/engines/...），
+//   在本包里恒指错地方，且「文件在」不等于「能跑」（本机制要测的正是后者）。
+export const CAP_SCHEMA = 6;
 /** 探活单项硬上限：超过 = 这个程序在这台机器上不可用（不是慢，是坏） */
 export const PROBE_HARD_MS = 3000;
 /** 毒名单条目寿命（过期自带衰减：系统升级/装补丁会改变事实） */
@@ -37,8 +41,8 @@ const POISON_MAX = 200;
 export interface CapItem {
   ok: boolean;
   ms: number;
-  /** spawn = 真跑过；stat = 只查存在性；cached = 直接采用注入值 */
-  via: 'spawn' | 'stat' | 'cached';
+  /** spawn = 真跑过（唯一来源）；cached = 直接采用注入值（测试/离线注入） */
+  via: 'spawn' | 'cached';
   detail?: string;
 }
 
@@ -74,14 +78,14 @@ interface ProbeDef {
   key: string;
   cmd: string;
   args: string[];
-  /** stat 型探测：只查这些候选路径是否存在（不 spawn，零进程开销） */
-  statPaths?: string[];
+
   /** 该探测的回答「能」时，给模型的一句话（禁写模型/供应商字眼） */
   hintWhenBroken: string;
 }
 
 // ── 探活表（三平台同一张表；不存在的项在对应平台自动跳过）────────────────
-// 只探「行为不可假设」的东西。python/node 这类「存在性即可判定」的走 stat，不起进程。
+// 只探「行为不可假设」的东西，且一律「真跑一次」：文件在 ≠ 能跑，能跑才是结论。
+// 探活对象由调用方经解析阶栋（resolveBinary）换成绝对路径 —— 表里只写裸命令名，不写盘符。
 const PROBE_TABLE: ProbeDef[] = [
   {
     key: 'powershell',
@@ -135,8 +139,7 @@ const PROBE_TABLE: ProbeDef[] = [
     key: 'node',
     cmd: 'node',
     args: ['-e', '0'],
-    statPaths: [path.join(process.cwd(), 'engines', 'node', process.platform === 'win32' ? 'node.exe' : 'node')],
-    hintWhenBroken: 'node 不在 PATH（引擎路径仍然可用）',
+    hintWhenBroken: 'node 起不来（探活失败）→ 脚本类命令改用内置工具，别反复重试',
   },
 ];
 
@@ -153,6 +156,11 @@ export function interpreterVerdict(
   cmd: string,
 ): { broken: boolean; hint: string } | null {
   if (!profile) { return null; }
+  // ★ 画像是对「裸命令名解析后的那个二进制」的测量，禁跨对象套用：
+  //   调用方给了具体路径（指名道姓）就不拦 —— 文件在不在由 ENOENT 当场回答，
+  //   挂死由截止时间/毒名单兜。2026-12-11 事故：包内 git 被「PATH 里没有同名裸命令」
+  //   这条无关结论连坐，连 engines\git\cmd\git.exe 的显式调用也一起被拦死。
+  if (/[\\/]/.test(String(cmd || ''))) { return null; }
   const key = normInterp(cmd);
   const it = profile.items[key];
   if (!it) { return null; }
@@ -249,16 +257,10 @@ export function profileFresh(p: CapProfile | null, appVersion: string): boolean 
 /** 跑全量探活（并行，每项硬超时；总耗时 ≈ 最慢一项 ≤ PROBE_HARD_MS + 余量） */
 export async function runProbes(
   run: ProbeRunner,
-  opts: { appVersion?: string; statExists?: (p: string) => boolean } = {},
+  opts: { appVersion?: string } = {},
 ): Promise<CapProfile> {
-  const statExists = opts.statExists || ((p: string) => { try { return fs.existsSync(p); } catch { return false; } });
   const items: Record<string, CapItem> = {};
   await Promise.all(PROBE_TABLE.map(async (d) => {
-    // stat 型：候选路径存在即可用（不起进程，零挂死风险）
-    if (d.statPaths && d.statPaths.some(statExists)) {
-      items[d.key] = { ok: true, ms: 0, via: 'stat', detail: 'found on disk' };
-      return;
-    }
     const t0 = Date.now();
     try {
       const r = await run(d.cmd, d.args, PROBE_HARD_MS);

@@ -9,6 +9,7 @@ import { BootConfig, BootMode, healthCheck, loadStaticFallback, loadRemoteWithCa
 import { readManifestId } from './version';
 import { getComponentBin, installComponent } from './component-checker';
 import { nodeFacadePath } from './ipc-syspy';
+import { resolveBinary } from './bin-resolve';
 
 export function registerBootIpc(
     portableRoot: string,
@@ -23,11 +24,15 @@ export function registerBootIpc(
     ipcMain.handle('qqqide:app:root', () => portableRoot);
 
     ipcMain.handle('qqqide:components:getBin', (_e, name: string) => {
+        const n = String(name || '');
         // ★ node 门面（静态资产 engines/node/，非 manifest 组件）——渲染层「运行」等入口同源解析，禁第二套拼路径
-        if (String(name) === 'node') {
+        if (n === 'node') {
             try { return nodeFacadePath(portableRoot); } catch { return null; }
         }
-        return getComponentBin(portableRoot, name);
+        // ★ 运行时二进制只有一份解析阶栋（resolveBinary）：探活、能力闸、git 面板、渲染层 helper
+        //   必须指向同一个文件。组件清单只当「阶栋落空」时的兜底（ffmpeg 等带平台子目录的组件不在阶栋内）。
+        try { const hit = resolveBinary(n, portableRoot); if (hit) { return hit; } } catch { /* 降级到清单 */ }
+        return getComponentBin(portableRoot, n);
     });
 
     // 按需安装（用户显式触发：渲染层「安装组件」按钮 → 手动下载+验证；绕过冷却、幂等）

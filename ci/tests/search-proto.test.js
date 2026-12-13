@@ -194,6 +194,30 @@ test('search-ui.html: 记忆下拉 = qd 无轨滚动条 + 行首 × 删单条', 
     assert.ok(html.indexOf('.hdd .hx:hover{color:var(--red)}') === -1, '旧低特异性红色规则必须删除（被行 hover 压制 = 恒不生效）');
 });
 
+// ── 结果行高亮静态/行为卫生（2026-12-11 实锤：pq 内部补 eh() 后 hlm 输出被二次转义 → 命中不再高亮、标签变可见字面量） ──
+test('search-ui.html: 命中高亮不得被二次转义（pq 只吃原始文本 / hlm 输出走 pqSe）', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'server-app', 'goods', 'search', 'search-ui.html'), 'utf8');
+    assert.ok(/ct\.innerHTML=pqSe\(hlm\(row\.t\|\|''\)\)/.test(html), '结果行必须 pqSe(hlm(...))（hlm 已转义，再转义一次 = 高亮丢失）');
+    assert.ok(!/innerHTML=pq\(hlm\(/.test(html), '禁令：pq(hlm(...)) 回潮（双重转义）');
+
+    const grab = (re) => { const m = html.match(re); assert.ok(m, '函数缺失: ' + re); return m[0]; };
+    const code = [
+        grab(/function hlm\(t\)\{[^\n]*\n/),
+        grab(/function eh\(s\)\{[^\n]*\n/),
+        grab(/function pq\(s\)\{[^\n]*\n/),
+        grab(/function pqSe\(s\)\{[^\n]*\n/),
+    ].join('');
+    const S = { _hl: /做活/gi };
+    new Function('S', 'with(S){' + code + 'S.hlm=hlm;S.pq=pq;S.pqSe=pqSe;}')(S);
+
+    const out = S.pqSe(S.hlm('q497.search_quest 做活 <img src=x onerror=1> & f12.'));
+    assert.ok(out.indexOf('<span class="hl">做活</span>') !== -1, '命中必须渲染成真 <span class="hl">（黄底高亮）');
+    assert.ok(out.indexOf('&lt;span') === -1, 'hlm 输出禁被再次转义（标签变可见字面量 = 命中不高亮的根因）');
+    assert.ok(out.indexOf('<span class="pq">q497.</span>') !== -1, 'q 编号着色必须仍在');
+    assert.ok(out.indexOf('&lt;img') !== -1 && out.indexOf('<img') === -1, '恶意标签仍须转义（注入加固不得回退）');
+    assert.strictEqual(S.pq('<b>q1.</b>'), '&lt;b&gt;<span class="pq">q1.</span>&lt;/b&gt;', 'pq 仍须对原始文本转义（分组标题的路径/文件名入口）');
+});
+
 // ── 实机 rg 加固（有二进制才跑；公开 CI 无 rg 自动跳过）──
 const RG = path.join(ROOT, 'engines', 'ripgrep', process.platform === 'win32' ? 'rg.exe' : 'rg');
 test('live ripgrep: --null --column --stats 帧解析（实机）', { skip: !fs.existsSync(RG) }, () => {

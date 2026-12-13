@@ -13,6 +13,7 @@ import { ChildProcess, spawn as cpSpawn } from 'child_process';
 import { StateStore } from './state-sqlite';
 import { getDataDir } from './portable-paths';
 import { resolvePythonPath } from './py-broker';
+import { resolveEngineFile } from './bin-resolve';
 
 // ---- Asset file allow-list ----
 const _assetFileBuiltinRoots: string[] = [];
@@ -186,27 +187,15 @@ let _diskFreeCache: { t: number; key: string; data: Record<string, DiskFreeEntry
 const _DISK_FREE_TTL_MS = 30 * 1000;
 
 function resolveKpBridge(portableRoot: string): { script: string; python: string } | null {
-    const candidates = [
-        path.join(portableRoot, 'engines', 'kp_bridge.py'),
-        path.join(portableRoot, 'resources', 'app', 'engines', 'kp_bridge.py'),
-    ];
-    // ★ mac .app 布局（2026-09-23）：portableRoot(=Contents/MacOS) 拼不出 engines
-    //   （实挂 Contents/Resources/app/engines，符号链接→qqqide-data/engines）→ resourcesPath 兜底。
-    try {
-        const rp = (process as any).resourcesPath;
-        if (rp) candidates.push(path.join(rp, 'app', 'engines', 'kp_bridge.py'));
-    } catch { /* ignore */ }
-    for (const p of candidates) {
-        if (fs.existsSync(p)) {
-            // ★ 解释器统一阶梯（唯一机器 resolvePythonPath）：内置 python → 注册表 QQQIDE_PYTHON_DIR → PATH。
-            //   禁裸名 "python"：无系统 Python 的机器会命中 Microsoft Store 假存根（rc 9009 全静默）→ 盘符不出数字
-            const py = process.env.QQQ_PYTHON
-                || resolvePythonPath(portableRoot)
-                || (process.platform === 'win32' ? 'python' : 'python3');
-            return { script: p, python: py };
-        }
-    }
-    return null;
+    // 引擎目录布局只在 shell/bin-resolve.ts（含绿色包 / 开发根 / mac .app 三套判定）
+    const script = resolveEngineFile('kp_bridge.py', portableRoot);
+    if (!script) { return null; }
+    // ★ 解释器统一阶梯（唯一机器 resolvePythonPath）：内置 python → 注册表 QQQIDE_PYTHON_DIR → PATH。
+    //   禁裸名 "python"：无系统 Python 的机器会命中 Microsoft Store 假存根（rc 9009 全静默）→ 盘符不出数字
+    const py = process.env.QQQ_PYTHON
+        || resolvePythonPath(portableRoot)
+        || (process.platform === 'win32' ? 'python' : 'python3');
+    return { script: script, python: py };
 }
 
 function diskFreeNodeFallback(drives: string[]): Record<string, DiskFreeEntry> {

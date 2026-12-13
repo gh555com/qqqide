@@ -29,6 +29,7 @@ import { pathToFileURL } from 'url';
 import { getDataDir } from './portable-paths';
 import { pickRevealWindowId, pickOpenTargetId, revealReqStale } from './player-reveal';
 import { isWindowHiddenInTray, revealWindow } from './tray';
+import { resolveEngineDir, platformKey } from './bin-resolve';
 
 let _mode: boolean | null = null;
 /** 本进程是否为播放器宿主域（--qqqide-play；含 --qqqide-play= 前缀式）。 */
@@ -655,12 +656,8 @@ function _writeReply(req: any, result: any): void {
 // ── 宿主环境自愈：直启（双击/关联）没有 C 启动器的 PATH 注入 → 本进程自补 ──
 export function injectHostRuntimePath(root: string): void {
     try {
-        const cands = [
-            path.join(root, 'resources', 'app', 'engines', 'vc_runtime', 'win32-x64'),
-            path.join(root, 'engines', 'vc_runtime', 'win32-x64'),
-        ];
-        let vc = '';
-        for (const c of cands) { if (fs.existsSync(c)) { vc = c; break; } }
+        // 引擎目录布局只在 shell/bin-resolve.ts（禁自拼 resources/app 两套路径）
+        const vc = resolveEngineDir('vc_runtime/' + platformKey(), root);
         if (!vc) { return; }
         const cur = process.env.PATH || '';
         const parts = cur.split(';');

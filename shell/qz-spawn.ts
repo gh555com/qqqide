@@ -21,6 +21,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { ipcMain } from 'electron';
 import { getPythonDir } from './py-broker';
+import { resolveBinary, resolveGhrunBin } from './bin-resolve';
 import {
     CapProfile, ProbeRunner,
     initCapMatrix, runProbes, profileFresh, getProfile, trustedProfile,
@@ -256,6 +257,11 @@ export interface SpawnBrief {
     budgetMs?: number;
     /** ★ 作业 id（渲染层用 spawnTag 同值：用户点停止时同一张标签就能杀掉转入后台的那条命令） */
     jobId?: string;
+    /** ★ 给人看的命令原文（渲染层传「模型写下的那条命令」，与 shell 改写后的 cmd/args 无关）。
+     *  用途：实时条回答「正在执行哪一个命令」/ run_status 回答「这个 job 是什么」。 */
+    label?: string;
+    /** ★ 这条命令为什么跑（调用方写的一句话，用户语言）。随作业表回传给 UI 与 run_status。 */
+    purpose?: string;
     /** ★ 运行日志落点：stdout 原样追加，stderr 落 logPath+'.err'；缺省不落盘 */
     logPath?: string;
     /** ★ 跳过能力闸（仅供探活自己用：要测「能不能跑」就不能先被「上次测出不能跑」拦住） */
@@ -282,6 +288,10 @@ export interface SpawnResult {
     survivedPids?: number[];
     /** 距最后一次输出的毫秒数（parked 结果用：静默多久 = 事实，不是猜测） */
     silentMs?: number;
+    /** parked：这条命令的人话标签（brief.label，缺省 cmd + args）——后台作业要能自报身份 */
+    cmd?: string;
+    /** parked：当初为什么跑（调用方写的一句话，用户语言） */
+    purpose?: string;
 }
 // ── Persist mode (long-lived process, e.g. LSP servers) ──
 
@@ -324,42 +334,7 @@ export interface PersistHandle {
 // Tier resolution helpers
 // ---------------------------------------------------------------------------
 
-let _ghrunBinCache: string | null | undefined = undefined; // undefined=未探测
-
-function resolveGhrunBin(appRoot?: string): string | null {
-    if (_ghrunBinCache !== undefined) { return _ghrunBinCache; }
-    const env = process.env.QQQIDE_QDIR_GHRUN;
-    if (env && fs.existsSync(env)) { _ghrunBinCache = env; return env; }
-    // also probe portable convention: $QQQIDE_QDIR/ghrun.exe
-    const qdir = process.env.QQQIDE_QDIR;
-    if (qdir) {
-        const ext = process.platform === 'win32' ? '.exe' : '';
-        const p = path.join(qdir, 'ghrun' + ext);
-        if (fs.existsSync(p)) { _ghrunBinCache = p; return p; }
-    }
-    // also probe engines/ghrun.exe under app root (both layouts:
-    // dev 项目根 engines/ 与绿色包 resources/app/engines/)
-    if (appRoot) {
-        const ext = process.platform === 'win32' ? '.exe' : '';
-        for (const p of [
-            path.join(appRoot, 'engines', 'ghrun' + ext),
-            path.join(appRoot, 'resources', 'app', 'engines', 'ghrun' + ext),
-        ]) {
-            if (fs.existsSync(p)) { _ghrunBinCache = p; return p; }
-        }
-    }
-    // ★ mac .app 布局兜底（2026-09-19）: getAppRoot()=Contents/MacOS → 上面两候选全落空
-    //   （engines 实挂 Contents/Resources/app/engines，相对符号链接 → qqqide-data/engines）。
-    //   缺此兜底 → mac 上 ghrun 恒 null → 全部命令落 nodeTier（Job Object 内存保护失效）。
-    try {
-        const ap = require('electron').app.getAppPath();
-        const ext = process.platform === 'win32' ? '.exe' : '';
-        const p = path.join(ap, 'engines', 'ghrun' + ext);
-        if (fs.existsSync(p)) { _ghrunBinCache = p; return p; }
-    } catch { /* electron 不可用（dev 早期）忽略 */ }
-    _ghrunBinCache = null;
-    return null;
-}
+// ghrun / 通用二进制解析全部在 shell/bin-resolve.ts（唯一入口），此处只 import 使用。
 
 // ---------------------------------------------------------------------------
 // 运行日志 + 后台作业（唯一内核）
@@ -386,6 +361,10 @@ interface RunJobRec {
     stdoutBytes?: number;
     /** 在飞取消钩子（作业表里的 kill 走它 → 统一裁决机负责 killReason/验活/落定） */
     kill?: (reason?: string) => void;
+    /** 给人看的命令原文（brief.label → 结果对象；缺省回落 cmd + args） */
+    cmd?: string;
+    /** 这条命令为什么跑（一句话，用户语言）——UI 实时条与 run_status 共用同一份事实 */
+    purpose?: string;
 }
 
 const _runJobs = new Map<string, RunJobRec>();
@@ -439,12 +418,26 @@ function _treeKillByPid(pid?: number): void {
     } catch { /* ignore */ }
 }
 
+/** 作业的「人话标签」：优先 brief.label（模型写下的原文），否则 cmd + args 拼一串 */
+function _jobLabel(brief: any): string {
+    const mk = String((brief && (brief.label || brief.cmd)) || '');
+    let s = mk;
+    if (!brief || !brief.label) {
+        const a = (brief && Array.isArray(brief.args)) ? brief.args.map((x: any) => String(x)) : [];
+        if (a.length) { s = s + ' ' + a.join(' '); }
+    }
+    s = s.replace(/\s+/g, ' ').trim();
+    return s.length > 400 ? s.slice(0, 400) + '…' : s;
+}
+
 function _jobStatusPayload(rec: RunJobRec): any {
     const now = Date.now();
     return {
         ok: true,
         jobId: rec.jobId,
         pid: rec.pid || 0,
+        cmd: rec.cmd || '',
+        purpose: rec.purpose || '',
         running: !rec.exited,
         exitCode: rec.exited ? (rec.exitCode == null ? -1 : rec.exitCode) : null,
         killReason: rec.killReason || '',
@@ -473,6 +466,7 @@ export async function qzJobOp(req: any): Promise<any> {
             ok: true,
             items: [..._runJobs.values()].map(rec => ({
                 jobId: rec.jobId, pid: rec.pid || 0, running: !rec.exited,
+                cmd: rec.cmd || '', purpose: rec.purpose || '',
                 elapsedMs: Date.now() - rec.startedAt,
                 silentMs: Math.max(0, Date.now() - rec.lastIOAt),
                 stdoutBytes: rec.stdoutBytes || 0,
@@ -622,6 +616,7 @@ function nodeTier(brief: SpawnBrief, appRoot: string): Promise<SpawnResult> {
             jobRec = {
                 jobId: liveJobId, pid: proc.pid, proc, logPath, logErrPath,
                 startedAt: start, lastIOAt, tag: brief.tag, exited: false, stdoutBytes: 0,
+                cmd: _jobLabel(brief), purpose: String(brief.purpose || ''),
             };
             _runJobs.set(liveJobId, jobRec);
             _pruneRunJobs();
@@ -787,6 +782,7 @@ function nodeTier(brief: SpawnBrief, appRoot: string): Promise<SpawnResult> {
                     jobRec = {
                         jobId: jid, pid: proc.pid, proc, logPath, logErrPath,
                         startedAt: start, lastIOAt, tag: brief.tag, exited: false, stdoutBytes: 0,
+                        cmd: _jobLabel(brief), purpose: String(brief.purpose || ''),
                     };
                     _runJobs.set(jid, jobRec);
                     _pruneRunJobs();
@@ -805,6 +801,7 @@ function nodeTier(brief: SpawnBrief, appRoot: string): Promise<SpawnResult> {
                     durationMs: Date.now() - start,
                     status: 'parked',
                     jobId: jobRec.jobId, logPath, logErrPath,
+                    cmd: jobRec.cmd || '', purpose: jobRec.purpose || '',
                     silentMs: Date.now() - lastIOAt,
                 });
             }, budgetMs);
@@ -1373,53 +1370,7 @@ export function registerQzSpawnIpc(qzSpawn: QzSpawn): void {
     });
 }
 
-// ── 外部程序解析阶梯 ───────────────────────────────────────────────────────
-
-function _isFile(p: string): boolean {
-    try { return fs.statSync(p).isFile(); } catch { return false; }
-}
-
-/** 把一个裸命令名解析成绝对路径（解析不到 = null，调用方据此提前失败）。 */
-export function resolveBinary(name: string, appRoot?: string): string | null {
-    const raw = String(name || '').trim();
-    if (!raw) { return null; }
-    if (/[\\/]/.test(raw)) { return _isFile(raw) ? raw : null; }
-
-    const isWin = process.platform === 'win32';
-    const exts = isWin
-        ? String(process.env.PATHEXT || '.EXE;.CMD;.BAT;.COM').split(';').filter(Boolean).map((s) => s.toLowerCase())
-        : [''];
-    const names: string[] = [];
-    const lower = raw.toLowerCase();
-    if (isWin && exts.some((e) => e && lower.endsWith(e))) {
-        names.push(raw);
-    } else {
-        names.push(raw);
-        if (isWin) { for (const e of exts) { if (e) { names.push(raw + e); } } }
-    }
-
-    const dirs: string[] = [];
-    if (appRoot) {
-        dirs.push(
-            path.join(appRoot, 'engines'),
-            path.join(appRoot, 'engines', 'node'),
-            path.join(appRoot, 'engines', 'git', 'mingw64', 'bin'),
-            path.join(appRoot, 'engines', 'git', 'usr', 'bin'),
-            path.join(appRoot, 'engines', 'python'),
-            path.join(appRoot, 'resources', 'app', 'engines'),
-        );
-    }
-    for (const d of String(process.env.PATH || '').split(path.delimiter)) {
-        if (d) { dirs.push(d); }
-    }
-    for (const d of dirs) {
-        for (const n of names) {
-            const p = path.join(d, n);
-            if (_isFile(p)) { return p; }
-        }
-    }
-    return null;
-}
+// ── 外部程序解析阶梯：实现在 shell/bin-resolve.ts（唯一入口，禁在此重写）───
 
 // ── 启动探活（必须在 UI 就绪后跑：不得阻塞揭幕）───
 

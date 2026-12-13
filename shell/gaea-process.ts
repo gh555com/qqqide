@@ -434,16 +434,14 @@ function _resolveGoodsScript(portableRoot: string, scriptPath: string): string {
     const p1 = path.join(dataWebapp, scriptPath);
     if (fs.existsSync(p1)) return p1;
 
-    // ② resources/app/engines/ — old r payload location (backward compat)
-    const oldRel = scriptPath.replace(/^goods\//, '');
-    const p2 = path.join(portableRoot, 'resources', 'app', 'engines', oldRel);
-    if (fs.existsSync(p2)) return p2;
+    // ★ 2026-12-11 删掉旧候选「resources/app/engines/<script>」（webapp 拆分前的 r 载荷位置）：
+    //   现行包的 resources/app 下没有 goods，Data/webapp 恒为唯一落点——留着只会让后人以为还有第二条路。
 
-    // ③ server-app/ — dev mode (project root)
+    // ② server-app/ — dev mode (project root)
     const p3 = path.join(portableRoot, 'server-app', scriptPath);
     if (fs.existsSync(p3)) return p3;
 
-    // ④ Fallback: Data/webapp/ (may not exist yet but will after hot update)
+    // ③ Fallback: Data/webapp/ (may not exist yet but will after hot update)
     return p1;
 }
 

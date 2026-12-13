@@ -434,9 +434,16 @@ if (-not $ok) { throw 'SetFileDropList failed' }
     });
 
     // ★ 定位文件（下载完成后「打开文件夹」）：SHOpenFolderAndSelectItems 语义，explorer 单例激活零新进程
+    //   2026-12-11 现场：载荷传的是正斜杠路径（面板自己拼的），Windows shell API 拿到非原生分隔符会静默什么都不做；
+    //   而 electronShell.showItemInFolder 本身不回传成败 —— 旧实现「只要调了就 return true」等于把静默失败写成了成功。
+    //   现在：先归一成本机原生路径；文件不在了（尚未生成/已被临时区轮转）就退而打开所在目录；两路都不行如实回 false。
     ipcMain.handle('qqqide:shell:showItemInFolder', async (_e, p: string) => {
         try {
-            if (typeof p === 'string' && p) { electronShell.showItemInFolder(p); return true; }
+            if (typeof p !== 'string' || !p) return false;
+            const target = path.normalize(p);
+            if (fs.existsSync(target)) { electronShell.showItemInFolder(target); return true; }
+            const dir = path.dirname(target);
+            if (dir && fs.existsSync(dir)) { await electronShell.openPath(dir); return true; }
         } catch (e) { console.warn('[shell:showItemInFolder]', e); }
         return false;
     });

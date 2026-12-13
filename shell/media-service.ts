@@ -6,12 +6,13 @@
 // and cached by content signature so the same input + params never re-runs.
 //
 // ffmpeg resolution order:
-//   1. process.env.QQQ_FFMPEG  (explicit override)
-//   2. getComponentBin(appRoot, 'ffmpeg')  — manifest 中央机器，双布局自动解析
-//      (dev {root}/engines ｜ 绿色包 {root}/resources/app/engines + 平台子目录)
-//   3. $QQQIDE_QDIR/components/ffmpeg/ffmpeg(.exe)
-//   4. 手拼双布局兜底（dev + resources/app 两套 engines 根）
-//   5. system PATH (qz.which('ffmpeg'))
+//   1. process.env.QQQ_FFMPEG  (显式覆盖，唯一能压过一切的人工指令)
+//   2. shell/bin-resolve.ts resolveBinary  — 唯一阶梯（布局与目录约定都在那里）
+//   3. getComponentBin(appRoot, 'ffmpeg')  — 清单兜底（约定答案落空时才问声明）
+//   4. system PATH (qz.which('ffmpeg'))
+// ★ 2026-12-11 清账：本文件原有第 3/4 条（$QQQIDE_QDIR/components 便携约定 +
+//   手拼两套 engines 根）已删——那张表是 bin-resolve 的第二份实现，
+//   2026-09-27 事故正是它手拼 {appRoot}/engines 在绿色包里恒 null → 全降级图标帧。
 //
 // ffprobe is resolved analogously; falls back to `ffmpeg -i` parsing if absent.
 //
@@ -25,6 +26,7 @@ import { QzSpawn } from './qz-spawn';
 import { CacheStore } from './cache-store';
 import { HashService } from './hash-service';
 import { vigBump } from './vig';
+import { resolveBinary } from './bin-resolve';
 import { getComponentBin } from './component-checker';
 import { hwEncCandidatesFor, hwProbeArgs, HwEncCand } from './transcode-hw';
 import { buildMediaInfo } from './player-info';
@@ -586,45 +588,19 @@ export class MediaService {
     // binary resolution
     // -------------------------------------------------------------------------
 
-    private _platformKey(): string {
-        const p = process.platform;
-        const a = process.arch === 'x64' ? 'x64' : 'arm64';
-        if (p === 'win32') return 'win32-x64';
-        if (p === 'darwin') return a === 'arm64' ? 'darwin-arm64' : 'darwin-x64';
-        return 'linux-x64';
-    }
-
     private resolveBin(name: 'ffmpeg' | 'ffprobe'): string | null {
-        const ext = process.platform === 'win32' ? '.exe' : '';
         const envKey = name === 'ffmpeg' ? 'QQQ_FFMPEG' : 'QQQ_FFPROBE';
         const overrideEnv = process.env[envKey];
         if (overrideEnv && fs.existsSync(overrideEnv)) { return overrideEnv; }
-        // ★ 中央机器（component-checker，manifest 驱动）——自动解析双布局：
-        //   dev {root}/engines ｜ 绿色包 {root}/resources/app/engines（含平台子目录）。
-        //   旧实现手拼 {appRoot}/engines/... → 绿色包恒 null → 媒体帧/文本胶片全降级图标帧（2026-09-27 事故）。
+        // ★ 唯一阶梯（shell/bin-resolve.ts）：绝对路径 → 引擎目录（两套布局整组展开，含平台子目录）
+        //   → PATH。约定优先于声明，所以先问阶梯。
+        const hit = resolveBinary(name, this.appRoot);
+        if (hit) { return hit; }
+        // 清单兜底：清单把 install_to / 文件名声明成与约定不同的形状时，只有它知道答案。
         try {
             const bin = getComponentBin(this.appRoot, name);
             if (bin) { return bin; }
-        } catch { /* manifest 不可读 → 走手拼兜底 */ }
-        const qdir = process.env.QQQIDE_QDIR;
-        const tries: string[] = [];
-        if (qdir) { tries.push(path.join(qdir, 'components', name, name + ext)); }
-        // 双布局手拼兜底（镜像 qz-spawn resolveGhrunBin）: dev 与绿色包 resources/app 两套 engines 根
-        const roots = [this.appRoot, path.join(this.appRoot, 'resources', 'app')];
-        for (const root of roots) {
-            // Platform-specific subdirectory: engines/{name}/{platform}/{name}.exe
-            tries.push(path.join(root, 'engines', name, this._platformKey(), name + ext));
-            // Legacy: ffprobe used to live in engines/ffmpeg/ (pre-split)
-            if (name === 'ffprobe') {
-                tries.push(path.join(root, 'engines', 'ffmpeg', this._platformKey(), name + ext));
-                tries.push(path.join(root, 'engines', 'ffmpeg', name + ext));
-            }
-            // Flat layout (legacy)
-            tries.push(path.join(root, 'engines', name + ext));
-        }
-        for (const p of tries) {
-            try { if (fs.existsSync(p)) { return p; } } catch { /* skip */ }
-        }
+        } catch { /* manifest 不可读 → 交给 PATH */ }
         return this.qz.which(name);
     }
 

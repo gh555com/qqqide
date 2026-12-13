@@ -290,6 +290,9 @@ function _escAttr(s) {
 }
 
 // ═══ git binary resolution ═══
+// 解析阶栋只有一份，在壳层：bridge.qz.which → resolveBinary（绝对路径 → 引擎目录 → PATH）。
+// 禁在这里再维护第二份候选表（组件清单 / 裸命令名各一套）——2026-12-11 两次事故都是
+// 两份表各说各话：壳层把包内 git 判成不可用，面板又拿另一条路径去跑。
 var _gitExePath = '';
 var _gitExeResolved = false;
 
@@ -297,23 +300,17 @@ async function _initGitExe() {
   if (_gitExeResolved) return _gitExePath;
   _gitExeResolved = true;
   if (!bridge || !bridge.qz) { _gitExePath = 'git'; return _gitExePath; }
-  if (bridge.components && bridge.components.getBin) {
+  var cands = [];
+  try { var w = await bridge.qz.which('git'); if (w) cands.push(w); } catch(_) {}
+  if (cands.indexOf('git') < 0) cands.push('git');
+  for (var i = 0; i < cands.length; i++) {
     try {
-      var bin = await bridge.components.getBin('git');
-      if (bin) {
-        var probe = await bridge.qz.spawn({ cmd: bin, args: ['--version'], timeout: 4000, shell: false });
-        if (probe.exitCode === 0 && (probe.stdout||'').indexOf('git version') >= 0) {
-          _gitExePath = bin; _gitAvailable = true; return _gitExePath;
-        }
+      var probe = await bridge.qz.spawn({ cmd: cands[i], args: ['--version'], timeout: 4000, shell: false });
+      if (probe.exitCode === 0 && (probe.stdout||'').indexOf('git version') >= 0) {
+        _gitExePath = cands[i]; return _gitExePath;
       }
     } catch(_) {}
   }
-  try {
-    var probe2 = await bridge.qz.spawn({ cmd: 'git', args: ['--version'], timeout: 4000, shell: false });
-    if (probe2.exitCode === 0 && (probe2.stdout||'').indexOf('git version') >= 0) {
-      _gitExePath = 'git'; _gitAvailable = true; return _gitExePath;
-    }
-  } catch(_) {}
   _gitExePath = 'git'; return _gitExePath;
 }
 
@@ -346,9 +343,6 @@ async function _gitCmd(args, opts) {
     _gitBadgeKick(args, result);
     return result;
   } catch(e) {
-    if (String(_gitExePath || '').indexOf('/components/git/') >= 0) {
-      try { var _r2 = await bridge.qz.spawn({ cmd: 'git', args: _a, cwd: opts.cwd || _gitRoot, timeout: opts.timeout || 30000, shell: false }); _gitBadgeKick(args, _r2); return _r2; } catch(e2) {}
-    }
     return { stdout: '', stderr: e.message || String(e), exitCode: 1 };
   }
 }

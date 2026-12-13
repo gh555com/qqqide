@@ -12,6 +12,7 @@ import * as crypto from 'crypto';
 import { execSync, spawn } from 'child_process';
 import { getDataDir } from './portable-paths';
 import { extractZipToDir } from './zip-read';
+import { platformKey, enginesRoots } from './bin-resolve';
 
 // ── 类型 ──
 interface SrcEntry { url: string; kind: 'zip' | 'tar.gz' | 'binary' | 'sfx7z'; sha256?: string; }
@@ -54,14 +55,6 @@ let _manifestRoot: string = '';
 
 // ── 工具 ──
 
-function _platformKey(): string {
-    const p = process.platform;
-    const a = process.arch === 'x64' ? 'x64' : 'arm64';
-    if (p === 'win32') return 'win32-x64';
-    if (p === 'darwin') return a === 'arm64' ? 'darwin-arm64' : 'darwin-x64';
-    return 'linux-x64';
-}
-
 function _readJson<T>(filePath: string, fallback: T): T {
     try { return JSON.parse(fs.readFileSync(filePath, 'utf8')); } catch { return fallback; }
 }
@@ -87,16 +80,12 @@ function _cmdOkAsync(binPath: string, args: string[]): Promise<boolean> {
 
 // ── engines 根目录解析（packaged 模式下 engines 在 resources/app/ 下，dev 模式下在项目根） ──
 
-function _enginesRoot(portableRoot: string): string {
-    const resApp = path.join(portableRoot, 'resources', 'app');
-    if (fs.existsSync(path.join(resApp, 'engines'))) { return resApp; }
-    // ★ mac .app 布局（2026-09-14）: resources/app 挂在 Contents/Resources/app →
-    //   portableRoot(= Contents/MacOS) 拼接全线落空 → 组件系统静默跳过、python 永不可见。
-    //   app.getAppPath() 全平台通用（win 同源），静态兜底放最后。
-    try {
-        const ap = require('electron').app.getAppPath();
-        if (ap && fs.existsSync(path.join(ap, 'engines'))) { return ap; }
-    } catch { /* electron 不可用忽略 */ }
+export function enginesRoot(portableRoot: string): string {
+    // 布局知识只在 shell/bin-resolve.ts（enginesRoots）——绿色包 resources/app → 开发根 → mac .app。
+    // 禁在此另写一份资源/app 判定（mac .app 曾因这份判定缺席而组件系统整体静默跳过，2026-09-14）。
+    for (const root of enginesRoots(portableRoot)) {
+        if (fs.existsSync(path.join(root, 'engines'))) { return root; }
+    }
     return portableRoot;
 }
 
@@ -115,7 +104,7 @@ function _effMinMB(def: any): number | undefined {
 
 function _loadManifest(portableRoot: string): Manifest | null {
     if (_manifestCache && _manifestRoot === portableRoot) return _manifestCache;
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     const p = path.join(engRoot, 'engines', 'manifest.json');
     const m = _readJson<Manifest | null>(p, null);
     if (m && m._version >= 3) {
@@ -138,11 +127,11 @@ function _binRel(def: ComponentDef): string | null {
 function _binPath(portableRoot: string, def: ComponentDef): string | null {
     const br = _binRel(def);
     if (!br) return null;
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     const baseDir = def.install_to ? path.join(engRoot, 'engines', def.install_to) : path.join(engRoot, 'engines');
     // Platform subdirectory (ffmpeg etc.)
     if (def._platform_subdir) {
-        const platDir = path.join(baseDir, _platformKey());
+        const platDir = path.join(baseDir, platformKey());
         const platBin = path.join(platDir, br);
         if (fs.existsSync(platBin)) return platBin;
     }
@@ -151,9 +140,9 @@ function _binPath(portableRoot: string, def: ComponentDef): string | null {
 
 // kind='files' 纯文件组件：目录 + 清单校验
 function _componentDir(portableRoot: string, def: ComponentDef): string | null {
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     const baseDir = def.install_to ? path.join(engRoot, 'engines', def.install_to) : path.join(engRoot, 'engines');
-    if (def._platform_subdir) return path.join(baseDir, _platformKey());
+    if (def._platform_subdir) return path.join(baseDir, platformKey());
     return baseDir;
 }
 
@@ -169,7 +158,7 @@ function _filesOk(dir: string, def: ComponentDef): boolean {
 // ── 下载冷却 ──
 
 function _dlLogPath(portableRoot: string): string {
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     return path.join(engRoot, 'engines', '.downloads.json');
 }
 
@@ -259,7 +248,7 @@ export function checkRank0Components(portableRoot: string): void {
         return;
     }
 
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     const versPath = path.join(engRoot, 'engines', '.versions.json');
     _dirSizeCachePath = path.join(engRoot, 'engines', '.dirsize-cache.json');
     const versions = _readJson<VersionsFile>(versPath, {});
@@ -284,7 +273,7 @@ async function _checkAll(
     versions: VersionsFile,
     versPath: string,
 ): Promise<void> {
-    const pk = _platformKey();
+    const pk = platformKey();
     for (const name of manifest.rank0) {
         const def = manifest.components[name];
         if (!def) { console.log('[components] ' + name + ': not in manifest'); continue; }
@@ -321,7 +310,7 @@ async function _checkRank1BgDownload(
     versions: VersionsFile,
     versPath: string,
 ): Promise<void> {
-    const pk = _platformKey();
+    const pk = platformKey();
     for (const name of manifest.rank1) {
         const def = manifest.components[name];
         if (!def || !def.bg_download) continue;
@@ -387,7 +376,7 @@ async function _verifyAllBundled(
     versions: VersionsFile,
     versPath: string,
 ): Promise<void> {
-    const pk = _platformKey();
+    const pk = platformKey();
     for (const name of manifest.rank0) {
         const def = manifest.components[name];
         if (!def?.bundled) continue;
@@ -461,7 +450,7 @@ async function _ensureOne(
     manifest: Manifest,
     versPath: string,
 ): Promise<void> {
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     const enginesDir = path.join(engRoot, 'engines');
     const isFiles = def.kind === 'files';
     const binRel = _binRel(def);
@@ -1001,7 +990,7 @@ export function installComponent(
             if (!manifest) return { ok: false, error: 'manifest_missing' };
             const def = manifest.components[name];
             if (!def) return { ok: false, error: 'unknown_component' };
-            const engRoot = _enginesRoot(portableRoot);
+            const engRoot = enginesRoot(portableRoot);
             const versPath = path.join(engRoot, 'engines', '.versions.json');
             const versions = _readJson<VersionsFile>(versPath, {});
             const verifyArgs = def.verify_args || ['--version'];
@@ -1016,7 +1005,7 @@ export function installComponent(
             const dlLog = _readJson<DownloadLog>(_dlLogPath(portableRoot), {});
             if (dlLog[name]) { delete dlLog[name]; _writeJson(_dlLogPath(portableRoot), dlLog); }
 
-            await _ensureOne(portableRoot, name, def, _platformKey(), versions, manifest, versPath);
+            await _ensureOne(portableRoot, name, def, platformKey(), versions, manifest, versPath);
             _writeJson(versPath, versions);
 
             // 真验证（防 _ensureOne 内部冷却跳过/下载失败被吞掉的假成功）

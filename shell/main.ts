@@ -21,29 +21,41 @@ process.env['ELECTRON_DISABLE_SECURITY_WARNINGS'] = 'true';
 //   shutdown.ts        安全加固 / 退出处理器 / 崩溃兜底
 // ============================================================================
 
-import { applyPortablePaths, getAppRoot, getDataDir } from './portable-paths';
+import { applyPortablePaths, getAppRoot, getDataDir, getBrowserProfilesRoot } from './portable-paths';
 // ★ 播放器宿主域（--qqqide-play）：独立 userData（Data/player-host）→ 独立 SingletonLock，
 //   与 IDE 域互不夺锁（双击媒体/IDE 转发均可直启；详 shell/player-host.ts）
 const _playHostMode = process.argv.some((a: string) => a === '--qqqide-play' || a.indexOf('--qqqide-play=') === 0);
-// ★ 受控浏览器域（--qqqide-browser）：独立 userData（Data/browser-host）→ 独立 SingletonLock——
-//   单例受控浏览器（CDP 调试口 + 登录态持久；详 shell/browser-host.ts）。三域同一二进制、互不夺锁。
+// ★ 受控浏览器域（--qqqide-browser）：独立 userData（{交换域外根}/profiles/browser-host）→ 独立
+//   SingletonLock——单例受控浏览器（CDP 调试口 + 登录态持久；详 shell/browser-host.ts）。三域同一二进制、
+//   互不夺锁；档案根在交换域之外，故窗口开着也永远不会挡住升级换装。
 const _browserHostMode = process.argv.some((a: string) => a === '--qqqide-browser' || a.indexOf('--qqqide-browser=') === 0);
-// ★ 档案槽（--qqqide-browser-profile=<Data 下相对路径>）：受控浏览器域的「身份」维度——
-//   每槽一套独立 userData（独立 SingletonLock + 独立 CDP 口 + 独立档案），多身份可并行在跑。
-//   路径由工具链（kit/qdbrowser.py）算好传入：browser-host（默认槽·历史路径）
-//   或 browser-profiles/<槽>/builtin。★ 只接受 Data 下相对路径——禁 .. / 盘符 / 绝对路径。
-const _browserProfile = ((): string | null => {
+// ★ 档案槽（--qqqide-browser-profile=<档案根下相对路径>）：受控浏览器域的「身份」维度——
+//   每槽一套独立 userData（独立 SingletonLock + 独立 CDP 口 + 独立档案），多身份并行互不夺锁。
+//   ★ 档案根 = getBrowserProfilesRoot()（交换域外，跨升级/交换存活）——2026-12-11 前在 Data 下：
+//   内核把 Cache/Local Storage/Crashpad 全压在 --user-data-dir 里，窗口只要还开着就长期持柄
+//   → 交换第一步 Data→Data.backup rename 恒 err=5，升级无限推迟。
+//   路径由工具链（kit/qdbrowser.py）算好传入，契约形状恒两种（禁第三种）：
+//     browser-host                  ← 默认槽 + 内置内核（历史名，登录态原地保留）
+//     <槽>/(builtin|external)       ← 具名槽 / 默认槽外部内核
+const _browserProfileRel = ((): string | null => {
     const pfx = '--qqqide-browser-profile=';
     for (const a of (process.argv as string[])) {
         if (a.indexOf(pfx) !== 0) { continue; }
-        const v = a.slice(pfx.length).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
-        if (!v || v.indexOf('..') !== -1 || /^[A-Za-z]:/.test(v) || !/^[A-Za-z0-9._\/-]+$/.test(v)) { return null; }
-        return v;
+        return a.slice(pfx.length).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
     }
     return null;
 })();
+const _browserProfileShapeOk = (_browserProfileRel === null) || (_browserProfileRel === 'browser-host')
+    || /^[A-Za-z0-9][A-Za-z0-9._-]{0,31}\/(builtin|external)$/.test(_browserProfileRel);
+const _browserProfilesRoot = getBrowserProfilesRoot();
+const _browserProfileDir = _browserProfileShapeOk
+    ? path.join(_browserProfilesRoot, _browserProfileRel || 'browser-host')
+    : _browserProfilesRoot;   // 形状非法：占位路径（下面必然报错退出，绝不把这份 userData 当档案用）
+const _browserProfileErr = _browserProfileShapeOk ? null
+    : ('受控浏览器档案路径契约非法：' + _browserProfileRel
+        + '（只接受 browser-host 或 <槽>/(builtin|external)；工具链与壳层版本不一致时重启 qd 让运行副本同步）');
 //   受控浏览器域额外禁用 CalculateNativeWinOcclusion（遮挡判定误报会停渲染帧——截图依赖帧）
-const portable = applyPortablePaths(_playHostMode ? { sessionDir: 'player-host' } : (_browserHostMode ? { sessionDir: _browserProfile || 'browser-host', sessionScopedCache: true, extraDisableFeatures: 'CalculateNativeWinOcclusion' } : undefined));
+const portable = applyPortablePaths(_playHostMode ? { sessionDir: 'player-host' } : (_browserHostMode ? { userDataDir: _browserProfileDir, sessionScopedCache: true, extraDisableFeatures: 'CalculateNativeWinOcclusion' } : undefined));
 
 // ★ 外部打开入口（--qqqide-open，2026-10-07 文件关联）：双击文本/代码文件 → 编辑器域。
 //   解析唯一实现 = player-host.parseMarkerFiles（禁用第二套 argv 解析）。
@@ -809,7 +821,15 @@ app.whenReady().then(async () => {
         if (!gotTheLock) { app.quit(); return; }       // 第二实例：argv 已归持锁实例处理 → 静默退
         app.on('window-all-closed', () => { try { app.quit(); } catch { /* ignore */ } });
         try {
-            browserHostRun({ root: portable.root, userData: portable.userData, cdpPort: _cdpPort, profile: _browserProfile || 'browser-host' });
+            if (_browserProfileErr) { throw new Error(_browserProfileErr); }
+            // ★ 旧位置残留（2026-12-11 前档案在 Data）：目标不存在而旧目录在 = 迁移没跑（工具链落后）
+            //   → 响亮失败。绝不静默新建空档案——那是登录态丢失最坏的错法（身份看着“好好的”，其实是新的）。
+            const _legacyProfileDir = path.join(getDataDir(), _browserProfileRel || 'browser-host');
+            if (!fs.existsSync(_browserProfileDir) && fs.existsSync(_legacyProfileDir)) {
+                throw new Error('受控浏览器档案仍在旧位置（' + _legacyProfileDir + '）：工具链（webtools/kit）落后于壳层，'
+                    + '请重启 qd 让运行副本同步后再试（档案迁移由 kit/qdbrowser.py 一次性完成）');
+            }
+            browserHostRun({ root: portable.root, userData: portable.userData, cdpPort: _cdpPort, profile: _browserProfileRel || 'browser-host' });
         } catch (e: any) {
             try { console.warn('[browser-host] boot failed:', (e && e.message) || e); } catch { /* ignore */ }
             try { browserHostReportFailure(e); } catch { /* ignore */ }

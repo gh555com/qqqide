@@ -25,6 +25,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { spawn, ChildProcess } from 'child_process';
 import { decodeFile, encodeFile } from './file-encoding';
+import { enginesRoots } from './bin-resolve';
 import * as P from './search-proto';
 
 // ═══════════════════════════════════════════════════════════════
@@ -135,26 +136,28 @@ interface SearchEntry {
 // ripgrep binary finder
 // ═══════════════════════════════════════════════════════════════
 // ★ 唯一解析器（本文件 + ipc-ai-tools.ts 共用）：已知安装点候选列表
+//   引擎目录布局（绿色包 resources/app ｜ 开发根 ｜ mac .app）只在 shell/bin-resolve.ts 一处知识，
+//   禁再用 __dirname 相对路径自拼——那是同一张表的手抄本。
 function _rgCandidates(): { tries: string[]; rgName: string } {
     const rgName = process.platform === 'win32' ? 'rg.exe' : 'rg';
     const tries: string[] = [];
+    let appRoot = '';
+    try { appRoot = app.getAppPath(); } catch { /* app not ready */ }
+    const dirs = enginesRoots(appRoot).map((r) => path.join(r, 'engines', 'ripgrep'));
 
-    // 1. Components dir (userData/components/ripgrep/) — downloaded by components.py
-    try { tries.push(path.join(app.getPath('userData'), 'components', 'ripgrep', rgName)); } catch { /* app not ready */ }
+    // 1. engines/ripgrep/rg(.exe) —— 清单安装落点
+    for (const d of dirs) { tries.push(path.join(d, rgName)); }
 
-    // 2. engines/ripgrep/ (dev + packaged — __dirname relative to shell-out/main.js)
-    tries.push(path.join(__dirname, '..', 'engines', 'ripgrep', rgName));
-    tries.push(path.join(__dirname, '..', '..', 'engines', 'ripgrep', rgName));
-
-    // 2b. Platform-suffixed binary (cross-platform dev — rg-linux-x64, rg-mac-arm64, etc.)
+    // 2. 平台后缀形态（跨平台开发树专有：rg-linux-x64 / rg-mac-arm64；清单不收这些名字，发布包不存在）
     const platSuffix: Record<string, string> = { win32: 'win-x64', linux: 'linux-x64', darwin: 'darwin-' + (process.arch === 'arm64' ? 'arm64' : 'x64') };
     const suffix = platSuffix[process.platform];
     if (suffix) {
         const baseName = rgName.endsWith('.exe') ? rgName.slice(0, -4) : rgName;
         const suffixed = baseName + '-' + suffix + (process.platform === 'win32' ? '.exe' : '');
-        tries.push(path.join(__dirname, '..', 'engines', 'ripgrep', suffixed));
-        tries.push(path.join(__dirname, '..', '..', 'engines', 'ripgrep', suffixed));
+        for (const d of dirs) { tries.push(path.join(d, suffixed)); }
     }
+    // ★ 2026-12-11 删掉 userData/components/ripgrep 候选：它的生产者 components.py 早已不在仓里
+    //   （组件安装已全归 engines/manifest.json），留着只会让后人以为还有第三条安装路。
     return { tries, rgName };
 }
 

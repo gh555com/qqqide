@@ -67,6 +67,36 @@ export function getDataDir(): string {
     return path.join(getHostDir(), 'Data');
 }
 
+/** ★ 整树交换布局判定（绿色包）：win 且 {host 父}/qqqide.exe 在位 —— 升级换装 = 整树重命名
+ *  {host}，故 host 内任何被外部进程长期持有的句柄都会让交换第一步 rename 恒失败。唯一实现。 */
+export function isSwappedPack(): boolean {
+    if (process.platform !== 'win32') { return false; }
+    try { return fs.existsSync(path.join(path.dirname(getHostDir()), 'qqqide.exe')); } catch { return false; }
+}
+
+/** ★ 交换域外根：绿色包 → {包根}（host 的父）；dev/mac/linux（无整树交换）→ host 本身。
+ *  一切「必须跨升级存活、又会被外部进程长期持有」的目录（tmp / profiles）恒挂此根。 */
+export function getSwapSafeRoot(): string {
+    const host = getHostDir();
+    return isSwappedPack() ? path.dirname(host) : host;
+}
+
+/** 档案根落点（纯函数，禁第二套推导）：交换域外根 + profiles。 */
+export function resolveProfilesRoot(hostDir: string, swapped: boolean): string {
+    return path.join(swapped ? path.dirname(hostDir) : hostDir, 'profiles');
+}
+
+/** ★ 受控浏览器档案根（唯一真理源）—— 与工具链 webtools/kit/qdbrowser.py 的 profiles_root() 同构。
+ *  档案 = 登录态/cookie/storage（资产）；内核（Electron / 用户机 Chrome）会把 Cache /
+ *  Local Storage / Crashpad 全压在 --user-data-dir 里——窗口只要还开着就长期持句柄。
+ *  故档案根恒在交换域之外（2026-12-11 前在 Data 下 → 交换第一步 rename 恒 err=5）。 */
+export function getBrowserProfilesRoot(): string {
+    if (process.argv.includes('--smoke') && process.env.QQQIDE_SMOKE_DATA) {
+        return path.join(process.env.QQQIDE_SMOKE_DATA, 'profiles');
+    }
+    return resolveProfilesRoot(getHostDir(), isSwappedPack());
+}
+
 /** ★ OS 级共享目录根 —— 跨绿色包/跨实例一致（squads.json / ai|ws|roam|search.sq3 / goods 状态）。
  *   win: %LOCALAPPDATA% ｜ mac: ~/Library/Application Support ｜ linux: XDG_DATA_HOME 或 ~/.local/share。
  *   一切 OS 级路径拼接必须走此函数（禁散落硬编码 'AppData/Local'）。 */
@@ -138,20 +168,17 @@ function migrateMacLegacyData(): void {
 /** ★ 交换域安全临时根（2026-10-12）: 升级换装 = 整树重命名 {包根}/gh555.com——交换域内任何
  *  被外部进程持有的句柄都会让改名失败（升级无限推迟）。TEMP/TMP 会被一切子进程继承（从
  *  qqqide 里启动的浏览器/QQ/用户工具全是），临时目录若在 Data\Temp → 它们的临时文件 = 交换域
- *  内长期句柄。故绿色包（win 且 {包根}/qqqide.exe 在位）恒用交换域之外 {包根}/tmp
- *  （创建失败回退旧落点）；dev/mac/linux（无整树交换，或 Data 本在程序文件之外）保持不变。 */
+ *  内长期句柄。故绿色包恒用交换域之外 {包根}/tmp（创建失败回退旧落点）；
+ *  dev/mac/linux（无整树交换，或 Data 本在程序文件之外）保持不变。 */
 function getSwapSafeTempDir(baseData: string): string {
     if (process.argv.includes('--smoke') && process.env.QQQIDE_SMOKE_DATA) {
         return path.join(baseData, 'Temp');   // 冒烟重定向路径保持原样
     }
-    if (process.platform === 'win32') {
-        const parent = path.dirname(getHostDir());
+    if (isSwappedPack()) {
         try {
-            if (fs.existsSync(path.join(parent, 'qqqide.exe'))) {
-                const cand = path.join(parent, 'tmp');
-                fs.mkdirSync(cand, { recursive: true });   // 不可写 → 异常回退旧落点
-                return cand;
-            }
+            const cand = path.join(getSwapSafeRoot(), 'tmp');
+            fs.mkdirSync(cand, { recursive: true });   // 不可写 → 异常回退旧落点
+            return cand;
         } catch { /* fallthrough -> Data/Temp */ }
     }
     return path.join(baseData, 'Temp');
@@ -160,27 +187,34 @@ function getSwapSafeTempDir(baseData: string): string {
 /** Apply portable redirects. Call this BEFORE app.whenReady().
  *  ★ 播放器宿主域（2026-10-02）：opts.sessionDir = 'player-host' → userData 独立子目录
  *  （独立 SingletonLock → 与 IDE 域互不夺锁；Cache/Temp/Logs 仍共享 Data 根）。
- *  ★ 受控浏览器域：opts.sessionDir 可带档案槽（browser-host / browser-profiles/<槽>/builtin）——
+ *  ★ 受控浏览器域：opts.userDataDir = 档案槽绝对路径（getBrowserProfilesRoot()/<rel>）——
  *    每槽一套独立 userData（独立 SingletonLock + 独立 CDP 口 + 独立档案），多身份并行互不夺锁。
+ *    ★ 档案根在交换域之外（禁再落 Data）：内核把 Cache/Local Storage/Crashpad 压在档案里，
+ *    窗口一开就长期持柄 → Data 改名 err=5，升级无限推迟。
  *    该域恒 sessionScopedCache：CDP 多个内核实例并存时共享同一 disk-cache-dir 属未支持用法。
  *  ★ opts.extraDisableFeatures 并入下方 disable-features 唯一清单
  *  （该 switch 重复 append 仅末值生效——扩展项必须并入此处，禁第二处 append）。 */
-export function applyPortablePaths(opts?: { sessionDir?: string; extraDisableFeatures?: string; sessionScopedCache?: boolean }): { root: string; userData: string; cache: string; logs: string } {
+export function applyPortablePaths(opts?: { sessionDir?: string; userDataDir?: string; extraDisableFeatures?: string; sessionScopedCache?: boolean }): { root: string; userData: string; cache: string; logs: string } {
     const root = getAppRoot();
     migrateMacLegacyData();
     migrateLegacyOsDirs();
     const baseData = getDataDir();
-    const userData = (opts && opts.sessionDir) ? path.join(baseData, opts.sessionDir) : baseData;
+    const userData = (opts && opts.userDataDir)
+        ? path.resolve(opts.userDataDir)
+        : ((opts && opts.sessionDir) ? path.join(baseData, opts.sessionDir) : baseData);
     // ★ 所有运行时目录收进 userData/，根目录保持干净（宿主域 Cache/Temp/Logs 仍挂共享 Data 根）
     // ★ 档案级缓存（受控浏览器域）：多槽/多实例并存时各自独占 disk cache——共享同一目录是
     //   Chromium 未支持用法（索引文件争用）。IDE 域与播放器宿主域保持 Data/Cache 不变。
-    const cache = (opts && opts.sessionScopedCache && opts.sessionDir)
+    const cache = (opts && opts.sessionScopedCache && (opts.sessionDir || opts.userDataDir))
         ? path.join(userData, 'Cache')
         : path.join(baseData, 'Cache');
     const temp = getSwapSafeTempDir(baseData);           // ★ 交换域外（绿色包）/ 原样（其余）——见上
     const legacyTemp = path.join(baseData, 'Temp');      // 历史落点：仅作残留清理
-    const logs = path.join(baseData, 'Logs');
-    const crashDumps = path.join(baseData, 'CrashDumps');
+    // ★ 受控浏览器域：日志 / 崩溃转储也收进档案目录（userData 下）——该域在交换域内零写入，
+    //   「窗口开着也升不了级」从此不再有任何一条路径（cache 在 userData/Cache，见上）。
+    const inProfile = !!(opts && opts.userDataDir);
+    const logs = inProfile ? path.join(userData, 'Logs') : path.join(baseData, 'Logs');
+    const crashDumps = inProfile ? path.join(userData, 'CrashDumps') : path.join(baseData, 'CrashDumps');
 
     // ★★★ 第一步：覆盖 TEMP/TMP 环境变量（必须在任何文件操作之前）
     // 这是最关键的一步。Chromium 子进程(GPU/Network/Renderer)和 Node.js
