@@ -1641,7 +1641,7 @@ function bootAiOverlay() {
         //   2) colgroup 定死后再把单元格放回 white-space:normal + overflow-wrap:break-word，
         //      于是超长内容只在本列内折行（无空格路径/URL 也断得开），整表自然宽 = min(可用宽, 列数 × 30em)；
         //   3) 固定布局 + width:auto 让整表恒收在可用宽内——「打开即 4 屏宽、再被缩成芝麻字」从此不再出现。
-        //   两个循环都是零分支直线代码；缺 --md-cols 之类的外部状态一概不依赖（上限是局部常量）。
+        //   两个循环都是零分支直线代码；不依赖任何外部状态（上限是局部常量）。
         var _OV_TABLE_COL_EM = 30;   // 单列上限（em）：30em ≈ 60 半角字符 / 30 汉字
         var tables2 = wrapper.querySelectorAll('table');
         for (var t2i = 0; t2i < tables2.length; t2i++) {

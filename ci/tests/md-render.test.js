@@ -172,9 +172,9 @@ test('行内代码不跨行：多行 code span 按字面显示（有意取舍）
 test('表格：分隔行判定不误吞分隔线 / 尊重 \\| 转义', () => {
   const render = load();
 
-  assert.ok(!/<table[ >]/.test(render('上。\n\n---\n\n下。')), '纯 --- 是分隔线，不是表格');
+  assert.ok(!/<table>/.test(render('上。\n\n---\n\n下。')), '纯 --- 是分隔线，不是表格');
   assert.ok(/<hr>/.test(render('上。\n\n---\n\n下。')), '纯 --- 必须仍是 <hr>');
-  assert.ok(!/<table[ >]/.test(render('上。\n\n:---:\n\n下。')), '居中分隔线也不得变表格');
+  assert.ok(!/<table>/.test(render('上。\n\n:---:\n\n下。')), '居中分隔线也不得变表格');
 
   // 转义竖线：一个单元格内的 \| 不得拆列
   const html = render('| a | b |\n| --- | --- |\n| x \\| y | z |');

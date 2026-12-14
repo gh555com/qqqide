@@ -283,17 +283,12 @@ function renderMarkdown(src, opt) {
                 var _bj = _li + 2;
                 var _body = [];
                 while (_bj < _ln && _lines[_bj].trim() && _hasCellPipe(_lines[_bj])) { _body.push(_lines[_bj]); _bj++; }
-                var _hCells = _splitRowCells(_hr);
-                var ths = _hCells.map(function (c) { return '<th>' + c + '</th>'; }).join('');
+                var ths = _splitRowCells(_hr).map(function (c) { return '<th>' + c + '</th>'; }).join('');
                 var trs = _body.map(function (r) {
                     var tds = _splitRowCells(r).map(function (c) { return '<td>' + c + '</td>'; }).join('');
                     return '<tr>' + tds + '</tr>';
                 }).join('');
-                // ★ 表格宽度上限（2026-12-10 定案）：列数内联成 --md-cols，由两处 CSS 镜像
-                //   （ai-panel/index.html + goods/mdview/mdview.html）算「整表宽 = min(容器宽, 列数 × 30em)」。
-                //   30em ≈ 60 半角字符 / 30 汉字——即单列排版宽度的上限；单元格恒换行（CSS 侧 white-space:normal），
-                //   于是长散文列只在本列内折行，绝不把整表撑出面板（面板宽 420~480px，本上限在面板里永不生效，只作用于宽容器）。
-                var rawTable = '<table style="--md-cols:' + Math.max(1, _hCells.length) + '"><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table>';
+                var rawTable = '<table><thead><tr>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table>';
                 _out.push(_blk('<div class="table-wrap">' +
                     '<span class="table-view-btn">View</span>' +
                     '<div class="table-inner">' + rawTable + '</div></div>'));
