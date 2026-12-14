@@ -45,6 +45,10 @@ function bootActivities(boot) {
     return null;
   }
   var POLL_MS = 120000; // ★ 2026-10-01 请求治理：60s→120s（消费变动由 billing tick 节流刷新兜底，静态时段不再每分钟每窗口打一次）
+  // ★ 2026-12-14 广播风暴治理：auth 广播（主进程每 180s 一次余额/LV 拉取后推送）与 billing 事件会把**全部窗口同时唤醒**，
+  //   旧实现走 force 分支绕过节流 → 一次广播 = N 个窗口 N 个请求（服务端实测单机峰值 58 次/分钟）。
+  //   新口径：任何自动刷新（含 force）最密 20s 一次；隐藏窗一律不拉；只有用户动作（领取/弹窗）才 urgent 穿透。
+  var MIN_GAP_MS = 20000;
   var QQ_GROUP = '524906522';
 
   var _data = null;        // 服务端活动状态
@@ -149,10 +153,12 @@ function bootActivities(boot) {
   }
 
   // ── 数据拉取 ──────────────────────────────────────────────────────────────
-  function fetchStatus(force) {
+  function fetchStatus(force, opts) {
+    var urgent = !!(opts && opts.urgent);   // 仅用户直接动作（领取/打开弹窗）可穿透两道闸
     var now = Date.now();
-    if (!force && document.hidden) return null; // ★ 2026-10-02 请求治理：隐藏窗零请求（回前台 visibilitychange 补拉）
-    if (!force && now - _lastFetch < POLL_MS) return null;
+    if (!urgent && document.hidden) return null; // ★ 2026-10-02 请求治理：隐藏窗零请求（回前台 visibilitychange 补拉）
+    // 自动刷新一律过闸：force 最密 20s、非 force 按轮询周期（= 多窗口广播风暴的结构性解）
+    if (!urgent && now - _lastFetch < (force ? MIN_GAP_MS : POLL_MS)) return null;
     if (_fetchPromise) return _fetchPromise; // 进行中 → 合并等它（领取判定前 await 刷新零并发）
     _lastFetch = now;
     var token = authToken();
@@ -527,7 +533,7 @@ function bootActivities(boot) {
         if (data && data.ok && data.already) {
           closeOverlay();
           qoast(t('act.ge50.already', '你已领取过双倍（终身仅一次）'), 'info', 5000);
-          fetchStatus(true);
+          fetchStatus(true, { urgent: true });
           return;
         }
         if (data && data.ok) {
@@ -537,7 +543,7 @@ function bootActivities(boot) {
             tp('act.ge50.doneDesc', { ge: data.ge || ge }, '额外 +' + (data.ge || ge) + ' ge 已到账，感谢支持！'),
             t('common.ok', '好')
           );
-          fetchStatus(true);
+          fetchStatus(true, { urgent: true });
           return;
         }
         qoast((data && (data.error || data.message)) || t('act.ge50.err', '领取失败，请稍后重试'), 'error', 5000);
@@ -632,7 +638,7 @@ function bootActivities(boot) {
       }
       openSwapList(bills);
     };
-    var p = fetchStatus(true);
+    var p = fetchStatus(true, { urgent: true });   // 领取判定：用户刚点的，必须取最新的
     if (p && p.then) { p.then(decide, decide); } else { decide(); }
   }
 
@@ -1202,7 +1208,8 @@ function bootActivities(boot) {
   // 登录状态变化 → 立即刷新
   try {
     if (window.qqqLogin && window.qqqLogin.onStateChange) {
-      window.qqqLogin.onStateChange(function () { fetchStatus(true); setTimeout(function () { fetchVibeBudget(); }, 200); });
+      // ★ 2026-12-14：广播回调降为**非 force**（原来 force 绕过节流 → N 窗口 × 每次广播各打一次）
+      window.qqqLogin.onStateChange(function () { fetchStatus(false); setTimeout(function () { fetchVibeBudget(); }, 200); });
     }
   } catch (e) { }
 
