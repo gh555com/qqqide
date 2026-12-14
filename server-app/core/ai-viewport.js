@@ -1353,32 +1353,62 @@
     _ddContourWatch();  // ★ 集合描边：列移除 → 重算外轮廓
   }
 
-  // ---- attach to AI: 路由到当前焦点面板（金色 q2 的面板）----
-  // ★ 唯一真理喂 AI 管线：编辑器右键/视口左键 均走此入口
-  //   参数：filePath 必填，isDir 可选（默认自动判断），lineRange 可选（如 "L15-L18"）
+  // ---- attach to AI: 路由到目标面板（缺省 = 当前金色 q2 的面板）----
+  // ★ 唯一真理喂 AI 管线：编辑器右键 / 视口左键 / 悬浮预览层顶部「喂面板」三点 均走此入口
+  //   参数：filePath 必填，isDir 可选（默认自动判断），lineRange 可选（如 "L15-L18"），
+  //        target 可选（0 左 / 1 中 / 2 右）——显式给了就只喂它，面板缺席也绝不改投别的面板
+  //        （悬浮预览层的左/右箭头就是这个语义：用户点的是哪个面板就喂哪个）。
   //   将来要改目标面板路由/格式，只改这一处
-  function _feedToAiPanel(filePath, isDir, lineRange) {
+  //   ★ 冷开翼不丢件（2026-12-13）：掰开翼板首建的 iframe 里脚本可能还没挂上 → 轮询等
+  //     qqqideAiAttach 就位（≤5s）再投；5s 还没就位则如实上屏报错
+  //     （禁旧写法「postMessage 一发了之」——面板未就绪时那条消息没人接，等于静默丢件）。
+  function _feedToAiPanel(filePath, isDir, lineRange, target) {
     if (typeof isDir !== 'boolean') {
       isDir = !filePath.match(/\.[a-zA-Z0-9]+$/);
     }
-    var target = typeof window.__qqq_aiTarget === 'number' ? window.__qqq_aiTarget : 1;
+    var _explicit = (typeof target === 'number' && target >= 0 && target <= 2);
+    if (!_explicit) {
+      target = typeof window.__qqq_aiTarget === 'number' ? window.__qqq_aiTarget : 1;
+    }
+    if (target !== 0 && target !== 2) target = 1;
     var zoneId = target === 0 ? 'qqq-wing-left' : target === 2 ? 'qqq-wing-right' : 'qqq-ai-zone';
-    var zone = document.getElementById(zoneId);
-    var aiFrame = zone ? zone.querySelector('iframe') : null;
-    if (!aiFrame || !aiFrame.contentWindow) {
-      aiFrame = document.querySelector('#qqq-ai-zone iframe');
-      if (!aiFrame || !aiFrame.contentWindow) return;
-    }
-    if (typeof aiFrame.contentWindow.qqqideAiAttach === 'function') {
+    var _tries = 0, _MAX_TRIES = 25;   // 25 × 200ms = 5s（冷开翼 iframe 就绪上限）
+    var _fail = function () {
       try {
-        aiFrame.contentWindow.qqqideAiAttach(filePath, isDir, lineRange || null);
-      } catch (e) { console.warn('[ai-viewport] feedToAi error:', e); }
-    } else {
-      aiFrame.contentWindow.postMessage({
-        type: 'qqq-ai-attach', path: filePath, isDir: isDir,
-        lineRange: lineRange || null
-      }, '*');
-    }
+        var nm = String(filePath || '').split(/[\\/]/).pop();
+        if (window.qqqideQoast && window.qqqideQoast.show) {
+          window.qqqideQoast.show(window._i ? window._i('ai.attachPanelNotReady', 'AI 面板未就绪，未能附加：') + nm : ('AI 面板未就绪，未能附加：' + nm), { type: 'error', duration: 4000 });
+        } else { console.warn('[ai-viewport] feedToAi fail:', filePath); }
+      } catch (_) { }
+    };
+    (function _deliver() {
+      var zone = document.getElementById(zoneId);
+      var aiFrame = zone ? zone.querySelector('iframe') : null;
+      if (!aiFrame || !aiFrame.contentWindow) {
+        if (_explicit) {                         // 显式目标：等它长出来，不改投
+          if (++_tries <= _MAX_TRIES) { setTimeout(_deliver, 200); return; }
+          _fail(); return;
+        }
+        aiFrame = document.querySelector('#qqq-ai-zone iframe');   // 缺省路径：中面板兜底（旧行为不变）
+        if (!aiFrame || !aiFrame.contentWindow) return;
+      }
+      var cw = null;
+      try { cw = aiFrame.contentWindow; } catch (_) { cw = null; }
+      if (cw && typeof cw.qqqideAiAttach === 'function') {
+        try {
+          cw.qqqideAiAttach(filePath, isDir, lineRange || null);
+        } catch (e) { console.warn('[ai-viewport] feedToAi error:', e); }
+        // ★ 投递音（2026-12-14 用户定案）：只在「真投进面板」这一刻响一声，且只在这里响——
+        //   编辑器右键「附带 / 喂给 AI」、A4 差异窗 op 菜单、Roam a 键、悬浮预览顶行三点
+        //   全都是本函数的调用方，一格覆盖全部路径（禁各调用方自写第二套播放）。
+        //   音 = shell-rpc 那台唯一音频机器的 'enter'（yz:a2.mp3，与 Roam 键声同一个声音、
+        //   同一张 300ms 去重表 → 同一次操作绝不响两声）；开关仍由设置「Roam文件操作」组统管。
+        try { if (typeof window.__qqqSfx === 'function') window.__qqqSfx('enter'); } catch (_) { }
+        return;
+      }
+      if (++_tries <= _MAX_TRIES) { setTimeout(_deliver, 200); return; }   // 面板脚本未就位 → 再等一拍
+      _fail();
+    })();
   }
   window.__qqq_aiFeedFile = _feedToAiPanel;
 

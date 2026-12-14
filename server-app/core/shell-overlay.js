@@ -707,6 +707,355 @@ function bootAiOverlay() {
     if (_ovNavLeft && _ovNavLeft.style.display !== d) _ovNavLeft.style.display = d;
     if (_ovNavRight && _ovNavRight.style.display !== d) _ovNavRight.style.display = d;
   }
+  // ══════════════════════════════════════════════════════════════════════════════
+  // ★ 顶部去向行（图片预览专属，2026-12-13 用户定案）
+  //   一行三簇绝对居中：[文件名槽][AI 三点：左/中/右][Roam]。悬空——无背景墙、无边框，
+  //   只在顶部叠一层渐变薄雾（pointer-events:none）保证白字在亮图上也读得清。
+  //   ① 文件名槽几何宽度恒定（min(38vw,520px)，窄窗口才收缩）→ 名字长短、翼开翼关都不掰动按钮；
+  //      文字右对齐：尾名（含扩展名）恒贴 AI 簇，视线不用横移；溢出取首尾
+  //      （头 ≥4 字符 + … + 尾 ≥12 字符且必含扩展名），实测宽度二分——禁按字符数估（中英同字符数宽度差一倍）。
+  //   ② AI 三点 = 三个面板目的地（0 左 / 1 中 / 2 右），点哪个喂哪个；投递只走 __qqq_aiFeedFile 唯一入口。
+  //      左右翼关着 → 该点低亮（仍可点）：点了先掀翼（__qqqWingEnsure 唯一机器）、450ms 后再投
+  //      （宽度展开后面板内光标位/滚动位才算得准）。
+  //      金色面板（= 上一个拿到焦点的面板）所在那一点转金——与楼层收藏跳转同一裁决（__qqqGoldenTarget）。
+  //   ③ Roam：先关层再定位（顺序反了层会压住 Roam）。
+  //   ★ 内存图（无本地文件）/ 表格 / 代码块 → 整行不出现（既没文件名，也禁留死钮）。
+  // ══════════════════════════════════════════════════════════════════════════════
+  var _OV_TOP_FONT = '-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Microsoft YaHei",sans-serif';
+  // Roam 门面用美术字（衬线斜体 + 收笔底线）：与全套几何线画图标区分——它不是「一个动作图标」，
+  //   而是一个去处名字（Wordmark 观感）。Georgia 是 Win/mac 双端恒有字体（禁引外部字体）。
+  var _OV_WORDMARK_FONT = 'Georgia,"Times New Roman","Palatino Linotype","Songti SC",serif';
+  var _ovNamePath = null;    // 展示名来源：psd/tif 转码时保持原始文件（产物是临时 png，不拿来当文件名）
+  var _ovTopRow = null, _ovTopScrim = null, _ovTopNameBox = null, _ovTopName = null, _ovTopRoamBtn = null;
+  var _ovTopAiBtns = [];     // [{ el, icon, t, dim }]  t = 0 / 1 / 2
+  var _ovTopFitT = 0, _ovNameCtx = null;
+
+  function _ovBaseName(p) {
+    var s = String(p || '').replace(/\\/g, '/');
+    var i = s.lastIndexOf('/');
+    var n = i >= 0 ? s.slice(i + 1) : s;
+    return n || String(p || '');
+  }
+  // 实宽测量（canvas measureText）：字体必须与样式同源，否则量出来的不是屏幕上那行字
+  function _ovNameW(s) {
+    if (!_ovNameCtx) {
+      try {
+        var cv = document.createElement('canvas');
+        _ovNameCtx = cv.getContext('2d');
+      } catch (_) { _ovNameCtx = null; }
+      if (_ovNameCtx) _ovNameCtx.font = '13px ' + _OV_TOP_FONT;
+    }
+    if (!_ovNameCtx) return String(s).length * 7;   // 极端环境兜底（无 canvas）：宁可多截
+    return _ovNameCtx.measureText(s).width;
+  }
+  // 首尾取：头 ≥4 字符 + …（U+2026，一个字符，不是三个点）+ 尾（≥12 字符且必含扩展名）；
+  //   尾段先逐档收缩（找不到位置就缩尾），极端窄再退到「…+尾」；全放不下则只给一个省略号。
+  function _ovNameFit(full, avail) {
+    if (!full) return '';
+    if (_ovNameW(full) <= avail) return full;    // 没溢出 = 单段原样（不出现两端被拉开的怪相）
+    var ell = '\u2026';
+    var m = /\.([A-Za-z0-9]{1,10})$/.exec(full);
+    var extLen = m ? m[0].length : 0;
+    var tailMax = Math.min(full.length - 1, Math.max(12, extLen));
+    var tailMin = Math.min(tailMax, Math.max(8, Math.min(extLen || 8, full.length - 1)));
+    for (var t = tailMax; t >= tailMin; t--) {
+      var tail = full.slice(full.length - t);
+      var rest = avail - _ovNameW(ell + tail);
+      if (rest <= 0) continue;
+      var lo = 0, hi = full.length - t;
+      while (lo < hi) {
+        var mid = Math.ceil((lo + hi) / 2);
+        if (_ovNameW(full.slice(0, mid)) <= rest) lo = mid; else hi = mid - 1;
+      }
+      if (lo >= 4) return full.slice(0, lo) + ell + tail;
+    }
+    for (var k = tailMax; k >= 1; k--) {
+      var s = ell + full.slice(full.length - k);
+      if (_ovNameW(s) <= avail) return s;
+    }
+    return ell;
+  }
+  function _ovTopFitName() {
+    if (!_ovTopName || !_ovTopNameBox) return;
+    var p = _ovNamePath || _ovLocalPath;
+    if (!p) { if (_ovTopName.textContent) _ovTopName.textContent = ''; return; }
+    var txt = _ovNameFit(_ovBaseName(p), Math.max(28, _ovTopNameBox.clientWidth - 6));
+    if (_ovTopName.textContent !== txt) _ovTopName.textContent = txt;
+  }
+  // 金色面板裁决：唯一源头在 floor-favs（翼板关着 → 中面板兜底），此处不另推一份
+  function _ovGoldenPanel() {
+    if (typeof window.__qqqGoldenTarget === 'function') { try { return window.__qqqGoldenTarget(); } catch (_) { } }
+    var t = (typeof window.__qqq_aiTarget === 'number') ? window.__qqq_aiTarget : 1;
+    return (t === 0 || t === 2) ? t : 1;
+  }
+  function _ovWingOpen(panelId) {
+    if (typeof window.__qqqWingState === 'function') { try { return !!window.__qqqWingState(panelId); } catch (_) { } }
+    var dot = document.getElementById(panelId === 0 ? 'qqq-bulb-1' : 'qqq-bulb-2');
+    return !!(dot && dot.classList.contains('on'));
+  }
+  // 三点状态（唯一绘制入口）：已关翼板的箭头压暗（低亮可点），金色面板那一点转金
+  function _ovTopPaint() {
+    var gold = _ovGoldenPanel();
+    for (var i = 0; i < _ovTopAiBtns.length; i++) {
+      var it = _ovTopAiBtns[i];
+      var dim = ((it.t === 0 || it.t === 2) && !_ovWingOpen(it.t));
+      it.dim = dim;
+      var op = dim ? '0.45' : '1';
+      if (it.el.style.opacity !== op) it.el.style.opacity = op;
+      if (it.icon) {
+        var isGold = (!dim && it.t === gold);
+        if (it.gold !== isGold) {   // 只在状态真变时写样式（禁每轮重复写）
+          it.gold = isGold;
+          it.icon.style.color = isGold ? '#e9c987' : '#ffffff';
+        }
+      }
+    }
+  }
+  // 显隐唯一入口：图片模式 + 有本地文件才出现（层关着 / 表格代码块 / 内存图 → 整行消失）
+  function _ovTopSync() {
+    if (!_ovTopRow) return;
+    var p = (_ovNamePath || _ovLocalPath);
+    var show = !!(p && overlay.style.display !== 'none' && !_ovTablePanMode);
+    var d = show ? 'flex' : 'none';
+    if (_ovTopRow.style.display !== d) _ovTopRow.style.display = d;
+    if (_ovTopScrim) {
+      var sd = show ? 'block' : 'none';
+      if (_ovTopScrim.style.display !== sd) _ovTopScrim.style.display = sd;
+    }
+    if (!show) return;
+    _ovTopFitName();
+    _ovTopPaint();
+  }
+  function _ovTopFitSoon() {
+    if (_ovTopFitT) return;
+    _ovTopFitT = setTimeout(function () {
+      _ovTopFitT = 0;
+      if (_ovTopRow && _ovTopRow.style.display !== 'none') _ovTopFitName();
+    }, 120);
+  }
+  // 点击回执（AI 三点专用）：点了就必须有回应。
+  //   ★ 2026-12-14 用户定案：金色 / 很大 / 居中 / 「绘制切换」——勾出现的那一秒里，面板位图标收掉，
+  //     原位换画一枚大金勾（不是缩小挪到右下角、也不是叠在图标上）；1.0s 到点原样切回。
+  //     全程无过渡动画（禁 scale/fade 入场）：这是「换一张画」，不是「弹一下」——
+  //     点了立刻看得见，看得见就知道点中了。
+  //   同一个节点复用（禁每点一次造一个 DOM）；连点 = 重置计时（不会堆 DOM、不会越点越久）。
+  function _ovTick(btn) {
+    if (!btn) return;
+    var t = btn._ovTick;
+    if (!t) {
+      t = document.createElement('span');
+      //   z-index:3 —— 必须压在 CooldownGuard 的白色高光蒙版（无 z-index，且按 DOM 序追加在本节点之后）
+      //   与红点（z-index:2）之上，否则点下去那一瞬勾会被蒙版洗白。
+      t.style.cssText = 'position:absolute; left:0; top:0; right:0; bottom:0; display:flex; z-index:3; ' +
+        'align-items:center; justify-content:center; pointer-events:none; opacity:0;';
+      var ic = null;
+      try {
+        if (window.qqqIcons && window.qqqIcons.el) {
+          ic = window.qqqIcons.el('check', 'font-size:26px; color:#ffd301; ' +
+            'filter:drop-shadow(0 1px 3px rgba(0,0,0,0.95));');
+        }
+      } catch (_) { ic = null; }
+      if (!ic) {   // 图标系统缺席：退到字符（绝不空勾）
+        ic = document.createElement('span');
+        ic.textContent = '\u2713';
+        ic.style.cssText = 'font-size:26px; line-height:1; font-weight:700; color:#ffd301;';
+      }
+      t.appendChild(ic);
+      btn.appendChild(t);
+      btn._ovTick = t;
+    }
+    if (btn._ovTickT) { clearTimeout(btn._ovTickT); btn._ovTickT = 0; }
+    t.style.opacity = '1';                                   // 直接上画（无过渡）
+    if (btn._ovIcon) btn._ovIcon.style.opacity = '0';         // 绘制切换：图标让位给勾
+    btn._ovTickT = setTimeout(function () {                   // 整整 1s
+      btn._ovTickT = 0;
+      t.style.opacity = '0';                                 // 到点切回（同样无过渡）
+      if (btn._ovIcon) btn._ovIcon.style.opacity = '';
+    }, 1000);
+  }
+  // 同一台机器的键盘入口：按面板位（0/1/2）找回那颗钮再打勾（a / Shift+A / Alt+A 与鼠标同一回执）
+  function _ovTickPanel(target) {
+    for (var i = 0; i < _ovTopAiBtns.length; i++) {
+      if (_ovTopAiBtns[i].t === target) { _ovTick(_ovTopAiBtns[i].el); return; }
+    }
+  }
+  // 悬空按钮基座：div 而非 <button>（同 tbBtn 口径：禁焦点窃取，否则层内 Ctrl+C / q,w 翻页全废）
+  //   opts.text  = 文字门面（美术字；Roam 钮不画图标，直接排字）
+  //   opts.width = 盒宽 px（不给 = 36 图标口径；文字门面要按字宽给）
+  //   opts.tick  = 点击回执勾（真投出去才打勾——禁假 ✓）
+  //   静止态无底无框（悬空 = 只在图片上叠字）；hover 才亮出「点击区」边框 + 极淡底。
+  //   于是「绘制小 / 命中大」的对比保留（绘制大了干扰看图），命中区却能看见（点了知道点在哪）。
+  //   ★ 直角（2026-12-13 用户定案）：命中区与 hover 边框一律直角（radius 0）——圆角 8px 太「软件感」，
+  //     压在图片上像一块块糖果；直角只留边，视觉重量最低，且与整套图标画框的直线语汇同源。
+  function _ovTopBtn(icon, title, onFire, opts) {
+    opts = opts || {};
+    var b = document.createElement('div');
+    b.tabIndex = -1;
+    // ★ 点击防抖 + 回执（2026-12-14 用户定案）：顶行四颗钮与底部工具条那排 <button> 走同一台机器——
+    //   CooldownGuard（core/cooldown-guard.js）零配置覆盖 button / [onclick] / [role="button"]：
+    //   800ms 冷却 + 白色高光蒙版淡出 + 钮内左下角 4×4 红点；冷却期内的重复点击在捕获阶段被吞掉
+    //   （点不动 = 防抖本体）。这里只补一个 role="button" 接入，禁另写第二套防抖/红点（会分叉成两种手感）。
+    //   ★ 仍用 div 而非 <button>：<button> 鼠标点一下会抢焦点 → 层内 Ctrl+C 与 q/w 翻页全废
+    //     （同 tbBtn 的 tabIndex=-1 口径，但 div 才真正不接焦点）。
+    b.setAttribute('role', 'button');
+    b.title = title || '';
+    b.style.cssText = 'position:relative; flex:none; box-sizing:border-box; width:' + (opts.width || 36) + 'px; ' +
+      'height:36px; border-radius:0; display:flex; align-items:center; justify-content:center; ' +
+      'cursor:pointer; background:transparent; border:1px solid transparent; box-shadow:none; pointer-events:auto; ' +
+      'transition:background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;';
+    var ic = null;
+    if (opts.text) {
+      ic = document.createElement('span');
+      ic.textContent = opts.text;
+      ic.style.cssText = 'display:block; white-space:nowrap; pointer-events:none; user-select:none; ' +
+        'font-family:' + _OV_WORDMARK_FONT + '; font-style:italic; font-weight:700; font-size:15px; ' +
+        'line-height:1; letter-spacing:0.01em; color:rgba(255,255,255,0.96); padding-bottom:2px; ' +
+        'text-shadow:0 1px 2px rgba(0,0,0,0.9); ' +
+        // 美术字收笔：一道向右淡出的细底线（纯 CSS 渐变；禁为此另画第二套图标）
+        'background-image:linear-gradient(90deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.5) 52%, ' +
+        'rgba(255,255,255,0) 100%); background-repeat:no-repeat; background-position:0 100%; ' +
+        'background-size:100% 1px;';
+    } else {
+      try {
+        if (window.qqqIcons && window.qqqIcons.el) {
+          ic = window.qqqIcons.el(icon, 'font-size:19px; color:#ffffff; pointer-events:none; ' +
+            'filter:drop-shadow(0 1px 2px rgba(0,0,0,0.9));');
+        }
+      } catch (_) { ic = null; }
+      if (!ic) {   // 图标系统缺席：退到字符（绝不空钮）
+        ic = document.createElement('span');
+        ic.textContent = '?';
+        ic.style.cssText = 'font-size:12px; color:#fff; pointer-events:none;';
+      }
+    }
+    b.appendChild(ic);
+    //   「边缘光环」也是直角（盒无圆角 → box-shadow 光环天然是方环）：只加外扩薄光，不加内发光
+    var _hover = function (on) {
+      b.style.background = on ? 'rgba(255,255,255,0.10)' : 'transparent';
+      b.style.borderColor = on ? 'rgba(255,255,255,0.45)' : 'transparent';
+      b.style.boxShadow = on ? '0 0 10px rgba(255,255,255,0.24)' : 'none';
+    };
+    b.addEventListener('mouseenter', function () { _hover(true); });
+    b.addEventListener('mouseleave', function () { _hover(false); });
+    b.addEventListener('mousedown', function (e) {
+      e.preventDefault(); e.stopPropagation();   // 不许起手拖画布、不许触发选区高亮清理
+      b.style.background = 'rgba(255,255,255,0.20)';
+      b.style.borderColor = 'rgba(255,255,255,0.75)';
+      b.style.boxShadow = '0 0 12px rgba(255,255,255,0.38)';
+    });
+    b.addEventListener('mouseup', function (e) { e.stopPropagation(); _hover(true); });
+    b.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var acked = false;
+      // 回执勾只在「真投出去」那一刻打（投递失败已经弹了错误条，这里禁再补一个假 ✓）
+      var ack = function (ok) {
+        if (acked || ok === false || !opts.tick) return;
+        acked = true;
+        _ovTick(b);
+      };
+      try { onFire(ack); } catch (err) { _ovQoast(String((err && err.message) || err), 'error'); }
+    });
+    b._ovIcon = ic;
+    return b;
+  }
+  // 投递音效（2026-12-14 迁走）：此前在本文件播 yz:a2.mp3。现统一由「喂给 AI」唯一入口
+  //   ai-viewport.js `_feedToAiPanel` 在真投进面板那一刻出货——编辑器右键 / A4 差异窗 op 菜单 /
+  //   Roam a 键 / 本层三点 全走那一处，声与「点了但没投进去」也不再错配（禁在此另播第二声：
+  //   会与入口撞成双响，且投递失败时会变成一声假响）。
+  // 喂给指定面板（0 左 / 1 中 / 2 右）：投递唯一入口 = window.__qqq_aiFeedFile
+  //   onDone(ok) = 投递回执（真投出去才 ok=true）——点击勾与「喂进哪个面板」同一时刻，禁提前报成功
+  function _ovFeedPanel(target, onDone) {
+    var _fin = function (ok) { if (typeof onDone === 'function') { try { onDone(ok); } catch (_) { } } };
+    var p = _ovNamePath || _ovLocalPath;
+    if (!p) { _ovQoast(window._i('shell.overlay.noLocalPath', '该图片无本地路径'), 'info'); _fin(false); return; }
+    var _go = function () {
+      if (typeof window.__qqq_aiFeedFile !== 'function') {
+        _ovQoast(window._i('shell.overlay.feedUnavailable', 'AI 面板暂不可用，无法附加'), 'error');
+        _fin(false);
+        return;
+      }
+      try { window.__qqq_aiFeedFile(p, false, null, target); _fin(true); }   // 投递音由入口自播
+      catch (_) {
+        _ovQoast(window._i('shell.overlay.feedUnavailable', 'AI 面板暂不可用，无法附加'), 'error');
+        _fin(false);
+      }
+    };
+    // 翼板关着 → 先掰开再投（宽度展开后面板内光标位才算得准）
+    if ((target === 0 || target === 2) && !_ovWingOpen(target)) {
+      try { if (typeof window.__qqqWingEnsure === 'function') window.__qqqWingEnsure(target); } catch (_) { }
+      setTimeout(_go, 450);
+      return;
+    }
+    _go();
+  }
+  function _ovRevealInRoam() {
+    var p = _ovNamePath || _ovLocalPath;
+    if (!p) { _ovQoast(window._i('shell.overlay.roamNoFile', '该图片无本地文件，无法在 Roam 定位')); return; }
+    try { close(); } catch (_) { }          // 先关层（顺序反了层会压住 Roam）
+    // ★ 音效（2026-12-14 用户定案）：与「喂给 AI」同一声——Roam 语义 enter → yz:a2.mp3，
+    //   走唯一音频入口 window.__qqqSfx（内含 300ms 去重，与 Roam 键声共用一张表 → 绝不双响）。
+    //   只在「定位命令真发出去」那一刻响：路径已失效 / fs 不可用 → 只弹错误条，禁假响（同投递勾口径）。
+    try {
+      _roamRevealText(p, '', function (ok) {
+        if (!ok) return;
+        try { if (typeof window.__qqqSfx === 'function') window.__qqqSfx('enter'); } catch (_) { }
+      });
+    } catch (_) { }
+  }
+  (function _ovBuildTopRow() {
+    // 顶部薄雾：只保白字可读，不挡任何点击（真正的「不设背景墙」）
+    _ovTopScrim = document.createElement('div');
+    _ovTopScrim.style.cssText = 'display:none; position:absolute; top:0; left:0; right:0; height:88px; z-index:100001; ' +
+      'pointer-events:none; background:linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 100%);';
+    overlay.appendChild(_ovTopScrim);
+
+    _ovTopRow = document.createElement('div');
+    _ovTopRow.id = 'qqq-ai-overlay-top';
+    _ovTopRow.style.cssText = 'display:none; position:absolute; top:12px; left:50%; transform:translateX(-50%); ' +
+      'height:40px; max-width:calc(100% - 128px); z-index:100002; align-items:center; justify-content:center; ' +
+      'gap:10px; pointer-events:none;';
+
+    // ① 文件名槽：百分百透明（只指示占位）；宽度恒定 + 文字右对齐（尾名恒贴 AI 簇）
+    _ovTopNameBox = document.createElement('div');
+    _ovTopNameBox.style.cssText = 'flex:0 1 auto; min-width:0; width:min(38vw,520px); height:100%; ' +
+      'display:flex; align-items:center; justify-content:flex-end; overflow:hidden; pointer-events:none;';
+    _ovTopName = document.createElement('span');
+    _ovTopName.style.cssText = 'display:block; white-space:nowrap; font-size:13px; line-height:1; ' +
+      'font-family:' + _OV_TOP_FONT + '; color:rgba(255,255,255,0.92); text-shadow:0 1px 2px rgba(0,0,0,0.9); ' +
+      'pointer-events:none; user-select:none;';
+    _ovTopNameBox.appendChild(_ovTopName);
+    _ovTopRow.appendChild(_ovTopNameBox);
+
+    // ② AI 三点（左/中/右）——同一面板位图形族，只换内块位置
+    var aiWrap = document.createElement('div');
+    aiWrap.style.cssText = 'display:flex; align-items:center; gap:2px; flex:none;';
+    var _mk = function (icon, title, t) {
+      // tick：投递回执勾（右下角，约 2s 消失）——点了没勾 = 用户根本不知道点没点上
+      var b = _ovTopBtn(icon, title, function (ack) { _ovFeedPanel(t, ack); }, { tick: true });
+      aiWrap.appendChild(b);
+      _ovTopAiBtns.push({ el: b, icon: b._ovIcon, t: t, dim: false });
+    };
+    _mk('panel-l', window._i('shell.overlay.feedLeft', '把这张图附加到左面板（Shift+A）'), 0);
+    _mk('panel-c', window._i('shell.overlay.feedCenter', '把这张图附加到中面板（A）'), 1);
+    _mk('panel-r', window._i('shell.overlay.feedRight', '把这张图附加到右面板（Alt+A）'), 2);
+    _ovTopRow.appendChild(aiWrap);
+
+    // ③ Roam 定位（先关层再定位）——门面是美术字「Roam」（这颗钮只有一个去处，画文件夹反而多一层解码）
+    _ovTopRoamBtn = _ovTopBtn(null,
+      window._i('shell.overlay.revealInRoam', '在 Roam 中定位这个文件（并关闭预览）'),
+      function () { _ovRevealInRoam(); }, { text: 'Roam', width: 56 });
+    _ovTopRow.appendChild(_ovTopRoamBtn);
+
+    // 金色面板真值（__qqq_aiTarget）由面板焦点当场改写、无广播——鼠标一进顶行就重绘一次，
+    // 保证「哪一点转金」总是入场时刻的真值（禁靠定时轮询）
+    _ovTopRow.addEventListener('mouseenter', function () { _ovTopPaint(); });
+
+    overlay.appendChild(_ovTopRow);
+  })();
+  // 宽度变了（窗口/翼开关/切语言）→ 重算首尾（防旧串残留）；翼状态另外刷新三点亮暗
+  window.addEventListener('resize', _ovTopFitSoon);
+  document.addEventListener('qqq-wing-state', function () { _ovTopSync(); _ovTopFitSoon(); });
+
   // ★ 挂到 #qqq-main + inset:0 → 悬浮城 = 菜单行 + 中区（含中AI面板）+ 状态栏；
   //    左右翼是 #qqq-main 的兄弟节点（shell-wings _applyWings 通过 main 的 left/right 让位）
   //    → 天然不覆盖翼板，100% 等同历史悬浮城区域
@@ -772,6 +1121,7 @@ function bootAiOverlay() {
     } catch (_) { }
     _ovFocusReturn = null;
     _ovLocalPath = null;
+    _ovNamePath = null;
     _ovNav = null;
     _ovNavSkips = 0;
     _ovSysFallback = false;
@@ -794,6 +1144,7 @@ function bootAiOverlay() {
     _ovRotDeg = 0;
     _ovZoomTouched = false;
     _ovNavSync();
+    _ovTopSync();   // 层已关 → 顶行随之消失
   }
 
 
@@ -809,10 +1160,22 @@ function bootAiOverlay() {
   document.addEventListener('keydown', function (e) {
     if (overlay.style.display === 'none') return;
     if (e.key === 'Escape') { close(); return; }
-    // ★ 翻页快捷键 q/w（与钮上键帽同源；层打开期间恒归本层——仅无修饰纯按；输入态让路）
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
     var _et = e.target;
     if (_et && (_et.tagName === 'INPUT' || _et.tagName === 'TEXTAREA' || _et.isContentEditable)) return;
+    // ★ 喂面板快捷键 a / Shift+A / Alt+A = 中 / 左 / 右 面板（与顶行三颗钮同一台机器：手不离开键盘）
+    //    只在顶行真在场（图片模式 + 有本地文件）时接管；表格/代码块/内存图按 a 一律不管
+    //    （Ctrl+A 是原生全选，绝不得拦——故先排 ctrl/meta）
+    if (!e.ctrlKey && !e.metaKey) {
+      var _isA = (e.code === 'KeyA') || String(e.key || '').toLowerCase() === 'a';
+      if (_isA && _ovTopRow && _ovTopRow.style.display !== 'none') {
+        e.preventDefault();
+        var _tgt = e.altKey ? 2 : (e.shiftKey ? 0 : 1);
+        _ovFeedPanel(_tgt, function (ok) { if (ok) _ovTickPanel(_tgt); });   // 键鼠同一回执
+        return;
+      }
+    }
+    // ★ 翻页快捷键 q/w（与钮上键帽同源；层打开期间恒归本层——仅无修饰纯按；输入态让路）
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     var _ek = (e.key || '').toLowerCase();
     if (_ek === 'q' || _ek === 'w') {
       e.preventDefault();
@@ -1005,6 +1368,7 @@ function bootAiOverlay() {
     _ovImgDispose();
     // ★ 路径缺省自解码（file:/// → 本地路径）：旋转记忆/文件按钮不依赖调用方传参（防漏传致记忆断链）
     _ovLocalPath = localPath || _localPathFromSrc(src) || null;
+    if (!isTx) _ovNamePath = _ovLocalPath;   // 展示名以原始文件为准（转码产物是临时 png，不当文件名）
     _ovTablePanMode = false;
     _ovPanDrag = null;
     _stopRepeat();
@@ -1046,6 +1410,7 @@ function bootAiOverlay() {
       rotLBtn.style.display = '';
       rotRBtn.style.display = '';
       _ovNavSync();
+      _ovTopSync();   // 顶行（文件名 + 喂面板 + Roam）
       return;
     }
     // ── 边界适配：尝试 2x 放大，但绝不超出内容区可用空间 ──
@@ -1140,6 +1505,7 @@ function bootAiOverlay() {
     rotLBtn.style.display = '';
     rotRBtn.style.display = '';
     _ovNavSync();
+    _ovTopSync();   // 顶行（文件名 + 喂面板 + Roam）
   }
 
   // Listen for messages from AI iframe
@@ -1198,6 +1564,7 @@ function bootAiOverlay() {
 
     if (e.data.action === 'open-table') {
       _ovLocalPath = null;
+      _ovNamePath = null;
       _ovNav = null;   // 表格/代码块无翻页序列
       _ovSysFallback = false;
       // ★ 武装画布拖拽平移（渲染区外暗色区域按住拖拽 = 平移整个图层；D-pad 照常）
@@ -1328,6 +1695,7 @@ function bootAiOverlay() {
 
         overlay.style.visibility = '';
         _ovNavSync();
+        _ovTopSync();   // 表格/代码块模式 → 顶行不出现（禁死钮）
 
         clipBox.addEventListener('wheel', function (we) {
           we.preventDefault(); we.stopPropagation();
@@ -1563,19 +1931,24 @@ function bootAiOverlay() {
     return { hit: null, first: fallback, err: false };
   }
   // 唯一入口：text=候选路径原文，ctx=树图上文目录（可选）——命中直达；未命中爬升最近祖先，杜绝死链
-  async function _roamRevealText(text, ctx) {
+  //   onDone(ok)（可选，2026-12-14）：定位命令是否真发出去——只为「点击音效 / 回执」用；
+  //   失败分支（fs 不可用 / 路径无本地文件 / 爬升也找不到）恒 ok=false，禁把失败报成成功。
+  async function _roamRevealText(text, ctx, onDone) {
+    var _fin = function (ok) { if (typeof onDone === 'function') { try { onDone(!!ok); } catch (_) { } } };
     var seq = _roamNextSeq();   // ★ 入口即取号（先于一切 await——命令先后 = 进入先后，与 stat 完成顺序无关）
     var r = await _roamResolveHits(text, ctx);
-    if (r.err) { _roamQoast(window._i('shell.overlay.roamUnavailable', 'Roam 定位暂不可用，请稍后再试')); return; }
+    if (r.err) { _roamQoast(window._i('shell.overlay.roamUnavailable', 'Roam 定位暂不可用，请稍后再试')); _fin(false); return; }
     var orig = String(text || '').trim();
-    if (!r.first) { _roamQoast(window._i('shell.overlay.roamNoPath', '该路径无本地文件，无法在 Roam 定位')); return; }
-    if (r.hit) { _roamRevealHit(r.hit.path, { isDir: r.hit.isDir }, seq); return; }
+    if (!r.first) { _roamQoast(window._i('shell.overlay.roamNoPath', '该路径无本地文件，无法在 Roam 定位')); _fin(false); return; }
+    if (r.hit) { _roamRevealHit(r.hit.path, { isDir: r.hit.isDir }, seq); _fin(true); return; }
     var near = await _roamClimb(r.first);
     if (near) {
       _roamQoast(window._i('shell.overlay.roamMoved', '路径已不存在（可能被移动/删除）：') + _roamShort(orig) + window._i('shell.overlay.roamMoved2', ' → 已定位到最近目录 ') + _roamShort(near.path));
       _roamSendCmd('roam.navTo', near.path, seq);
+      _fin(true);
     } else {
       _roamQoast(window._i('shell.overlay.roamNotFound', '未在磁盘上找到：') + _roamShort(orig));
+      _fin(false);
     }
   }
   // 行号直达：path:120 → 在编辑器打开并跳到该行（跳行机器唯一入口 = qqqEditor.applySearchJump）

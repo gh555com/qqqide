@@ -168,6 +168,15 @@
     // 左右翻页箭头（悬浮预览层贴边翻页钮——线条 chevron，16 网格 @1:1 观感随字号）
     'chevron-left': '<path d="M10 4L6 8l4 4" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
     'chevron-right': '<path d="M6 4l4 4-4 4" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+    // 面板位（悬浮预览层顶部「喂面板」三点：左/中/右——同一画框 + 同一个实心内块，只移内块位置；
+    //   16 网格 · 笔触语言同 chevron 族；内块走实心（12~19px 盒里描边必然糊成一片，实心才可辨）；
+    //   三枚几何完全同源（框 1.9~14.1 / 块 3.4×6 / 边距 0.9 恒定），禁各画各的）
+    'panel-l': '<rect x="1.9" y="3.4" width="12.2" height="9.2" rx="1.3" fill="none" stroke="#000" stroke-width="1.2"/>' +
+      '<rect x="3.4" y="5" width="3.4" height="6" rx="0.6"/>',
+    'panel-c': '<rect x="1.9" y="3.4" width="12.2" height="9.2" rx="1.3" fill="none" stroke="#000" stroke-width="1.2"/>' +
+      '<rect x="6.3" y="5" width="3.4" height="6" rx="0.6"/>',
+    'panel-r': '<rect x="1.9" y="3.4" width="12.2" height="9.2" rx="1.3" fill="none" stroke="#000" stroke-width="1.2"/>' +
+      '<rect x="9.2" y="5" width="3.4" height="6" rx="0.6"/>',
     // 左右箭头（菜单方向标记——空白区「喂给 AI」与文件项菜单共用这一对；2026-12-10 用户定案：箭头取代尖括号）。
     //   同 chevron 笔触族（round 端点 / 45° 折叠头）；因多一根杆，笔触收一档 1.4→1.3，13px 菜单里才不会压过文字。
     //   墨迹恒居中（x≈2.95~13.05 / y≈3.95~12.05，中心 8,8）：右箭头 = 左箭头镜像，禁各画各的。
