@@ -447,6 +447,41 @@ function _floorClockElsOf(ag) {
     return ag._activeAiDiv ? [ag._activeAiDiv] : [];
 }
 
+// ═══ 在建判据（唯一实现）：这一层楼此刻是不是正在建 ═══
+//   任何「按计时记录改写字幕」的兜底（巡检 / 收官重放）都必须先问它：
+//   活楼归秒针独占，第三方一改写就是把钟钉死（客户实锤：点「继续任务」后钟停在中断值，建完才跳到总时长）。
+function _floorIsBuilding(ag, fNum, card) {
+    if (!ag || !(fNum > 0)) return false;
+    // ★ agent 状态是必要条件：只有真在开工的 agent 才可能「正在建楼」。
+    //   card.buildingFloor 只当第二线索——它一旦泄漏未清，单独信它 = 把巡检对这一层永久关死。
+    var st = ag._stopState;
+    if (st !== 'sending' && st !== 'streaming' && st !== 'stopping') return false;
+    if (ag._currentFloorNum === fNum) return true;                 // 后台/跨面板：agent 自己在盖这层
+    return !!(card && card.buildingFloor === fNum);                // 本面板卡片声称在盖这层（_currentFloorNum 未及更新）
+}
+
+// ═══ 作废本层楼「上一纪元」的完结计时记录（唯一收口点；返回被作废的最后一条）═══
+//   不变式：一层楼 = 一条计时记录。
+//   楼层被打断（onError → stopFloorTimer 写一条含 finishedAt）后再点「继续任务」，楼层号还是这个号，
+//   但计时表里已经是「已完结」——两个读者据此把活楼当死楼：
+//     ① 巡检 _healFinishedFloorClocks（3s）→ 把钟涂黑 + 钉 _floorDoneTs + 写回旧时长；
+//     ② 秒针 tick 见 _floorDoneTs 就 continue → 从此不再走字。
+//   症状 = 客户实锤：续建后钟钉在中断那一刻（如 8m），建完瞬间跳到总时长（如 32m）。
+//   定式：楼一旦（重新）开建，它的「已完结」记号必须同批作废——只由 startFloorTimer 调用。
+function _invalidateFinishedRecords(ag, floorNum) {
+    if (!ag || !(floorNum > 0) || !ag._floorTimings || !ag._floorTimings.length) return null;
+    var kept = [], dropped = null, n = 0;
+    for (var i = 0; i < ag._floorTimings.length; i++) {
+        var r = ag._floorTimings[i];
+        if (r && r.finishedAt && Number(r.floorIndex) === floorNum) { dropped = r; n++; continue; }
+        kept.push(r);
+    }
+    if (!n) return null;
+    ag._floorTimings = kept;   // 同一楼层号不再保留第二份「我已完结」，重试多少次都只留最后一条
+    try { if (typeof ag._writeFileLog === 'function') ag._writeFileLog('⚑ CLOCK-REARM floor=' + floorNum + ' dropped ' + n + ' stale finish record(s)'); } catch (_) { }
+    return dropped;
+}
+
 // 收官变黑（多目标版）：黑钟 + 完结戳 + 定格时长（非 stopFloorTimer 的收尾路径兜底调用；幂等）
 function _blackenFloorClockEls(ag) {
     if (!ag) return;
@@ -486,6 +521,10 @@ function _healFinishedFloorClocks() {
             var fDom = card.floorDOM[fKey];
             var el = fDom && fDom.aiEl;
             if (!el || !el._clockBlock) continue;
+            // ★ 在建楼禁触碰（唯一判据 _floorIsBuilding）：巡检只服务「已经不再建」的楼层。
+            //   续建时计时表里还躺着上一纪元的 finishedAt——旧实现据此把正在走字的钟涂黑、
+            //   钉上 _floorDoneTs 并写回旧时长（秒针 tick 见钉即跳过）→ 钟停在中断值不再走字。
+            if (_floorIsBuilding(ag, Number(fKey), card)) continue;
             var rec = null;
             for (var ti = timings.length - 1; ti >= 0; ti--) {
                 if (timings[ti] && timings[ti].floorIndex === Number(fKey) && timings[ti].finishedAt) { rec = timings[ti]; break; }
@@ -523,7 +562,18 @@ if (typeof window !== 'undefined') {
 function startFloorTimer(aiDiv, ag, resume) {
     ag._activeAiDiv = aiDiv;
     ag._floorEndSfxDone = false;  // ★ 新楼层开始 → 复位尘埃落定音效标记（每层一响）
-    var _freshBase = (!resume || !ag._floorStartPerf);   // ★ 基准重置 = 记账新纪元（详下方旧桶归零）
+    // ★ 本层楼号（元素自述优先：建楼时 card-pool 给 aiEl 打戳 _floor）
+    var _buildFloorNum = (aiDiv && aiDiv._floor) || ag._currentFloorNum || 0;
+    // ★ 基准归属：_floorStartPerf 是「某一层楼」的起跑线，不是 quest 的。
+    //   resume=true 有两种含义，旧实现分不开：
+    //     ① 同一层楼重连/同层重试（跨面板重建、热重载、0-house 继续任务）→ 沿用原基准（时间连续）；
+    //     ② 「继续任务」建了新楼层（N-house 路径）→ 必须重置，否则新楼一出生就背着旧楼的时长。
+    //   ② 的实锤（全部来自磁盘计时记录，后一层「开始」早于前一层「结束」）：
+    //     q508 f41(9.5m)→f42(15.0m) 重叠 9.5m；q508 f49(6.3m)→f50(26.7m)；
+    //     q263 f233/f234/f235 = 33.0/33.5/34.6m 一串继承（4 任务共 16 例）。
+    var _baseFloorNum = ag._floorStartFloor || 0;
+    var _baseForeign = !!(_buildFloorNum > 0 && _baseFloorNum > 0 && _baseFloorNum !== _buildFloorNum);
+    var _freshBase = (!resume || !ag._floorStartPerf || _baseForeign);   // ★ 基准重置 = 记账新纪元（详下方旧桶归零）
     if (_freshBase) {
         // ★ wall-clock 基准（2026-09-06 跨轴事故修复）：performance.now() 是 per-document 时间轴——
         //   Ctrl+R 热重载归零 / 跨面板 A2 tick 用各自轴相减 → elapsed 巨大负数（-480m 型）
@@ -531,10 +581,34 @@ function startFloorTimer(aiDiv, ag, resume) {
         //   Date.now() 全文档同轴，reload/跨 iframe 天然一致。
         ag._floorStartPerf = Date.now();
     }
+    if (_buildFloorNum > 0) ag._floorStartFloor = _buildFloorNum;   // 基准归属戳（下一次对比靠它）
     // ★ 时钟多目标集登记：新纪元重置全集；续建（resume：跨面板重建/热重载/恢复）追加——
     //   此后秒跳/费用/收官变黑一律遍历全集，活动指针被夺也不丢可见钟表（详多目标机说明）
     if (_freshBase || !ag._floorClockEls) ag._floorClockEls = [];
     if (aiDiv && ag._floorClockEls.indexOf(aiDiv) < 0) ag._floorClockEls.push(aiDiv);
+    // ★★ 本层楼（重新）开建 ⇒ 上一纪元的「已完结」记号同批作废（详 _invalidateFinishedRecords）
+    //   不顺带把「中断 → 点继续任务」这段空档从基准里推掉的话，续建一开屏就会跳过等待时长：
+    //   推掉空档 ⇒ 钟从停住的那个值接着走（零落差），落盘 durationMs = 真实在建时长（不含等待）。
+    //   返回非 null ⇒ 本次刚作废过（每纪元只消费一次，重复 resume 不会重复扣减）。
+    var _staleRec = _invalidateFinishedRecords(ag, _buildFloorNum);
+    if (_staleRec && !_freshBase) {
+        var _staleEnd = Date.parse(_staleRec.finishedAt || '');
+        var _deadMs = (_staleEnd > 0) ? (Date.now() - _staleEnd) : 0;
+        if (_deadMs > 1000) {
+            ag._floorStartPerf += _deadMs;
+            try { if (typeof ag._writeFileLog === 'function') ag._writeFileLog('⚑ CLOCK-GAP-SKIP floor=' + _buildFloorNum + ' dead=' + Math.round(_deadMs / 1000) + 's'); } catch (_) { }
+        }
+        // ★ 分段桶接力：agent.send 每次尝试都会重建 _floorTiming（networkMs/aiMs 归零），
+        //   推掉空档后 elapsed 已含中断前的在建时长 → 不把旧段搬回来，整段会被算成「本地处理」（黄饼吞掉红绿）。
+        //   以记录自身 durationMs 封顶，防旧脏数据把 n+d 顶过 elapsed（饼图越界）。
+        if (ag._floorTiming) {
+            var _prevDur = (typeof _staleRec.durationMs === 'number' && isFinite(_staleRec.durationMs)) ? Math.max(0, _staleRec.durationMs) : 0;
+            var _seedN = Math.min(Math.max(0, _staleRec.networkMs || 0), _prevDur);
+            var _seedD = Math.min(Math.max(0, _staleRec.aiMs || 0), Math.max(0, _prevDur - _seedN));
+            ag._floorTiming.networkMs = (ag._floorTiming.networkMs || 0) + _seedN;
+            ag._floorTiming.aiMs = (ag._floorTiming.aiMs || 0) + _seedD;
+        }
+    }
     ag._floorCurrentTiming = null;
     // ★ 悬停第二行时间态（详 _initClockBlock/_floorTipTimeText）：新楼/续建 = 未完态
     //   （完结时刻复位）；起点 = 楼层开始时刻，文字一有变化由 _floorTextTs 接管
@@ -556,7 +630,12 @@ function startFloorTimer(aiDiv, ag, resume) {
     var sec = totalS % 60;
     for (var _e0 = 0; _e0 < _els0.length; _e0++) {
         var _el0 = _els0[_e0];
-        if (!_el0 || !_el0._clockBlock) continue;
+        if (!_el0) continue;
+        // ★ 收官钉必须整集同批拔掉：漏一个副本 → 它永久停在旧值（tick 见 _floorDoneTs 即跳过），
+        //   跨面板重建/续建时屏上那块钟就再也不动（客户实锤：8m 定住）。旧实现只拔了入参 aiDiv 那一个。
+        _el0._floorDoneTs = 0;
+        _el0._floorDoneApprox = false;
+        if (!_el0._clockBlock) continue;
         if (_el0._clockMin) _el0._clockMin.textContent = min + 'm';
         if (_el0._clockSec) _el0._clockSec.textContent = ':' + (sec < 10 ? '0' : '') + sec + 's';
         _el0._clockBlock.className = 'msg-ai-clock clock-ai';

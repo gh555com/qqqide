@@ -377,7 +377,16 @@ function _sendGateCode(_qidIn, _inChain) {
     var _agGate = null;
     try { _agGate = (_qid && parent.__qqq_agentPool) ? (parent.__qqq_agentPool[_qid] || null) : null; } catch (_) { }
     if (!_agGate && _qid === questActiveId && typeof _resolveBtnAgent === 'function') _agGate = _resolveBtnAgent();
-    if (_agGate && _agGate._stopState === 'fatal') return 'fatal';
+    if (_agGate && _agGate._stopState === 'fatal') {
+        // ★ 唯一出口律（2026-12-13 q508 实锤）：fatal 的唯一出口是红框里的「继续任务」。
+        //   入口不存在（从未创建 / 已被封顶 / 楼层 DOM 不在）时再拦 = 拦下并提示去点一个
+        //   不存在的链接 → 用户既发不出消息，也找不到可停的楼，只能重启窗口。
+        //   判据与按钮字面同源（_fatalEntryOf）；无入口 ⇒ 当场把 fatal 收口回 idle（与
+        //   用户放弃红框同语义，封顶与退 fatal 同批完成），本次发送照常放行。
+        var _hasEntry = (typeof _fatalEntryOf === 'function') ? !!_fatalEntryOf(_agGate) : true;
+        if (_hasEntry) return 'fatal';
+        try { if (typeof _sealFatalToIdle === 'function') _sealFatalToIdle(_agGate, 'gate_no_entry'); } catch (_) { }
+    }
     if (!_isLoggedIn()) return 'login';
     // 激活门：自带 API Key（自定义模型）= 激活用户专享
     if (window.qqqByok && window.qqqByok.isActive && window.qqqByok.isActive()) {
@@ -402,7 +411,16 @@ function _sendGateCode(_qidIn, _inChain) {
 function _gateBeforeSend() {
     var _code = _sendGateCode();
     if (!_code) return true;
-    if (_code === 'switching') return false;            // 切换中（瞬时态，静默）
+    if (_code === 'switching') {
+        // 瞬时态静默（切一下就好）；但切换已经明显卡住时必须给反馈——静默吞点击
+        // 正是「发不出消息」的观感来源（真正的出口由 _switchWatchdog 15s 后打开）。
+        try {
+            if (typeof _switchSince !== 'undefined' && _switchSince && (Date.now() - _switchSince) > 3000) {
+                _limitQoastMsg(_i18nQ('ai.switchStale', '任务切换超时，已恢复可用（如界面异常请再点一次任务）'));
+            }
+        } catch (_) { }
+        return false;
+    }
     // 无主文件夹 → 先落座（成功即重放本次发送；内容零消费，绝不让用户按第二下）
     if (_code === 'noproject') { _seatThenReplay(); return false; }
     if (_code === 'busy') { _limitQoast('send-busy'); return false; }

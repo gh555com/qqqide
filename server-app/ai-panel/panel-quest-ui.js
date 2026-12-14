@@ -144,10 +144,41 @@ function _swHintHide(tok) {
     if (el) el.classList.remove('on');
 }
 
+// ═══ 切换看门狗：切换是唯一「全屏遮罩 + 静默吞点击」的窗口 ═══
+//   症状形态（q508 17:11 实锤）：遮罩在场时发送钮的点击被 `if (_switching) return` 吞掉、
+//   Enter 被闸门静默拒绕、Stop 也进不来。只要 switchQuest 里任何一个 await 永不结算，
+//   用户就既发不出也停不了，只能重启窗口——而这恰恰是遮罩最不该拥有的能力。
+//   出口：超过 SWITCH_STALE_MS 仍未收尾 → 撤遮罩 + 解锁 + 如实提示（禁静默冻结）。
+//   代价诚实：极端并发下可能有两个切换同时跑（后者赢），但“两个切换抢一下”远轻于“整窗死住”。
+var SWITCH_STALE_MS = 15000;
+var _switchSince = 0;
+function _switchWatchdog() {
+    if (typeof _switching === 'undefined' || !_switching) { _switchSince = 0; return; }
+    if (!_switchSince) { _switchSince = Date.now(); return; }
+    var _el = Date.now() - _switchSince;
+    if (_el < SWITCH_STALE_MS) return;
+    _switching = false;
+    _switchSince = 0;
+    try { var _ov = document.getElementById('qqq-switch-overlay'); if (_ov) _ov.classList.remove('show'); } catch (_) { }
+    try { if ($messages) $messages.classList.remove('qqq-switching'); } catch (_) { }
+    try {
+        var _ag = (typeof _panelAgent === 'function') ? _panelAgent() : null;
+        if (_ag && typeof _ag._writeFileLog === 'function') {
+            _ag._writeFileLog('⚑ SWITCH-STALE released after ' + Math.round(_el / 1000) + 's active=' + (typeof questActiveId !== 'undefined' ? questActiveId : '?'));
+        }
+    } catch (_) { }
+    try {
+        if (window.parent && window.parent.qqqideQoast) {
+            window.parent.qqqideQoast.show((typeof _qq === 'function') ? _qq('ai.switchStale', '任务切换超时，已恢复可用（如界面异常请再点一次任务）') : '任务切换超时，已恢复可用（如界面异常请再点一次任务）', { type: 'warning', duration: 6000 });
+        }
+    } catch (_) { }
+}
+
 async function switchQuest(id) {
     if (id === questActiveId) return;
     if (_switching) return;
     _switching = true;
+    _switchSince = Date.now();
     // ★ 全屏蒙板 + dim：阻绝一切鼠标操作，键盘由 _switching 守卫拦截
     var _overlay = document.getElementById('qqq-switch-overlay');
     if (_overlay) _overlay.classList.add('show');
@@ -328,6 +359,7 @@ async function switchQuest(id) {
         _scrollToBottomDeferred(true);
     } finally {
         _switching = false;
+        _switchSince = 0;
         _swHintHide(_hintTok);   // 带票收口：只收本次那一条（启动恢复/后发切换的提示不受牵连）
         var _overlay = document.getElementById('qqq-switch-overlay');
         if (_overlay) _overlay.classList.remove('show');
@@ -492,7 +524,7 @@ function _unloadQuest() {
         //   _restoreAgentFromStore 从 meta 恢复 + renderQueueStrip 重绘）。切走即清 =
         //   未发出的排队消息静默蒸发（用户唯一副本）；排水待楼层完成/点击触发自然接续。
         // ★ V6 fix: 清理红框 DOM 引用防内存泄漏
-        _oldAg._questErrorDivByFloor = {};
+        _oldAg._questErrorState = {};   // ★ 红框唯一存储（旧 @deprecated 表已删除）
     }
     if (_queueSaveTimer) { clearTimeout(_queueSaveTimer); _queueSaveTimer = null; }
     $input.value = '';

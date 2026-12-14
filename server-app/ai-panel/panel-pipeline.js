@@ -165,6 +165,47 @@ function _enqueueSend(questId, intent) {
     _ag._sendChain = _ag._sendChain.then(_run, _run);
     return _ag._sendChain;
 }
+// ═══ 链锁守望（_chainBusy 是第三个「楼在跑吗」的答案）═══
+//   它本来不该独立存在（状态字节已经回答了同一个问题），但链是 quest 级并发器，留着它当排队凭证。
+//   风险形态：send() 永不返回时链尾 .then 永不执行 → _chainBusy 永久 true → 闸门恒 'busy'
+//   → 用户发不出任何消息；而主兜底 _capAbort 是在 setStopState('sending') 之后才武装的，
+//   如果挂死在开楼前的准备阶段（图片落盘 / 草稿刷盘等 await），它会一道都不在场——
+//   此刻真身是 idle（没楼可停）而链忙恒真（发不出）= 只能重启窗口。
+//   本守望只盯这一种几何：真身早已 idle/done、无队列锁，`_chainBusy` 却连续 60s 挂着 →
+//   复位并留痕（只放开发送闸门，不并发执行：后续消息恒排在同一条链尾，永不多开一栋楼）。
+var CHAIN_STALE_MS = 60000;
+function _chainWatchdog() {
+    try {
+        var _pool = parent && parent.__qqq_agentPool;
+        if (!_pool) return;
+        var _now = Date.now();
+        for (var _k in _pool) {
+            var _ag = _pool[_k];
+            if (!_ag) continue;
+            // 两个锁任一在场就计时（半途卡死只会卡一个，另一个跟着变成永久阻塞）
+            if (!_ag._chainBusy && !_ag._queueBusy) { if (_ag._chainBusySince) _ag._chainBusySince = 0; continue; }
+            // 真身在跑 → 两个锁都合理（楼层可以跑几十分钟）
+            if (_ag._stopState === 'sending' || _ag._stopState === 'stopping') {
+                _ag._chainBusySince = 0;
+                continue;
+            }
+            if (!_ag._chainBusySince) { _ag._chainBusySince = _now; continue; }
+            if (_now - _ag._chainBusySince < CHAIN_STALE_MS) continue;
+            var _rel = 'chainBusy=' + !!_ag._chainBusy + ' queueBusy=' + !!_ag._queueBusy;
+            _ag._chainBusy = false;
+            _ag._chainBusySince = 0;
+            _ag._queueBusy = false;
+            try {
+                if (typeof _ag._writeFileLog === 'function') {
+                    _ag._writeFileLog('⚑ CHAIN-STALE released key=' + _k + ' state=' + _ag._stopState +
+                        ' floor=' + (_ag._currentFloorNum || '?') + ' ' + _rel +
+                        ' — 锁在而楼层不在超过 ' + Math.round(CHAIN_STALE_MS / 1000) + 's');
+                }
+            } catch (_) { }
+        }
+    } catch (_) { }
+}
+
 // ★ 草稿晋升链迁移（_draft_pN → 新 questId）：对象整体搬移到新键（同步零窗口）。
 //   链执行器闭包捕获的 _ag 就是该对象 → 复位 _chainBusy 自然生效（旧版复制链引用到新对象
 //   会断复位链：migrate 置旧 _sendChain=null 后复位遍历读不到 → 新键永久忙碌）；
@@ -452,6 +493,14 @@ async function _executeSend(intent) {
         _pressRejectRollback();
         return;
     }
+    // ★ 2026-12-13：fatal 判据在全仓只能有一份（_fatalEntryOf）。这里曾经又写了一套
+    //   「fatal 就拦」：外层闸门已自愈时不会触发，但任何绕过外层闸门的入口（队列/定时/
+    //   未来的新通道）走到这里就会变成沉默黑洞——拦下、提示、而链接根本不存在。
+    //   无入口 ⇒ 当场收口回 idle 并放行本次发送。
+    if (_tgt && _tgt._stopState === 'fatal' && !isRecovery
+        && typeof _fatalEntryOf === 'function' && !_fatalEntryOf(_tgt)) {
+        try { if (typeof _sealFatalToIdle === 'function') _sealFatalToIdle(_tgt, 'pipeline_no_entry'); } catch (_) { }
+    }
     if (_tgt && _tgt._stopState === 'fatal' && !isRecovery) {
         // ★ 2026-08-11: fatal 拦截必须显式提示（q184 事故：红框未渲染时用户不知有恢复入口，
         //   Enter 静默吞 → "发任何消息都没反应"）。红框正常时此提示仅作指引
@@ -625,8 +674,18 @@ async function _executeSend(intent) {
     }
 
     _tgt.setStopState('sending');
-    var agent = _tgt;
-    var qid = questId;
+    var agent = _tgt;
+    var qid = questId;
+    // ★ 楼层收口证据在开楼处归零（一个楼层一套证据，不继承上一层）：
+    //   旧实现只在 agent.send() 内部重置，而 20 分钟停滞看门狗 _touchCap() 是在 send() 之前武装的，
+    //   它看 `!_floorCompletedCleanly && !_sendTerminated`：上一层若以 onError / 强制结算收场，
+    //   这两个布true 会一路带进制到新楼层 → 新楼层的停滞看门狗根本不武装（挂死无任何兵底）。
+    agent._sendTerminated = false;
+    agent._floorCompletedCleanly = false;
+    agent._floorOnErrorCalled = false;
+    agent._floorKilled = false;
+    agent._exitReason = '';
+    agent._abortSource = '';
 
     // 清除残留标记
     if (sendType === 'normal' && agent._deferRenderUntilHouse1 && !isRecovery) {
@@ -964,8 +1023,12 @@ async function _executeSend(intent) {
                 }
             } catch (_) { }
             try { if (agent && typeof agent._writeFileLog === 'function') agent._writeFileLog('[floor-collision] q=' + qid + ' f=' + floorNum + ' — refuse to reuse existing floor DOM'); } catch (_) { }
-            agent.setStopState('idle'); updateQueueBtn(); _pressRejectRollback(); return;  // ★ 链 finally 自动复位 _chainBusy
-        }
+             agent.setStopState('idle'); updateQueueBtn(); _pressRejectRollback(); return;  // ★ 链 finally 自动复位 _chainBusy
+        }
+        // ★ 楼层真的开建了（唯一回执点）：一切「到底发没发出去」的判定只认它。
+        //   恢复路径靠它区分「真送出去了」与「在闸门前被退回」——旧实现把退回当成功，
+        //   于是点「继续任务」什么都没发，红框却被封顶（静默失败 = 事故）。
+        intent._floorOpened = true;
     } catch (_allocErr) {
         // ★ 2026-08-11: 楼层物化失败（f28 类事故）→ 不静默：显式 qoast
         // ★ 2026-08-14 三补（gaea q145 f2/f4 事故）：① 号不再蒸发（探号零写入，未落号）；
@@ -1296,17 +1359,9 @@ async function _executeSend(intent) {
                 var _capTs = _capNow.getHours().toString().padStart(2, '0') + ':' + _capNow.getMinutes().toString().padStart(2, '0');
                 var _capReason = _capByToolBudget
                     ? _qq('ai.pipeline.stallAbortTool', '工具执行停滞（超 2 小时无进展）已自动终止')
-                    : _qq('ai.pipeline.stallAbort', '发送停滞（>20 分钟无进展）已自动终止');
-                if (!agent._questErrorLogByFloor) agent._questErrorLogByFloor = {};
-                if (!agent._questErrorLogByFloor[_capErrFloor]) agent._questErrorLogByFloor[_capErrFloor] = [];
-                if (agent._questErrorLogByFloor[_capErrFloor].length === 0) {
-                    agent._questErrorLogByFloor[_capErrFloor].push({ time: _capTs, reason: _capReason });
-                }
-                if (!agent._questErrorState) agent._questErrorState = {};
-                if (!agent._questErrorState[_capErrFloor]) agent._questErrorState[_capErrFloor] = { log: [], capped: false, bubbleText: null };
-                if (agent._questErrorState[_capErrFloor].log.length === 0) {
-                    agent._questErrorState[_capErrFloor].log.push({ time: _capTs, reason: _capReason });
-                }
+                    : _qq('ai.pipeline.stallAbort', '发送停滞（>20 分钟无进展）已自动终止');                // ★ 单一行写入（旧实现先写旧表再写新表，两份各存一份 = 封顶状态可分叉）
+                var _capLog = agent.errLog(_capErrFloor);
+                if (_capLog.length === 0) _capLog.push({ time: _capTs, reason: _capReason });
                 // ★ 闭环：_error 消息入 conversation（重启后磁盘重建红框，与 onError 同款）
                 agent.conversation.push({ role: 'assistant', content: _capReason, _error: true, _floor: agent._currentFloorNum, _errorTime: _capTs });
                 if (typeof _renderQuestErrorBox === 'function') _renderQuestErrorBox(agent, null, _capErrFloor);
@@ -1655,13 +1710,8 @@ async function _executeSend(intent) {
                     var _ts = _now.getHours().toString().padStart(2, '0') + ':' + _now.getMinutes().toString().padStart(2, '0');
                     // ★ 恢复中：错误归因到原始 fatal 楼层，非新楼层
                     var _errFloorNum = agent._recoveryOriginFloor || agent._currentFloorNum;
-                    if (!agent._questErrorLogByFloor) agent._questErrorLogByFloor = {};
-                    if (!agent._questErrorLogByFloor[_errFloorNum]) agent._questErrorLogByFloor[_errFloorNum] = [];
-                    agent._questErrorLogByFloor[_errFloorNum].push({ time: _ts, reason: msg });
-                    // ★ V14: 同步写入 _questErrorState（数据驱动渲染的真理源）
-                    if (!agent._questErrorState) agent._questErrorState = {};
-                    if (!agent._questErrorState[_errFloorNum]) agent._questErrorState[_errFloorNum] = { log: [], capped: false, bubbleText: null };
-                    agent._questErrorState[_errFloorNum].log.push({ time: _ts, reason: msg });
+                    // ★ 单一行写入（唯一存储 agent._rt.errors；旧实现同时写两张表，两份会分叉）
+                    agent.errLog(_errFloorNum).push({ time: _ts, reason: msg });
                     // ★ 闭环恢复: 同步写入 _error 消息到 conversation（重启后磁盘重建）
                     agent.conversation.push({
                         role: 'assistant',
