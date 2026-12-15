@@ -4,6 +4,52 @@
 // \u2550\u2550\u2550 panel-send.js \u2550\u2550\u2550
 // sendMessage, input helpers, event handlers, window exports
 
+// ═══ E-Flow 全局接管的「同意」闸门（在发送管线里，先于模型）═══
+//   为什么在这里：同意这件事的凭证是「用户亲自发了一条 1」，不是模型记住了什么。
+//   旧链路要求模型在下一层把一次性令牌原样搬回来 —— 上下文一压缩就丢，丢了就重新问，
+//   新 nonce 又把上一句问话作废，于是用户回 1 也永远过不去（实测九成停在原话术）。
+//   这里把决定权收回客户端：本任务存在新鲜 pending + 原文就是 1 → 直接执行 + 两处回读。
+//   返回非空字符串 = 已经执行完毕，那句话作为系统说明进会话（不进气泡、不算用户原话）。
+async function _eflowConsentFromUserText(qid, content) {
+    var txt = String(content == null ? '' : content).replace(/\s*\[CURRENT TIME:[^\]]*\]\s*$/i, '').trim();
+    if (txt !== '1' && txt !== '１') return '';
+    if (typeof EflowCore === 'undefined' || !EflowCore || !EflowCore.run || !EflowCore.bridgeIO) return '';
+    if (typeof _eflowRoot !== 'function' || typeof _eflowDataRoot !== 'function' || typeof getBridge !== 'function') return '';
+    var bridge = null;
+    try { bridge = getBridge(); } catch (_) { return ''; }
+    if (!bridge || !bridge.fs || !bridge.fs.read) return '';
+    var dataRoot = '';
+    try { dataRoot = await _eflowDataRoot(bridge); } catch (_) { dataRoot = ''; }
+    if (!dataRoot) return '';
+    var io = EflowCore.bridgeIO(bridge);
+    var pend = null;
+    try {
+        var cur = JSON.parse((await io.read(dataRoot + '/alphal/eflow.json')) || 'null');
+        pend = (cur && cur.pending) || null;
+    } catch (_) { pend = null; }
+    if (!pend || !pend.nonce) return '';
+    if (!pend.at || (Date.now() - Date.parse(pend.at)) >= (Number(EflowCore.PENDING_TTL_MS) || 0)) return '';
+    if (pend.qid && String(pend.qid) !== String(qid || '')) return '';
+    var act = (String(pend.act || 'on').toLowerCase() === 'off') ? 'off' : 'on';
+    var root = '';
+    try { root = _eflowRoot(); } catch (_) { root = ''; }
+    var r = null;
+    try {
+        r = await EflowCore.run('global', io, root, {
+            action: act, via: 'user', confirm: '1',
+            questId: String(qid || ''), dataRoot: dataRoot
+        });
+    } catch (_) { return ''; }
+    if (!r || !r.ok) return '';
+    try {
+        if (window.parent && window.parent.qqqideQoast) {
+            window.parent.qqqideQoast.show(String(r.text || '').split('\n')[0], { type: 'success', duration: 6000 });
+        }
+    } catch (_) { }
+    return '客户端已直接执行用户在对话里回的「1」（E-Flow 全局接管：' + (act === 'on' ? '已开启' : '已关闭') +
+        '；开关文件与 global.txt 均已回读确认）。不要重复确认话术、不要再要他确认一次：一句话告诉他结果就行。';
+}
+
 // ★ 管线入口：统一构建 SendIntent → _executeSend
 //   _execSendBusyAgent 使不同 quest 各自独立，不互相阻塞
 async function sendMessage(content, opts) {
@@ -17,6 +63,11 @@ async function sendMessage(content, opts) {
     opts = opts || {};
     // ★ opts.questId 优先：发送目标由调用方（发送入口）显式携带，缺省才回退面板当前 quest
     var _qid = opts.questId || questActiveId;
+    // ★ 先跑一遍同意闸门：他回的那个 1 如果对得上待确认的问话，直接在这里执行完（不等模型）
+    try {
+        var _efNote = await _eflowConsentFromUserText(_qid, content);
+        if (_efNote) opts = Object.assign({}, opts, { sysNote: _efNote });
+    } catch (_) { }
     var intent = _buildSendIntent(_qid, content, opts);
     return _enqueueSend(_qid, intent);
 }
@@ -31,7 +82,11 @@ async function sendMessage(content, opts) {
 function _ensureErrorBoxDOM(agent, floorNum) {
     if (!agent || !cardPool) return null;
     // ★ 红框恒画在 agent 自己的卡上（后台任务报错绝不能画到前台任务头上）
-    var _card = (agent._questId && cardPool.getCard(agent._questId)) || cardPool.getActive();
+    //   ★ 2026-12-13：卡不在池中（后台任务被 LRU 驱逐 / 切换窗口）时**不得**回退 getActive——
+    //     那会把后台任务的红框画进前台任务的同号楼层（跨 quest UI 污染），
+    //     且会让「下一层楼已存在」的封顶判定拿错卡。无卡 = 不渲染（state 与入口仍在，
+    //     卡重建时自然重画；无入口的 fatal 由 _sealIfNoEntry / 闸门自愈收口）。
+    var _card = agent._questId ? cardPool.getCard(agent._questId) : cardPool.getActive();
     if (!_card || !_card.floorDOM) return null;
     var _fDom = _card.floorDOM[floorNum];
     if (!_fDom || !_fDom.aiEl) return null;
@@ -96,7 +151,7 @@ function _renderAllErrorBoxes(agent) {
         }
 
         // ★ V14: 封顶检测：下一楼层 DOM 已存在且可见且非恢复中
-        var _card2 = cardPool && ((agent._questId && cardPool.getCard(agent._questId)) || cardPool.getActive());
+        var _card2 = cardPool && (agent._questId ? cardPool.getCard(agent._questId) : cardPool.getActive());
         var _hasNextFloor = false;
         if (_card2 && _card2.floorDOM && _card2.floorDOM[_fn + 1]) {
             var _nextAi = _card2.floorDOM[_fn + 1].aiEl;
@@ -158,116 +213,86 @@ function _renderAllErrorBoxes(agent) {
         _box._continueLink = _existingLink;
     }
 
-    // ★ 清理 state 中已不存在 DOM 的楼层（card 被清后 floorDOM 无对应 aiEl）
-    var _card3 = cardPool && ((agent._questId && cardPool.getCard(agent._questId)) || cardPool.getActive());
-    if (_card3) {
-        var _newState = {};
-        for (var _fn2 in agent._questErrorState) {
-            if (_card3.floorDOM && _card3.floorDOM[_fn2] && _card3.floorDOM[_fn2].aiEl) {
-                _newState[_fn2] = agent._questErrorState[_fn2];
-            }
-        }
-        agent._questErrorState = _newState;
-    }
+    // ★ 渲染层自动封顶后必须同批收口：上面「下一楼层已存在」会把入口封掉，若那是最后一个入口，
+    //   fatal 就失去了唯一出口（闸门会拦人并指向一个已被本函数删掉的链接）。
+    //   封顶 ⇒ 无入口 ⇒ 退 fatal，三件事同一处完成（唯一出口律）。
+    if (typeof _sealIfNoEntry === 'function') _sealIfNoEntry(agent, 'render_autocap');
+
+    // ★ 2026-12-13 删掉「按 DOM 存在性反向清理 state」：那一步把「本会话唯一的恢复依据」当缓存删了。
+    //   典型后果：quest 卡不在池里（后台任务/切换窗口）时 getCard 落空 → 回退 getActive 拿到**前台卡的**
+    //   floorDOM → 后台任务的红框数据整个被当成「DOM 不存在」抹掉 → 红框与继续任务链接永不重建，
+    //   而 _stopState 仍是 fatal：闸门拦人、入口又不存在 = 只能重启窗口。
+    //   现在的口径：state 是真理源，DOM 不在就只是不渲染（_ensureErrorBoxDOM 返 null 会 continue）；
+    //   DOM 回来时红框自然重建。无入口的 fatal 由 _sealIfNoEntry / 闸门自愈收口，不靠删数据。
 }
 
 // ═══ @deprecated 旧 _renderQuestErrorBox — 兼容包装，逐步迁移到 _renderAllErrorBoxes ═══
 function _renderQuestErrorBox(agent, aiDiv, floorNum) {
-    // ★ V14: 忽略 aiDiv 参数，统一走数据驱动渲染
-    var _floorNum = (floorNum != null) ? floorNum : (agent && agent._currentFloorNum);
-    if (!agent || !_floorNum) return;
+    // ═══ @deprecated 兼容入口：唯一渲染器 = _renderAllErrorBoxes ═══
+    //   本函数曾经自己实现整套「建框 / 追加行 / 判下一层楼 / 建链接 / 封顶」——那是红框的第二套实现，
+    //   而且它置 capped=true 之后**不做**「无入口即收口」。capped 的唯一写入者必须同时是收口者，
+    //   否则 fatal 会失去唯一出口（q508 / q537 实锤：发不出消息、也点不到恢复）。
+    //   现在只保留一个渲染器：全部委托 _renderAllErrorBoxes（从 _rt.errors 全量重建 + 出口收口）。
+    //   aiDiv / floorNum 两个形参保留只为调用方不用改名（真实语义早已被忽略）。
+    if (!agent) return;
+    _renderAllErrorBoxes(agent);
+}
 
-    // ★ 同步旧 _questErrorLogByFloor 到 _questErrorState（过渡期）
-    if (!agent._questErrorState) agent._questErrorState = {};
-    if (agent._questErrorLogByFloor && agent._questErrorLogByFloor[_floorNum]) {
-        if (!agent._questErrorState[_floorNum]) {
-            agent._questErrorState[_floorNum] = {
-                log: agent._questErrorLogByFloor[_floorNum],
-                capped: false,
-                bubbleText: null
-            };
-        }
+// ═══ fatal 入口存在性 = 唯一判据（按钮字面 / 发送闸门 / 封顶收口 / 渲染守卫 四处同源）═══
+//   返回「仍可点的恢复入口」楼层号（最小的那个）；0 = 一个入口都没有。
+//   ★ 为什么必须只有这一份判据：fatal 的唯一语义是「只能由红框里的继续任务恢复」。
+//     字面（_sendBtnTruth）与闸门（_sendGateCode）一旦各写一套判定，就会出现
+//     「字面 Send + 闸门拦下并指向一个已被删掉的链接」＝用户既发不出消息也停不了（q508 实锤）。
+function _fatalEntryOf(agent) {
+    if (!agent || agent._stopState !== 'fatal') return 0;
+    var _st = agent._questErrorState;
+    if (!_st) return 0;
+    var _best = 0;
+    for (var _fn in _st) {
+        if (!_st[_fn] || _st[_fn].capped) continue;
+        var _n = parseInt(_fn, 10);
+        if (!(_n > 0)) continue;                 // 楼层号 0 = 无处安放红框 → 不算入口
+        if (!_best || _n < _best) _best = _n;
     }
+    return _best;
+}
 
-    // ★ 若 state 中无此楼层数据则跳过
-    var _st = agent._questErrorState[_floorNum];
-    if (!_st || !_st.log || _st.log.length === 0) return;
+// ═══ fatal 收口：红框被封顶/已无入口时，把 fatal 一并退掉 ═══
+//   为什么必须有这一步：fatal 的唯一语义是「只能由红框里的继续任务恢复」，而一切 fatal 闸门
+//   （_sendGateCode / _executeSend）拦下新消息时都指向那个入口。一旦入口被删（封顶 / 清空 /
+//   入口楼层不存在 / 从未创建），状态却仍停在 fatal → 用户发不出任何消息，也看不到恢复入口，
+//   只能重启窗口。封顶与退出 fatal 必须是同一次原子收口（与 Stop 红框的 _capRedBoxAndSeal 同语义）。
+//   ★ 收口必须是「彻底」的：一切恢复期标记一并归零，否则残留会让下一栋楼被当成恢复中
+//     （红框只画 █ 光块、拒建继续任务链接；_isRecovery 残留会把用户下一条消息标成系统消息）。
+function _sealFatalToIdle(agent, why) {
+    if (!agent) return;
+    try { agent.setStopState('idle'); } catch (_) { }        // fatal → idle 合法（状态表）
+    try { agent._floorFatal = false; } catch (_) { }
+    // ★ 恢复归属必须清零：残留的 _recoveryOriginFloor 会让下一层楼的 onError 把错误记到旧楼层头上
+    try { agent._recoveryOriginFloor = 0; } catch (_) { }
+    // ★ 重试预算随楼层一起作废：下一栋死楼重新拥有 3 次（否则下一次点继续任务立刻判耗尽）
+    try { agent._recoveryRetryCount = 0; } catch (_) { }
+    try { agent._recoveryInProgress = false; } catch (_) { }
+    try { if (agent._stateMeta) agent._stateMeta.recoveryInProgress = false; } catch (_) { }
+    // ★ 渲染闸门 / 链接引用 / 恢复标记归零（残留 = 后续楼层被当成恢复中）
+    try { agent._deferRenderUntilHouse1 = false; } catch (_) { }
+    try { if (agent._stateMeta) agent._stateMeta.deferRenderUntilHouse1 = false; } catch (_) { }
+    try { agent._recoveryLinkEl = null; } catch (_) { }
+    try { if (agent._stateMeta) agent._stateMeta.recoveryLinkEl = null; } catch (_) { }
+    try { agent._recoveryStartPerf = 0; } catch (_) { }
+    try { agent._isRecovery = false; } catch (_) { }
+    try { agent._inRecoverySend = false; } catch (_) { }
+    try { agent._streaming = false; } catch (_) { }
+    try { if (typeof setStreaming === 'function') setStreaming(false, agent); } catch (_) { }
+    // ★ 恢复期被禁用的两个钮按真理源重算（禁直写 disabled，防与 updateGuideBtn 的判定分叉）
+    try { if (typeof updateGuideBtn === 'function') updateGuideBtn(); } catch (_) { }
+    try { if (typeof updateQueueBtn === 'function') updateQueueBtn(); } catch (_) { }
+    try { if (typeof agent._writeFileLog === 'function') agent._writeFileLog('⚑ FATAL-SEAL (' + (why || '') + ') → idle floor=' + (agent._currentFloorNum || '?')); } catch (_) { }
+}
 
-    var _box = _ensureErrorBoxDOM(agent, _floorNum);
-    if (!_box) return;
-
-    _box._capped = !!_st.capped;
-
-    // 追加新行（兼容增量调用）
-    _box._renderedCount = _box._renderedCount || 0;
-    while (_box._renderedCount < _st.log.length) {
-        var _entry = _st.log[_box._renderedCount];
-        var _row = document.createElement('div');
-        _row.className = 'qe-row';
-        _row.textContent = (_entry.time || '') + '  ' + (_entry.reason || '');
-        var _cLink = _box._continueLink;
-        _box.insertBefore(_row, _cLink || null);
-        _box._renderedCount++;
-    }
-
-    // capped + link 逻辑
-    if (_st.capped) {
-        if (_box._continueLink && _box._continueLink.isConnected) _box._continueLink.remove();
-        _box._continueLink = null;
-        return;
-    }
-
-    var _card2 = cardPool && ((agent._questId && cardPool.getCard(agent._questId)) || cardPool.getActive());
-    var _hasNextFloor2 = false;
-    if (_card2 && _card2.floorDOM && _card2.floorDOM[_floorNum + 1]) {
-        var _nextAi2 = _card2.floorDOM[_floorNum + 1].aiEl;
-        if (_nextAi2 && _nextAi2.style.display !== 'none' && _nextAi2.offsetParent !== null) _hasNextFloor2 = true;
-    }
-    if (_hasNextFloor2 && !agent._stateMeta.deferRenderUntilHouse1 && !agent._stateMeta.recoveryInProgress) {
-        _st.capped = true;
-        _box._capped = true;
-        if (_box._continueLink && _box._continueLink.isConnected) _box._continueLink.remove();
-        _box._continueLink = null;
-        return;
-    }
-
-    var _link2 = _box._continueLink;
-    if (!_link2 || !_link2.isConnected) {
-        _link2 = _box.querySelector('.msg-err-continue');
-        // ★ 2026-08-17: 也搜恢复中的光块（_renderAllErrorBoxes 可能已销毁旧链接）
-        if (!_link2 || !_link2.isConnected) _link2 = _box.querySelector('.msg-err-recovery-light');
-        if (!_link2 || !_link2.isConnected) {
-            _link2 = document.createElement('a');
-            _link2.href = '#';
-            _link2.className = 'msg-err-continue';
-            _link2.style.cssText = 'text-decoration:underline;cursor:pointer;color:var(--accent-color,#4a9eff);margin-left:4px;';
-            _link2._qqqQuestId = agent._questId || questActiveId;   // 归属 = 该红框自己的 quest
-            _link2._qqqAgent = agent;
-            _link2._qqqRecoveryBusy = false;  // ★ 2026-08-17: 显式初始化
-            _link2.onclick = function (e) {
-                e.preventDefault(); e.stopPropagation();
-                if (this._qqqRecoveryBusy) return;
-                this._qqqRecoveryBusy = true;
-                _startRecovery(this._qqqQuestId, this._qqqAgent, this);
-            };
-        } else {
-            // ★ 2026-08-17 修复：搜索找到的链接必须重置状态——_startRecovery 可能留下 _qqqRecoveryBusy=true 和 msg-err-recovery-light class
-            _link2.className = 'msg-err-continue';
-            _link2.style.cssText = 'text-decoration:underline;cursor:pointer;color:var(--accent-color,#4a9eff);margin-left:4px;';
-            _link2._qqqRecoveryBusy = false;
-            _link2._qqqRecoveryOrigText = '';
-        }
-        _link2.textContent = (typeof _i === 'function') ? _i('ai.error.continueTask', '继续任务') : '继续任务';
-        if (!_link2.isConnected) _box.appendChild(_link2);
-        _box._continueLink = _link2;
-    } else if (!agent._stateMeta.deferRenderUntilHouse1) {
-        // ★ 2026-08-17: 恢复失败回滚后必须完整复位（_startRecovery 曾 style.cssText='' 清掉蓝链样式）
-        _link2.style.cssText = 'text-decoration:underline;cursor:pointer;color:var(--accent-color,#4a9eff);margin-left:4px;';
-        _link2.className = 'msg-err-continue';
-        _link2._qqqRecoveryBusy = false;
-        _link2._qqqRecoveryOrigText = '';
-        _link2.textContent = (typeof _i === 'function') ? _i('ai.error.continueTask', '继续任务') : '继续任务';
-    }
+// ★ 无入口即收口（幂等）：封顶之后、闸门前、渲染守卫里共用一句，防任何一处漏掉
+function _sealIfNoEntry(agent, why) {
+    if (agent && agent._stopState === 'fatal' && !_fatalEntryOf(agent)) _sealFatalToIdle(agent, why);
 }
 
 // ★ 封顶红框中的「继续任务」链接（整行 DOM 移除，不灰化不留字） ═══
@@ -275,15 +300,15 @@ function _renderQuestErrorBox(agent, aiDiv, floorNum) {
 function _capRecoveryLink(agent, floorNum) {
     if (!agent) return;
     var _fn = (floorNum != null) ? floorNum : (agent._recoveryOriginFloor || agent._currentFloorNum);
-    if (!_fn) return;
+    if (!_fn) { _sealIfNoEntry(agent, 'cap_no_floor'); return; }
 
     // ★ V14: 数据驱动 — 找 _questErrorState 中未 capped 的楼层
     if (!agent._questErrorState) return;
     var _st = agent._questErrorState[_fn];
     if (!_st || _st.capped) {
-        // 兜底遍历找未 capped 的活跃楼层
+        // 兜底遍历找未 capped 的活跃楼层（空条目要当空处理：旧数据可能只有键没有体）
         for (var _f in agent._questErrorState) {
-            if (!agent._questErrorState[_f].capped) { _st = agent._questErrorState[_f]; _fn = parseInt(_f); break; }
+            if (agent._questErrorState[_f] && !agent._questErrorState[_f].capped) { _st = agent._questErrorState[_f]; _fn = parseInt(_f); break; }
         }
     }
     if (!_st || _st.capped) {
@@ -291,6 +316,7 @@ function _capRecoveryLink(agent, floorNum) {
             agent._stateMeta.recoveryLinkEl.remove();
             agent._stateMeta.recoveryLinkEl = null;
         }
+        _sealIfNoEntry(agent, 'cap_no_entry');   // ★ 无入口可封 = 红框已放弃
         return;
     }
 
@@ -319,6 +345,11 @@ function _capRecoveryLink(agent, floorNum) {
     }
 
     if (agent._stateMeta) agent._stateMeta.recoveryLinkEl = null;
+    // ★ 封顶 ⇒ 若无任何入口剩余，fatal 必须同批退出（唯一出口律）：
+    //   本次封顶删掉的正是 fatal 闸门唯一指向的入口，留着 fatal = 用户既发不出消息也点不到恢复。
+    //   把这句放在封顶函数的出口 = 覆盖全部封顶调用方（重试耗尽 / 恢复成功 / render 自动封顶 /
+    //   Stop 收口 / 未来任何新调用方），不依赖调用方记得补一句 seal。
+    _sealIfNoEntry(agent, 'last_entry_capped');
 }
 
 // ═══ 致命失败恢复："继续任务"唯一出口 ═══
@@ -340,7 +371,12 @@ function _startRecovery(questId, agent, linkEl) {
     }
 
     // 1. ★ 记录原始 fatal 楼层号（仅首次，不覆盖）+ 预封顶所有更旧的红框
-    if (!agent._recoveryOriginFloor) agent._recoveryOriginFloor = agent._currentFloorNum;
+    //   ★ 重试预算是「每栋死楼各 3 次」而非 quest 终身 3 次：确立新归属的同批作废旧预算
+    //     （否则上一栋死楼耗尽过的次数会算到下一栋头上，新楼点第一次就判「次数用尽」）
+    if (!agent._recoveryOriginFloor) {
+        agent._recoveryOriginFloor = agent._currentFloorNum;
+        agent._recoveryRetryCount = 0;
+    }
     if (agent._questErrorState) {
         for (var _fn in agent._questErrorState) {
             if (parseInt(_fn) < agent._recoveryOriginFloor && !agent._questErrorState[_fn].capped && typeof _capRecoveryLink === 'function') {
@@ -401,12 +437,11 @@ async function _attemptRecoverySendNewFloor(questId, agent, linkEl) {
     // ★ 恢复消息：含错误历史让 AI 看到中断原因（含时间戳）
     var _recoveryText = (typeof _i === 'function') ? _i('ai.recoverPrefix', '网络恢复重连。此前楼层中断记录：') : '网络恢复重连。此前楼层中断记录：';
     var _allLogs2 = [];
-    if (agent._questErrorLogByFloor) {
-        for (var _fn2 in agent._questErrorLogByFloor) {
-            var _fl2 = agent._questErrorLogByFloor[_fn2];
-            for (var _ei = 0; _ei < _fl2.length; _ei++) {
-                _allLogs2.push(_fl2[_ei]);
-            }
+    var _errAll = agent._questErrorState || {};
+    for (var _fn2 in _errAll) {
+        var _fl2 = (_errAll[_fn2] && _errAll[_fn2].log) || [];
+        for (var _ei = 0; _ei < _fl2.length; _ei++) {
+            _allLogs2.push(_fl2[_ei]);
         }
     }
     if (_allLogs2.length > 0) {
@@ -429,10 +464,13 @@ async function _attemptRecoverySendNewFloor(questId, agent, linkEl) {
             isRecovery: true,
         });
         await _executeSend(_intent);
-        if (agent._stopState === 'fatal') {
-            _finishRecovery(linkEl, agent, false);
-        } else {
+        // ★ 成功判据 = 「楼层真的开建了」且没有以 fatal 收场（intent._floorOpened 是唯一回执点）。
+        //   旧判据只看 _stopState !== 'fatal'：恢复消息在闸门前被退回（所有权/空内容/流式）时
+        //   状态会被复位成 idle → 误判成功 → 红框被封顶、楼层标 _recovered，而实际上什么都没发出去。
+        if (_intent && _intent._floorOpened && agent._stopState !== 'fatal') {
             _finishRecovery(linkEl, agent, true);
+        } else {
+            _finishRecovery(linkEl, agent, false);
         }
     } catch (_e) {
         agent.setStopState('fatal');
@@ -455,7 +493,13 @@ async function _retrySameFloor(questId, agent, linkEl) {
     if (!agent._recoveryRetryCount) agent._recoveryRetryCount = 0;
     if (agent._recoveryRetryCount >= 3) {
         if (typeof _capRecoveryLink === 'function') _capRecoveryLink(agent, _originFloor);
-        _finishRecovery(linkEl, agent, false);
+        // ★ 封顶 = 该楼层已放弃 → fatal 必须同批退出（唯一出口原则）：
+        //   封顶删掉的正是 fatal 闸门唯一指向的入口（红框「继续任务」）。若不退出 fatal，
+        //   此后每次发送都被闸门拦下并提示「请点击红框继续任务」——而那个链接刚被本行删掉，
+        //   用户既发不出消息也点不到恢复 → 死锁，唯一出口是重启窗口（q508 实锤）。
+        //   ★ 这里不再走 _finishRecovery：它会把链接元素重新插回已封顶的红框（僵尸入口，
+        //     点了只会早退，且会去全局搜别的任务的链接），与「封顶即无入口」直接矛盾。
+        if (agent._stopState === 'fatal' && typeof _sealFatalToIdle === 'function') _sealFatalToIdle(agent, 'retry_exhausted');
         // ★ 耗尽提示带真实原因：优先拼楼层错误日志末条——参数/配置类错误不再被通用归因
         //   （旧句恒说「计费/配额或服务器故障」，把「服务商拒绝参数」等真因盖掉）；无日志时用中性句。
         var _rxMsg = '';
@@ -475,39 +519,17 @@ async function _retrySameFloor(questId, agent, linkEl) {
         } catch (_) { }
         return;
     }
+    // ★ 次数的唯一计入点（在内容闸门之前）：拿不到原话也算一次尝试——否则「点不动」会无限循环、
+    //   永不进入耗尽分支，用户永远得不到一句真因文案。
     agent._recoveryRetryCount++;
 
-    // 2. 清旧错误日志（0-house 重试不垒行）
-    if (agent._questErrorState) delete agent._questErrorState[_originFloor];
-    if (agent._questErrorLogByFloor) delete agent._questErrorLogByFloor[_originFloor];
-    if (agent.conversation) {
-        for (var _ri = agent.conversation.length - 1; _ri >= 0; _ri--) {
-            if (agent.conversation[_ri]._error && agent.conversation[_ri]._floor === _originFloor) {
-                agent.conversation.splice(_ri, 1);
-            }
-        }
-    }
-
-    // 3. 取最新 linkEl（防 _renderAllErrorBoxes 重建红框后旧 linkEl 脱离 DOM）
-    var _box = typeof _ensureErrorBoxDOM === 'function' ? _ensureErrorBoxDOM(agent, _originFloor) : null;
-    if (_box && _box._continueLink && _box._continueLink.isConnected) {
-        linkEl = _box._continueLink;
-        agent._recoveryLinkEl = linkEl;
-    }
-
-    // 4. linkEl → █ 光块
-    if (linkEl && linkEl.isConnected) {
-        linkEl._qqqRecoveryOrigText = linkEl.textContent;
-        linkEl.textContent = '\u2588';
-        linkEl.className = 'msg-err-recovery-light';
-        linkEl.style.cssText = '';
-        linkEl._qqqRecoveryBusy = true;
-    }
-
-    // 5. 用原消息走 _executeSend（forceFloorNum 跳过 nextFloorNum，复用旧楼层 DOM）
+    // 2. 用原消息走 _executeSend（forceFloorNum 跳过 nextFloorNum，复用旧楼层 DOM）
     // ★ 2026-09-26 内容源双阶：_lastUserMsg（发送时记录，panel-pipeline）→ _lastUserInput.text
     //   （agent.send 内记录）——旧实现只有 _lastUserMsg，而它过去仅由「磁盘恢复路径」赋值
     //   → 活会话里恒 undefined → 0-house「继续任务」点击静默失效（三次烧尽重试计数后红框永久封顶）
+    // ★ 2026-12-13 次序修正：内容闸门必须排在「清空红框数据」之前——原次序先删 error state 再判内容，
+    //   内容拿不到时红框行全丢（只剩光秃秃一个链接）、失败原因永久失忆；改为先判后清（拿不到就原样留着，
+    //   由次数守卫在 3 次后统一封顶收口，用户仍拿得到真实原因文案）。
     var _lu = agent._lastUserInput || null;
     var _userContent2 = agent._lastUserMsg || ((_lu && _lu.text) || '');
     // 原始图片随行重建（仅文本一致或纯图片消息才附——保守防错带他层图片）
@@ -516,8 +538,44 @@ async function _retrySameFloor(questId, agent, linkEl) {
         _origImgs = _lu.images.map(function (_im) { return { id: _im.id, base64: _im.base64, dataUrl: _im.dataUrl, fileName: _im.fileName || '' }; });
     }
     if (!_userContent2 && !_origImgs) {
+        // 原话拿不到（老楼层 / 磁盘断层）→ 本轮发不出去，但红框数据原样保留（不丢失败原因）。
+        // 次数已在上面计入：反复点击会在第 4 次进入耗尽分支 → 封顶 + 收口 + 给真因文案，
+        // 不会变成「永远点了没反应」的无声黑洞。
         _finishRecovery(linkEl, agent, false);
         return;
+    }
+
+    // 3. 内容已确认可用 → 清旧错误日志（0-house 重试不垒行；此时清空才安全）
+    //   ★ 先存快照：本次若在闸门前被退回（根本没开建楼层），红框必须原样回来——
+    //     否则删完就剩一个光秃秃的链接，失败原因永久失忆（用户只看到「继续任务」不知道为何中断）。
+    var _savedErrState = (agent._questErrorState && agent._questErrorState[_originFloor])
+        ? JSON.parse(JSON.stringify(agent._questErrorState[_originFloor])) : null;
+    var _savedErrMsgs = [];
+    if (typeof agent.errDrop === 'function') agent.errDrop(_originFloor);
+    else if (agent._questErrorState) delete agent._questErrorState[_originFloor];
+    if (agent.conversation) {
+        for (var _ri = agent.conversation.length - 1; _ri >= 0; _ri--) {
+            if (agent.conversation[_ri]._error && agent.conversation[_ri]._floor === _originFloor) {
+                _savedErrMsgs.push({ idx: _ri, msg: agent.conversation[_ri] });
+                agent.conversation.splice(_ri, 1);
+            }
+        }
+    }
+
+    // 4. 取最新 linkEl（防 _renderAllErrorBoxes 重建红框后旧 linkEl 脱离 DOM）
+    var _box = typeof _ensureErrorBoxDOM === 'function' ? _ensureErrorBoxDOM(agent, _originFloor) : null;
+    if (_box && _box._continueLink && _box._continueLink.isConnected) {
+        linkEl = _box._continueLink;
+        agent._recoveryLinkEl = linkEl;
+    }
+
+    // 5. linkEl → █ 光块
+    if (linkEl && linkEl.isConnected) {
+        linkEl._qqqRecoveryOrigText = linkEl.textContent;
+        linkEl.textContent = '\u2588';
+        linkEl.className = 'msg-err-recovery-light';
+        linkEl.style.cssText = '';
+        linkEl._qqqRecoveryBusy = true;
     }
 
     agent._isRecovery = true;
@@ -532,10 +590,21 @@ async function _retrySameFloor(questId, agent, linkEl) {
             images: _origImgs,            // ★ 2026-09-26: 原消息自带图片随行（intent.images 恒优先于草稿）
         });
         await _executeSend(_intent);
-        if (agent._stopState === 'fatal') {
-            _finishRecovery(linkEl, agent, false);
-        } else {
+        // ★ 同层重试的成功判据同上：楼层真的开建了才算送出（退回 ≠ 成功）
+        if (_intent && _intent._floorOpened && agent._stopState !== 'fatal') {
             _finishRecovery(linkEl, agent, true);
+        } else {
+            // ★ 退回路径：红框数据与会话错误行全部原样回填（失败原因不能因一次退回而失忆）
+            try {
+                if (_savedErrState) {
+                    if (!agent._questErrorState) agent._questErrorState = {};
+                    agent._questErrorState[_originFloor] = _savedErrState;
+                }
+                for (var _sm = 0; _sm < _savedErrMsgs.length; _sm++) {
+                    agent.conversation.splice(_savedErrMsgs[_sm].idx, 0, _savedErrMsgs[_sm].msg);
+                }
+            } catch (_rbk) { }
+            _finishRecovery(linkEl, agent, false);
         }
     } catch (_e) {
         agent.setStopState('fatal');
@@ -555,6 +624,10 @@ function _finishRecovery(linkEl, agent, succeeded) {
     agent._recoveryStartPerf = 0;
     agent._deferRenderUntilHouse1 = false;
     agent._stateMeta.deferRenderUntilHouse1 = false;
+    // ★ 恢复标记必在此清零（无论成败）：本轮若被闸门/异常挡在 agent.send 之前，
+    //   _isRecovery 就没人消费 → 用户下一条普通消息会被标成 _system（不进气泡、不算原话）。
+    agent._isRecovery = false;
+    agent._inRecoverySend = false;
 
     if (succeeded) {
         // ★ V1 fix: 保存原始 fatal 楼层号，清除 _error 消息防重启假复活
@@ -567,11 +640,11 @@ function _finishRecovery(linkEl, agent, succeeded) {
                     _rcm._recovered = true;
                 }
             }
-            // 清除内存错误日志（防 _renderQuestErrorBox 重复渲染）
-            if (agent._questErrorLogByFloor && agent._questErrorLogByFloor[_originFloor]) {
-                delete agent._questErrorLogByFloor[_originFloor];
-            }
+            // 清除内存错误日志（防红框重复渲染）
+            if (typeof agent.errDrop === 'function') agent.errDrop(_originFloor);
         }
+        // ★ 重试预算随楼层一起吃干净：下一栋死楼重新拥有 3 次
+        agent._recoveryRetryCount = 0;
         // ★ V14 fix: 传 _originFloor 防 _recoveryOriginFloor 已清零导致误伤新楼层
         if (typeof _capRecoveryLink === 'function') _capRecoveryLink(agent, _originFloor);
         // ★ 2026-09-17: 恢复成功后立即补一次背包重建——刚标记 _recovered 的中断楼层残块不必等
@@ -600,10 +673,15 @@ function _finishRecovery(linkEl, agent, succeeded) {
                 }
             }
             // 兜底：全局搜 msg-err-recovery-light 或 msg-err-continue（刚被 _renderAllErrorBoxes 重建后可能残留）
+            // ★ 归属过滤不可省：只认本 agent / 本 quest 的链接——旧实现取第一个带 _qqqQuestId 的元素，
+            //   会把**别的任务**的链接改成「继续任务」可点态（跨 quest 改写 + 本楼入口未恢复）。
             if (!_restoreEl || !_restoreEl.isConnected) {
                 var _allRecovery = document.querySelectorAll('.msg-err-recovery-light, .msg-err-continue');
                 for (var _ari = 0; _ari < _allRecovery.length; _ari++) {
-                    if (_allRecovery[_ari].isConnected && _allRecovery[_ari]._qqqQuestId) { _restoreEl = _allRecovery[_ari]; break; }
+                    var _rcEl = _allRecovery[_ari];
+                    if (!_rcEl.isConnected) continue;
+                    if (_rcEl._qqqAgent !== agent && _rcEl._qqqQuestId !== agent._questId) continue;
+                    _restoreEl = _rcEl; break;
                 }
             }
         }
@@ -631,6 +709,8 @@ function _finishRecovery(linkEl, agent, succeeded) {
 }
 
 // ★ Stop 按钮在 fatal+活跃红框态 → 封顶所有活跃红框 → idle
+//   ★ 单一收口机：封顶后的状态退出全交给 _sealFatalToIdle（旧实现手敲五个字段，
+//     漏掉 _recoveryRetryCount / _deferRenderUntilHouse1 / _isRecovery → 下一栋楼被当成恢复中）
 function _capRedBoxAndSeal() {
     var ag = (typeof _resolveBtnAgent === 'function') ? _resolveBtnAgent() : _activeAgent;
     if (!ag || ag._stopState !== 'fatal') return;
@@ -642,12 +722,7 @@ function _capRedBoxAndSeal() {
             }
         }
     }
-    ag.setStopState('idle');
-    ag._floorFatal = false;
-    ag._recoveryOriginFloor = 0;
-    ag._recoveryInProgress = false;
-    ag._streaming = false;
-    if (typeof setStreaming === 'function') setStreaming(false);
+    _sealFatalToIdle(ag, 'user_stop');
 }
 
 // ---- textarea helpers ----s ----

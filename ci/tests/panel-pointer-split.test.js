@@ -66,11 +66,17 @@ test('pipeline: 链尾复位机制整体删除（无需劫持即无需复位）'
 
 test('pipeline: 错误归属恒本楼层 agent（不再按面板指针分叉）', () => {
   assert.ok(!/if \(_activeAgent === agent\) \{\s*\n\s*if \(aiDiv && aiDiv\._floorCompleted\)/.test(PIPE), 'onError 指针分叉回潮');
-  assert.match(PIPE, /agent\._questErrorState\[_errFloorNum\]\.log\.push/, 'onError 未写红框真理源');
+  // 红框数据只有一个写入口：agent.errLog(floor)（2026-12-13 单一行存储后，直写 _questErrorState
+  // 与旧 _questErrorLogByFloor 双写都已删除——两份数据必然分叉，一处封顶另一处还留着活入口）
+  assert.match(PIPE, /agent\.errLog\(_errFloorNum\)\.push/, 'onError 未写红框真理源（唯一入口 agent.errLog）');
   assert.match(PIPE, /agent\.conversation\.push\(\{\s*\n\s*role: 'assistant',\s*\n\s*content: msg,/, 'onError 未写会话错误消息');
   assert.match(PIPE, /_renderQuestErrorBox\(agent, null, _errFloorNum\);/, 'onError 未渲染红框');
+  // 归属赋值只允许出现在唯一渲染器 _renderAllErrorBoxes 里，共两处（█ 光块 + 文字链接）。
+  //   ★ 2026-12-14：旧门槛是「≥3」，因为那时 _renderQuestErrorBox 还是第二套渲染器（自己又建一遍链接）。
+  //   第二套渲染器已收成转发壳，所以这里恒为 2；多于 2 = 第三套建链接的代码又长出来了。
   const owned = SEND.match(/_qqqQuestId = agent\._questId \|\| questActiveId;/g) || [];
-  assert.ok(owned.length >= 3, '红框「继续任务」归属未按 agent（发现 ' + owned.length + ' 处，需 ≥3）');
+  assert.equal(owned.length, 2,
+    '「继续任务」链接归属只能由唯一渲染器写（发现 ' + owned.length + ' 处，应为 2）——多出来 = 又有人在别处建链接');
 });
 
 test('排水锁按 quest 持有（后台楼不得堵前台队列）', () => {

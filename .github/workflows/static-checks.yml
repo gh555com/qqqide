@@ -10,6 +10,7 @@ name: Static checks
 on:
   workflow_dispatch:
   push:
+    branches: [qq, main]
     paths:
       - 'server-app/**'
       - 'shell/**'
@@ -18,6 +19,7 @@ on:
       - 'tsconfig.json'
       - '.eslintrc.js'
       - 'package.json'
+      - '.gitattributes'
       - '.github/workflows/static-checks.yml'
   pull_request:
     paths:
@@ -28,6 +30,7 @@ on:
       - 'tsconfig.json'
       - '.eslintrc.js'
       - 'package.json'
+      - '.gitattributes'
       - '.github/workflows/static-checks.yml'
 
 permissions:

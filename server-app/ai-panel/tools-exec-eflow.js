@@ -55,7 +55,7 @@ async function _eflowDataRoot(bridge) {
 //   取最近一条「真实用户消息」（排除 rules 注入 / GUIDE / 恢复楼系统代发），剥掉系统追加的时间块。
 //   模型自己写 confirm="1" 不算——那等于让被告自己当法官。
 function _eflowUserTruth(ag) {
-    var out = { ok: false, text: '', seq: -1, floor: 0, qid: '' };
+    var out = { ok: false, text: '', seq: -1, floor: 0, floors: 0, qid: '' };
     try {
         if (!ag) return out;
         out.qid = String(ag._questId || '');
@@ -76,6 +76,8 @@ function _eflowUserTruth(ag) {
             out.floor = Number(last._floor) || 0;
         }
         out.ok = !!last;
+        // ★ 单调锚点：楼层号（compression 不会让它回退）；消息条数 seq 只做兜底
+        out.floors = Number(ag._ctx && ag._ctx.totalFloors) || 0;
     } catch (_) { }
     return out;
 }
@@ -115,9 +117,12 @@ async function executeEflow(args, ownerAgent) {
             // ★ 原话只认会话真相（模型自填的那份一律不理）：把用户没说过的话写成 1 也无效
             confirm: truth.text,
             userSeq: truth.seq,
-            userFloor: truth.floor,
+            // 楼层号取两者较大值：ask 时记的是当时的楼层，确认时一定比它大一层
+            userFloor: Math.max(truth.floor || 0, truth.floors || 0),
             questId: truth.qid,
-            token: String((args && args.token) || ''),            // global on/off：ask 拿到的一次性令牌
+            // 令牌只是提示（带上也行）；真正的凭证是会话真相 + 楼层锚点：
+            //   模型跨楼层搬运随机串是件不可靠的事（上下文一压缩就丢）——丢了不该导致功能哑火。
+            token: String((args && args.token) || ''),
             via: 'ai',                                            // 硬编码：AI 永远走令牌闸门（设置面板自己调 core，不经这里）
             dataRoot: await _eflowDataRoot(bridge)
         });

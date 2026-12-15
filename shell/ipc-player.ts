@@ -52,7 +52,21 @@ const _PLAYER_MIN_W = 540;
 const _PLAYER_MIN_H = 320;
 
 // 音频扩展名（仅用于开窗默认尺寸/最小高判定；与引擎 _AUDIO_EXTS / roam 白名单同口径）
-const _AUDIO_EXTS: Record<string, 1> = { '.mp3': 1, '.wav': 1, '.flac': 1, '.m4a': 1, '.aac': 1, '.ogg': 1, '.oga': 1, '.opus': 1, '.weba': 1, '.wma': 1, '.aiff': 1, '.aif': 1, '.ape': 1, '.ac3': 1, '.mka': 1, '.amr': 1, '.au': 1 };
+// ★ 2026-12-10 与 core/media-kinds.js AUDIO / media-engine._AUDIO_EXTS 同口径扩容：
+//   MIDI 乐谱族 + 高通/无损/专业容器 + tracker 模块音乐（全部可播；见 media-kinds 头注释）
+const _AUDIO_EXTS: Record<string, 1> = {
+    '.mp3': 1, '.wav': 1, '.flac': 1, '.m4a': 1, '.m4b': 1, '.m4r': 1, '.mp2': 1, '.aac': 1, '.ogg': 1, '.oga': 1,
+    '.opus': 1, '.weba': 1, '.wma': 1, '.aiff': 1, '.aif': 1, '.ape': 1, '.ac3': 1, '.mka': 1, '.amr': 1, '.au': 1,
+    '.mid': 1, '.midi': 1, '.rmi': 1, '.kar': 1, '.smf': 1,
+    '.wv': 1, '.voc': 1, '.dsf': 1, '.dts': 1, '.dtshd': 1, '.mlp': 1, '.thd': 1, '.truehd': 1,
+    '.tta': 1, '.mpc': 1, '.mpp': 1, '.shn': 1, '.caf': 1, '.w64': 1,
+    '.669': 1, '.amf': 1, '.ams': 1, '.dbm': 1, '.digi': 1, '.dmf': 1, '.dsm': 1, '.dtm': 1,
+    '.far': 1, '.gdm': 1, '.ice': 1, '.imf': 1, '.it': 1, '.j2b': 1, '.m15': 1, '.med': 1,
+    '.mmcmp': 1, '.mms': 1, '.mo3': 1, '.mod': 1, '.mptm': 1, '.mt2': 1, '.mtm': 1, '.nst': 1,
+    '.okt': 1, '.plm': 1, '.ppm': 1, '.psm': 1, '.pt36': 1, '.ptm': 1, '.s3m': 1, '.sfx': 1,
+    '.sfx2': 1, '.st26': 1, '.stk': 1, '.stm': 1, '.stp': 1, '.ult': 1, '.umx': 1, '.wow': 1,
+    '.xm': 1, '.xpk': 1,
+};
 // 视频扩展名（Roam 右键「加入播放列表」文件夹递归收集白名单；与 roam _OVERLAY_VIDEO_EXTS / Q 键同口径——注意 .ts 排除）
 const _VIDEO_EXTS: Record<string, 1> = { '.mp4': 1, '.m4v': 1, '.webm': 1, '.mkv': 1, '.mov': 1, '.ogv': 1, '.avi': 1, '.wmv': 1, '.flv': 1, '.rmvb': 1, '.rm': 1, '.mpg': 1, '.mpeg': 1, '.m2ts': 1, '.mts': 1, '.3gp': 1, '.vob': 1, '.asf': 1, '.f4v': 1, '.ogm': 1 };
 

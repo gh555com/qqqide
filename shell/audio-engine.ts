@@ -15,6 +15,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as readline from 'readline';
 import { toPythonwExe } from './py-broker';
+import { resolveEngineFile } from './bin-resolve';
 
 interface PendingCall {
     resolve: (v: any) => void;
@@ -37,19 +38,8 @@ export class AudioEngine {
     onEvent(cb: (evt: any) => void): void { this.eventCb = cb; }
 
     private resolveScript(): string | null {
-        const candidates = [
-            path.join(this.appRoot, 'engines', 'miniaudio_bridge.py'),
-            path.join(this.appRoot, 'resources', 'app', 'engines', 'miniaudio_bridge.py'),
-        ];
-        // ★ mac .app: resources/app 在 Contents/Resources/app —— app.getAppPath() 兜底（2026-09-14）
-        try {
-            const ap = require('electron').app.getAppPath();
-            candidates.push(path.join(ap, 'engines', 'miniaudio_bridge.py'));
-        } catch { /* ignore */ }
-        for (const p of candidates) {
-            if (fs.existsSync(p)) { return p; }
-        }
-        return null;
+        // 引擎目录布局只在 shell/bin-resolve.ts（含绿色包 / 开发根 / mac .app 三套判定）
+        return resolveEngineFile('miniaudio_bridge.py', this.appRoot);
     }
 
     private resolvePython(): string {

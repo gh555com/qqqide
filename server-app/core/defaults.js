@@ -7,6 +7,7 @@ window.qqqideDefaults = {
     'ai.defaultTier': 3,
     'ai.compressLevel': 'full',     // 上下文背包自动压缩三档（off/medium/full，唯一档位设置）；绿色包出厂默认 = 全托管（2026-09-23 q326 定案）
     'ai.floorCap': '16',            // AI 面板单 quest 最多显示已封顶楼层数（16/32/64，32/64=激活用户功能；64 档 2026-09-06）
+    'ai.runBudgetSec': '120',       // 单条命令交还控制权的上限（秒；0 = 不限，仍受 2h 机器上限）——命令卡实时条同源
     'editor.undoMode': 'char',
     'timeline.trackRunCommand': false,
     'desktop.shortcut': true,

@@ -597,6 +597,9 @@ export class CdpSniffer {
                     execSync(`taskkill /pid ${pid} /T /F`, {
                         stdio: 'ignore',
                         env: { ...process.env, QQQ_NO_TRACK: '1' },
+                        windowsHide: true,
+                        // ★ 同步调用必须有上限：杀不掉的浏览器会让主进程永久阻塞（无出口 = 空等）
+                        timeout: 8000,
                     });
                 } catch { }
             }

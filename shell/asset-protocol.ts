@@ -13,6 +13,7 @@ import { ChildProcess, spawn as cpSpawn } from 'child_process';
 import { StateStore } from './state-sqlite';
 import { getDataDir } from './portable-paths';
 import { resolvePythonPath } from './py-broker';
+import { resolveEngineFile } from './bin-resolve';
 
 // ---- Asset file allow-list ----
 const _assetFileBuiltinRoots: string[] = [];
@@ -148,12 +149,16 @@ export function registerAssetProtocol(portableRoot: string): void {
 
             const root = roots[resource];
             if (!root) { return callback({ error: -6 }); }
+            const rootNorm = path.normalize(root);
+            // ★ 边界必须到路径分隔符：startsWith(root) 会把 C:\foo 前缀的 C:\foobar 误放行
+            const _within = (base: string, p: string): boolean =>
+                p === base || p.startsWith(base.endsWith(path.sep) ? base : base + path.sep);
             const resolved = path.normalize(path.join(root, subPath));
-            if (!resolved.startsWith(root)) { return callback({ error: -10 }); }
+            if (!_within(rootNorm, resolved)) { return callback({ error: -10 }); }
 
             if (resource === 'monaco' && !fs.existsSync(resolved) && roots['monaco_deps']) {
                 const fallback = path.normalize(path.join(roots['monaco_deps'], subPath));
-                if (fallback.startsWith(roots['monaco_deps']) && fs.existsSync(fallback)) {
+                if (_within(path.normalize(roots['monaco_deps']), fallback) && fs.existsSync(fallback)) {
                     return callback({ path: fallback });
                 }
             }
@@ -163,7 +168,7 @@ export function registerAssetProtocol(portableRoot: string): void {
             if (resource === 'monaco' && !fs.existsSync(resolved) && roots['monaco-maps'] && subPath.startsWith('/min-maps/')) {
                 const realSubPath = subPath.slice('/min-maps'.length); // ← 剥掉多余的 /min-maps 前缀
                 const mapsFallback = path.normalize(path.join(roots['monaco-maps'], realSubPath));
-                if (mapsFallback.startsWith(roots['monaco-maps']) && fs.existsSync(mapsFallback)) {
+                if (_within(path.normalize(roots['monaco-maps']), mapsFallback) && fs.existsSync(mapsFallback)) {
                     return callback({ path: mapsFallback });
                 }
             }
@@ -182,27 +187,15 @@ let _diskFreeCache: { t: number; key: string; data: Record<string, DiskFreeEntry
 const _DISK_FREE_TTL_MS = 30 * 1000;
 
 function resolveKpBridge(portableRoot: string): { script: string; python: string } | null {
-    const candidates = [
-        path.join(portableRoot, 'engines', 'kp_bridge.py'),
-        path.join(portableRoot, 'resources', 'app', 'engines', 'kp_bridge.py'),
-    ];
-    // ★ mac .app 布局（2026-09-23）：portableRoot(=Contents/MacOS) 拼不出 engines
-    //   （实挂 Contents/Resources/app/engines，符号链接→qqqide-data/engines）→ resourcesPath 兜底。
-    try {
-        const rp = (process as any).resourcesPath;
-        if (rp) candidates.push(path.join(rp, 'app', 'engines', 'kp_bridge.py'));
-    } catch { /* ignore */ }
-    for (const p of candidates) {
-        if (fs.existsSync(p)) {
-            // ★ 解释器统一阶梯（唯一机器 resolvePythonPath）：内置 python → 注册表 QQQIDE_PYTHON_DIR → PATH。
-            //   禁裸名 "python"：无系统 Python 的机器会命中 Microsoft Store 假存根（rc 9009 全静默）→ 盘符不出数字
-            const py = process.env.QQQ_PYTHON
-                || resolvePythonPath(portableRoot)
-                || (process.platform === 'win32' ? 'python' : 'python3');
-            return { script: p, python: py };
-        }
-    }
-    return null;
+    // 引擎目录布局只在 shell/bin-resolve.ts（含绿色包 / 开发根 / mac .app 三套判定）
+    const script = resolveEngineFile('kp_bridge.py', portableRoot);
+    if (!script) { return null; }
+    // ★ 解释器统一阶梯（唯一机器 resolvePythonPath）：内置 python → 注册表 QQQIDE_PYTHON_DIR → PATH。
+    //   禁裸名 "python"：无系统 Python 的机器会命中 Microsoft Store 假存根（rc 9009 全静默）→ 盘符不出数字
+    const py = process.env.QQQ_PYTHON
+        || resolvePythonPath(portableRoot)
+        || (process.platform === 'win32' ? 'python' : 'python3');
+    return { script: script, python: py };
 }
 
 function diskFreeNodeFallback(drives: string[]): Record<string, DiskFreeEntry> {

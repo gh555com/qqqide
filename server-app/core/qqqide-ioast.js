@@ -173,7 +173,9 @@
     else countEl.textContent = '';
 
     var elapsedEl = el.querySelector('.qiioast-elapsed');
-    if (typeof opts.elapsed === 'number') elapsedEl.textContent = '\u23F1 ' + opts.elapsed.toFixed(1) + 's';
+    // ★ 耗时只印整数秒（入参是 0.5s 刷新的浮点秒）：旧实现 toFixed(1) → 卡片上每半秒跳一个带小数的值（14.5s → 15.0s）。
+    //   取整只影响显示，进度/取消不受影响；禁再回潮成小数。
+    if (typeof opts.elapsed === 'number') elapsedEl.textContent = '\u23F1 ' + Math.max(0, Math.floor(opts.elapsed)) + 's';
     else elapsedEl.textContent = '';
 
     // ★ 取消按钮默认隐藏（2026-10-01）：仅显式 cancelable:true + onCancel 才出现——

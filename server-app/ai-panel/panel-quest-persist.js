@@ -124,6 +124,61 @@ async function _readCtxJson(questId) {
     }
 }
 
+// ★ payload 构建防炸（2026-12-09 · 纯收益）：builder 里含 DOM flush / A4 快照，
+//   一抛错整层楼就一个字节都不落盘（旧实现 builder 在保存链最前，异常被外层 catch 静默吞掉）。
+//   这里炸了就退到最小 payload —— 正文照常落盘，只丢 DOM 侧快照。
+function _safeBuildFloorPayload(ag, floorNum, opts, fallbackFn) {
+    if (typeof window._a4BuildCompleteFloorPayload === 'function') {
+        try {
+            var _p = window._a4BuildCompleteFloorPayload(ag, floorNum, opts);
+            if (_p && typeof _p === 'object') return _p;
+        } catch (_bpErr) {
+            var _bpMsg = (_bpErr && _bpErr.message) || String(_bpErr);
+            try { if (ag && typeof ag._writeFileLog === 'function') ag._writeFileLog('⚠ floor payload builder failed f=' + floorNum + ': ' + _bpMsg); } catch (_) { }
+            try { if (window.__crashNet) window.__crashNet.log({ kind: 'floor-payload-build-failed', f: floorNum, err: _bpMsg }); } catch (_) { }
+        }
+    }
+    try { return fallbackFn(); } catch (_fbErr) {
+        return { question: '', conversation: [], houses: [], createdAt: Date.now() };
+    }
+}
+
+// ★ 楼层落盘校验：楼层完备 ⟺ all.json 在盘（列表 / 索引 / 恢复 / 分享 / search_quest 全认它）
+async function _floorJsonOnDisk(questId, floorNum) {
+    try {
+        if (typeof questStore === 'undefined' || !questStore || !questStore.loadFloor) return true;
+        var _fd = await questStore.loadFloor(questId, floorNum, true);
+        return !!_fd;
+    } catch (_) { return false; }
+}
+
+// ★ 终局落盘（2026-12-09）：写完读回校验，缺则补写一次。
+//   旧路径写一次、失败一律静默 → 任何一次抖动都等于整层楼隐形（磁盘只剩 all.txt）。
+async function _saveFloorVerified(questId, ag, floorNum) {
+    var fn = floorNum || (ag && ag._currentFloorNum) || 0;
+    if (!questId || !ag || !fn) return false;
+    var _err1 = null;
+    try { await _saveAgentQuestData(questId, ag, fn); } catch (_e1) { _err1 = _e1; }
+    if (await _floorJsonOnDisk(questId, fn)) return true;
+    try { await _saveAgentQuestData(questId, ag, fn); } catch (_e2) { _err1 = _err1 || _e2; }
+    if (await _floorJsonOnDisk(questId, fn)) return true;
+    // 两次都没落盘 → 必须留痕（禁静默）
+    var _msg = '✗ floor NOT persisted q=' + questId + ' f=' + fn + (_err1 ? (': ' + ((_err1 && _err1.message) || _err1)) : ' (saveFloor refused)');
+    try { if (typeof ag._writeFileLog === 'function') ag._writeFileLog(_msg); } catch (_) { }
+    try { if (window.__crashNet) window.__crashNet.log({ kind: 'floor-not-persisted', q: questId, f: fn }); } catch (_) { }
+    try {
+        // 目录已不在磁盘那种拒写，内层（saveFloorMissed）已经上屏过 → 这里只在没上过屏时补一次，防双 toast
+        if (!(ag._floorSaveWarned && ag._floorSaveWarned[fn])) {
+            ag._floorSaveWarned = ag._floorSaveWarned || {};
+            ag._floorSaveWarned[fn] = 1;
+            if (parent && parent.qqqideQoast) {
+                parent.qqqideQoast.show(typeof _qq === 'function' ? _qq('ai.pipeline.floorNotPersisted', '楼层未落盘：这一层重启后会消失，请立刻把内容复制出去') : '楼层未落盘：这一层重启后会消失，请立刻把内容复制出去', { type: 'error', duration: 10000 });
+            }
+        }
+    } catch (_) { }
+    return false;
+}
+
 async function _saveAgentQuestData(questId, ag, floorNum, opts) {
     if (!questId || !ag) return;
     if (!floorNum) floorNum = ag._currentFloorNum;
@@ -163,20 +218,19 @@ async function _saveAgentQuestData(questId, ag, floorNum, opts) {
         }
 
         // ★ 统一 payload 构建（使用该楼层自己的 startIdx，非 ag._floorStartIdx 可能已变化）
-        //   注：saveFloor 返回 false = 拒写（目录已不在磁盘），由下方统一上报
-        var floorPayload = (typeof window._a4BuildCompleteFloorPayload === 'function')
-            ? window._a4BuildCompleteFloorPayload(ag, floorNum, opts)
-            : {
-                question: (ag._lastUserInput && ag._lastUserInput.text) || '',
-                conversation: ag.conversation ? ag.conversation.slice(meta.floorStartIdx || 0) : [],
-                houses: (ag._houses || []).slice(),
-                costWge: ag._floorCostWge,
-                lastUserInput: ag._lastUserInput,
-                allTxtPath: meta.allTxtPath || '',
-                _floorStartIdx: meta.floorStartIdx || 0,
-                _fDir: meta.allTxtPath ? meta.allTxtPath.replace(/[\\/]all\.txt$/g, '').replace(/[\\/]$/, '') + '/' : '',
-                createdAt: Date.now()
-            };
+        //   注：saveFloor 返回 false = 拒写（目录已不在磁盘），由下方统一上报        var floorPayload = _safeBuildFloorPayload(ag, floorNum, opts, function () {
+            return {
+                question: (ag._lastUserInput && ag._lastUserInput.text) || '',
+                conversation: ag.conversation ? ag.conversation.slice(meta.floorStartIdx || 0) : [],
+                houses: (ag._houses || []).slice(),
+                costWge: ag._floorCostWge,
+                lastUserInput: ag._lastUserInput,
+                allTxtPath: meta.allTxtPath || '',
+                _floorStartIdx: meta.floorStartIdx || 0,
+                _fDir: meta.allTxtPath ? meta.allTxtPath.replace(/[\\/]all\.txt$/g, '').replace(/[\\/]$/, '') + '/' : '',
+                createdAt: Date.now()
+            };
+        });
 
         floorPayload._serverFloorId = ag._floorId || '';
 

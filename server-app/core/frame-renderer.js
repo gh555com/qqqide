@@ -79,7 +79,20 @@
   // ═══ 扩展名表（老 q3 global.js 原表）═══
   var IMAGE_EXTS = { '.png':1,'.jpg':1,'.jpeg':1,'.gif':1,'.bmp':1,'.webp':1,'.ico':1,'.tiff':1,'.tif':1,'.svg':1,'.ai':1,'.eps':1,'.cdr':1,'.psd':1 };
   var VIDEO_EXTS = { '.mp4':1,'.mkv':1,'.webm':1,'.avi':1,'.mov':1,'.wmv':1,'.flv':1,'.rmvb':1,'.mpeg':1,'.mpg':1,'.3gp':1,'.m4v':1,'.f4v':1,'.ts':1,'.mts':1,'.m2ts':1,'.vob':1 };
-  var AUDIO_EXTS = { '.mp3':1,'.wav':1,'.flac':1,'.m4a':1,'.aac':1,'.ogg':1,'.wma':1 };
+  // ★ 2026-12-10 与 core/media-kinds.js AUDIO 同口径扩容（本表只用于文件图标/分类）
+  var AUDIO_EXTS = {
+    '.mp3':1,'.wav':1,'.flac':1,'.m4a':1,'.m4b':1,'.m4r':1,'.mp2':1,'.aac':1,'.ogg':1,'.oga':1,
+    '.opus':1,'.weba':1,'.wma':1,'.aiff':1,'.aif':1,'.ape':1,'.ac3':1,'.mka':1,'.amr':1,'.au':1,
+    '.mid':1,'.midi':1,'.rmi':1,'.kar':1,'.smf':1,
+    '.wv':1,'.voc':1,'.dsf':1,'.dts':1,'.dtshd':1,'.mlp':1,'.thd':1,'.truehd':1,
+    '.tta':1,'.mpc':1,'.mpp':1,'.shn':1,'.caf':1,'.w64':1,
+    '.669':1,'.amf':1,'.ams':1,'.dbm':1,'.digi':1,'.dmf':1,'.dsm':1,'.dtm':1,
+    '.far':1,'.gdm':1,'.ice':1,'.imf':1,'.it':1,'.j2b':1,'.m15':1,'.med':1,
+    '.mmcmp':1,'.mms':1,'.mo3':1,'.mod':1,'.mptm':1,'.mt2':1,'.mtm':1,'.nst':1,
+    '.okt':1,'.plm':1,'.ppm':1,'.psm':1,'.pt36':1,'.ptm':1,'.s3m':1,'.sfx':1,
+    '.sfx2':1,'.st26':1,'.stk':1,'.stm':1,'.stp':1,'.ult':1,'.umx':1,'.wow':1,
+    '.xm':1,'.xpk':1,
+  };
   var BROWSER_NATIVE = { '.png':1,'.jpg':1,'.jpeg':1,'.gif':1,'.bmp':1,'.webp':1,'.svg':1,'.ico':1 };
   var TEXT_EXTS = {
     '.txt':1,'.md':1,'.markdown':1,'.log':1,'.ini':1,'.cfg':1,'.conf':1,'.config':1,

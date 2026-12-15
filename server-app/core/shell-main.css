@@ -884,7 +884,7 @@
 }
 
 /* 已完成活动 → 精简豆腐块：只显示活动名 + ✓（进度条/数字/图标隐藏），外边框颜色不变，整体变窄
-   ★ 例外：原料与基本权利达标不精简——见下方 ge50 专属块（目标进度恒可见） */
+   ★ 全场统一：任一活动达标即精简（原料与基本权利同样不再显示满格条） */
 .qqq-act-widget.qqq-act-compact {
   padding: 3px 8px;
   gap: 0;
@@ -913,20 +913,6 @@
   color: #b58900;
 }
 
-/* ★ 原料与基本权利达标态：保留「图标 + 名称 + 满格进度条」，✓ 仍追加在名称后
-   （50 ge 目标进度恒可见——紧凑精简只对清爽生效；覆盖上面 compact 块的隐藏与收紧） */
-.qqq-act-widget.qqq-act-ge50.qqq-act-compact {
-  padding: 3px 9px 3px 8px;
-  gap: 6px;
-}
-
-.qqq-act-widget.qqq-act-ge50.qqq-act-compact .qqq-act-track {
-  display: inline-block;
-}
-
-.qqq-act-widget.qqq-act-ge50.qqq-act-compact .qqq-act-icon {
-  display: inline;
-}
 
 .qqq-act-widget.qqq-act-vibe:hover {
   border-color: #3f96d8;
@@ -1001,14 +987,13 @@
   box-shadow: 0 0 8px rgba(181, 137, 0, .5);
 }
 
-/* 满格渐变归清爽（绿黄高亮），vibe 满格保持蓝渐变（同正常态，靠发光+✓区分） */
+/* 满格渐变归清爽（绿黄高亮），vibe 满格保持蓝渐变（同正常态，靠发光+✓区分）
+   注：达标即精简（进度条隐藏），故 ge50 不再需要满格填充色规则 */
 .qqq-act-widget.qqq-act-cool.qqq-act-done .qqq-act-fill {
   background: linear-gradient(90deg, #859900, #b58900);
 }
 
-.qqq-act-widget.qqq-act-ge50.qqq-act-done .qqq-act-fill {
-  background: #b58900;
-}
+
 
 /* vibe 倒计时前缀文字（「剩/距下次」）— 与赞助商文字 100% 同外观：
    无 font-family（继承 body 默认 UI 字体，不落父级等宽）+ 11px + 次级色（赞助商同款） */
@@ -1544,6 +1529,33 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   text-overflow: ellipsis;
 }
 .qqq-wq-hover-cmeta .qqq-wq-broken { color: var(--red); }
+
+/* 清理钮（手动清缓存；唯一入口 = bridge.media.cleanCache）
+   两次点击确认：首点进入 armed 态（文字变「确认清理（X MB）」+ 橙描边），5s 无操作自动复位 */
+.qqq-wq-hover-clean-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.qqq-wq-hover-clean {
+  font-family: Consolas, monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;
+  font-size: 10px;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  padding: 1px 8px;
+  line-height: 1.5;
+}
+.qqq-wq-hover-clean:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+.qqq-wq-hover-clean.qqq-wq-clean-armed {
+  color: var(--orange);
+  border-color: var(--orange);
+}
+.qqq-wq-hover-clean:disabled { opacity: 0.5; }
 
 
 /* ============================================================================
@@ -2342,5 +2354,20 @@ html:not([data-theme="dark"]) .qqq-cpu-hover-chart .qqq-mem-bootline {
 .qqq-mem-hover:not(.qqq-mem-hover-show) .qqq-cpu-dot-pulse {
   animation: none;
 }
+
+/* ═══ 最近文件夹行尾删除钮（唯一实现 core/recent-folders.js buildRow；两处消费：AI 视口「+」下拉 / qd 菜单开新窗口下拉）═══
+   位置契约：× 恒在行尾（右侧）；行首位属于 search 记忆下拉（另一个域，类 .hx）。
+   命中矩形 = 18px 宽 × 整行高（上下负 margin 由 buildRow 按各自行 padding 写入，光标一进矩形就变红）。
+   ★ 红色必须压过「行悬停提亮」：提亮 (0,2,0) → 红 (0,3,0)。禁底色方块、禁改 cursor（全局铁律）。 */
+.rf-del {
+  width: 18px; flex: none; display: flex; align-items: center; justify-content: center;
+  align-self: stretch; color: rgba(0, 0, 0, 0.16);
+}
+.rf-del .qqi { width: 12px; height: 12px; }
+.rf-row:hover .rf-del { color: rgba(0, 0, 0, 0.42); }
+.rf-row:hover .rf-del:hover { color: var(--red); }
+[data-theme="dark"] .rf-del { color: rgba(255, 255, 255, 0.18); }
+[data-theme="dark"] .rf-row:hover .rf-del { color: rgba(255, 255, 255, 0.5); }
+[data-theme="dark"] .rf-row:hover .rf-del:hover { color: var(--red); }
 
 

@@ -31,6 +31,7 @@
 import { ipcMain, WebContents } from 'electron';
 import { spawn, ChildProcess, ChildProcessWithoutNullStreams } from 'child_process';
 import { mi } from './main-i18n';
+import { enginesRoot } from './component-checker';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -91,10 +92,7 @@ export function _qmdCmdline(shellType: string, appRoot: string): { cmdline: stri
     if (shellType === 'gitbash') {
         // git 组件内 bash（ipc-kmd._resolveShell 同款解析）；ConPTY 下 bash 原生 UTF-8
         try {
-            const resApp = path.join(appRoot, 'resources', 'app');
-            const gitDir = fs.existsSync(path.join(resApp, 'engines', 'git'))
-                ? path.join(resApp, 'engines', 'git')
-                : path.join(appRoot, 'engines', 'git');
+            const gitDir = path.join(enginesRoot(appRoot), 'engines', 'git');
             const bash = path.join(gitDir, 'bin', 'bash.exe');
             if (fs.existsSync(bash)) {
                 env.MSYSTEM = 'MINGW64';

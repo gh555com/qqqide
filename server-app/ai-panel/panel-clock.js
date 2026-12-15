@@ -38,11 +38,9 @@ function _saveAgentFloor(ag, questId, force) {
         if (ag._lastAutoSaveLen && convLen <= ag._lastAutoSaveLen) return;
         ag._lastAutoSaveLen = convLen;
     }
-    var payload;
-    if (typeof window._a4BuildCompleteFloorPayload === 'function') {
-        payload = window._a4BuildCompleteFloorPayload(ag, floorNum, { skipDomFlush: true });
-    } else {
-        payload = {
+    // ★ payload 构建走防炸入口（builder 抛错 = 整层楼不落盘；炸了就退最小 payload）
+    var _fallbackFloorPayload = function () {
+        return {
             question: (ag._lastUserInput && ag._lastUserInput.text) || '',
             conversation: ag.conversation ? ag.conversation.slice() : [],
             houses: (ag._houses || []).slice(),
@@ -55,6 +53,13 @@ function _saveAgentFloor(ag, questId, force) {
             passbyCity: ag._serverCity || '',
             createdAt: Date.now()
         };
+    };
+    var payload;
+    if (typeof _safeBuildFloorPayload === 'function') {
+        payload = _safeBuildFloorPayload(ag, floorNum, { skipDomFlush: true }, _fallbackFloorPayload);
+    } else {
+        try { payload = (typeof window._a4BuildCompleteFloorPayload === 'function') ? window._a4BuildCompleteFloorPayload(ag, floorNum, { skipDomFlush: true }) : null; } catch (_pbErr) { payload = null; }
+        if (!payload) payload = _fallbackFloorPayload();
     }
     questStore.saveFloor(questId, floorNum, payload).then(function (_autoOk) {
         // ★ 拒写（false）= 楼层目录已不在磁盘 → 只留痕（终局保存那边会给用户可见提示）
@@ -442,6 +447,41 @@ function _floorClockElsOf(ag) {
     return ag._activeAiDiv ? [ag._activeAiDiv] : [];
 }
 
+// ═══ 在建判据（唯一实现）：这一层楼此刻是不是正在建 ═══
+//   任何「按计时记录改写字幕」的兜底（巡检 / 收官重放）都必须先问它：
+//   活楼归秒针独占，第三方一改写就是把钟钉死（客户实锤：点「继续任务」后钟停在中断值，建完才跳到总时长）。
+function _floorIsBuilding(ag, fNum, card) {
+    if (!ag || !(fNum > 0)) return false;
+    // ★ agent 状态是必要条件：只有真在开工的 agent 才可能「正在建楼」。
+    //   card.buildingFloor 只当第二线索——它一旦泄漏未清，单独信它 = 把巡检对这一层永久关死。
+    var st = ag._stopState;
+    if (st !== 'sending' && st !== 'streaming' && st !== 'stopping') return false;
+    if (ag._currentFloorNum === fNum) return true;                 // 后台/跨面板：agent 自己在盖这层
+    return !!(card && card.buildingFloor === fNum);                // 本面板卡片声称在盖这层（_currentFloorNum 未及更新）
+}
+
+// ═══ 作废本层楼「上一纪元」的完结计时记录（唯一收口点；返回被作废的最后一条）═══
+//   不变式：一层楼 = 一条计时记录。
+//   楼层被打断（onError → stopFloorTimer 写一条含 finishedAt）后再点「继续任务」，楼层号还是这个号，
+//   但计时表里已经是「已完结」——两个读者据此把活楼当死楼：
+//     ① 巡检 _healFinishedFloorClocks（3s）→ 把钟涂黑 + 钉 _floorDoneTs + 写回旧时长；
+//     ② 秒针 tick 见 _floorDoneTs 就 continue → 从此不再走字。
+//   症状 = 客户实锤：续建后钟钉在中断那一刻（如 8m），建完瞬间跳到总时长（如 32m）。
+//   定式：楼一旦（重新）开建，它的「已完结」记号必须同批作废——只由 startFloorTimer 调用。
+function _invalidateFinishedRecords(ag, floorNum) {
+    if (!ag || !(floorNum > 0) || !ag._floorTimings || !ag._floorTimings.length) return null;
+    var kept = [], dropped = null, n = 0;
+    for (var i = 0; i < ag._floorTimings.length; i++) {
+        var r = ag._floorTimings[i];
+        if (r && r.finishedAt && Number(r.floorIndex) === floorNum) { dropped = r; n++; continue; }
+        kept.push(r);
+    }
+    if (!n) return null;
+    ag._floorTimings = kept;   // 同一楼层号不再保留第二份「我已完结」，重试多少次都只留最后一条
+    try { if (typeof ag._writeFileLog === 'function') ag._writeFileLog('⚑ CLOCK-REARM floor=' + floorNum + ' dropped ' + n + ' stale finish record(s)'); } catch (_) { }
+    return dropped;
+}
+
 // 收官变黑（多目标版）：黑钟 + 完结戳 + 定格时长（非 stopFloorTimer 的收尾路径兜底调用；幂等）
 function _blackenFloorClockEls(ag) {
     if (!ag) return;
@@ -481,6 +521,10 @@ function _healFinishedFloorClocks() {
             var fDom = card.floorDOM[fKey];
             var el = fDom && fDom.aiEl;
             if (!el || !el._clockBlock) continue;
+            // ★ 在建楼禁触碰（唯一判据 _floorIsBuilding）：巡检只服务「已经不再建」的楼层。
+            //   续建时计时表里还躺着上一纪元的 finishedAt——旧实现据此把正在走字的钟涂黑、
+            //   钉上 _floorDoneTs 并写回旧时长（秒针 tick 见钉即跳过）→ 钟停在中断值不再走字。
+            if (_floorIsBuilding(ag, Number(fKey), card)) continue;
             var rec = null;
             for (var ti = timings.length - 1; ti >= 0; ti--) {
                 if (timings[ti] && timings[ti].floorIndex === Number(fKey) && timings[ti].finishedAt) { rec = timings[ti]; break; }
@@ -518,7 +562,18 @@ if (typeof window !== 'undefined') {
 function startFloorTimer(aiDiv, ag, resume) {
     ag._activeAiDiv = aiDiv;
     ag._floorEndSfxDone = false;  // ★ 新楼层开始 → 复位尘埃落定音效标记（每层一响）
-    var _freshBase = (!resume || !ag._floorStartPerf);   // ★ 基准重置 = 记账新纪元（详下方旧桶归零）
+    // ★ 本层楼号（元素自述优先：建楼时 card-pool 给 aiEl 打戳 _floor）
+    var _buildFloorNum = (aiDiv && aiDiv._floor) || ag._currentFloorNum || 0;
+    // ★ 基准归属：_floorStartPerf 是「某一层楼」的起跑线，不是 quest 的。
+    //   resume=true 有两种含义，旧实现分不开：
+    //     ① 同一层楼重连/同层重试（跨面板重建、热重载、0-house 继续任务）→ 沿用原基准（时间连续）；
+    //     ② 「继续任务」建了新楼层（N-house 路径）→ 必须重置，否则新楼一出生就背着旧楼的时长。
+    //   ② 的实锤（全部来自磁盘计时记录，后一层「开始」早于前一层「结束」）：
+    //     q508 f41(9.5m)→f42(15.0m) 重叠 9.5m；q508 f49(6.3m)→f50(26.7m)；
+    //     q263 f233/f234/f235 = 33.0/33.5/34.6m 一串继承（4 任务共 16 例）。
+    var _baseFloorNum = ag._floorStartFloor || 0;
+    var _baseForeign = !!(_buildFloorNum > 0 && _baseFloorNum > 0 && _baseFloorNum !== _buildFloorNum);
+    var _freshBase = (!resume || !ag._floorStartPerf || _baseForeign);   // ★ 基准重置 = 记账新纪元（详下方旧桶归零）
     if (_freshBase) {
         // ★ wall-clock 基准（2026-09-06 跨轴事故修复）：performance.now() 是 per-document 时间轴——
         //   Ctrl+R 热重载归零 / 跨面板 A2 tick 用各自轴相减 → elapsed 巨大负数（-480m 型）
@@ -526,10 +581,34 @@ function startFloorTimer(aiDiv, ag, resume) {
         //   Date.now() 全文档同轴，reload/跨 iframe 天然一致。
         ag._floorStartPerf = Date.now();
     }
+    if (_buildFloorNum > 0) ag._floorStartFloor = _buildFloorNum;   // 基准归属戳（下一次对比靠它）
     // ★ 时钟多目标集登记：新纪元重置全集；续建（resume：跨面板重建/热重载/恢复）追加——
     //   此后秒跳/费用/收官变黑一律遍历全集，活动指针被夺也不丢可见钟表（详多目标机说明）
     if (_freshBase || !ag._floorClockEls) ag._floorClockEls = [];
     if (aiDiv && ag._floorClockEls.indexOf(aiDiv) < 0) ag._floorClockEls.push(aiDiv);
+    // ★★ 本层楼（重新）开建 ⇒ 上一纪元的「已完结」记号同批作废（详 _invalidateFinishedRecords）
+    //   不顺带把「中断 → 点继续任务」这段空档从基准里推掉的话，续建一开屏就会跳过等待时长：
+    //   推掉空档 ⇒ 钟从停住的那个值接着走（零落差），落盘 durationMs = 真实在建时长（不含等待）。
+    //   返回非 null ⇒ 本次刚作废过（每纪元只消费一次，重复 resume 不会重复扣减）。
+    var _staleRec = _invalidateFinishedRecords(ag, _buildFloorNum);
+    if (_staleRec && !_freshBase) {
+        var _staleEnd = Date.parse(_staleRec.finishedAt || '');
+        var _deadMs = (_staleEnd > 0) ? (Date.now() - _staleEnd) : 0;
+        if (_deadMs > 1000) {
+            ag._floorStartPerf += _deadMs;
+            try { if (typeof ag._writeFileLog === 'function') ag._writeFileLog('⚑ CLOCK-GAP-SKIP floor=' + _buildFloorNum + ' dead=' + Math.round(_deadMs / 1000) + 's'); } catch (_) { }
+        }
+        // ★ 分段桶接力：agent.send 每次尝试都会重建 _floorTiming（networkMs/aiMs 归零），
+        //   推掉空档后 elapsed 已含中断前的在建时长 → 不把旧段搬回来，整段会被算成「本地处理」（黄饼吞掉红绿）。
+        //   以记录自身 durationMs 封顶，防旧脏数据把 n+d 顶过 elapsed（饼图越界）。
+        if (ag._floorTiming) {
+            var _prevDur = (typeof _staleRec.durationMs === 'number' && isFinite(_staleRec.durationMs)) ? Math.max(0, _staleRec.durationMs) : 0;
+            var _seedN = Math.min(Math.max(0, _staleRec.networkMs || 0), _prevDur);
+            var _seedD = Math.min(Math.max(0, _staleRec.aiMs || 0), Math.max(0, _prevDur - _seedN));
+            ag._floorTiming.networkMs = (ag._floorTiming.networkMs || 0) + _seedN;
+            ag._floorTiming.aiMs = (ag._floorTiming.aiMs || 0) + _seedD;
+        }
+    }
     ag._floorCurrentTiming = null;
     // ★ 悬停第二行时间态（详 _initClockBlock/_floorTipTimeText）：新楼/续建 = 未完态
     //   （完结时刻复位）；起点 = 楼层开始时刻，文字一有变化由 _floorTextTs 接管
@@ -551,7 +630,12 @@ function startFloorTimer(aiDiv, ag, resume) {
     var sec = totalS % 60;
     for (var _e0 = 0; _e0 < _els0.length; _e0++) {
         var _el0 = _els0[_e0];
-        if (!_el0 || !_el0._clockBlock) continue;
+        if (!_el0) continue;
+        // ★ 收官钉必须整集同批拔掉：漏一个副本 → 它永久停在旧值（tick 见 _floorDoneTs 即跳过），
+        //   跨面板重建/续建时屏上那块钟就再也不动（客户实锤：8m 定住）。旧实现只拔了入参 aiDiv 那一个。
+        _el0._floorDoneTs = 0;
+        _el0._floorDoneApprox = false;
+        if (!_el0._clockBlock) continue;
         if (_el0._clockMin) _el0._clockMin.textContent = min + 'm';
         if (_el0._clockSec) _el0._clockSec.textContent = ':' + (sec < 10 ? '0' : '') + sec + 's';
         _el0._clockBlock.className = 'msg-ai-clock clock-ai';
@@ -753,6 +837,9 @@ function closeQuestDrop() {
     if (bar) bar.classList.remove('quest-expanded');
     // ★ 筛选文本自动清空挂起结算（2026-10-11 用户定案）：到点时下拉仍开着 → 挂起；此刻关闭 = 静默清空（绝不在用户注视下突变列表）
     if (_q2FilterClearPending) _q2FilterClearNow();
+    // ★ 筛选记忆浮层随下拉生灭（2026-12-12）：收起即销毁元素——不留残影遮挡下一轮
+    _q2HistHide();
+    if (_q2HistEl) { _q2HistEl.remove(); _q2HistEl = null; }
 }
 // ★ 悬浮守卫 v2（2026-09-26 F4）：双诉求并治——① 一楼问题：光标豆腐块→列表迁移途中不误关
 //   ② 离开意图：离开区域 / 离开整个面板 / 区域外点按 / 窗口失焦 → 尽快收（不无限续期）。
@@ -838,6 +925,172 @@ function _q2ArmFilterClear() {
         _q2FilterClearNow();
     }, Q2_FILTER_AUTOCLEAR_MS);
 }
+// ═══ 筛选框记忆（2026-12-12）：q2 下拉筛选框的历史筛选词 ═══
+// 与 goods search 填空框同一套记忆语义（OS 级 ai.sq3 · 跨窗口秒级同步 · 行首 × 删单条）：
+//   聚焦且输入为空 → 浮出历史（绝对定位盖住列表体，不改布局）；点一条 = 回填并置顶；↑↓ 选 / Enter 取。
+//   写入时机只认「这个词真的被用过」：① 从历史回填 ② Enter 提交 ③ 带着筛选词选中了条目。
+//   ★ 键入中不浮历史：下拉体本身在实时筛选，浮层会盖住用户正要看的命中列表。
+var Q2_HIST_KEY = 'ai.questDropFilterHistory';
+var Q2_HIST_MAX = 50;            // 记忆条数上限（新→旧）
+var Q2_HIST_SHOW = 12;           // 一次最多浮出几条（余量走内滚）
+var _q2Hist = [];                // 内存副本（本面板即唯一写者）
+var _q2HistLoaded = false;       // 首次读盘完成标记（桥未就绪不置位 → 下次聚焦重试）
+var _q2HistSubscribed = false;   // 跨窗口同步只订一次
+var _q2HistEl = null;            // 浮层 DOM（随下拉生灭）
+var _q2HistSel = -1;             // 键盘选中行（-1 = 无）
+
+function _q2HistBridge() {
+    try {
+        var b = (window.parent && window.parent.qqqideBridge) || window.qqqideBridge;
+        return (b && b.aiState && typeof b.aiState.get === 'function') ? b.aiState : null;
+    } catch (_) { return null; }
+}
+function _q2HistClean(arr) {
+    var out = [];
+    for (var i = 0; i < arr.length && out.length < Q2_HIST_MAX; i++) {
+        var v = String(arr[i] == null ? '' : arr[i]).trim();
+        if (v && out.indexOf(v) === -1) out.push(v);
+    }
+    return out;
+}
+function _q2HistLoad() {
+    if (_q2HistLoaded) return;
+    var st = _q2HistBridge();
+    if (!st) return;                       // 桥未就绪：本次不加载，下次聚焦再试
+    _q2HistLoaded = true;
+    if (!_q2HistSubscribed && typeof st.onChanged === 'function') {
+        _q2HistSubscribed = true;
+        try {
+            st.onChanged(function (msg) {   // 别的窗口写了历史 → 本窗口内存刷新（多窗口大脑不分裂）
+                if (!msg || msg.key !== Q2_HIST_KEY || msg.deleted) return;
+                if (!Array.isArray(msg.value)) return;
+                _q2Hist = _q2HistClean(msg.value);
+                if (_q2HistShown()) _q2HistRender();
+            });
+        } catch (_) { }
+    }
+    Promise.resolve(st.get(Q2_HIST_KEY)).then(function (v) {
+        if (Array.isArray(v) && !_q2Hist.length) _q2Hist = _q2HistClean(v);
+        _q2HistShow();                     // 读盘晚于聚焦 → 仍在筛选框里就补显（否则等下次聚焦）
+    }).catch(function () { });
+}
+function _q2HistSave() {
+    var st = _q2HistBridge();
+    if (!st || typeof st.set !== 'function') return;
+    try { Promise.resolve(st.set(Q2_HIST_KEY, _q2Hist.slice())).catch(function () { }); } catch (_) { }
+}
+function _q2HistPush(v) {
+    v = String(v == null ? '' : v).trim();
+    if (!v) return;
+    var arr = _q2Hist.filter(function (x) { return x !== v; });   // 同词去重后置顶
+    arr.unshift(v);
+    if (arr.length > Q2_HIST_MAX) arr.length = Q2_HIST_MAX;
+    _q2Hist = arr;
+    _q2HistSave();
+}
+function _q2HistShown() { return !!(_q2HistEl && _q2HistEl.classList.contains('show')); }
+function _q2HistHide() {
+    _q2HistSel = -1;
+    if (!_q2HistEl) return;
+    _q2HistEl.classList.remove('show');
+    _q2HistEl.innerHTML = '';
+}
+function _q2HistEnsure() {
+    if (_q2HistEl && _q2HistEl.parentNode) return _q2HistEl;
+    if (!_questDrop) return null;
+    var head = _questDrop.querySelector('.quest-drop-head');
+    if (!head) return null;
+    var el = document.createElement('div');
+    el.className = 'quest-drop-hist';
+    el.addEventListener('mousedown', function (e) { e.stopPropagation(); });   // 行内自己裁决；空白处不下沉到列表体
+    head.appendChild(el);
+    _q2HistEl = el;
+    return el;
+}
+function _q2HistShow() {
+    // 只在「筛选框持有焦点 + 输入为空 + 下拉开着」时浮出（编辑姿态以外一律不打扰）
+    if (!_questDrop || !_questSearchFocused || _questSearchText) { _q2HistHide(); return; }
+    _q2HistLoad();
+    if (!_q2Hist.length) { _q2HistHide(); return; }
+    var el = _q2HistEnsure();
+    if (!el) return;
+    _q2HistRender();
+    if (!_q2Hist.length) { _q2HistHide(); return; }
+    el.classList.add('show');
+    // 高度按下拉可视余量收敛（浮层在头部之下，超出会被 .quest-drop 的 overflow 裁掉）
+    var head = el.parentNode;
+    var avail = _questDrop.clientHeight - (head ? head.offsetHeight : 0) - 6;
+    el.style.maxHeight = Math.max(72, Math.min(300, avail)) + 'px';
+}
+function _q2HistRender() {
+    if (!_q2HistEl) return;
+    var el = _q2HistEl;
+    el.innerHTML = '';
+    _q2HistSel = -1;
+    var n = Math.min(_q2Hist.length, Q2_HIST_SHOW);
+    for (var i = 0; i < n; i++) {
+        (function (val) {
+            var row = document.createElement('div');
+            row.className = 'quest-drop-hist-item';
+            row.setAttribute('data-v', val);
+            var gx = document.createElement('span');
+            gx.className = 'quest-drop-hist-x';   // 行首 × = 删这一条记忆（就地重绘：焦点留在筛选框、浮层照旧展开）
+            gx.title = _qq('common.delete', '\u5220\u9664');
+            gx.setAttribute('data-i18n-title', 'common.delete');
+            if (window.qqqIcons && window.qqqIcons.el) gx.appendChild(window.qqqIcons.el('close'));
+            gx.addEventListener('mousedown', function (e) {
+                e.preventDefault();      // 不许失焦（焦点留在筛选框，浮层照旧展开）
+                e.stopPropagation();     // 不许变成「选中该条并回填」
+                _q2Hist = _q2Hist.filter(function (y) { return y !== val; });
+                _q2HistSave();
+                if (!_q2Hist.length) { _q2HistHide(); var d = _questDrop && _questDrop.querySelector('.quest-drop-search'); if (d) { try { d.focus(); } catch (_) { } } return; }
+                _q2HistRender();
+            });
+            row.appendChild(gx);
+            var tx = document.createElement('span');
+            tx.className = 'quest-drop-hist-t';
+            tx.textContent = val;
+            row.appendChild(tx);
+            row.addEventListener('mousedown', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                _q2HistApply(val);
+            });
+            el.appendChild(row);
+        })(_q2Hist[i]);
+    }
+}
+function _q2HistApply(val) {
+    if (!_questDrop) return;
+    var inp = _questDrop.querySelector('.quest-drop-search');
+    if (!inp) return;
+    inp.value = val;
+    _questSearchText = val;
+    _q2HistPush(val);                 // 用过的置顶
+    _q2HistHide();
+    _q2CancelFilterClear();           // 人回到筛选流：撤销上一轮待清空
+    renderQuestDrop();
+    try { inp.focus(); } catch (_) { }
+}
+function _q2HistNav(dir) {
+    if (!_q2HistShown() || !_q2HistEl) return;
+    var rows = _q2HistEl.children;
+    if (!rows.length) return;
+    _q2HistSel += dir;
+    if (_q2HistSel < 0) _q2HistSel = rows.length - 1;
+    if (_q2HistSel >= rows.length) _q2HistSel = 0;
+    for (var i = 0; i < rows.length; i++) rows[i].classList[i === _q2HistSel ? 'add' : 'remove']('sel');
+}
+function _q2HistPick() {
+    if (!_q2HistShown() || !_q2HistEl || _q2HistSel < 0) return false;
+    var row = _q2HistEl.children[_q2HistSel];
+    if (!row) return false;
+    var val = row.getAttribute('data-v');
+    if (!val) return false;
+    _q2HistApply(val);
+    return true;
+}
+
 function _q2ArmClose() {
     if (_questDropPinned) return;                       // ★ 钉住态：永不进入自动关闭倒计时
     clearTimeout(_questDropTimer);
@@ -937,6 +1190,7 @@ async function renderQuestDrop() {
             item.onclick = function (e) {
                 e.stopPropagation();
                 _q2CancelFilterClear();   // ★ 选中 = 仍在筛选流：先撤销上一轮待清空（防 closeQuestDrop 结算掉），选定后重新起表
+                if (_questSearchText) _q2HistPush(_questSearchText);   // ★ 带着筛选词选中 = 这个词有用 → 记进记忆（2026-12-12）
                 closeQuestDrop();
                 switchQuest(s.id);
                 _q2ArmFilterClear();      // ★ 筛选后选中起表（2026-10-11 用户定案）：60s 未回筛选框 → 判「找到了」自动清空
@@ -1005,7 +1259,8 @@ async function openQuestDrop() {
     search.value = _questSearchText;
     search.oninput = function () {
         _questSearchText = search.value;
-        if (!_questSearchText) _q2CancelFilterClear();   // 已手动清空 → 撤销待清任务（空文本无可清）
+        if (!_questSearchText) { _q2CancelFilterClear(); _q2HistShow(); }   // 已手动清空 → 撤销待清任务（空文本无可清）+ 浮出记忆
+        else _q2HistHide();                                                 // 键入中让位给实时筛选结果
         renderQuestDrop();
     };
     // ★ 搜索框获得焦点 = 编辑姿态（2026-10-11 用户定案）：光标移出下拉/离开整个面板都不自动收；
@@ -1013,9 +1268,27 @@ async function openQuestDrop() {
     search.addEventListener('focus', function () {
         _questSearchFocused = true;
         _q2CancelFilterClear();   // ★ 回到筛选框（2026-10-11 用户定案）：撤销待清空——用户仍在扫，筛选文本保留
+        _q2HistShow();            // ★ 聚焦且空 → 浮出历史筛选词（2026-12-12）
+    });
+    // ★ 记忆浮层的键盘操作（2026-12-12）：↑↓ 选 / Enter 取 / Esc 只收浮层（下拉保持）
+    search.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!_q2HistShown()) return;
+            e.preventDefault();
+            _q2HistNav(e.key === 'ArrowDown' ? 1 : -1);
+        } else if (e.key === 'Enter') {
+            if (_q2HistPick()) { e.preventDefault(); return; }
+            if (_questSearchText) _q2HistPush(_questSearchText);   // Enter = 有意提交 → 记进记忆
+        } else if (e.key === 'Escape') {
+            if (!_q2HistShown()) return;
+            e.preventDefault();
+            e.stopPropagation();   // 只收浮层：不下沉到「Esc 收整个下拉」
+            _q2HistHide();
+        }
     });
     search.addEventListener('blur', function () {
         _questSearchFocused = false;
+        _q2HistHide();
         _q2SearchBlurAt = Date.now();   // ★ 编辑姿态收尾戳（跨帧点击时窗口失焦与元素失焦顺序不定，400ms 收尾窗兜底）
         // ★ 失焦不再直接关（2026-10-11）：交还指针裁决——指针仍在区域内则保持（点菜单内空白不误关），指针在外由倒计时尽快收
         setTimeout(function () {
@@ -1241,8 +1514,18 @@ async function updateQuestTofu() {
                 _tofuMissRetry++;
                 updateQuestTofu();
             }, _tofuMissRetry === 0 ? 400 : 1500);
+            return;   // 重试窗内先不动 DOM（瞬时窗口常在这几拍内自愈）
         }
-        return;   // 不动 DOM：前缀/标题/时钟维持现状（重试或后续事件到达时自然修正）
+        // ★ 重试用尽仍缺项 → 磁盘兜底（见 _tofuResolveFromDisk）。解析不到目录才退回「保持现状」。
+        var _diskFix = await _tofuResolveFromDisk(questActiveId);
+        if (_diskFix) {
+            if (prefixEl) prefixEl.textContent = 'q' + _diskFix.num + '.\u00a0 ';
+            textEl.textContent = _diskFix.title || '';
+            textEl.parentElement.classList.remove('quest-tofu-new');
+            if (pen) pen.style.display = '';
+            _tofuMissRetry = 0;   // 复位：索引真值回来时下一次事件就校正（磁盘值与索引值同源，不会来回跳）
+        }
+        return;
     }
     if (_tofuMissTimer) { clearTimeout(_tofuMissTimer); _tofuMissTimer = null; }
     _tofuMissRetry = 0;
@@ -1297,6 +1580,9 @@ function _tofuStartEdit() {
     editEl.value = _tofuEntry.title || '';
     editEl.focus();
     editEl.select();
+    // ★ 一次性「刚打开」时间戳（配合 mouseup）：用户习惯先点进输入框再打字——那一下就丢掉全选，
+    //   打出来的是「旧名 + 新名」拼接串（真机实锤：库里这条标题成了 '默认 任务 git q'）。
+    try { editEl.__qqqFreshOpen = Date.now(); } catch (_) { }
     if (pen) pen.style.display = 'none';
 }
 function _tofuCommitEdit() {
@@ -1310,9 +1596,16 @@ function _tofuCommitEdit() {
     textEl.style.display = '';
     if (pen && _tofuEntry) pen.style.display = '';
     if (newTitle && _tofuEntry && newTitle !== _tofuEntry.title) {
-        _tofuEntry.title = newTitle;
+        // ★ 禁先改共享索引条目（q490 二次实锤）：_tofuEntry 就是 parent.__qqq_questIndex 里的那一个对象
+        //   （questStore.list() 只 slice 数组，元素同引用）。在这里先赋值，renameQuest 拿到的 oldTitle
+        //   已经等于新名 → 它原有的「同名即无事」守卫直接 return，一次写盘都不发生：名字只活在内存，
+        //   重启 / 索引重载就被磁盘旧目录名打回（用户看到的就是改任务名没反应）。
+        //   标题的唯一写者 = quest-store.rename()（它才会写 pendingRename 并自证落盘）。
         textEl.textContent = newTitle;
-        renameQuest(_tofuEntry.id, newTitle);
+        var _id0 = _tofuEntry.id;
+        Promise.resolve(renameQuest(_id0, newTitle)).then(function (ok) {
+            if (ok === false) { try { updateQuestTofu(); } catch (_) { } }   // 没落盘 → 如实恢复库里的真名
+        }).catch(function () { try { updateQuestTofu(); } catch (_) { } });
     } else {
         // 恢复原标题显示
         if (_tofuEntry) {
@@ -1446,6 +1739,11 @@ function _q2ShowPinHint() {
         });
     }
     if (editEl) {
+        // ★ 刚打开就点进输入框（与打开同一拍）= 仍要全选替换，否则新名字会拼在旧名后面
+        editEl.addEventListener('mouseup', function () {
+            var t0 = editEl.__qqqFreshOpen || 0;
+            if (t0 && (Date.now() - t0) < 600) { editEl.__qqqFreshOpen = 0; try { editEl.select(); } catch (_) { } }
+        });
         editEl.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') { e.preventDefault(); _tofuCommitEdit(); }
             if (e.key === 'Escape') { e.preventDefault(); _tofuCancelEdit(); }

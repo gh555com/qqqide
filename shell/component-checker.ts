@@ -8,11 +8,14 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
+import * as crypto from 'crypto';
 import { execSync, spawn } from 'child_process';
 import { getDataDir } from './portable-paths';
+import { extractZipToDir } from './zip-read';
+import { platformKey, enginesRoots } from './bin-resolve';
 
 // ── 类型 ──
-interface SrcEntry { url: string; kind: 'zip' | 'tar.gz' | 'binary' | 'sfx7z'; }
+interface SrcEntry { url: string; kind: 'zip' | 'tar.gz' | 'binary' | 'sfx7z'; sha256?: string; }
 
 interface ComponentDef {
     bundled?: boolean;
@@ -52,14 +55,6 @@ let _manifestRoot: string = '';
 
 // ── 工具 ──
 
-function _platformKey(): string {
-    const p = process.platform;
-    const a = process.arch === 'x64' ? 'x64' : 'arm64';
-    if (p === 'win32') return 'win32-x64';
-    if (p === 'darwin') return a === 'arm64' ? 'darwin-arm64' : 'darwin-x64';
-    return 'linux-x64';
-}
-
 function _readJson<T>(filePath: string, fallback: T): T {
     try { return JSON.parse(fs.readFileSync(filePath, 'utf8')); } catch { return fallback; }
 }
@@ -85,16 +80,12 @@ function _cmdOkAsync(binPath: string, args: string[]): Promise<boolean> {
 
 // ── engines 根目录解析（packaged 模式下 engines 在 resources/app/ 下，dev 模式下在项目根） ──
 
-function _enginesRoot(portableRoot: string): string {
-    const resApp = path.join(portableRoot, 'resources', 'app');
-    if (fs.existsSync(path.join(resApp, 'engines'))) { return resApp; }
-    // ★ mac .app 布局（2026-09-14）: resources/app 挂在 Contents/Resources/app →
-    //   portableRoot(= Contents/MacOS) 拼接全线落空 → 组件系统静默跳过、python 永不可见。
-    //   app.getAppPath() 全平台通用（win 同源），静态兜底放最后。
-    try {
-        const ap = require('electron').app.getAppPath();
-        if (ap && fs.existsSync(path.join(ap, 'engines'))) { return ap; }
-    } catch { /* electron 不可用忽略 */ }
+export function enginesRoot(portableRoot: string): string {
+    // 布局知识只在 shell/bin-resolve.ts（enginesRoots）——绿色包 resources/app → 开发根 → mac .app。
+    // 禁在此另写一份资源/app 判定（mac .app 曾因这份判定缺席而组件系统整体静默跳过，2026-09-14）。
+    for (const root of enginesRoots(portableRoot)) {
+        if (fs.existsSync(path.join(root, 'engines'))) { return root; }
+    }
     return portableRoot;
 }
 
@@ -113,7 +104,7 @@ function _effMinMB(def: any): number | undefined {
 
 function _loadManifest(portableRoot: string): Manifest | null {
     if (_manifestCache && _manifestRoot === portableRoot) return _manifestCache;
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     const p = path.join(engRoot, 'engines', 'manifest.json');
     const m = _readJson<Manifest | null>(p, null);
     if (m && m._version >= 3) {
@@ -136,11 +127,11 @@ function _binRel(def: ComponentDef): string | null {
 function _binPath(portableRoot: string, def: ComponentDef): string | null {
     const br = _binRel(def);
     if (!br) return null;
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     const baseDir = def.install_to ? path.join(engRoot, 'engines', def.install_to) : path.join(engRoot, 'engines');
     // Platform subdirectory (ffmpeg etc.)
     if (def._platform_subdir) {
-        const platDir = path.join(baseDir, _platformKey());
+        const platDir = path.join(baseDir, platformKey());
         const platBin = path.join(platDir, br);
         if (fs.existsSync(platBin)) return platBin;
     }
@@ -149,9 +140,9 @@ function _binPath(portableRoot: string, def: ComponentDef): string | null {
 
 // kind='files' 纯文件组件：目录 + 清单校验
 function _componentDir(portableRoot: string, def: ComponentDef): string | null {
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     const baseDir = def.install_to ? path.join(engRoot, 'engines', def.install_to) : path.join(engRoot, 'engines');
-    if (def._platform_subdir) return path.join(baseDir, _platformKey());
+    if (def._platform_subdir) return path.join(baseDir, platformKey());
     return baseDir;
 }
 
@@ -167,7 +158,7 @@ function _filesOk(dir: string, def: ComponentDef): boolean {
 // ── 下载冷却 ──
 
 function _dlLogPath(portableRoot: string): string {
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     return path.join(engRoot, 'engines', '.downloads.json');
 }
 
@@ -257,7 +248,7 @@ export function checkRank0Components(portableRoot: string): void {
         return;
     }
 
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     const versPath = path.join(engRoot, 'engines', '.versions.json');
     _dirSizeCachePath = path.join(engRoot, 'engines', '.dirsize-cache.json');
     const versions = _readJson<VersionsFile>(versPath, {});
@@ -282,7 +273,7 @@ async function _checkAll(
     versions: VersionsFile,
     versPath: string,
 ): Promise<void> {
-    const pk = _platformKey();
+    const pk = platformKey();
     for (const name of manifest.rank0) {
         const def = manifest.components[name];
         if (!def) { console.log('[components] ' + name + ': not in manifest'); continue; }
@@ -319,7 +310,7 @@ async function _checkRank1BgDownload(
     versions: VersionsFile,
     versPath: string,
 ): Promise<void> {
-    const pk = _platformKey();
+    const pk = platformKey();
     for (const name of manifest.rank1) {
         const def = manifest.components[name];
         if (!def || !def.bg_download) continue;
@@ -385,7 +376,7 @@ async function _verifyAllBundled(
     versions: VersionsFile,
     versPath: string,
 ): Promise<void> {
-    const pk = _platformKey();
+    const pk = platformKey();
     for (const name of manifest.rank0) {
         const def = manifest.components[name];
         if (!def?.bundled) continue;
@@ -459,7 +450,7 @@ async function _ensureOne(
     manifest: Manifest,
     versPath: string,
 ): Promise<void> {
-    const engRoot = _enginesRoot(portableRoot);
+    const engRoot = enginesRoot(portableRoot);
     const enginesDir = path.join(engRoot, 'engines');
     const isFiles = def.kind === 'files';
     const binRel = _binRel(def);
@@ -566,7 +557,7 @@ async function _downloadAndInstall(
     const dlFile = path.join(dlDir, '_dl_' + name + ext);
 
     console.log('[components] ' + name + ': downloading ' + src.url.slice(0, 80) + ' ...');
-    await _download(src.url, dlFile, src.kind === 'sfx7z' ? 300000 : 120000);
+    await _download(src.url, dlFile, src.kind === 'sfx7z' ? 300000 : 120000, src.sha256);
 
     const size = fs.statSync(dlFile).size;
     if (size < 512) throw new Error('Download too small: ' + size + ' bytes');
@@ -589,14 +580,12 @@ async function _downloadAndInstall(
         fs.copyFileSync(dlFile, dest);
         try { fs.chmodSync(dest, 0o755); } catch {}
     } else if (src.kind === 'zip') {
-        if (process.platform === 'win32') {
-            execSync(
-                `powershell -NoProfile -Command "try { Expand-Archive -Path '${dlFile}' -DestinationPath '${targetDir}' -Force } catch { Add-Type -AssemblyName System.IO.Compression.FileSystem; try { [System.IO.Compression.ZipFile]::ExtractToDirectory('${dlFile}','${targetDir}') } catch { $sh=New-Object -ComObject Shell.Application; $z=$sh.NameSpace('${dlFile}'); $d=$sh.NameSpace('${targetDir}'); $n=$z.Items().Count; $d.CopyHere($z.Items(), 16); $t0=Get-Date; while(((Get-Date)-$t0).TotalSeconds -lt 90){ if($d.Items().Count -ge $n){ Start-Sleep -Milliseconds 500; break }; Start-Sleep -Milliseconds 500 } } }"`,
-                { windowsHide: true, timeout: 120000 }
-            );
-        } else {
-            execSync(`unzip -o "${dlFile}" -d "${targetDir}"`, { timeout: 120000 });
-        }
+        // ★ 解包走内置纯 JS 实现（shell/zip-read.ts）：组件（python/node/ripgrep）正是这台机器上
+        //   还没有的东西，解包不能反过来依赖它们；Win7 更是既无 Expand-Archive（PS2）也无 unzip。
+        //   契约：失败直接抛错（半成品由上方「旧树 .replacing 回滚」承接），禁静默半解。
+        const zr = extractZipToDir(dlFile, targetDir);
+        console.log('[components] ' + name + ': unzipped ' + zr.files + ' files / ' +
+            (zr.bytes / 1024 / 1024).toFixed(1) + 'MB');
     } else if (src.kind === 'tar.gz') {
         // ★ 扁平制品兼容（2026-09-14 mac 实测）: mac/linux git 制品是扁平树（顶层直接
         //   是 git/git-shell…，无包裹目录）——--strip-components=1 会把每条目唯一路径段
@@ -723,22 +712,15 @@ async function _ensureCorePyds(targetDir: string): Promise<void> {
         req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
     });
 
-    // 用 Python 的 zipfile 模块提取 .pyd 文件
-    const pyBin = path.join(targetDir, 'python.exe');
-    const extractScript = `
-import zipfile, os
-z = zipfile.ZipFile(r'${zipPath.replace(/\\/g, '\\\\')}')
-present = set(os.listdir(r'${targetDir.replace(/\\/g, '\\\\')}'))
-missing = [n for n in z.namelist() if n.endswith(('.pyd', '.dll')) and n not in present]
-for n in missing:
-    z.extract(n, r'${targetDir.replace(/\\/g, '\\\\')}')
-    print('+', n)
-print('done:', len(missing))
-`.trim();
+    // 补全缺失的 .pyd/.dll（官方 embed 包里有些条目要和主包合并）
+    // ★ 走内置解包器（选择性解包）：不再起一个 python 去解 zip ——
+    //   解包内核全场唯一，才不会在「python 还没装好」时又卡在依赖上。
     try {
-        const r = execSync(`"${pyBin}" -c "${extractScript.replace(/"/g, '\\"')}"`,
-            { encoding: 'utf8', timeout: 30000, windowsHide: true });
-        console.log('[components] python pyd supplement: ' + r.trim().split('\n').pop());
+        const present = new Set(fs.readdirSync(targetDir));
+        const r2 = extractZipToDir(zipPath, targetDir, {
+            only: (rel) => /\.(pyd|dll)$/i.test(rel) && present.has(rel) === false,
+        });
+        console.log('[components] python pyd supplement: +' + r2.files);
     } catch (e: any) {
         console.log('[components] python pyd supplement failed: ' + (e.message || e));
     }
@@ -907,18 +889,19 @@ function _safeRmDir(dir: string): void {
 
 // ── 下载（Node.js https 流式，零依赖，带重定向） ──
 
-function _download(url: string, dest: string, timeoutMs: number): Promise<void> {
+function _download(url: string, dest: string, timeoutMs: number, expectedSha256?: string): Promise<void> {
     const https = require('https') as typeof import('https');
-    const http = require('http') as typeof import('http');
 
     const doReq = (targetUrl: string, redirects: number): Promise<void> => {
         if (redirects > 5) return Promise.reject(new Error('Too many redirects'));
         return new Promise<void>((resolve, reject) => {
             const u = new URL(targetUrl);
-            const transport = u.protocol === 'http:' ? http : https;
+            // ★ 组件下载链强制 https（含重定向目标）：明文 http 可被本机/网络中间人替换二进制
+            if (u.protocol !== 'https:') { return reject(new Error('insecure download URL (https required): ' + u.protocol)); }
+            const transport = https;
             const req = transport.get({
                 hostname: u.hostname,
-                port: u.port || (u.protocol === 'http:' ? 80 : 443),
+                port: u.port || 443,
                 path: u.pathname + u.search,
                 timeout: timeoutMs,
                 headers: { 'User-Agent': 'Mozilla/5.0 (qqqide)' },
@@ -935,7 +918,28 @@ function _download(url: string, dest: string, timeoutMs: number): Promise<void> 
                 }
                 const file = fs.createWriteStream(dest);
                 res.pipe(file);
-                file.on('finish', () => { file.close(); resolve(); });
+                file.on('finish', () => {
+                    file.close();
+                    // ★ 完整性：长度 + 可选 sha256（manifest src.sha256 提供时强制校验）
+                    try {
+                        const expectedLen = Number(res.headers['content-length'] || 0);
+                        if (expectedLen > 0 && fs.statSync(dest).size !== expectedLen) {
+                            try { fs.unlinkSync(dest); } catch { }
+                            return reject(new Error('download size mismatch'));
+                        }
+                        if (expectedSha256) {
+                            const h = crypto.createHash('sha256').update(fs.readFileSync(dest)).digest('hex');
+                            if (h.toLowerCase() !== String(expectedSha256).toLowerCase()) {
+                                try { fs.unlinkSync(dest); } catch { }
+                                return reject(new Error('download sha256 mismatch'));
+                            }
+                        }
+                    } catch (e: any) {
+                        try { fs.unlinkSync(dest); } catch { }
+                        return reject(e);
+                    }
+                    resolve();
+                });
                 file.on('error', (e: any) => { try { fs.unlinkSync(dest); } catch {} reject(e); });
                 res.on('error', (e: any) => { try { fs.unlinkSync(dest); } catch {} reject(e); });
             });
@@ -986,7 +990,7 @@ export function installComponent(
             if (!manifest) return { ok: false, error: 'manifest_missing' };
             const def = manifest.components[name];
             if (!def) return { ok: false, error: 'unknown_component' };
-            const engRoot = _enginesRoot(portableRoot);
+            const engRoot = enginesRoot(portableRoot);
             const versPath = path.join(engRoot, 'engines', '.versions.json');
             const versions = _readJson<VersionsFile>(versPath, {});
             const verifyArgs = def.verify_args || ['--version'];
@@ -1001,7 +1005,7 @@ export function installComponent(
             const dlLog = _readJson<DownloadLog>(_dlLogPath(portableRoot), {});
             if (dlLog[name]) { delete dlLog[name]; _writeJson(_dlLogPath(portableRoot), dlLog); }
 
-            await _ensureOne(portableRoot, name, def, _platformKey(), versions, manifest, versPath);
+            await _ensureOne(portableRoot, name, def, platformKey(), versions, manifest, versPath);
             _writeJson(versPath, versions);
 
             // 真验证（防 _ensureOne 内部冷却跳过/下载失败被吞掉的假成功）

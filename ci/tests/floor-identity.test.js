@@ -183,6 +183,18 @@ test('坏扫描（fs.list 恒返空）→ 绝不新建第二个 quest 目录（�
     fs.rmSync(root, { recursive: true, force: true });
 });
 
+test('空 quests/ 目录（外部拷来的空骨架 / 用户清空过）→ 照常新建任务，绝不永久拒发送', async () => {
+    const root = tmpRoot();
+    await fs.promises.writeFile(path.join(root, 'note.txt'), 'x', 'utf8');   // 项目根非空 → 列目录对照成立
+    await mkdirp(path.join(root, '_qqq', 'quests'));                          // 合法空目录（未删）
+    const { store } = loadStore(root);
+    await store.create('新对话');
+    const m = await store.materializeFloor('q1', '第一层');
+    assert.strictEqual(m.floorNum, 1, '空 quests/ 不是坏扫描 —— 必须能落第一层');
+    assert.ok(fs.existsSync(m.fDir), '楼层目录必须真在磁盘上');
+    fs.rmSync(root, { recursive: true, force: true });
+});
+
 test('写盘复核：楼层目录已被删 → 如实拒写，绝不 mkdir 复活幽灵目录', async () => {
     const root = tmpRoot();
     const { store } = loadStore(root);

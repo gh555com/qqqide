@@ -61,14 +61,24 @@ python kit/selftest.py
 外部内核发现在此顺序：`--browser` / 环境变量 `CDP_BROWSER` → 系统注册表 App Paths
 （Chrome/Edge 安装器必写）→ 标准安装路径 → `PATH`。便携版浏览器（不在注册表）用前两者指定。
 
-### 档案布局（`{Data}` = 装包数据根）
+### 档案布局（`{profiles}` = 档案根，恒在升级交换域之外）
 
 ```
-{Data}/browser-host/                         ← 槽 default + 引擎 builtin（历史路径，登录态原地保留）
-{Data}/browser-profiles/<槽>/slot.json        ← 槽元数据 {slot, label, active, engines}
-{Data}/browser-profiles/<槽>/builtin/         ← 内置内核档案（Electron userData）
-{Data}/browser-profiles/<槽>/external/        ← 外部内核档案（Chrome --user-data-dir）
+{profiles}/browser-host/                     ← 槽 default + 引擎 builtin（历史名，登录态原地保留）
+{profiles}/<槽>/slot.json                    ← 槽元数据 {slot, label, active, engines}
+{profiles}/<槽>/builtin/                     ← 内置内核档案（Electron userData）
+{profiles}/<槽>/external/                    ← 外部内核档案（Chrome --user-data-dir）
 ```
+
+`{profiles}` = 绿色包 `{包根}/profiles`；开发树 / macOS / Linux = `{Data 父目录}/profiles`。
+
+> ★ **档案禁落在 `{Data}` 里。** 升级换装 = 整树重命名 `{包根}/gh555.com`，而内核（Electron / 用户机
+> Chrome）会把 Cache / Local Storage / Crashpad 全压在 `--user-data-dir` 里——窗口只要还开着就长期
+> 持句柄，Data 改名当场 err=5，用户重启多少次都升不上去。
+>
+> 旧布局（`{Data}/browser-host`、`{Data}/browser-profiles/*`）由 `qdbrowser.profiles_root()` 在首次
+> 访问时**一次性同卷 rename** 搬进档案根（两侧都在 → 整体归档为 `<目标>.legacy`，不合并不覆盖；
+> 被运行中的浏览器占用 → 响亮失败并提示先关窗，**绝不静默新建空档案** —— 那等于丢登录态）。
 
 ## 多身份（多账号并行）——这是它存在的理由
 

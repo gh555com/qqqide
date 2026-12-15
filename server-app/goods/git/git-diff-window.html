@@ -91,7 +91,8 @@ document.getElementById('title-row').ondblclick=function(e){if(e.target.closest(
 _ti.ondblclick=function(e){e.stopPropagation();var s=window.getSelection(),r=document.createRange();r.selectNodeContents(_ti);s.removeAllRanges();s.addRange(r);};
 _ti.onkeydown=function(e){if(e.key==='Enter')e.preventDefault();};
 
-async function _g(a){if(!_br||!_br.qz)return{exitCode:-1,stdout:'',stderr:'no qz'};try{return await _br.qz.spawn({cmd:_bin,args:a,cwd:_root,timeout:15000,shell:false});}catch(e){return{exitCode:-1,stdout:'',stderr:String(e)};}}
+// ★ 2026-12-10 硬化的第 3 处（PR#29 规则）：所有 git 调用钉死 -c core.fsmonitor=false（.git/config 里的值可执行外部程序）
+async function _g(a){if(!_br||!_br.qz)return{exitCode:-1,stdout:'',stderr:'no qz'};try{return await _br.qz.spawn({cmd:_bin,args:['-c','core.fsmonitor=false'].concat(a||[]),cwd:_root,timeout:15000,shell:false});}catch(e){return{exitCode:-1,stdout:'',stderr:String(e)};}}
 var _gr=null;
 async function _rgr(){if(_gr)return _gr;var r=await _g(['rev-parse','--show-toplevel']);if(r.exitCode===0&&r.stdout&&r.stdout.trim()){_gr=r.stdout.trim().replace(/[\\\/]/g,'/').replace(/\/+$/,'');return _gr;}_gr=_root.replace(/[\\\/]/g,'/').replace(/\/+$/,'');return _gr;}
 async function _rp(){var root=await _rgr(),fp=_fp.replace(/[\\\/]/g,'/');if(fp.toLowerCase().startsWith(root.toLowerCase()+'/'))return fp.slice(root.length+1);return _fn;}

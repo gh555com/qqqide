@@ -4,12 +4,16 @@
 // browser-host.ts — 受控浏览器域（--qqqide-browser）
 //
 // qd 自带内核即浏览器：本域把同一颗内核以「受控浏览器」身份跑起来——
-// 独立 userData（Data/browser-host → 独立 SingletonLock，与 IDE 域/播放器宿主域互不夺锁），
+// 独立 userData（{交换域外根}/profiles/browser-host → 独立 SingletonLock，与 IDE 域/播放器宿主域互不夺锁）；
+// ★ 本域在【交换域内零写入】：userData / Cache / CrashDumps / Logs / Downloads / host.json 全在档案目录，
+//   TEMP 落 {包根}/tmp（portable-paths 交换域安全临时根）——故「自动化浏览器还开着」不再挡住升级换装。
 // 原生 CDP 调试口（8335 段）对外提供标准端点：本机工具链（kit/qdbrowser.py 起）连接后
 // 即可导航 / 读结构 / 输入 / 截图——零外部浏览器依赖（新电脑、Win7、无 Chrome 全可用）。
 //
-// ★ 档案槽（多身份）：--qqqide-browser-profile=<Data 下相对路径> 换 userData 目录——
-//   默认槽 = browser-host（历史路径，登录态原地保留）；具名槽 = browser-profiles/<槽>/builtin。
+// ★ 档案槽（多身份）：--qqqide-browser-profile=<档案根下相对路径> 换 userData 目录——
+//   默认槽 = browser-host（历史名，登录态原地保留）；具名槽 = <槽>/builtin（或 <槽>/external）。
+//   ★ 档案根恒在交换域外（shell/portable-paths.ts getBrowserProfilesRoot）——内核把 Cache /
+//   Local Storage / Crashpad 压在 userData 里，落 Data 则窗口一开就让升级换装 rename 恒 err=5。
 //   每槽一套独立 userData（独立 SingletonLock + 独立 CDP 口）→ 多个身份可并行在跑。
 //   模型：**内核是消耗品，档案是资产**——本域只提供内置内核；外部内核（用户机器已装的
 //   Chrome/Edge）由工具链 kit/browser_engine.py 拉起，档案槽目录同构（…/<槽>/external）。
@@ -33,7 +37,7 @@
 //     需要可见时先 stop 再 ensure（登录态存 profile，不丢）。
 //   导航策略 = 仅 http/https/about（拦 file:/自定义协议——远程页面禁触本机协议处理器）；
 //   window.open → http/https/about:blank 放行（加固参数新窗）；★ hidden 档子窗继承隐藏（不冒可见窗）；
-//   下载 → {Data}/browser-host/Downloads（重名 name_1.ext；启动后台浅清 30 天龄 + 2GB 硬线）；
+//   下载 → {档案目录}/Downloads（重名 name_1.ext；启动后台浅清 30 天龄 + 2GB 硬线）；
 //   权限 = 白名单三项（fullscreen/clipboard-read/clipboard-sanitized-write），其余全拒。
 //   不可最小化（最小化=渲染帧停产 → CDP 截图挂起）；遮挡渲染暂停由本域专属
 //   CalculateNativeWinOcclusion 禁用兜住（帧供给不因窗口状态中断——截图/驱动依赖帧）。
@@ -74,7 +78,7 @@ function _flag(name: string, argv?: string[]): string | null {
 
 // ── 状态 ──
 let _userData = '';
-let _profile = '';          // Data 下相对档案路径（browser-host / browser-profiles/<槽>/builtin）
+let _profile = '';          // 档案根下相对路径（browser-host / <槽>/(builtin|external)）
 let _slot = 'default';      // 档案槽名（人类可读维度；窗口标题与心跳标注）
 let _cdpPort = '';
 let _startedAt = 0;
@@ -87,8 +91,6 @@ let _idleExitMs = 0;
 let _lastActivityAt = 0;
 const _pendingSecondInstance: string[][] = [];
 
-/** 受控浏览器数据目录（{Data}/browser-host）。 */
-export function browserHostDataDir(): string { return _userData; }
 
 /** 活跃脉冲（空闲自退计时重置）：页面导航/加载/标题变更/下载/二次实例/一切 webContents 事件。 */
 function _bumpActivity(): void { _lastActivityAt = Date.now(); }
@@ -121,7 +123,7 @@ export function browserHostRun(opts: { root: string; userData: string; cdpPort: 
 
     _hardenSession();
 
-    // 下载落点（受控浏览器下载禁外甩、禁 C 盘：恒落 {Data}/browser-host/Downloads，重名 name_1.ext）
+    // 下载落点（受控浏览器下载禁外甩、禁 C 盘：恒落档案目录下 Downloads，重名 name_1.ext）
     try { session.defaultSession.on('will-download', (_e, item) => { _saveDownload(item); }); } catch { /* ignore */ }
 
     // 导航策略 + 新窗策略（本进程全部 webContents，含 window.open 子窗）

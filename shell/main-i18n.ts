@@ -131,7 +131,6 @@ const EN_MINI: Record<string, string> = {
     'main.boot.stillFail': 'Still unable to connect. Please try again later…',
     'main.boot.retryFail': 'Retry failed: {e}',
     // 托盘（shell/tray.ts；词条全缺时的兜底——其余语言由翻译链自动补齐，缺则回落英文）
-    'main.tray.tooltip': 'qd (qqqide) · v{v} · {n} window(s)',
     'main.tray.showAll': 'Show All Windows',
     'main.tray.newWindow': 'New Window',
     'main.tray.updateReady': 'Update ready · takes effect after quit',

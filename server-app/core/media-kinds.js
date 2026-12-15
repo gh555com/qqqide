@@ -44,10 +44,26 @@
   };
 
   // ── 播放器可播（音频）：原生组（mp3/aac/ogg/opus/flac/wav…）+ 转码兜底组（wma/ape/ac3/amr/aiff/mka…）──
+  //  ★ 2026-12-10 扩容（新族全经本机 ffmpeg 实测）：
+  //    ① MIDI 乐谱（ffmpeg 无解复用器，由 shell/midi/* 离线渲染成音频后走同一条转码管线）
+  //    ② 无损/高通/专业容器（wv/voc/dsf/dts/tta/mpc/caf/w64…）③ tracker 模块音乐（libopenmpt）
   var AUDIO = {
-    '.mp3': 1, '.wav': 1, '.flac': 1, '.m4a': 1, '.aac': 1, '.ogg': 1, '.oga': 1, '.opus': 1,
-    '.weba': 1, '.wma': 1, '.aiff': 1, '.aif': 1, '.ape': 1, '.ac3': 1, '.mka': 1, '.amr': 1,
-    '.au': 1,
+    '.mp3': 1, '.wav': 1, '.flac': 1, '.m4a': 1, '.m4b': 1, '.m4r': 1, '.mp2': 1, '.aac': 1,
+    '.ogg': 1, '.oga': 1, '.opus': 1, '.weba': 1, '.wma': 1, '.aiff': 1, '.aif': 1, '.ape': 1,
+    '.ac3': 1, '.mka': 1, '.amr': 1, '.au': 1,
+    // ── MIDI（乐谱）：smf 标准文件 · rmi = RIFF 包一层 · kar = 带歌词的 SMF（同一套解析器）──
+    '.mid': 1, '.midi': 1, '.rmi': 1, '.kar': 1, '.smf': 1,
+    // ── 无损/高通/专业容器 ──
+    '.wv': 1, '.voc': 1, '.dsf': 1, '.dts': 1, '.dtshd': 1, '.mlp': 1, '.thd': 1, '.truehd': 1,
+    '.tta': 1, '.mpc': 1, '.mpp': 1, '.shn': 1, '.caf': 1, '.w64': 1,
+    // ── tracker / 模块音乐（libopenmpt）──
+    //   .mdl 刻意排除：与 Simulink 模型文件撞名，误吞 = 双击模型文件开成播放器
+    '.669': 1, '.amf': 1, '.ams': 1, '.dbm': 1, '.digi': 1, '.dmf': 1, '.dsm': 1, '.dtm': 1,
+    '.far': 1, '.gdm': 1, '.ice': 1, '.imf': 1, '.it': 1, '.j2b': 1, '.m15': 1, '.med': 1,
+    '.mmcmp': 1, '.mms': 1, '.mo3': 1, '.mod': 1, '.mptm': 1, '.mt2': 1, '.mtm': 1, '.nst': 1,
+    '.okt': 1, '.plm': 1, '.ppm': 1, '.psm': 1, '.pt36': 1, '.ptm': 1, '.s3m': 1, '.sfx': 1,
+    '.sfx2': 1, '.st26': 1, '.stk': 1, '.stm': 1, '.stp': 1, '.ult': 1, '.umx': 1, '.wow': 1,
+    '.xm': 1, '.xpk': 1,
   };
 
   function extOf(name) {

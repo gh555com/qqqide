@@ -164,7 +164,12 @@
     var fr = zone ? zone.querySelector('iframe') : null;
     return (fr && fr.contentWindow) ? fr : null;
   }
+  // ★ 翼状态/掀翼：唯一机器在 shell-wings.js（__qqqWingState / __qqqWingEnsure，2026-12-13 归一）——
+  //   此处与悬浮预览层顶行只转发，禁再写第二套「点灯泡 + 定时补击」（两份补击互踩不应期锁 = 双开）。
   function _wingOpen(panelId) {
+    if (typeof window.__qqqWingState === 'function') {
+      try { return !!window.__qqqWingState(panelId); } catch (_) { }
+    }
     var dot = document.getElementById(panelId === 0 ? 'qqq-bulb-1' : 'qqq-bulb-2');
     return !!(dot && dot.classList.contains('on'));
   }
@@ -173,16 +178,14 @@
     if (t !== 0 && t !== 2) return 1;
     return _wingOpen(t) ? t : 1;
   }
+  // 金色面板唯一裁决公开入口：楼层收藏跳转 + 悬浮预览层顶行「哪一点转金」共用本函数（禁各推一份）
+  window.__qqqGoldenTarget = function () { return _goldenTarget(); };
   function _ensureWingOpen(panelId) {
-    var dotId = panelId === 0 ? 'qqq-bulb-1' : 'qqq-bulb-2';
-    var tries = 0;
-    (function _tryOpen() {
-      var dot = document.getElementById(dotId);
-      if (!dot || dot.classList.contains('on')) return;
-      try { dot.click(); } catch (_) { }
-      // 开翼不应期（_shellWingLocked）可能吞掉首击 → 复核补击（自终止）
-      if (++tries < 4) setTimeout(_tryOpen, 600);
-    })();
+    if (typeof window.__qqqWingEnsure === 'function') {
+      try { window.__qqqWingEnsure(panelId); return; } catch (_) { }
+    }
+    var dot = document.getElementById(panelId === 0 ? 'qqq-bulb-1' : 'qqq-bulb-2');
+    if (dot) { try { dot.click(); } catch (_) { } }
   }
   // 冷开翼预处理：翼板关着先掀开，并让投递晚一拍——宽度未展开时 iframe 内计算滚动位置会偏
   function _prepTarget(panelId) {

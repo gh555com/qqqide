@@ -147,6 +147,12 @@ function bootBulbs() {
     } else {
       console.warn('[wings] RIGHT WING ELEMENT MISSING!');
     }
+
+    // ★ 翼状态单向广播（唯一出口，2026-12-13）：_applyWings 是翼状态落地的唯一汇聚点
+    //   （toggle / 启动恢复 / 主进程推送 全从这里过）——悬浮预览层据此把「指向已关翼板」的箭头压暗。
+    try {
+      document.dispatchEvent(new CustomEvent('qqq-wing-state', { detail: { left: leftOn, right: rightOn } }));
+    } catch (_) { }
   }
 
   // ★ 魔术遮罩（方案 B）：toggle 期间覆盖全窗口，阻塞一切交互 + 视觉遮盖
@@ -227,6 +233,28 @@ function bootBulbs() {
       });
     });
   }
+
+  // ═══ ★ 翼状态查询 / 掀翼唯一入口（2026-12-13）═══
+  //   消费方 = 悬浮预览层顶部「喂面板」三点（左/右箭头）+ 楼层收藏跳转。
+  //   开翼要走 _toggle（遮罩 + 窗口伸缩 + 不应期锁），外面任何地方都只准经这里点一次灯泡；
+  //   禁在别处再写一份「点灯泡 + 定时补击」——两份补击会双开/互踩不应期锁。
+  window.__qqqWingState = function (panelId) {
+    if (panelId === 0) return !!_shellBulbState.left;
+    if (panelId === 2) return !!_shellBulbState.right;
+    return true;   // 中面板恒「开」（永不收拢）
+  };
+  window.__qqqWingEnsure = function (panelId) {
+    if (panelId !== 0 && panelId !== 2) return;
+    var dot = panelId === 0 ? d1 : d2;
+    var tries = 0;
+    (function _tryOpen() {
+      if (window.__qqqWingState(panelId)) return;   // 已开 = 目标达成
+      if (!dot) return;
+      try { dot.click(); } catch (_) { }
+      // 不应期锁（_shellWingLocked，一次 toggle 约 1~2 帧）可能吞掉首击 → 复核补击（自终止）
+      if (++tries < 4) setTimeout(_tryOpen, 600);
+    })();
+  };
 
   d1.addEventListener('click', function () { _toggle(0); });
   d2.addEventListener('click', function () { _toggle(1); });

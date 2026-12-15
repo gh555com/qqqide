@@ -64,7 +64,14 @@ test('成本三闸：已激活短路 + 合并窗常量单点 + 在飞复用', ()
   assert.match(ENT, /if \(_purchased\(\)\) return Promise\.resolve\(true\);/, '缺少已激活短路（激活用户必须零请求）');
   assert.match(ENT, /!login \|\| !login\.checkPurchased \|\| !login\.isPurchased\) return Promise\.resolve\(_purchased\(\)\);/, '机器缺失时未短路本地真值');
   assert.match(LOGIN, /if \(self\._purchasedInFlight\) return self\._purchasedInFlight;/, '缺少在飞复用（并发只发一次）');
-  assert.match(LOGIN, /_persistAuthAsync\(\);/, '查到激活未落盘（下次启动又变成零缓存）');
+  // ★ 落盘链路：查到激活 → 渲染层转告壳层 → auth.enc 唯一写者 brain.markPurchased
+  //   （旧实现指向一个不存在的 _persistAuthAsync：字符串断言绿了三年，真实路径一次都没跑过）
+  assert.match(LOGIN, /qqqideBridge\.auth\.markPurchased\(\)/, '查到激活未落盘（下次启动又变成零缓存）');
+  const BRAIN = fs.readFileSync(path.join(R, 'shell', 'auth-brain.ts'), 'utf8');
+  const PRELOAD = fs.readFileSync(path.join(R, 'shell', 'preload.ts'), 'utf8');
+  assert.match(BRAIN, /async markPurchased\(\): Promise<boolean>/, 'auth-brain 缺少 markPurchased（落盘唯一入口）');
+  assert.match(BRAIN, /qqqide:auth:mark-purchased/, '缺少 mark-purchased IPC（渲染层转告壳层）');
+  assert.match(PRELOAD, /markPurchased: \(\) => ipcRenderer\.invoke\('qqqide:auth:mark-purchased'\)/, 'preload 未暴露 markPurchased');
 });
 
 test('激活页回来自解锁：openActivation 武装 + 回窗一次性核查', () => {

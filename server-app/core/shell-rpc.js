@@ -33,6 +33,10 @@ function _playRoamSfx(name) {
     window.qqqideBridge.audio.play('yz:' + file).catch(function () { });
   } catch (_) { }
 }
+// ★ 唯一音频入口外露（2026-12-14）：凡「喂给 AI」这类 roam 语义音，一律走这一台，
+//   禁各处自写 bridge.audio.play（那会绕开 300ms 去重 → 同一动作响两声）。
+//   Roam 键声与投递声共用同一张去重表，所以「a 键喂面板」天然只响一次。
+window.__qqqSfx = _playRoamSfx;
 
 // ---- Editor integration: open file from file explorer ----
 function hookFileExplorerToTabs() {
