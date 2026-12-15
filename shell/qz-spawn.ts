@@ -962,6 +962,10 @@ function ghrunTier(brief: SpawnBrief, appRoot: string, ghrunBin: string): Promis
                     stdout: String(r.stdout || ''),
                     stderr: String(r.stderr || ''),
                     killReason: (r.killReason || '') as SpawnResult['killReason'],
+                    // 树杀后仍在跑的直接子进程：这一跳不得静默丢掉（与 node 层同字段）
+                    survivedPids: Array.isArray(r.survivedPids)
+                        ? r.survivedPids.filter((n: any) => typeof n === 'number')
+                        : undefined,
                     tier: 'ghrun', pid: proc.pid, durationMs: Date.now() - start,
                 });
             } catch {

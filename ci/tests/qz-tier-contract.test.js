@@ -27,6 +27,13 @@ test('注释禁再说「整串 + shell:true → ghrun」（一套真值）', () 
     assert.ok(/ghrun 仍服务于/.test(s), '取舍理由必须留在代码里（否则会被当成 bug 修掉）');
 });
 
+test('ghrun 的终局包必须透传 survivedPids（不得在壳层这一跳静默丢掉）', () => {
+    const s = fs.readFileSync(QZ, 'utf8');
+    assert.ok(/survivedPids: Array\.isArray\(r\.survivedPids\)/.test(s),
+        'ghrun 返包里的 survivedPids 必须映射进 SpawnResult（否则整串命令的「杀不干净」到不了用户）');
+    assert.ok(/typeof n === 'number'/.test(s), '只收数字，垃圾值不得进字段');
+});
+
 test('ghrun 的 Tier 1 通道仍在（不许顺手删）', () => {
     const s = fs.readFileSync(QZ, 'utf8');
     assert.ok(/const ghrun = resolveGhrunBin\(this\.appRoot\);/.test(s), 'ghrun 解析阶梯必须保留');
