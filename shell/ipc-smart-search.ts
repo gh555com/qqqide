@@ -139,6 +139,8 @@ export function registerSmartSearchIpc(indexService: IndexService): void {
         // Phase 2: Regex search — reuses index file list when ready
         // ═══════════════════════════════════════════════════════════════
         const regexResults: string[] = [];
+        // ★ 2026-12-15：调用方点名的搜索根全部越界时，不再静默回落到工程根，改为显式说清被拒的是哪些
+        let rootRejectNote = '';
         if (includeRegex && !looksLikePath) {
             let regex: RegExp;
             try { regex = new RegExp(regexQuery, 'i'); }
@@ -172,10 +174,16 @@ export function registerSmartSearchIpc(indexService: IndexService): void {
             } else {
                 // ★ Fallback: directory walk (index not ready yet)
                 //   调用方给的路径必须收敛到工程根内，越界项丢弃（防任意目录遍历读）
-                const searchDirs = (searchPaths.length > 0 ? searchPaths : [rootDir])
-                    .map((d) => path.resolve(d))
-                    .filter((d) => _withinRoot(rootDir, d));
-                if (searchDirs.length === 0) { searchDirs.push(path.resolve(rootDir)); }
+                const _supplied = searchPaths.map((d) => path.resolve(d));
+                const _inside = _supplied.filter((d) => _withinRoot(rootDir, d));
+                const _rejected = _supplied.filter((d) => !_withinRoot(rootDir, d));
+                // 调用方指定了根 → 只用合法的那些（不再拿工程根顶替）；没指定 → 默认工程根
+                const searchDirs = _supplied.length > 0 ? _inside : [path.resolve(rootDir)];
+                if (_supplied.length > 0 && _inside.length === 0) {
+                    // ★ 全越界：不跑遍历、不回落工程根，明确报错（点名被拒的路径）
+                    rootRejectNote = '搜索未执行：调用方给出的搜索根全部在工程根之外，已全部拒绝 —— '
+                        + _rejected.join(' · ') + '（允许范围：' + rootDir + '）';
+                }
                 const walk = async (dir: string, depth: number): Promise<void> => {
                     if (depth > 6 || matches.length >= REGEX_MAX_RESULTS) return;
                     if (Date.now() - startTime > REGEX_TIMEOUT) return;
@@ -218,7 +226,7 @@ export function registerSmartSearchIpc(indexService: IndexService): void {
             for (const m of matches) {
                 regexResults.push('[REGEX] ' + m);
             }
-            if (regexResults.length === 0) {
+            if (regexResults.length === 0 && !rootRejectNote) {
                 regexResults.push('[REGEX] No matches for pattern: ' + regexQuery);
             }
         } else if (looksLikePath) {
@@ -237,6 +245,13 @@ export function registerSmartSearchIpc(indexService: IndexService): void {
         if (bm25Ran && semanticResults.length > 0 && semanticResults[0].length > 0) {
             output.push('── Semantic (BM25) ──');
             output.push(...semanticResults[0]);
+            output.push('');
+        }
+
+        // ★ 越界根显式提示（不静默回落）
+        if (rootRejectNote) {
+            output.push('── Rejected roots ──');
+            output.push(rootRejectNote);
             output.push('');
         }
 
@@ -270,6 +285,9 @@ export function registerSmartSearchIpc(indexService: IndexService): void {
         }
         if (includeRegex && regexResults.length > 0 && !regexResults[0].startsWith('[REGEX] No match') && !regexResults[0].startsWith('[REGEX] Skipped')) {
             output.push('Regex: ' + regexResults.length + ' matches (pattern: ' + regexQuery + ')');
+        }
+        if (rootRejectNote) {
+            output.push('Regex: skipped (all caller-supplied roots rejected)');
         }
 
         const textOutput = output.join('\n');
