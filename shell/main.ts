@@ -255,18 +255,20 @@ if (!gotTheLock) {
     }
 }
 
-// ── 自签名证书信任（自建 Nginx 用自签 SSL，必须放行） ──
+// ── 证书闸门：只按主机名精确匹配（判据写在 SECURITY.md「TLS trust」） ──
+//   放行两类，此外一律 callback(false)：
+//     ① 自有域名 gh555.com 及其点边界子域 —— 自建 Nginx / 开发代理用自签证书；
+//     ② 线路判定机已自证并钉死指纹的窄例外（经 net-link，条件全由判定机给出）。
+//   旧写法按「证书 issuer 子串 / URL 子串」放行 —— 已移除，不再回潮：
+//   子串匹配会把自签 issuer DN 当信任根，也会把它们从未拥有过的域名（notgh555.com 之类）放进来。
+function _isOwnHost(url: string): boolean {
+    try {
+        const h = new URL(url).hostname.toLowerCase();
+        return h === 'gh555.com' || h.endsWith('.gh555.com');
+    } catch { return false; }
+}
 app.on('certificate-error', (event, _webContents, _url, _error, certificate, callback) => {
-    // 信任 direct.gh555.com 域名下任何证书（自签 / 过期都过）
-    if (certificate && certificate.issuerName && certificate.issuerName.includes('gh555')) {
-        event.preventDefault();
-        callback(true);
-    } else if (_url.includes('direct.gh555.com')) {
-        event.preventDefault();
-        callback(true);
-    } else if (_url.includes('gh555.com')) {
-        // gh555.com / cnk.gh555.com — Cloudflare 证书，但也可能在 dev 环境
-        // 被 sp_tunnel 代理拦截导致 CN 不匹配，统一放行
+    if (_isOwnHost(_url)) {
         event.preventDefault();
         callback(true);
     } else if (allowPinnedIpUrl(_url, certificate)) {

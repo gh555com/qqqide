@@ -199,8 +199,9 @@ export function healthCheck(urlStr: string, timeoutMs: number, isOffline: boolea
             return resolve(false);
         }
         const lib = healthUrl.startsWith('https') ? https : http;
+        // ★ TLS 证书校验保持开启（PR#19）：健康检查是启动期的可达性判据，关掉校验等于
+        //   让中间人能伪造「服务可达」。三个部署主机都是公共 CA 证书，无需豁免。
         const opts: any = { timeout: timeoutMs };
-        if (healthUrl.startsWith('https')) { opts.rejectUnauthorized = false; }
         const req = lib.get(healthUrl, opts, res => {
             const ok = !!(res.statusCode && res.statusCode >= 200 && res.statusCode < 400);
             res.resume();
