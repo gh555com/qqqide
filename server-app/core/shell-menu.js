@@ -70,6 +70,7 @@ function _closeMenuRecentDropdown() {
   }
   if (_shellMenuRecentHoverTimer) { clearTimeout(_shellMenuRecentHoverTimer); _shellMenuRecentHoverTimer = null; }
   _shellMenuRecentLoading = false;
+  _shellMenuRecentCtx = null;   // ★ 锚点同步清：关闭后任何广播重绘都是空操作
 }
 
 // ★ 统一关闭计时器：光标离开下拉/开新窗口行 1s 后关闭
@@ -85,54 +86,22 @@ function _startRecentDropdownCloseTimer() {
 function _flushProjectAssets() {
   if (window.qqqTabs && window.qqqTabs.flushOpenTabs) window.qqqTabs.flushOpenTabs();
   if (typeof persistState === 'function') persistState();
-  // recent folders → global.sq3（跨项目）
+  // 最近文件夹 → 模块兜底刷盘（写入即已落盘；此处只做关窗前的最后一次，不再重写存储）
   try {
-    var bridge = window.qqqideBridge;
-    if (bridge && bridge.state) {
-      bridge.state.get('qqqide', 'recent_folders').then(function (data) {
-        var list = (data && Array.isArray(data)) ? data : [];
-        if (list.length > 0) bridge.state.setNow('qqqide', 'recent_folders', list).catch(function () { });
-      }).catch(function () { });
-    }
+    var r = _menuRecents();
+    if (r) r.flush().catch(function () { });
   } catch (_) { }
 }
-
-// ★ 统一读取最近文件夹列表 (2026-08-16 首版; 2026-09-05 并集修复):
-//   local(global.sq3) ∪ OS(ws.sq3) 按 path 去重 + atime 降序——与 ai-viewport a 列表同源算法
-//   (旧实现 local 优先、空才读 OS: local 缺 OS 独有的其他实例历史时菜单永缺 → 观感"历史丢"实锤)
-function _loadMenuRecentFolders() {
-  var bridge = window.qqqideBridge;
-  if (!bridge || !bridge.state) return Promise.resolve([]);
-  return bridge.state.get('qqqide', 'recent_folders').then(function (data) {
-    var localList = (data && Array.isArray(data)) ? data : [];
-    var wsP = (bridge.wsState && typeof bridge.wsState.get === 'function')
-      ? bridge.wsState.get('recentFolders').catch(function () { return []; })
-      : Promise.resolve([]);
-    return wsP.then(function (osRaw) {
-      var osList = (osRaw && Array.isArray(osRaw)) ? osRaw : [];
-      var map = {};
-      function put(f) {
-        if (!f || !f.path) return;
-        var p = (f.path || '').replace(/\\/g, '/').replace(/\/$/, '');
-        var low = p.toLowerCase();
-        // ★ 垃圾路径拒绝（与 ai-viewport _isValidRecentPath 同规则）
-        if (!p || low.indexOf('/_qqq') !== -1 || low.indexOf('/_qqqvault') !== -1) return;
-        var ex = map[p];
-        if (!ex) { map[p] = { path: p, name: f.name || '', atime: f.atime || 0 }; }
-        else if ((f.atime || 0) >= ex.atime) { ex.atime = f.atime || 0; if (f.name) ex.name = f.name; }
-        else if (!ex.name && f.name) ex.name = f.name;
-      }
-      localList.forEach(put);
-      osList.forEach(put);
-      var merged = Object.keys(map).map(function (k) { return map[k]; });
-      merged.sort(function (a, b) { return (b.atime || 0) - (a.atime || 0); });
-      if (merged.length > 100) merged.length = 100;
-      return merged;
-    });
-  }).catch(function () { return []; });
+
+// ★ 最近文件夹：唯一真源 = core/recent-folders.js（合并/去重/墓碑/双写/行渲染全在模块内）。
+//   本文件只做三件事：读最新 → 装行（模块 buildRow）→ 点行开新窗口。
+function _menuRecents() {
+  return (window.qqqRecentFolders && typeof window.qqqRecentFolders === 'object') ? window.qqqRecentFolders : null;
 }
 
 // ---- hover "开新窗口" 行 → 右侧展开最近文件夹列表 ----
+var _shellMenuRecentCtx = null;   // {left, top}：下拉锚点（重绘用；null = 已关/无内容）
+
 function _showMenuRecentDropdown(leftPx, topPx) {
   // ★ 已渲染 → 锁死，禁止重排重绘
   if (_shellMenuRecentDropdown) return;
@@ -140,94 +109,97 @@ function _showMenuRecentDropdown(leftPx, topPx) {
   if (_shellMenuRecentLoading) return;
   _closeMenuRecentDropdown();
   _shellMenuRecentLoading = true;
+  // ★ 捕获位置参数，防止闭包引用在异步期间变化（重绘也用这份锚点）
+  _shellMenuRecentCtx = { left: leftPx, top: topPx };
 
-  var bridge = window.qqqideBridge;
-  if (!bridge || !bridge.state) { _shellMenuRecentLoading = false; return; }
-
-  // ★ 捕获位置参数，防止闭包引用在异步期间变化
-  var capturedTop = topPx;
-  var capturedLeft = leftPx;
-
-  _loadMenuRecentFolders().then(function (folders) {
-    folders = folders.slice(0, 100);
-    // 去重：同 path 只保留最靠前的一条（数据已按 atime 排序，直接去重即可）
-    var seen = {};
-    folders = folders.filter(function (f) {
-      var p = (f.path || '').replace(/\\/g, '/').replace(/\/$/, '');
-      if (seen[p]) return false;
-      seen[p] = true;
-      return true;
-    });
-    if (!folders || folders.length === 0) { _shellMenuRecentLoading = false; return; }
-
-    var dd = document.createElement('div');
-    dd.className = 'qqq-menubar-recent-dropdown';
-    var maxH = Math.max(200, window.innerHeight - capturedTop - 8);
-    // ★ 永无滚动条 (2026-08-16): 视界即上限, 窗口越高见越多, 看不到即选不到
-    dd.style.cssText =
-      'position:fixed; z-index:100000; ' +
-      'left:' + capturedLeft + 'px; top:' + capturedTop + 'px; ' +
-      'min-width:280px; max-width:420px; height:' + maxH + 'px; ' +
-      'overflow:hidden; ' +
-      'background:var(--card-bg); border:1px solid var(--border-color); ' +
-      'border-radius:3px; box-shadow:0 4px 16px rgba(0,0,0,.18); padding:0;';
-
-    folders.forEach(function (f) {
-      var row = document.createElement('div');
-      // ★ q 列表行高收 2px (2026-08-16): 仅 q 列表 14px→12px, a 列表不动
-      row.style.cssText =
-        'padding:12px 12px; margin:0; line-height:1.3; font-size:13px; color:var(--text-primary); ' +
-        'display:flex; align-items:center; gap:6px; white-space:nowrap; cursor:default;';
-
-      var icon = document.createElement('span');
-      icon.textContent = '\uD83D\uDCC1';
-      icon.style.cssText = 'font-size:11px; flex-shrink:0;';
-
-      var nameSpan = document.createElement('span');
-      nameSpan.style.cssText = 'font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:160px;';
-      var name = f.name || '';
-      if (!name && f.path) { var parts = f.path.replace(/\\/g, '/').split('/').filter(Boolean); name = parts[parts.length - 1] || f.path; }
-      nameSpan.textContent = name.length > 24 ? name.slice(0, 24) + '...' : name;
-
-      var pathSpan = document.createElement('span');
-      pathSpan.style.cssText = 'color:var(--text-muted); font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1;';
-      pathSpan.textContent = f.path;
-      pathSpan.title = f.path;
-
-      row.appendChild(icon);
-      row.appendChild(nameSpan);
-      row.appendChild(pathSpan);
-
-      (function (r) {
-        r.addEventListener('mouseenter', function () { r.style.background = 'var(--background-color)'; });
-        r.addEventListener('mouseleave', function () { r.style.background = ''; });
-      })(row);
-
-      row.addEventListener('mousedown', function (e) {
-        e.stopPropagation();
-        e.preventDefault();
-        _closeMenuRecentDropdown();
-        _shellCloseMenubarPopup();
-        _bumpMenuRecent(f.path);
-        _openWindowFromRecent(f.path);
-      });
-
-      dd.appendChild(row);
-    });
-
-    // ★ 光标离开下拉区域 → 1s 后自动关闭
-    dd.addEventListener('mouseleave', function () {
-      _startRecentDropdownCloseTimer();
-    });
-    dd.addEventListener('mouseenter', function () {
-      if (_shellMenuRecentHoverTimer) { clearTimeout(_shellMenuRecentHoverTimer); _shellMenuRecentHoverTimer = null; }
-    });
-
-    document.body.appendChild(dd);
-    _shellMenuRecentDropdown = dd;
+  var r = _menuRecents();
+  var p = r ? r.refresh() : Promise.resolve([]);
+  p.then(function () {
     _shellMenuRecentLoading = false;
-  }).catch(function () { _shellMenuRecentLoading = false; });
+    _paintMenuRecent();
+  }, function () {
+    _shellMenuRecentLoading = false;
+    _paintMenuRecent();
+  });
 }
+
+// 纯渲染（数据只从模块取；重绘 = 再调一次）：列表空 → 整个下拉消失
+function _paintMenuRecent() {
+  if (!_shellMenuRecentCtx) return;
+  var left = _shellMenuRecentCtx.left;
+  var top = _shellMenuRecentCtx.top;
+  if (_shellMenuRecentDropdown) { try { _shellMenuRecentDropdown.remove(); } catch (_) { } _shellMenuRecentDropdown = null; }
+  // 重绘发生在「光标就在下拉里」（删一条）→ 先撤离场计时器，免得刚画好就被关
+  if (_shellMenuRecentHoverTimer) { clearTimeout(_shellMenuRecentHoverTimer); _shellMenuRecentHoverTimer = null; }
+
+  var r = _menuRecents();
+  var folders = r ? r.list() : [];
+  if (!folders.length) { _shellMenuRecentCtx = null; return; }
+
+  var dd = document.createElement('div');
+  dd.className = 'qqq-menubar-recent-dropdown';
+  var maxH = Math.max(200, window.innerHeight - top - 8);
+  // ★ 永无滚动条 (2026-08-16): 视界即上限, 窗口越高见越多, 看不到即选不到
+  dd.style.cssText =
+    'position:fixed; z-index:100000; ' +
+    'left:' + left + 'px; top:' + top + 'px; ' +
+    'min-width:280px; max-width:420px; height:' + maxH + 'px; ' +
+    'overflow:hidden; ' +
+    'background:var(--card-bg); border:1px solid var(--border-color); ' +
+    'border-radius:3px; box-shadow:0 4px 16px rgba(0,0,0,.18); padding:0;';
+
+  folders.forEach(function (f) {
+    // 行结构（图标/名字/路径/行尾 ×）= 模块唯一实现；× 在右（search 记忆下拉在左，是两个域）
+    var row = r.buildRow(f, {
+      vPad: 12, hPad: 12, fontSize: 13, fontWeight: 300, iconSize: 12,
+      lineHeight: '1.3', color: 'var(--text-primary)',
+      className: 'qqq-menubar-recent-row',
+      hoverBg: 'var(--background-color)',
+      onRemove: function (entry) { _removeMenuRecent(entry.path); }
+    });
+    row.addEventListener('mousedown', function (e) {
+      e.stopPropagation();
+      e.preventDefault();
+      _closeMenuRecentDropdown();
+      _shellCloseMenubarPopup();
+      _bumpMenuRecent(f.path);
+      _openWindowFromRecent(f.path);
+    });
+    dd.appendChild(row);
+  });
+
+  // ★ 光标离开下拉区域 → 1s 后自动关闭
+  dd.addEventListener('mouseleave', function () {
+    _startRecentDropdownCloseTimer();
+  });
+  dd.addEventListener('mouseenter', function () {
+    if (_shellMenuRecentHoverTimer) { clearTimeout(_shellMenuRecentHoverTimer); _shellMenuRecentHoverTimer = null; }
+  });
+
+  document.body.appendChild(dd);
+  _shellMenuRecentDropdown = dd;
+}
+
+// 删除一条记忆：只删历史（不动已开的窗口/项目）
+function _removeMenuRecent(path) {
+  var r = _menuRecents();
+  if (!r) return;
+  r.remove(path).then(function (res) {
+    if (res && res.ok === false && window.qqqideQoast) {
+      // 没真正落盘 → 模块已回滚内存态并广播重绘；原因必须上屏（禁静默失败）
+      var _msg = (window._i ? window._i('common.delete', '删除') : '删除') + ' · ' +
+        (window._i ? window._i('common.failed', '失败') : '失败');
+      window.qqqideQoast.show(_msg, { type: 'warn', duration: 5000 });
+    }
+  }).catch(function () { });
+  // 重绘由模块广播统一驱动（单点，禁这里再画一次）
+}
+
+// 模块广播（本窗口删除 / 其他窗口增删）→ 开着的下拉就地重绘
+(function () {
+  var r = _menuRecents();
+  if (r && typeof r.onChange === 'function') r.onChange(function () { _paintMenuRecent(); });
+})();
 
 // ---- 从最近文件夹打开新窗口 ----
 function _openWindowFromRecent(folderPath) {
@@ -247,64 +219,13 @@ function _openWindowFromRecent(folderPath) {
     });
   }
 }
-
-// ---- 写入最近文件夹到 global.sq3（与 ai-viewport.js 共享同一 key）----
-function _isValidRecentPath(p) {
-  p = String(p || '').replace(/\\/g, '/').replace(/\/$/, '');
-  if (!p) return false;
-  // ★ 2026-08-30 垃圾路径拒绝（与 ai-viewport 同款）: quest 楼层目录/_qqqvault 不入历史
-  var lower = p.toLowerCase();
-  if (lower.indexOf('/_qqq') !== -1 || lower.indexOf('/_qqqvault') !== -1) return false;
-  return true;
-}
-
+
+// ---- 写入最近文件夹：唯一入口 = core/recent-folders.js ----
+//   路径归一 + 垃圾过滤 + 跨实例并集 + 双写 + 清墓碑全在模块内（本文件不碰存储 key）
 function _bumpMenuRecent(folderPath) {
-  // ★ 2026-09-21 统一 bump 入口：优先调本窗口 ai-viewport 中央 bump（内存态 + local + OS
-  //   一次收敛，path 归一化）；旧实现只写盘不动内存 → 加号下拉看不到刚点选的记录
-  if (window.qqqideViewport && typeof window.qqqideViewport.bumpRecent === 'function') {
-    if (!_isValidRecentPath(folderPath)) return;
-    window.qqqideViewport.bumpRecent(folderPath);
-    return;
-  }
-  var bridge = window.qqqideBridge;
-  if (!bridge || !bridge.state) return;
-  if (!_isValidRecentPath(folderPath)) return;
-  var name = '';
-  try {
-    var parts = folderPath.replace(/\\/g, '/').split('/').filter(Boolean);
-    name = parts[parts.length - 1] || folderPath;
-  } catch (_) { name = folderPath; }
-  bridge.state.get('qqqide', 'recent_folders').then(function (data) {
-    var list = (data && Array.isArray(data)) ? data.slice(0, 100) : [];
-    list = list.filter(function (f) { return f.path !== folderPath; });
-    list.unshift({ path: folderPath, name: name, atime: Date.now() });
-    if (list.length > 100) list.length = 100;
-    bridge.state.set('qqqide', 'recent_folders', list).catch(function () { });
-    // ★ OS 双写 (2026-08-16): 与 ai-viewport 同款, 跨启动目录共享记忆
-    // ★ 2026-08-30 并集合并: 读 OS 现有列表合并后写回, 防整表覆盖抹掉其他实例历史
-    if (bridge.wsState && typeof bridge.wsState.set === 'function') {
-      bridge.wsState.get('recentFolders').then(function (osList) {
-        var map = {};
-        function put(f) {
-          if (!f || !f.path) return;
-          var p = String(f.path).replace(/\\/g, '/').replace(/\/$/, '');
-          if (!_isValidRecentPath(p)) return;
-          var at = f.atime || 0;
-          var ex = map[p];
-          if (!ex) map[p] = { path: p, name: f.name || '', atime: at };
-          else if (at >= ex.atime) { ex.atime = at; if (f.name) ex.name = f.name; }
-        }
-        list.forEach(put);
-        ((osList && Array.isArray(osList)) ? osList : []).forEach(put);
-        var merged = Object.keys(map).map(function (k) { return map[k]; });
-        merged.sort(function (a, b) { return (b.atime || 0) - (a.atime || 0); });
-        if (merged.length > 100) merged.length = 100;
-        bridge.wsState.set('recentFolders', merged).catch(function () { });
-      }).catch(function () { });
-    }
-  }).catch(function () { });
+  var r = _menuRecents();
+  if (r) r.bump(folderPath).catch(function () { });
 }
-
 function _shellOpenMenubarPopup(anchorEl, item) {
   _shellCloseMenubarPopup();
   if (!item.sub || item.sub.length === 0) return;

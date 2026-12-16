@@ -87,6 +87,48 @@ function humanOf(code) {
 	return _t(c.k, c.f);
 }
 
+// ---- 目录复制「部分失败」载荷 ----
+// 壳层 _copyIncomplete 把结论编进 message（跨 IPC 只有 message 能活）：
+//   [COPY_PARTIAL] copied=N failed=M skipped=K; first="rel/path" | ENOENT: ...
+// 解析器唯一入口：调用方禁自己写正则（格式变了只改这一处）。
+//   两种尾形都要认：失败项 `first="rel" | ENOENT: msg`；纯跳过项 `first-skip="rel" | symlink`（后者无冒号）
+var _COPY_PARTIAL_RE = /\[COPY_PARTIAL\]\s*copied=(\d+)\s+failed=(\d+)\s+skipped=(\d+)(?:;\s*first(?:-skip)?="([^"]*)"(?:\s*\|\s*([^:|\r\n]*)(?::\s*([\s\S]*))?)?)?/;
+function copyDetailOf(err) {
+	var raw = '';
+	if (err && err.__roamFail) raw = String(err.raw || '');
+	else if (err && (err.message || err.raw)) raw = String(err.message || err.raw);
+	else raw = String(err == null ? '' : err);
+	var m = _COPY_PARTIAL_RE.exec(raw);
+	if (!m) return null;
+	return {
+		copied: parseInt(m[1], 10) || 0,
+		failed: parseInt(m[2], 10) || 0,
+		skipped: parseInt(m[3], 10) || 0,
+		first: m[4] || '',
+		code: String(m[5] || '').trim(),
+		msg: String(m[6] || '').trim().slice(0, 200)
+	};
+}
+
+// 复制失败的具体原因（前缀 readdir:/stat: 也算）——用户看得到「为什么」，不是只有一个红字
+function copyReasonOf(code) {
+	var raw = String(code == null ? '' : code).trim();
+	var up = raw.toUpperCase();
+	if (up === 'ENOENT') return _t('goods.roam.err.copySourceGone', '源文件在复制过程中消失或被改名');
+	if (up === 'SYMLINK' || up === 'NOT-REGULAR') return _t('goods.roam.err.copyNotRegular', '符号链接/特殊文件不支持复制');
+	// 链接处置失败/降级：条条都是「用户必须知道发生了什么」的那一类（禁静默变半成品）
+	if (up === 'LINK-FAILED' || up === 'LINK-READ-FAILED') return _t('goods.roam.err.copyLinkFailed', '无法创建链接（目标盘不支持链接，或没有权限）');
+	if (up === 'LINK-LOOP') return _t('goods.roam.err.copyLinkLoop', '链接指回上层目录（已跳过，避免无限递归）');
+	if (up === 'LINK-TOO-DEEP') return _t('goods.roam.err.copyLinkDeep', '链接嵌套过深（已跳过）');
+	if (up === 'LINK-TARGET-MISSING') return _t('goods.roam.err.copyLinkMissing', '链接指向的目标不存在');
+	if (up === 'MKDIR-FAILED') return humanOf('ROAM_E_ACCESS');
+	if (up === 'READDIR-FAILED' || up === 'STAT-FAILED') return humanOf('ROAM_E_ACCESS');
+	if (!raw) return humanOf('ROAM_E_FAIL');
+	var i = raw.indexOf(':');                       // 兼容带前缀的原始码（如 readdir:EPERM）
+	if (i >= 0) return copyReasonOf(raw.slice(i + 1));
+	return humanOf(classify(raw));
+}
+
 // ---- 记录（可追溯/可复制：ring buffer + 控制台原文）----
 var RING_MAX = 50;
 var _ring = [];
@@ -266,6 +308,8 @@ window.qqqRoamFail = {
 	make: make,
 	normalize: normalize,
 	humanOf: humanOf,
+	copyDetailOf: copyDetailOf,
+	copyReasonOf: copyReasonOf,
 	show: show,
 	showRaw: showRaw,
 	record: record,

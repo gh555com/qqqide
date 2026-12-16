@@ -51,6 +51,17 @@ const STAGE_MANIFEST = '.qqq-stage.json';   // 暂存树自证清单（壳层写
 function pendingArmed(ctx: UpdaterCtx): boolean {
   try { return fs.existsSync(path.join(ctx.packRoot, PENDING_MARK)); } catch (_) { return false; }
 }
+
+/**
+ * ★ 就地换装在途（2026-12-11，与 launcher.c 共享契约）: `.swap-begin` 在盘 =
+ *   启动器已开始逐项把暂存树替换进 live（暂存树正被消费，可能已缺件）。
+ *   这一轮壳层必须完全让路: 不下载、不清 .swap-ready、不重建 next——旧实现会在
+ *   「next 版本对不上」时把 .swap-ready 删掉，下一次开机就再也没有续跑凭据了
+ *   （live 会永久停在半新半旧），所以这条守卫是数据安全级的，不是性能级的。
+ */
+function swapInProgress(ctx: UpdaterCtx): boolean {
+  try { return fs.existsSync(path.join(ctx.packRoot, '.swap-begin')); } catch (_) { return false; }
+}
 const RETRY_MS = 30 * 60 * 1000;       // 失败后 30 分钟重试（会话内自愈，会话结束下次接力）
 const IDLE_TIMEOUT = 90 * 1000;        // 90s 无数据 → 中断（F32 传输挂起实锤）
 const EXTRACT_TIMEOUT = 15 * 60 * 1000;// 解压 15 分钟超时强杀
@@ -140,6 +151,11 @@ async function tryUpdateOnce(ctx: UpdaterCtx): Promise<'done' | 'waiting-swap' |
   if (pendingArmed(ctx)) {
     log(ctx, 'update: pending-reboot armed (staging frozen, reboot completes the swap), skip');
     healRootLauncher(ctx);
+    return 'waiting-swap';
+  }
+  // 0b. ★ 就地换装在途（2026-12-11）: 暂存树正被启动器逐项消费 → 壳层完全让路。
+  if (swapInProgress(ctx)) {
+    log(ctx, 'update: in-place swap in progress (.swap-begin), staging owned by launcher, skip');
     return 'waiting-swap';
   }
 

@@ -112,6 +112,58 @@ export class CacheStore {
         return path.join(dir, clean + safeExt);
     }
 
+    /** File bucket 根（h/）——容量/对账机器需要遍历实体文件（禁调用方自拼 'h' 路径）。 */
+    bucketRootDir(): string { return this.bucketRoot; }
+
     /** Hash-service mtime db dir (kept separate so we can clean independently). */
     hashDbDir(): string { return this.hashDir; }
+
+    // ----- KV 按类清理（唯一入口）--------------------------------------------
+    /**
+     * KV 记录按类 LRU。键名被 sha256 后不可逆推 → 只能按「值形状」认类，谓词由调用方给。
+     *   ① 常态零成本：先数文件，未超 max 一次 readdir 就返回（不 stat、不读内容）
+     *   ② 超线才逐个 stat（>4KB 直接跳过——记录级 json 都是几百字节）→ read+parse → 谓词
+     *   ③ 命中类按 mtime LRU 收到 target；非命中类一个也不碰（media:index 等状态键天然安全）
+     * 丢掉的都是纯派生缓存：下次用到即重算，不会错、不会丢用户数据。
+     */
+    async sweepKvWhere(where: (ent: any) => boolean, max: number, target: number):
+        Promise<{ total: number; matched: number; deleted: number; freedBytes: number }> {
+        const out = { total: 0, matched: 0, deleted: 0, freedBytes: 0 };
+        const files: string[] = [];
+        let subs: fs.Dirent[] = [];
+        try { subs = await fs.promises.readdir(this.kvDir, { withFileTypes: true }); } catch { return out; }
+        for (const s of subs) {
+            if (!s.isDirectory() || s.isSymbolicLink()) { continue; }
+            const bd = path.join(this.kvDir, s.name);
+            let ents: fs.Dirent[] = [];
+            try { ents = await fs.promises.readdir(bd, { withFileTypes: true }); } catch { continue; }
+            for (const e of ents) {
+                if (!e.isFile() || e.isSymbolicLink()) { continue; }
+                if (!/\.json$/.test(e.name)) { continue; }
+                files.push(path.join(bd, e.name));
+            }
+        }
+        out.total = files.length;
+        if (out.total <= max) { return out; }
+        const cand: Array<{ p: string; m: number; s: number }> = [];
+        for (const p of files) {
+            try {
+                const st = await fs.promises.stat(p);
+                if (st.size > 4096) { continue; }
+                const ent = JSON.parse(await fs.promises.readFile(p, 'utf8'));
+                if (!where(ent)) { continue; }
+                cand.push({ p, m: Number(st.mtimeMs) || 0, s: st.size });
+            } catch { /* 半截/无权限 → 跳过（单条坏记录不得中断整轮） */ }
+        }
+        out.matched = cand.length;
+        if (cand.length <= max) { return out; }
+        cand.sort((a, b) => a.m - b.m);
+        let kept = cand.length;
+        for (const c of cand) {
+            if (kept <= target) { break; }
+            try { await fs.promises.rm(c.p, { force: true }); kept--; out.deleted++; out.freedBytes += c.s; }
+            catch { /* 占用 → 下轮再清 */ }
+        }
+        return out;
+    }
 }

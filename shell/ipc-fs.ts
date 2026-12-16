@@ -198,6 +198,23 @@ function _tryLocalDeduplicate(filePath: string): string {
     return filePath;
 }
 
+// ★ 元数据保真唯一机（复制引擎共用）
+//   为什么需要：复制出的文件由 createWriteStream 建成「0o666 & ~umask」= 0644 + 当前时间，
+//   POSIX 上脚本/CI hook/`.app` 里的 Mach-O 因此失去执行位（复制完了但用不了），
+//   而 mtime 变化会让 make/ninja 把整棵树当新文件全量重建。
+//   mode 只在 POSIX 回写：Windows 的 chmod 仅映射只读位，把源文件的只读属性带过去只会让
+//   后续覆盖/删除多一层麻烦（真正的只读处置在 fs:remove 的重试链里）。
+//   mtime/atime 两平台都回写（libuv 在 Windows 上走 SetFileTime）。失败一律不算复制失败。
+const _POSIX_FS = process.platform !== 'win32';
+async function _preserveMeta(out: string, st: any): Promise<void> {
+    if (_POSIX_FS && st && typeof st.mode === 'number') {
+        try { await fs.promises.chmod(out, st.mode & 0o777); } catch { /* silent-ok: 权限位回写失败不影响文件内容（FAT/exFAT/网络盘本就不支持） */ }
+    }
+    if (st && st.atime && st.mtime) {
+        try { await fs.promises.utimes(out, st.atime, st.mtime); } catch { /* silent-ok: 时间戳回写失败不影响内容（部分网络盘不支持） */ }
+    }
+}
+
 // ★ 唯一路径（q3 getUniquePath 同款命名：name_1.ext —— 2026-09-03 从 " (1)" 对齐回 q3/用户预期）— 防覆盖
 function getUniquePath(baseDir: string, originalName: string): string {
     const ext = path.extname(originalName);
@@ -256,6 +273,25 @@ function _copyCancelled(streamId: string | undefined): boolean {
 
 function _cancelErr(streamId: string | undefined): Error {
     return new Error('copy cancelled (stream ' + streamId + ')');
+}
+
+// ★ 目录联接 / 符号链接的处置结果（按 streamId 暂存，渲染层在复制收尾时取一次）
+//   为什么不塞进返回值：copyFile 的返回契约是「最终落盘路径 string」，多路并发 + 既有消费方全靠它；
+//   链接统计走旁路查询 —— 成功与失败两条路径都拿得到（失败时也要告诉用户「链接保留了几个」）。
+interface CopyLinkInfo { rel: string; kind: 'dir' | 'file'; target: string; how: 'link' | 'junction' | 'materialized'; }
+const _copyLinks = new Map<string, { links: number; followed: number; sample: CopyLinkInfo[] }>();
+const _COPY_LINKS_MAX = 32;
+
+function _stashLinks(streamId: string | undefined, list: CopyLinkInfo[]): void {
+    if (!streamId || !list.length) return;
+    let links = 0, followed = 0;
+    for (const l of list) { if (l.how === 'materialized') followed++; else links++; }
+    _copyLinks.set(streamId, { links: links, followed: followed, sample: list.slice(0, 5) });
+    // 无主记录上限：调用方从不收尾也不会无限堆积
+    if (_copyLinks.size > _COPY_LINKS_MAX) {
+        const oldest = _copyLinks.keys().next();
+        if (!oldest.done) _copyLinks.delete(oldest.value);
+    }
 }
 
 // ============================================================================
@@ -793,15 +829,35 @@ export function registerFsIpc(cacheStore?: CacheStore): void {
         }
     });
 
+    // ★ Windows 韧性：杀软/索引器/刚从别处写入的文件常抛 EBUSY/EPERM/EACCES（瞬时占用），
+    //   旧实现一次不成即判死 → 用户看到「删不动」，而资源管理器隔一秒再试就能删。
+    //   处置：只读属性先摘（Windows 上 chmod 就只改只读位），再 60/150/300ms 退避重试；
+    //   ENOENT（本来就不在）仍视为成功（删除幂等）。禁递归重试（每次重试都是一次新的真实删除）。
     ipcMain.handle('qqqide:fs:remove', async (_e, p: string) => {
-        try {
-            const s = await fs.promises.stat(p);
-            if (s.isDirectory()) await fs.promises.rm(p, { recursive: true, force: true });
-            else await fs.promises.unlink(p);
-        } catch (e: any) {
-            if (e && e.code !== 'ENOENT') throw e;
+        const _delays = [60, 150, 300];
+        let isDir = false;
+        for (let attempt = 0; ; attempt++) {
+            try {
+                const s = await fs.promises.stat(p);
+                isDir = s.isDirectory();
+                if (isDir) await fs.promises.rm(p, { recursive: true, force: true });
+                else await fs.promises.unlink(p);
+                return true;
+            } catch (e: any) {
+                const code = e && e.code;
+                if (code === 'ENOENT') return true;
+                const transient = code === 'EBUSY' || code === 'EPERM' || code === 'EACCES' || code === 'ENOTEMPTY';
+                if (!transient || attempt >= _delays.length) throw e;
+                // ★ 只读摘除仅限 Windows：那里 chmod 只改只读位，是纯增益。
+                //   POSIX 上改的是权限本身且方向相反——删除权限取决于父目录的 w 位（改目标文件无效），
+                //   目录更糟：0o666 去掉 x 位会让整棵子树立刻不可进入（比原本删不掉更坏）。
+                //   故 POSIX 只做退避重试，不改权限位。
+                if (process.platform === 'win32' && (code === 'EPERM' || code === 'EACCES')) {
+                    try { await fs.promises.chmod(p, isDir ? 0o777 : 0o666); } catch { /* 只读摘不掉也照常重试 */ }
+                }
+                await new Promise((r) => setTimeout(r, _delays[attempt]));
+            }
         }
-        return true;
     });
 
     // ★ 删除到回收站（2026-09-19）：roam 'd' 键语义 = 删除到系统回收站（q3 原语义，无确认可还原）。
@@ -824,8 +880,15 @@ export function registerFsIpc(cacheStore?: CacheStore): void {
 
     // ★ 复制事务终结（渲染层批量任务收尾显式调用；进程崩溃则由 _txRecover 兜底）
     ipcMain.handle('qqqide:fs:copyTxEnd', (_e, streamId: string) => {
-        if (streamId) _txEnd(streamId);
+        if (streamId) { _txEnd(streamId); _copyLinks.delete(streamId); }
         return true;
+    });
+
+    // ★ 目录复制的「链接处置」结果（一次查询，收尾即读）：
+    //   { links: 保留为链接的个数, followed: 按内容复制的个数, sample: 前 5 条 {rel, kind, target, how} }
+    ipcMain.handle('qqqide:fs:copyLinks', (_e, streamId: string) => {
+        if (!streamId) return null;
+        return _copyLinks.get(streamId) || null;
     });
 
     // ★ copyFile — 流式复制 + 进度回调 + 指纹去重（通过 IPC event 通道）
@@ -848,14 +911,18 @@ export function registerFsIpc(cacheStore?: CacheStore): void {
             }
             if (st.isDirectory()) {
                 // ── 目录：递归复制；目标已存在 → 唯一化（q3 语义，防合并覆盖）──
-                 if (fs.existsSync(dest)) dest = getUniquePath(path.dirname(dest), path.basename(dest));
+                if (fs.existsSync(dest)) dest = getUniquePath(path.dirname(dest), path.basename(dest));
                 await fs.promises.mkdir(dest, { recursive: true });
                 // ★ 事务：目标目录 + 新建顶层目录注册（必须在复制前——
                 //   worker 的 _txRegister 依赖事务已存在，注册迟到即半成品记录全丢）
                 _txEnsure(streamId, path.dirname(dest));
                 _txRegisterDir(streamId, dest);
                 try {
-                    await _copyDirRecursive(e, src, dest, streamId);
+                    // ★ 目录复制的语义 = 「忠实复现这棵树」：单文件失败不中止（收集 + 报数），
+                    //   跑不动的条目（符号链接/无权限/枚举失败）也绝不静默丢弃——全部回报给调用方。
+                    const res = await _copyDirRecursive(e, src, dest, streamId);
+                    _stashLinks(streamId, res.links);
+                    if (res.failed.length > 0 || res.skipped.length > 0) throw _copyIncomplete(res);
                 } catch (err) {
                     // ★ 取消 → 事务级精确回滚（tempFiles − landedFiles 差集，不再整树 rm——
                     //   曾误删已落地文件；目录仅删空的，有文件落地的保留）
@@ -915,14 +982,16 @@ export function registerFsIpc(cacheStore?: CacheStore): void {
                     readStream.pipe(writeStream);
                 });
             } catch (err) {
-                // ★ 取消/流中断 → 半成品删除 + 事务登记移除（dest 为本次新建）
-                if (_copyCancelled(streamId)) {
-                    _txUnregister(streamId, dest);
-                    try { await fs.promises.unlink(dest); } catch { /* ignore */ }
-                    throw _cancelErr(streamId);
-                }
+                // ★ 取消 / 任何流中断 → 半成品即时删除 + 事务登记移除（dest 必为本次新建）。
+                //   旧实现只在取消时删：普通失败把半截文件留在磁盘上，只能等下次启动 _txRecover 兜底；
+                //   一次调用结束就「不留半成品」是事务能被安全终结的前提（否则记录永远 pending）。
+                _txUnregister(streamId, dest);
+                try { await fs.promises.unlink(dest); } catch { /* 已被删/占用 → 交给回执对账 */ }
+                if (_copyCancelled(streamId)) throw _cancelErr(streamId);
                 throw err;
             }
+            // ★ 元数据保真：执行位 + 时间戳（详见 _preserveMeta 的理由）
+            await _preserveMeta(dest, st);
             // ★ 收尾强制刷新（100ms 节流窗口内最后一帧不丢，UI 进度恒达 100%）
             _aggReport(e, streamId, true);
             // ★ 复制完成但取消已置位（finish 与取消竞态）→ 删掉并报取消
@@ -949,33 +1018,169 @@ export function registerFsIpc(cacheStore?: CacheStore): void {
         }
     });
 
-    // ★ 目录递归复制（2026-08-13）：readdir 收集全量文件清单 → 8 路并发流式复制
-    //   合并语义：目标已存在目录 → 逐文件覆盖；字节级进度经 streamId 事件上报
-    async function _copyDirRecursive(e: any, src: string, dest: string, streamId?: string): Promise<boolean> {
-        // ① 收集文件清单（相对路径）+ 总字节
-        const files: string[] = [];
+    // ★ 目录递归复制：readdir 收集全量文件清单 → 8 路并发流式复制。
+    //   ① 单文件失败不中止整棵树：收集 → 跑完 → 顶层统一报数（旧实现 Promise.all 首错即 reject，
+    //      调用方看到「失败」时其余 7 路还在后台闷声复制十几分钟，界面与磁盘各说各话）。
+    //   ② 跑不动的条目（readdir/stat 失败、无法复现的特殊文件）绝不静默丢：计入 skipped 回报。
+    //   ⑥ 目录联接 / 符号链接：默认**保留为链接**（不跟入 = 结构上不可能成环，也不产生重复字节）；
+    //      只有目标卷不支持链接（FAT32/exFAT/网络盘）或没有创建权限时，才退到「按内容复制」，
+    //      且必须带循环守卫（指回祖先目录 → 跳过并记账，禁无限递归）。
+    //   ③ 树必须被忠实复现：目录复制内不做「事后同目录指纹去重」（那会把同内容同名外的文件静默删掉）。
+    //   ④ 每个失败文件的半成品当场删除并注销事务登记（一次调用结束 = 不留垃圾）。
+    //   ⑤ 取消仍整体中止：worker 全部退出后统一抛取消错 → 上层事务级回滚。
+    interface CopyDirResult {
+        copied: number;
+        failed: Array<{ rel: string; code: string; msg: string }>;
+        skipped: Array<{ rel: string; why: string }>;
+        links: CopyLinkInfo[];
+    }
+
+    // 部分失败的固定载荷（跨 IPC 只有 message 能存活 → 结论必须编进 message 本身，
+    //  渲染层用一个解析器还原；详细数组留在进程内 err.copyStats 供日志/测试用）
+    function _copyIncomplete(res: CopyDirResult): Error {
+        const f0 = res.failed[0] || null;
+        const s0 = res.skipped[0] || null;
+        const head = '[COPY_PARTIAL] copied=' + res.copied + ' failed=' + res.failed.length + ' skipped=' + res.skipped.length;
+        const tail = f0
+            ? '; first="' + f0.rel + '" | ' + f0.code + ': ' + f0.msg
+            : (s0 ? '; first-skip="' + s0.rel + '" | ' + s0.why : '');
+        const err: any = new Error(head + tail);
+        err.code = 'EPARTIAL';
+        err.copyStats = {
+            copied: res.copied,
+            failed: res.failed.length,
+            skipped: res.skipped.length,
+            first: f0 ? f0.rel : (s0 ? s0.rel : ''),
+            firstCode: f0 ? f0.code : (s0 ? s0.why : ''),
+            firstMsg: f0 ? f0.msg : ''
+        };
+        return err;
+    }
+
+    async function _copyDirRecursive(e: any, src: string, dest: string, streamId?: string): Promise<CopyDirResult> {
+        // ① 收集文件清单（相对路径 + 元数据）+ 目录清单 + 总字节；链接就地处置；不可枚举条目如实记账
+        //   ★ 目录必须单独记账：旧实现只把目录当「文件的父目录」隐式 mkdir，
+        //     于是**空目录从来不会被创建**（build/、.cache/、assets/empty/ 这类静默消失）。
+        const files: Array<{ abs: string; rel: string; mode: number; atime: Date; mtime: Date }> = [];
+        const dirs: Array<{ rel: string; mode: number; atime: Date; mtime: Date }> = [];
+        const skipped: Array<{ rel: string; why: string }> = [];
+        const links: CopyLinkInfo[] = [];
         let totalBytes = 0;
-        const walk = async (dir: string): Promise<void> => {
-            let entries;
-            try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return; }
+
+        // 目录身份键（循环守卫）：只在「把链接跟进去复制」时用得上——跟入一棵指回祖先的联接 = 无限递归
+        async function _dirKey(p: string): Promise<string> {
+            try {
+                const st: any = await fs.promises.stat(p, { bigint: true } as any);
+                return String(st.dev) + ':' + String(st.ino);
+            } catch { return ''; }
+        }
+
+        // ⑥ 链接处置唯一入口：保留为链接 → 不行再退「按内容复制」（目录带循环守卫）
+        async function _makeLink(full: string, rel: string, ancestors: Set<string>, depth: number): Promise<void> {
+            let target = '';
+            try { target = String(await fs.promises.readlink(full) || ''); }
+            catch { skipped.push({ rel: rel, why: 'link-read-failed' }); return; }
+            // Windows junction 的 substitute name 可能带 \\?\ / \??\ 前缀（随系统与运行时版本不同）
+            if (process.platform === 'win32') target = target.replace(/^\\\\\?\\/, '').replace(/^\\\?\?\\/, '');
+            let kind: 'dir' | 'file' = 'file';
+            try { const st = await fs.promises.stat(full); kind = st.isDirectory() ? 'dir' : 'file'; }
+            catch { /* 悬空链接：按文件链试（保留链接本身仍有意义） */ }
+            const absTarget = path.isAbsolute(target) ? target : path.resolve(path.dirname(full), target);
+            let out = path.join(dest, rel);
+            // 目标已有同名条目：不覆盖（与文件的唯一化语义一致）——尤其不能往一个已有的链接里写东西
+            if (fs.existsSync(out)) out = getUniquePath(path.dirname(out), path.basename(out));
+            const relOut = path.relative(dest, out);
+            try { await fs.promises.mkdir(path.dirname(out), { recursive: true }); }
+            catch { skipped.push({ rel: rel, why: 'mkdir-failed' }); return; }
+            _txRegister(streamId, out);
+            // ① 保留成链接：目录链接先按原类型（保住相对目标），失败退到 junction（Windows 建目录符号链接要
+            //    特权，junction 不要）；文件链接退到「复制目标内容」（单文件，无环风险）。
+            const tries: Array<{ type: any; arg: string; how: 'link' | 'junction' }> = kind === 'dir'
+                ? [{ type: 'dir', arg: target, how: 'link' }, { type: 'junction', arg: absTarget, how: 'junction' }]
+                : [{ type: 'file', arg: target, how: 'link' }];
+            for (const t of tries) {
+                try {
+                    await fs.promises.symlink(t.arg, out, t.type);
+                    _txMarkLanded(streamId, out, out);
+                    links.push({ rel: rel, kind: kind, target: target, how: t.how });
+                    return;
+                } catch { /* 换下一种（没有特权 / 目标卷不支持链接） */ }
+            }
+            if (kind === 'file') {
+                try {
+                    await fs.promises.copyFile(absTarget, out);
+                    _txMarkLanded(streamId, out, out);
+                    links.push({ rel: rel, kind: 'file', target: target, how: 'materialized' });
+                    try { totalBytes += (await fs.promises.stat(out)).size; } catch { /* 进度略偏，不影响正确性 */ }
+                    return;
+                } catch { skipped.push({ rel: rel, why: 'link-failed' }); return; }
+            }
+            // ② 目录链接退路：跟入复制（循环守卫 + 深度上限，禁无限递归）
+            const key = await _dirKey(absTarget);
+            if (!key) { skipped.push({ rel: rel, why: 'link-target-missing' }); return; }
+            if (ancestors.has(key)) { skipped.push({ rel: rel, why: 'link-loop' }); return; }
+            if (depth >= 8) { skipped.push({ rel: rel, why: 'link-too-deep' }); return; }
+            try { await fs.promises.mkdir(out, { recursive: true }); }
+            catch { skipped.push({ rel: rel, why: 'mkdir-failed' }); return; }
+            links.push({ rel: rel, kind: 'dir', target: target, how: 'materialized' });
+            const nextAnc = new Set(ancestors);
+            nextAnc.add(key);
+            // 子树相对路径用「唯一化之后的」relOut：否则改名后的目录里，文件会落回原名路径
+            await walk(absTarget, relOut, nextAnc, depth + 1);
+        }
+
+        async function walk(dir: string, relBase: string, ancestors: Set<string>, depth: number): Promise<void> {
+            let entries: fs.Dirent[];
+            try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); }
+            catch {
+                skipped.push({ rel: relBase || '.', why: 'readdir-failed' });
+                return;
+            }
             for (const ent of entries) {
                 const full = path.join(dir, ent.name);
+                const rel = relBase ? path.join(relBase, ent.name) : ent.name;
                 if (ent.isDirectory()) {
-                    await walk(full);
-                } else if (ent.isFile()) {
-                    const fst = await fs.promises.stat(full).catch(() => null);
-                    if (!fst) continue;
-                    files.push(full);
-                    totalBytes += fst.size;
+                    const dst: any = await fs.promises.stat(full).catch(() => {
+                        skipped.push({ rel: rel, why: 'stat-failed' });
+                        return null;
+                    });
+                    if (dst) dirs.push({ rel: rel, mode: dst.mode, atime: dst.atime, mtime: dst.mtime });
+                    await walk(full, rel, ancestors, depth);
+                    continue;
                 }
+                // ★ 符号链接 / junction：就地处置（保留为链接），绝不「既不复制也不报数」
+                if (ent.isSymbolicLink()) { await _makeLink(full, rel, ancestors, depth); continue; }
+                if (!ent.isFile()) { skipped.push({ rel: rel, why: 'not-regular' }); continue; }
+                const fst = await fs.promises.stat(full).catch(() => {
+                    skipped.push({ rel: rel, why: 'stat-failed' });
+                    return null;
+                });
+                if (!fst) continue;
+                files.push({ abs: full, rel: rel, mode: (fst as any).mode, atime: (fst as any).atime, mtime: (fst as any).mtime });
+                totalBytes += fst.size;
             }
-        };
-        await walk(src);
+        }
+        const rootKey = await _dirKey(src);
+        const rootAnc = new Set<string>();
+        if (rootKey) rootAnc.add(rootKey);
+        // 根目录自身也记账（rel 为空）——否则交付的顶层目录会带着「刚刚创建」的时间戳
+        const rootStat: any = await fs.promises.stat(src).catch(() => null);
+        if (rootStat) dirs.push({ rel: '', mode: rootStat.mode, atime: rootStat.atime, mtime: rootStat.mtime });
+        await walk(src, '', rootAnc, 0);
 
-        // ② 8 路并发复制
+        // ①b 先把整棵目录骨架铺出来（含空目录）；文件的目录由 worker 惰性 mkdir，
+        //     两者互不依赖。骨架失败不中止（文件目录仍会在 worker 里补建）。
+        for (const d of dirs) {
+            try { await fs.promises.mkdir(path.join(dest, d.rel), { recursive: true }); }
+            catch { skipped.push({ rel: d.rel, why: 'mkdir-failed' }); }
+        }
+
+        // ② 8 路并发复制（每个 worker 永不死于单文件错误；只在取消时退出）
         const CONC = 8;
         let idx = 0;
         let copiedBytes = 0;
+        let copied = 0;
+        const failed: Array<{ rel: string; code: string; msg: string }> = [];
         if (streamId && totalBytes > 0) _aggAdd(streamId, totalBytes);
         const report = () => {
             if (streamId && totalBytes > 0) _aggReport(e, streamId);
@@ -986,46 +1191,72 @@ export function registerFsIpc(cacheStore?: CacheStore): void {
                 const i = idx++;
                 if (i >= files.length) return;
                 const f = files[i];
-                const rel = path.relative(src, f);
+                const rel = f.rel;
                 let out = path.join(dest, rel);
-                await fs.promises.mkdir(path.dirname(out), { recursive: true });
-                // ★ 2026-08-24 指纹去重（q3 语义）：目标已存在 → 指纹相同跳过复制（零副本）；
-                //   不同 → 唯一化（防覆盖，合并语义改为不覆盖）。
-                if (fs.existsSync(out)) {
-                    const sfp = computeFingerprint(f);
-                    const dfp = computeFingerprint(out);
-                    if (sfp && dfp === sfp) {
-                        if (sfp) prefillFingerprint(out, sfp);
-                        continue;
+                try {
+                    await fs.promises.mkdir(path.dirname(out), { recursive: true });
+                    // 目标已存在：同指纹 → 复用（零副本）；不同 → 唯一化（防覆盖）
+                    if (fs.existsSync(out)) {
+                        const sfp = computeFingerprint(f.abs);
+                        const dfp = computeFingerprint(out);
+                        if (sfp && dfp === sfp) {
+                            if (sfp) prefillFingerprint(out, sfp);
+                            copied++;
+                            continue;
+                        }
+                        out = getUniquePath(path.dirname(out), path.basename(out));
                     }
-                    out = getUniquePath(path.dirname(out), path.basename(out));
-                }
-                // ★ 事务：dest 确定新建 → 注册半成品（q3 预注册语义；取消/恢复时精确删）
-                _txRegister(streamId, out);
-                await new Promise<void>((resolve, reject) => {
-                    const rs = fs.createReadStream(f, { highWaterMark: 1024 * 1024 });
-                    const ws = fs.createWriteStream(out);
-                    rs.on('data', (chunk: Buffer) => {
-                        // ★ destroy(error)：无参 destroy 不触发 'error' → promise 永不 settle（实测挂起）
-                        if (_copyCancelled(streamId)) { rs.destroy(_cancelErr(streamId)); ws.destroy(); return; }
-                        copiedBytes += chunk.length;
-                        const agg = streamId ? _copyAgg.get(streamId) : undefined;
-                        if (agg) agg.copied += chunk.length;
-                        report();
+                    // ★ 事务：dest 确定新建 → 注册半成品（取消/崩溃恢复时精确删）
+                    _txRegister(streamId, out);
+                    await new Promise<void>((resolve, reject) => {
+                        const rs = fs.createReadStream(f.abs, { highWaterMark: 1024 * 1024 });
+                        const ws = fs.createWriteStream(out);
+                        let done = false;
+                        const fail = (err: any) => { if (done) return; done = true; rs.destroy(); ws.destroy(); reject(err); };
+                        rs.on('data', (chunk: Buffer) => {
+                            // ★ destroy(error)：无参 destroy 不触发 'error' → promise 永不 settle（实测挂起）
+                            if (_copyCancelled(streamId)) { fail(_cancelErr(streamId)); return; }
+                            copiedBytes += chunk.length;
+                            const agg = streamId ? _copyAgg.get(streamId) : undefined;
+                            if (agg) agg.copied += chunk.length;
+                            report();
+                        });
+                        rs.on('error', fail);
+                        ws.on('error', fail);
+                        ws.on('finish', () => { if (done) return; done = true; resolve(); });
+                        rs.pipe(ws);
                     });
-                    rs.on('error', reject);
-                    ws.on('error', reject);
-                    ws.on('finish', () => resolve());
-                    rs.pipe(ws);
-                });
-                // ★ 复制后同目录指纹去重（命中 → 新副本已删；复用旧文件不记 landed）
-                const fin = _tryLocalDeduplicate(out);
-                _txMarkLanded(streamId, out, fin);
+                    // ★ 元数据保真：执行位 + 时间戳（不保真 = 脚本/可执行文件不能用、增量构建全量重建）
+                    await _preserveMeta(out, f);
+                    // ★ 目录复制不做事后同目录去重：树必须忠实复现（去重会静默删掉内容相同的另一份文件）
+                    _txMarkLanded(streamId, out, out);
+                    copied++;
+                } catch (err: any) {
+                    if (_copyCancelled(streamId)) throw _cancelErr(streamId);   // 取消 = 整体中止（上层回滚）
+                    // 半成品当场清理：删文件 + 注销登记（禁把垃圾留给下次启动的 _txRecover）
+                    try { _txUnregister(streamId, out); } catch { /* ignore */ }
+                    try { fs.unlinkSync(out); } catch { /* 本来没建出来 / 被占用 */ }
+                    failed.push({
+                        rel: rel,
+                        code: (err && err.code) || 'EFAIL',
+                        msg: String((err && err.message) || err).slice(0, 300)
+                    });
+                }
             }
         };
-        await Promise.all(Array.from({ length: Math.min(CONC, files.length || 1) }, () => worker()));
+        // allSettled：等所有 worker 全部退出再下结论（否则取消/异常时后台仍在复制，形成「假失败 + 真落盘」）
+        const settled = await Promise.allSettled(
+            Array.from({ length: Math.min(CONC, files.length || 1) }, () => worker())
+        );
+        // ★ 目录时间戳最后回写（孩子创建会顶掉父目录的 mtime，必须等 worker 全部退出后再刷）
+        for (const d of dirs) {
+            const abs = path.join(dest, d.rel);
+            await _preserveMeta(abs, d);
+        }
         _aggReport(e, streamId, true); // 收尾强制刷新（节流窗口内最后一帧不丢）
-        return true;
+        const rejected = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+        if (rejected) throw rejected.reason;
+        return { copied: copied, failed: failed, skipped: skipped, links: links };
     }
 
     // ★ 崩溃恢复（启动即跑，不阻塞）：pending 事务半成品精确清理

@@ -7,7 +7,7 @@
 //   「id → 本机真实动作」的唯一白名单执行器（动作清单与 tools-defs 的 run_task 枚举一一对应，
 //   改任一侧必须同改另一侧）：
 //     install_everything  Everything 便携版：下载 → sha256 校验 → 原子换入 qd 同级 program
-//                         → 三处桌面快捷方式（唯一一条常驻动作）
+//                         → 一个桌面快捷方式（唯一一条常驻动作）
 //
 // ★ 为什么只留这一条：壳层代码是每次发版都要背的账。凡 AI 用常规工具（run_command）能做好的活
 //   一律不进壳层——清 C 盘 = capabilities/scripts/clean-c.ps1（只扫描，用户点头才 -Apply），
@@ -17,7 +17,8 @@
 // 铁律：
 //   · 服务器下发的 JSON 永不能变成可执行内容——只认本文件 ACTION 表，未知 id 直接拒。
 //   · 桌面 / 启动文件夹一律走系统真值（[Environment]::GetFolderPath），禁拼 %USERPROFILE%\Desktop
-//     ——客户把桌面搬到 D 盘是常态（详 do/拓扑/arch/界面）。
+//     ——客户把桌面搬到 D 盘是常态。.lnk 的建/列/回收机器唯一实现 = shell/desktop-shortcut.ts
+//     （first-success 单一落点 + 旧副本收敛，详 do/拓扑/arch/界面）。
 //   · 一切目录选择按「目录阶梯」：qd 同级 program → qd 所在盘 program → 已有 program → %LOCALAPPDATA%
 //     （qd 不在系统盘就绝不落到系统盘），选定即记账。
 //   · 已有安装一律复用（Program Files / 稳定目录里正在跑的便携版），禁装第二份（双实例抢同一份索引）。
@@ -34,6 +35,12 @@ import * as https from 'https';
 import * as http from 'http';
 import * as crypto from 'crypto';
 import { execFileSync, execSync } from 'child_process';
+import { extractZipToDir } from './zip-read';
+import {
+    runPs as _runPs, psQuote as _psQuote,
+    resolveShellFolders as _resolveShellFolders,
+    desktopRoots, reconcileAppShortcut
+} from './desktop-shortcut';
 
 // ── 出厂常量 ────────────────────────────────────────────────────────────────
 // Everything 便携包（官方 x64 + qd 显示层预设 ini）——发布在内容层，sha256 随包锁定
@@ -54,33 +61,6 @@ let _ctx: { root: string; userData: string } = { root: '', userData: '' };
 // ════════════════════════════════════════════════════════════════════════════
 function _isWin(): boolean { return process.platform === 'win32'; }
 
-function _psExe(): string {
-    const sys = process.env.SystemRoot || process.env.windir || 'C:\\Windows';
-    return path.join(sys, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-}
-
-/** 跑一段 PS 脚本（写临时 .ps1 → -File 执行）。返回退出码与标准输出。 */
-function _runPs(script: string, timeout = 60000): { ok: boolean; out: string; err: string } {
-    const tmp = path.join(os.tmpdir(), 'qd-task-' + process.pid + '-' + Date.now().toString(36) + '.ps1');
-    try {
-        // ★ 恒带 BOM：否则 PS2 按 ANSI 读脚本，含中文路径/注释会乱码
-        fs.writeFileSync(tmp, '\ufeff' + script, 'utf8');
-        const out = execFileSync(_psExe(), ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', tmp], {
-            encoding: 'utf8', windowsHide: true, timeout, maxBuffer: 8 << 20
-        });
-        return { ok: true, out: String(out || ''), err: '' };
-    } catch (e: any) {
-        return {
-            ok: false,
-            out: String((e && e.stdout) || ''),
-            err: String((e && (e.stderr || e.message)) || 'powershell failed')
-        };
-    } finally {
-        try { fs.unlinkSync(tmp); } catch { /* 临时脚本删不掉不影响结果 */ }
-    }
-}
-
-function _psQuote(s: string): string { return String(s).replace(/'/g, "''"); }
 
 /** 原子写 JSON（tmp + rename；解析失败不覆盖旧文件） */
 function _writeJson(file: string, data: any): void {
@@ -124,99 +104,6 @@ function _sizeText(bytes: number): string {
     while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
     return (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + ' ' + u[i];
 }
-
-// ════════════════════════════════════════════════════════════════════════════
-// 系统真值：桌面 / 启动文件夹（客户改过位置也算对）
-// ════════════════════════════════════════════════════════════════════════════
-export interface ShellFolders { desktop: string; desktopFallback: string; desktopPublic: string; source: string; }
-
-function _resolveShellFolders(): ShellFolders {
-    const fb = {
-        desktop: '', desktopFallback: '',
-        desktopPublic: process.env.PUBLIC ? path.join(process.env.PUBLIC, 'Desktop') : '',
-        source: 'fallback'
-    };
-    if (!_isWin()) {
-        fb.desktop = path.join(os.homedir(), 'Desktop');
-        fb.desktopFallback = fb.desktop;
-        return fb;
-    }
-    const out = path.join(os.tmpdir(), 'qd-folders-' + process.pid + '-' + Date.now().toString(36) + '.txt');
-    try {
-        const script = [
-            "$ErrorActionPreference = 'SilentlyContinue'",
-            "$p = ''",
-            "try { $p = [Environment]::GetFolderPath('Desktop') } catch { $p = '' }",
-            "if ((-not $p) -or (-not (Test-Path -LiteralPath $p))) {",
-            "  try {",
-            "    $k = Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders'",
-            "    $p2 = $k.Desktop",
-            "    if ($p2) { $p2 = [Environment]::ExpandEnvironmentVariables($p2) }",
-            "    if ($p2 -and (Test-Path -LiteralPath $p2)) { $p = $p2 }",
-            "  } catch { }",
-            "}",
-            "[IO.File]::WriteAllText('" + _psQuote(out) + "', $p, (New-Object System.Text.UTF8Encoding($false)))"
-        ].join('\r\n');
-        const r = _runPs(script, 25000);
-        let raw = '';
-        try { raw = fs.readFileSync(out, 'utf8'); } catch { raw = r.out || ''; }
-        raw = String(raw || '').replace(/^\ufeff/, '').trim();
-        if (raw) { fb.desktop = raw; fb.source = 'shell'; }
-    } catch (e: any) {
-        console.warn('[tasks] resolveShellFolders: ' + ((e && e.message) || e));
-    } finally {
-        try { fs.unlinkSync(out); } catch { /* 忽略 */ }
-    }
-    if (!fb.desktopFallback) fb.desktopFallback = path.join(os.homedir(), 'Desktop');
-    if (!fb.desktop) { fb.desktop = fb.desktopFallback; fb.source = 'fallback'; }
-    return fb;
-}
-
-/** 桌面目录（主入口；重定向/OneDrive/多盘都走系统真值） */
-export function resolveDesktopDirSync(): string {
-    if (!_isWin()) return path.join(os.homedir(), 'Desktop');
-    return _resolveShellFolders().desktop;
-}
-
-export interface ShortcutSpec { lnk: string; target: string; workDir?: string; icon?: string; desc?: string; }
-
-/**
- * 批量建 .lnk（WScript.Shell COM；Win7→Win11 全兼容）。
- * ★ 唯一实现：启动时的 qd 快捷方式、Everything 快捷方式全走这里（禁第二套）。
- * ★ 单次 PowerShell 跑完所有条目——启动路径上不能一个快捷方式开一个进程。
- * ★ 成功与否只认「文件真的落盘」（回读），不认退出码。
- */
-export function createShortcuts(specs: ShortcutSpec[]): { ok: boolean; made: string[]; error?: string } {
-    if (!_isWin()) return { ok: false, made: [], error: 'unsupported-platform' };
-    const list = (specs || []).filter(s => !!(s && s.lnk && s.target));
-    if (!list.length) return { ok: false, made: [], error: 'empty-specs' };
-    const lines: string[] = ["$ErrorActionPreference = 'Continue'", '$ws = New-Object -ComObject WScript.Shell'];
-    for (const s of list) {
-        const dir = path.dirname(s.lnk);
-        try { fs.mkdirSync(dir, { recursive: true }); } catch { /* 不可建 → 下面建不出来，回读会如实报缺 */ }
-        if (!fs.existsSync(dir)) continue;
-        const icon = s.icon || '';
-        const desc = s.desc || '';
-        lines.push('try {');
-        lines.push("  $s = $ws.CreateShortcut('" + _psQuote(s.lnk) + "')");
-        lines.push("  $s.TargetPath = '" + _psQuote(s.target) + "'");
-        lines.push("  $s.WorkingDirectory = '" + _psQuote(s.workDir || path.dirname(s.target)) + "'");
-        lines.push("  if ('" + _psQuote(icon) + "') { $s.IconLocation = '" + _psQuote(icon) + "' }");
-        lines.push("  if ('" + _psQuote(desc) + "') { $s.Description = '" + _psQuote(desc) + "' }");
-        lines.push('  $s.Save()');
-        lines.push('} catch { }');
-    }
-    lines.push('exit 0');
-    const r = _runPs(lines.join('\r\n'), 30000);
-    const made: string[] = [];
-    for (const s of list) {
-        try { if (fs.existsSync(s.lnk)) made.push(s.lnk); } catch { /* 权限/路径异常 → 视作未创建 */ }
-    }
-    if (!made.length) return { ok: false, made, error: (r.err || 'shortcut-create-failed').slice(0, 300) };
-    return { ok: true, made };
-}
-
-
 
 // ════════════════════════════════════════════════════════════════════════════
 // 目录阶梯：qd 同级 program → %LOCALAPPDATA%
@@ -430,49 +317,17 @@ function _download(url: string, dest: string, taskId: string, timeout = 180000):
     });
 }
 
-/** 解压 zip 到目标目录（Win: ZipFile → Expand-Archive → Shell COM；其余: unzip） */
+/** 解压 zip 到目标目录 —— 唯一下载/解包内核 = shell/zip-read.ts（零外部程序）
+ *  历史：Win 走 PowerShell 三档（ZipFile → Expand-Archive → Shell COM），其余走 unzip。
+ *  但在 Win7（PS 2.0）上三档全不存在，且系统根本没有 unzip —— 这条路在旧系统上是死路。
+ *  现在统一走纯 JS 实现：只要壳层能跑，解包就能跑。 */
 function _extractZip(zip: string, dest: string): { ok: boolean; error?: string } {
-    try { fs.mkdirSync(dest, { recursive: true }); } catch { /* 下面会如实失败 */ }
-    if (!_isWin()) {
-        try {
-            execFileSync('unzip', ['-o', zip, '-d', dest], { timeout: 180000 });
-            return { ok: true };
-        } catch (e: any) { return { ok: false, error: String((e && e.message) || e) }; }
+    try {
+        const r = extractZipToDir(zip, dest);
+        return r.files > 0 ? { ok: true } : { ok: false, error: 'archive contained no files' };
+    } catch (e: any) {
+        return { ok: false, error: String((e && e.message) || e).slice(0, 300) };
     }
-    const script = [
-        "$ErrorActionPreference = 'SilentlyContinue'",
-        "$zip = '" + _psQuote(zip) + "'",
-        "$dst = '" + _psQuote(dest) + "'",
-        "$ok = $false",
-        "try {",
-        "  Add-Type -AssemblyName System.IO.Compression.FileSystem",
-        "  [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $dst)",
-        "  $ok = $true",
-        "} catch { $ok = $false }",
-        "if (-not $ok) {",
-        "  try { Expand-Archive -Path $zip -DestinationPath $dst -Force; $ok = $true } catch { $ok = $false }",
-        "}",
-        "if (-not $ok) {",
-        "  try {",
-        "    $sh = New-Object -ComObject Shell.Application",
-        "    $z = $sh.NameSpace($zip)",
-        "    $d = $sh.NameSpace($dst)",
-        "    if ($z -and $d) {",
-        "      $n = $z.Items().Count",
-        "      $d.CopyHere($z.Items(), 16)",
-        "      $t0 = Get-Date",
-        "      while (((Get-Date) - $t0).TotalSeconds -lt 120) {",
-        "        if ($d.Items().Count -ge $n) { Start-Sleep -Milliseconds 600; $ok = $true; break }",
-        "        Start-Sleep -Milliseconds 400",
-        "      }",
-        "    }",
-        "  } catch { $ok = $false }",
-        "}",
-        "if ($ok) { exit 0 } else { exit 1 }"
-    ].join('\r\n');
-    const r = _runPs(script, 240000);
-    if (r.ok) return { ok: true };
-    return { ok: false, error: (r.err || 'extract-failed').slice(0, 300) };
 }
 
 function _rmrf(p: string): void {
@@ -532,18 +387,17 @@ function _existingEverything(): string {
 }
 
 function _shortcutEverything(exePath: string, taskId: string): { ok: boolean; message: string; warn?: boolean } {
-    const dirs = desktopDirsForShortcut();
-    if (!dirs.length) return { ok: false, message: '已安装，但读不到桌面目录（快捷方式未创建）', warn: true };
-    const specs = dirs.map(d => ({
-        lnk: path.join(d, 'Everything.lnk'),
-        target: exePath, workDir: path.dirname(exePath), icon: exePath + ',0', desc: 'Everything 文件搜索'
-    }));
-    const r = createShortcuts(specs);
+    // ★ 同一台机器只留一个（first-success + 收敛旧副本），与 qd 自身快捷方式共用同一台机器
+    const r = reconcileAppShortcut({
+        name: 'Everything.lnk', target: exePath, workDir: path.dirname(exePath),
+        icon: exePath + ',0', desc: 'Everything 文件搜索'
+    });
     _progress({ id: taskId, done: true });
     if (!r.ok) {
         return { ok: false, message: '已安装，但桌面快捷方式创建失败' + (r.error ? '（' + r.error + '）' : ''), warn: true };
     }
-    return { ok: true, message: '桌面快捷方式：' + r.made.map(p => p.slice(0, p.lastIndexOf(path.sep))).join(' 、 ') };
+    const tail = r.removed.length ? '（已收走 ' + r.removed.length + ' 个旧副本）' : '';
+    return { ok: true, message: '桌面快捷方式：' + r.path.slice(0, r.path.lastIndexOf(path.sep)) + tail };
 }
 
 async function _actionInstallEverything(taskId: string): Promise<any> {
@@ -703,7 +557,7 @@ export function registerTaskOpsIpc(root: string, userData: string, ipc: any = ip
             installVia: target.via,
             installViaText: target.viaText,
             desktop: folders ? folders.desktop : path.join(os.homedir(), 'Desktop'),
-            desktopDirs: desktopDirsForShortcut(),
+            desktopDirs: desktopRoots(),
             desktopSource: folders ? folders.source : 'fallback',
             everything: st.everything || null
         };
@@ -741,27 +595,4 @@ export const __test = {
     everything: EV
 };
 
-// ── 桌面快捷方式目录（同一真值，禁第二套；qd 自身快捷方式与 Everything 共用）────
-export function desktopDirsForShortcut(): string[] {
-    if (!_isWin()) return [];
-    const f = _resolveShellFolders();
-    const out: string[] = [];
-    const add = (d: string) => {
-        if (!d) return;
-        let k = '';
-        try { k = path.resolve(d).toLowerCase(); } catch { k = d.toLowerCase(); }
-        for (const x of out) {
-            let kx = '';
-            try { kx = path.resolve(x).toLowerCase(); } catch { kx = x.toLowerCase(); }
-            if (kx === k) return;
-        }
-        out.push(d);
-    };
-    // ① 系统真值桌面（D 盘 / OneDrive / 重定向都算）——这一份必须先成功
-    add(f.desktop);
-    // ② C 盘用户目录桌面再放一份（用户明确要求：桌面被搬到 D 盘也要在 C 盘有底）
-    add(path.join(os.homedir(), 'Desktop'));
-    // ③ 公共桌面（所有用户可见；用户配置文件也不在 C 盘时的最后一份）
-    add(f.desktopPublic);
-    return out;
-}
+

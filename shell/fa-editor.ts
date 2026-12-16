@@ -21,7 +21,8 @@
 //      绿色包搬家/换盘/换 exe 后路径失效自动修复；与 `1 by 1` 变更共用 faEditorReconcile 一条链。
 //   ★ 双击链另一端 = main.ts 的 --qqqide-open 入口：冷启 argv → 就绪后投编辑器窗；
 //      热态 second-instance 转发；mac open-file 按扩展分流（文本→本域 / 媒体→播放器域）。
-//   ★ 媒体 37 类归播放器域（ipc-fileassoc.ts ★ 钮）——两域各自独立 ProgID / 桌面条目，互不接手。
+//   ★ 媒体族 59 类归播放器域（ipc-fileassoc.ts ★ 钮）——两域各自独立 ProgID / 桌面条目，互不接手。
+//     （可播全谱更大：视频 20 + 音频 81；故不夺系统默认的 tracker/模块音乐只归可播表，不进本域对账）
 // ============================================================================
 import { app, ipcMain } from 'electron';
 import * as fs from 'fs';
@@ -35,7 +36,7 @@ import { getDataDir, getOsBaseDir } from './portable-paths';
 import { EDITOR_PROGID, EDITOR_DESKTOP_ID, EDITOR_OPEN_MARK } from './fa-ids';
 
 // 「文本/代码」族（72 类；五组）。排除：可执行（.exe/.bat/.cmd/.lnk）、二进制文档
-// （.docx/.pdf——打开=乱码）、媒体 37 类（归播放器域）、浏览器族网页（.html/.htm——系统默认归属
+// （.docx/.pdf——打开=乱码）、媒体族 59 类（归播放器域）、浏览器族网页（.html/.htm——系统默认归属
 // 是浏览器，夺来 = 用户上不了网；曾经入族，已整族退出并由启动自愈归还）。.ts 归此（TypeScript；播放器域已刻意排除）。
 // ★ 分组唯一真理源：`1 by 1` 明细面板按此五组渲染；平铺清单由它派生（禁两处各写一份）。
 export const EDITOR_ASSOC_GROUPS: { id: string; exts: string[] }[] = [

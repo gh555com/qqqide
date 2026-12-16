@@ -7,7 +7,7 @@
 
 **A portable AI-powered IDE for Windows 7–11 (x64) and macOS.** Paste anything with WYSIWYG preview, roam any directory, keep every file version in a timeline, and plan / build / review with an integrated AI panel — from a single folder, no installer required.
 
-**Download:** <https://gh555.com/dl/qqqide> ｜ **Website:** <https://gh555.com/qd>
+**Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
 > **What this repository is.** The client runtime source of qqqide: the Electron shell, the IDE payload, the Rust process-runner sources, the component manifest and the build scripts — published so the code can be read and audited (see `LICENSE`; source-available, not open source).
 >
@@ -103,7 +103,7 @@ New to the terminology (`floor`, `house`, `goods`, `qgs`, …)? See `docs/GLOSSA
 
 ## Contact 
 
-- Official site: <https://www.gh555.com/qd> · Downloads: <https://gh555.com/dl/qqqide>
+- Official site: <https://www.gh555.com/qd> · Downloads: <https://www.gh555.com/dl/qqqide>
 - Discussions: <https://github.com/gh555com/qqqide/discussions> · extension roadmap: <https://github.com/gh555com/qqq/discussions>
 - Email: **ky@gh555.com** (general) · **29492511@qq.com** (security)
 

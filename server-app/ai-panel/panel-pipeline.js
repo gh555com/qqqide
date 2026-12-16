@@ -134,12 +134,19 @@ function _enqueueSend(questId, intent) {
     var _pool = parent && parent.__qqq_agentPool;
     if (!_pool) { if (!parent) return Promise.resolve(null); _pool = parent.__qqq_agentPool = {}; }
     var _ag = _pool[_k];
-    if (!_ag) { _ag = _pool[_k] = { _chainBusy: false, _sendChain: null }; }
-    var _run = function () {
-        _ag._chainBusy = true;
-        return _executeSend(intent).catch(function (err) {
-            console.warn('[pipeline] send failed:', err && err.message);
-        }).then(function (result) {
+    if (!_ag) { _ag = _pool[_k] = { _chainBusy: false, _sendChain: null }; }    var _run = function () {
+        _ag._chainBusy = true;
+        return _executeSend(intent).catch(function (err) {
+            console.warn('[pipeline] send failed:', err && err.message);
+        }).then(function (result) {
+            // ★ 定时发送兵底：跑完了却从未开建楼层（被任何一道闸门拦下 / 楼层分配失败）
+            //   → 原路退回定时条（blocking + 5s 重试），绝不静默忾失。唯一兵底点，
+            //   不靠在 _executeSend 里给每个 return 逐个打补丁（漏一个就是一条消息蒸发）。
+            if (intent.fromSchedule && !intent._schedStarted && !intent._schedBailed) {
+                // 码用 'other' 而不是 'busy'：这里已经不知道具体卡在哪道闸门，谎称「上一楼层还在建」
+                // 会把人指向一个根本不存在的正在建楼（q503 事故里就是这么误导的）。
+                try { if (typeof _schedOnBlocked === 'function') _schedOnBlocked(intent.schedSid, 'other'); } catch (_) { }
+            }
             // ★ 链对象可能已迁移（草稿晋升 _sendChainMigrate）→ 复位当前持有链的对象，
             //   否则新键 _chainBusy 永久 true（发送永久显示忙碌）。闭包 _ag 是旧对象，
             //   必须按链引用遍历归属（池内 quest 数十个，发送完成时一次 O(n) 零压力）。
@@ -158,6 +165,47 @@ function _enqueueSend(questId, intent) {
     _ag._sendChain = _ag._sendChain.then(_run, _run);
     return _ag._sendChain;
 }
+// ═══ 链锁守望（_chainBusy 是第三个「楼在跑吗」的答案）═══
+//   它本来不该独立存在（状态字节已经回答了同一个问题），但链是 quest 级并发器，留着它当排队凭证。
+//   风险形态：send() 永不返回时链尾 .then 永不执行 → _chainBusy 永久 true → 闸门恒 'busy'
+//   → 用户发不出任何消息；而主兜底 _capAbort 是在 setStopState('sending') 之后才武装的，
+//   如果挂死在开楼前的准备阶段（图片落盘 / 草稿刷盘等 await），它会一道都不在场——
+//   此刻真身是 idle（没楼可停）而链忙恒真（发不出）= 只能重启窗口。
+//   本守望只盯这一种几何：真身早已 idle/done、无队列锁，`_chainBusy` 却连续 60s 挂着 →
+//   复位并留痕（只放开发送闸门，不并发执行：后续消息恒排在同一条链尾，永不多开一栋楼）。
+var CHAIN_STALE_MS = 60000;
+function _chainWatchdog() {
+    try {
+        var _pool = parent && parent.__qqq_agentPool;
+        if (!_pool) return;
+        var _now = Date.now();
+        for (var _k in _pool) {
+            var _ag = _pool[_k];
+            if (!_ag) continue;
+            // 两个锁任一在场就计时（半途卡死只会卡一个，另一个跟着变成永久阻塞）
+            if (!_ag._chainBusy && !_ag._queueBusy) { if (_ag._chainBusySince) _ag._chainBusySince = 0; continue; }
+            // 真身在跑 → 两个锁都合理（楼层可以跑几十分钟）
+            if (_ag._stopState === 'sending' || _ag._stopState === 'stopping') {
+                _ag._chainBusySince = 0;
+                continue;
+            }
+            if (!_ag._chainBusySince) { _ag._chainBusySince = _now; continue; }
+            if (_now - _ag._chainBusySince < CHAIN_STALE_MS) continue;
+            var _rel = 'chainBusy=' + !!_ag._chainBusy + ' queueBusy=' + !!_ag._queueBusy;
+            _ag._chainBusy = false;
+            _ag._chainBusySince = 0;
+            _ag._queueBusy = false;
+            try {
+                if (typeof _ag._writeFileLog === 'function') {
+                    _ag._writeFileLog('⚑ CHAIN-STALE released key=' + _k + ' state=' + _ag._stopState +
+                        ' floor=' + (_ag._currentFloorNum || '?') + ' ' + _rel +
+                        ' — 锁在而楼层不在超过 ' + Math.round(CHAIN_STALE_MS / 1000) + 's');
+                }
+            } catch (_) { }
+        }
+    } catch (_) { }
+}
+
 // ★ 草稿晋升链迁移（_draft_pN → 新 questId）：对象整体搬移到新键（同步零窗口）。
 //   链执行器闭包捕获的 _ag 就是该对象 → 复位 _chainBusy 自然生效（旧版复制链引用到新对象
 //   会断复位链：migrate 置旧 _sendChain=null 后复位遍历读不到 → 新键永久忙碌）；
@@ -231,6 +279,8 @@ function _buildSendIntent(questId, content, opts) {
         backpackEstK: opts.backpackEstK || 0,  // ★ compress 楼层：操作开局背包重量（点击时已捕获）
         forceFloorNum: opts.forceFloorNum || 0,  // ★ 0-house 同层重试：跳过 nextFloorNum，复用旧楼层
         fromQueue: opts.fromQueue || false,  // ★ 队列直通（2026-08-20）：发送不清空编辑框/图片条
+        // ★ 系统代写的一行说明（客户端代执行的结论等）：进会话给模型看，不出气泡、不算用户原话
+        sysNote: opts.sysNote || ''
     };
 }
 // ═══ 用户气泡图片行（唯一渲染机；2026-09-30 提取自 _executeSend）═══
@@ -323,6 +373,33 @@ async function _executeSend(intent) {
     // ★ 捕获链键基线：草稿晋升后迁移到新键（_sendChainMigrate）
     var _lockQid = questId;
 
+    // ═══ 定时发送预闸门（第三发送通道；唯一插入点）═══
+    //   intent.fromSchedule 由 panel-sched 构造。到点时先问一遍与服务端无关的本地条件
+    //   （登录/激活/主文件夹/归属/fatal）——不满足就**原路退回定时条**（blocking + 5s 重试），
+    //   绝不在这条链里静默丢掉（丢一条“确定会发出”的消息 = 事故）。
+    //   闸门本体只有一份：panel-input._sendGateCode（交互发送与定时发送同源）。
+    if (intent.fromSchedule) {
+        var _sgCode = '';
+        try { _sgCode = (typeof _sdGateCode === 'function') ? (_sdGateCode(questId) || '') : ''; } catch (_) { _sgCode = ''; }
+        if (_sgCode) {
+            intent._schedBailed = true;   // 已带具体原因退回 → 链尾兵底不再拿 'busy' 覆盖它
+            try { if (typeof _schedOnBlocked === 'function') _schedOnBlocked(intent.schedSid, _sgCode); } catch (_) { }
+            return;
+        }
+        // ★ 开建前复核（2026-12-11）：意图可以长时间排在链上（前面有长楼 / 还排着队列消息），
+        //   这段时间里用户可能点了 ×、点了「现在发」（= 新一次开火）、或删了任务。
+        //   没这道复核，旧意图会照常开楼 —— 卡面写着「已取消 / 已错过、等你决定」，楼却建出来了。
+        //   判据 = 盘上那条的 tok 是否就是本次开火的 tok（一条意图只有一次生命）。
+        var _preCode = '';
+        try { _preCode = (typeof window._sdBeforeStart === 'function') ? (await window._sdBeforeStart(intent) || '') : ''; } catch (_) { _preCode = ''; }
+        if (_preCode === 'inert') { intent._schedBailed = true; return; }   // 已作废：静默退场（盘上已经没有它了）
+        if (_preCode) {                                                      // other / quest-missing → 原路退回定时条
+            intent._schedBailed = true;
+            try { if (typeof _schedOnBlocked === 'function') _schedOnBlocked(intent.schedSid, _preCode); } catch (_) { }
+            return;
+        }
+    }
+
     // ═══ 目标任务 agent 解析：任务全程只认局部指针 _tgt ═══
     //   ★ 铁律：面板指针 _activeAgent 只表示「面板正在显示的任务」（唯一由 switchQuest /
     //   草稿晋升 / _unloadQuest 改写），链任务执行期绝不改写它；任务自身 agent 一律经此解析。
@@ -346,6 +423,11 @@ async function _executeSend(intent) {
     //   不建楼层/无红框 = 用户无任何恢复途径）。归还后消息回到队列条可见可编辑；用户点红框
     //   「继续任务」恢复完成后 finally 排水自动续发（网络恢复即自动发完，不点则待命）。
     var _requeueFromQueue = function () {
+        // ★ 定时发送永不归队（2026-12-11）：它的载荷住在 {项目}/_qqq/scheduled/ 里，
+        //   「退回定时条（blocking + 5s 重试）」才是它唯一的恢复途径。
+        //   而 intent 建的时候 fromQueue=true（复用「不碰编辑框」语义）→ 旧代码每个闸门都会
+        //   额外塞一份进队列 → 队列通道与定时通道各发一次 = 同一句话两个楼层。
+        if (intent.fromSchedule) return;
         try {
             // ★ 2026-10-03 根治（q401 事故·幽灵队列条 + 归错队）：归队目标恒为「本意图的目标 agent」。
             //   旧实现经 window._queue 访问器（解析面板当前 _activeAgent）——后台 quest 的链任务运行期
@@ -390,7 +472,8 @@ async function _executeSend(intent) {
     //   并行链下会被后一次冻结覆盖；随身引用天然归属本意图，此处无需任何全局清理。
     var _pressRejectRollback = function () {
         try {
-            if (sendType !== 'normal' || intent.fromQueue) return false;
+            // ★ 定时发送的图片属于「快照矿」（还在 _qqq/scheduled/ 里），绝不回条
+            if (sendType !== 'normal' || intent.fromQueue || intent.fromSchedule) return false;
             if (!images || images.length === 0) return false;
             if (questId !== questActiveId) return false;
             return _restoreImagesToStrip(images);
@@ -409,6 +492,14 @@ async function _executeSend(intent) {
         if (intent.fromQueue) _requeueFromQueue();
         _pressRejectRollback();
         return;
+    }
+    // ★ 2026-12-13：fatal 判据在全仓只能有一份（_fatalEntryOf）。这里曾经又写了一套
+    //   「fatal 就拦」：外层闸门已自愈时不会触发，但任何绕过外层闸门的入口（队列/定时/
+    //   未来的新通道）走到这里就会变成沉默黑洞——拦下、提示、而链接根本不存在。
+    //   无入口 ⇒ 当场收口回 idle 并放行本次发送。
+    if (_tgt && _tgt._stopState === 'fatal' && !isRecovery
+        && typeof _fatalEntryOf === 'function' && !_fatalEntryOf(_tgt)) {
+        try { if (typeof _sealFatalToIdle === 'function') _sealFatalToIdle(_tgt, 'pipeline_no_entry'); } catch (_) { }
     }
     if (_tgt && _tgt._stopState === 'fatal' && !isRecovery) {
         // ★ 2026-08-11: fatal 拦截必须显式提示（q184 事故：红框未渲染时用户不知有恢复入口，
@@ -583,8 +674,18 @@ async function _executeSend(intent) {
     }
 
     _tgt.setStopState('sending');
-    var agent = _tgt;
-    var qid = questId;
+    var agent = _tgt;
+    var qid = questId;
+    // ★ 楼层收口证据在开楼处归零（一个楼层一套证据，不继承上一层）：
+    //   旧实现只在 agent.send() 内部重置，而 20 分钟停滞看门狗 _touchCap() 是在 send() 之前武装的，
+    //   它看 `!_floorCompletedCleanly && !_sendTerminated`：上一层若以 onError / 强制结算收场，
+    //   这两个布true 会一路带进制到新楼层 → 新楼层的停滞看门狗根本不武装（挂死无任何兵底）。
+    agent._sendTerminated = false;
+    agent._floorCompletedCleanly = false;
+    agent._floorOnErrorCalled = false;
+    agent._floorKilled = false;
+    agent._exitReason = '';
+    agent._abortSource = '';
 
     // 清除残留标记
     if (sendType === 'normal' && agent._deferRenderUntilHouse1 && !isRecovery) {
@@ -727,7 +828,7 @@ async function _executeSend(intent) {
     // ★ 编辑框/图片条清理由「按下即冻结」发送入口同步完成（panel-input.js _freezeAndSendFromInput）——
     //   此处不再迟到清理（2026-09-30）：旧实现在晋升/附件处理窗口之后清空编辑框，会擦掉窗口内用户新键入的
     //   草稿并抢走窗口内新贴的图片；图片也不再活读，此处无清理对象。仅保留豆沙包草稿标记清除。
-    if (sendType === 'normal' && qid === questActiveId && !intent.fromQueue) {
+    if (sendType === 'normal' && qid === questActiveId && !intent.fromQueue && !intent.fromSchedule) {
         if (parent && parent.__qqq_draftFlags && parent.__qqq_draftFlags[qid]) {
             delete parent.__qqq_draftFlags[qid];
             if (typeof _broadcast === 'function') _broadcast('draft-changed', qid);
@@ -841,9 +942,17 @@ async function _executeSend(intent) {
                 }
             }
         }
+        // ═══ 定时发送回执：楼层真的开建了 ═══
+        //   此刻起「消息已离手」——用户气泡已在卡里、楼层目录已物化、图片已落盘。
+        //   回执点必须在这里（而不是链尾）：楼层可能跑几十分钟，定时条不能等它；
+        //   也不能更早（楼层分配抛错时必须能退回 blocking 重试，不能谎报已发出）。
+        if (intent.fromSchedule && !intent._schedStarted) {
+            intent._schedStarted = true;
+            try { if (typeof window._schedOnStarted === 'function') window._schedOnStarted(intent.schedSid); } catch (_) { }
+        }
 
-        // ★ recovery 楼层也需要设 _floorStartIdx（修复重启后楼层数据全部丢失的严重 bug）
-        //   否则 recovery 楼层始终沿用旧值 0 → all.json 保存整个 conversation → 重启后重复拼接 → 数据损坏
+        // ★ recovery 楼层也需要设 _floorStartIdx（修复重启后楼层数据全部丢失的严重 bug）
+        //   否则 recovery 楼层始终沿用旧值 0 → all.json 保存整个 conversation → 重启后重复拼接 → 数据损坏
         var _floorStartIdx = agent.conversation.length;
         agent._floorStartIdx = _floorStartIdx;
         // ★ 推进 passby 基线：新楼层开始时，将刚完成的上一楼层计入基线（仅楼层号变化时推进）
@@ -914,8 +1023,12 @@ async function _executeSend(intent) {
                 }
             } catch (_) { }
             try { if (agent && typeof agent._writeFileLog === 'function') agent._writeFileLog('[floor-collision] q=' + qid + ' f=' + floorNum + ' — refuse to reuse existing floor DOM'); } catch (_) { }
-            agent.setStopState('idle'); updateQueueBtn(); _pressRejectRollback(); return;  // ★ 链 finally 自动复位 _chainBusy
-        }
+             agent.setStopState('idle'); updateQueueBtn(); _pressRejectRollback(); return;  // ★ 链 finally 自动复位 _chainBusy
+        }
+        // ★ 楼层真的开建了（唯一回执点）：一切「到底发没发出去」的判定只认它。
+        //   恢复路径靠它区分「真送出去了」与「在闸门前被退回」——旧实现把退回当成功，
+        //   于是点「继续任务」什么都没发，红框却被封顶（静默失败 = 事故）。
+        intent._floorOpened = true;
     } catch (_allocErr) {
         // ★ 2026-08-11: 楼层物化失败（f28 类事故）→ 不静默：显式 qoast
         // ★ 2026-08-14 三补（gaea q145 f2/f4 事故）：① 号不再蒸发（探号零写入，未落号）；
@@ -1246,17 +1359,9 @@ async function _executeSend(intent) {
                 var _capTs = _capNow.getHours().toString().padStart(2, '0') + ':' + _capNow.getMinutes().toString().padStart(2, '0');
                 var _capReason = _capByToolBudget
                     ? _qq('ai.pipeline.stallAbortTool', '工具执行停滞（超 2 小时无进展）已自动终止')
-                    : _qq('ai.pipeline.stallAbort', '发送停滞（>20 分钟无进展）已自动终止');
-                if (!agent._questErrorLogByFloor) agent._questErrorLogByFloor = {};
-                if (!agent._questErrorLogByFloor[_capErrFloor]) agent._questErrorLogByFloor[_capErrFloor] = [];
-                if (agent._questErrorLogByFloor[_capErrFloor].length === 0) {
-                    agent._questErrorLogByFloor[_capErrFloor].push({ time: _capTs, reason: _capReason });
-                }
-                if (!agent._questErrorState) agent._questErrorState = {};
-                if (!agent._questErrorState[_capErrFloor]) agent._questErrorState[_capErrFloor] = { log: [], capped: false, bubbleText: null };
-                if (agent._questErrorState[_capErrFloor].log.length === 0) {
-                    agent._questErrorState[_capErrFloor].log.push({ time: _capTs, reason: _capReason });
-                }
+                    : _qq('ai.pipeline.stallAbort', '发送停滞（>20 分钟无进展）已自动终止');                // ★ 单一行写入（旧实现先写旧表再写新表，两份各存一份 = 封顶状态可分叉）
+                var _capLog = agent.errLog(_capErrFloor);
+                if (_capLog.length === 0) _capLog.push({ time: _capTs, reason: _capReason });
                 // ★ 闭环：_error 消息入 conversation（重启后磁盘重建红框，与 onError 同款）
                 agent.conversation.push({ role: 'assistant', content: _capReason, _error: true, _floor: agent._currentFloorNum, _errorTime: _capTs });
                 if (typeof _renderQuestErrorBox === 'function') _renderQuestErrorBox(agent, null, _capErrFloor);
@@ -1288,10 +1393,11 @@ async function _executeSend(intent) {
     try {
         var token = getLoginToken();
         // ★ V15: compress 楼层强制 tier 4（facts 提取）
-        var _actualTier = _isCompress ? TIER_LIST[4] : (selectedTier ? TIER_LIST[selectedTier] : null);
-        await agent.send(userContent, {
-            images: _images,
-            token: token,
+        var _actualTier = _isCompress ? TIER_LIST[4] : (selectedTier ? TIER_LIST[selectedTier] : null);        await agent.send(userContent, {
+            images: _images,
+            token: token,
+            // ★ 客户端代执行的结论（例如 E-Flow 的「1」已直接写盘）：作为系统说明跟着这条消息一起进会话
+            sysNote: intent.sysNote || '',
             tier: _actualTier,
             noTools: intent.noTools || false,
             // ★ 2026-09-07 aq 楼层闭环：权威开局已采样 → 刷新 aq 行（修正简化估算 ±差，同帧微任务）
@@ -1567,7 +1673,14 @@ async function _executeSend(intent) {
                 // ★ 每层完工后保存 quest 元数据（currentFloorNum / passbyBase 等），
                 //   防重启时元数据缺失导致 _restoreAgentFromStore 无法正确恢复基线
                 // ★ 落盘目标 = 本楼层自己的 agent/楼层号（面板全局指针在后台任务并行时不可信）
-                if (typeof saveQuestData === 'function') saveQuestData(agent, floorNum).catch(function () { });
+                if (typeof saveQuestData === 'function') {
+                    // ★ 禁静默：元数据落盘失败必须留痕（旧实现 .catch(()=>{}) 全吞）
+                    saveQuestData(agent, floorNum).catch(function (_sdErr) {
+                        var _sdMsg = (_sdErr && _sdErr.message) || String(_sdErr);
+                        try { if (agent && typeof agent._writeFileLog === 'function') agent._writeFileLog('⚠ quest meta save failed q=' + qid + ' f=' + floorNum + ': ' + _sdMsg); } catch (_) { }
+                        try { if (window.__crashNet) window.__crashNet.log({ kind: 'quest-meta-save-failed', q: qid, f: floorNum, err: _sdMsg }); } catch (_) { }
+                    });
+                }
                 if (typeof _unregisterBuilding === 'function') _unregisterBuilding(qid);
                 if (typeof updateQueueBtn === 'function') updateQueueBtn();
                 if (typeof updateGuideBtn === 'function') updateGuideBtn();
@@ -1597,13 +1710,8 @@ async function _executeSend(intent) {
                     var _ts = _now.getHours().toString().padStart(2, '0') + ':' + _now.getMinutes().toString().padStart(2, '0');
                     // ★ 恢复中：错误归因到原始 fatal 楼层，非新楼层
                     var _errFloorNum = agent._recoveryOriginFloor || agent._currentFloorNum;
-                    if (!agent._questErrorLogByFloor) agent._questErrorLogByFloor = {};
-                    if (!agent._questErrorLogByFloor[_errFloorNum]) agent._questErrorLogByFloor[_errFloorNum] = [];
-                    agent._questErrorLogByFloor[_errFloorNum].push({ time: _ts, reason: msg });
-                    // ★ V14: 同步写入 _questErrorState（数据驱动渲染的真理源）
-                    if (!agent._questErrorState) agent._questErrorState = {};
-                    if (!agent._questErrorState[_errFloorNum]) agent._questErrorState[_errFloorNum] = { log: [], capped: false, bubbleText: null };
-                    agent._questErrorState[_errFloorNum].log.push({ time: _ts, reason: msg });
+                    // ★ 单一行写入（唯一存储 agent._rt.errors；旧实现同时写两张表，两份会分叉）
+                    agent.errLog(_errFloorNum).push({ time: _ts, reason: msg });
                     // ★ 闭环恢复: 同步写入 _error 消息到 conversation（重启后磁盘重建）
                     agent.conversation.push({
                         role: 'assistant',
@@ -1660,9 +1768,10 @@ async function _executeSend(intent) {
                         _error: true,
                         _floor: agent._ctx.totalFloors
                     });
-                }
-                if (qid && typeof _saveAgentQuestData === 'function') {
-                    _saveAgentQuestData(qid, agent, agent._currentFloorNum).catch(function () { });
+                }                if (qid && typeof _saveAgentQuestData === 'function') {
+                    _saveAgentQuestData(qid, agent, agent._currentFloorNum).catch(function (_feErr) {
+                        try { if (typeof agent._writeFileLog === 'function') agent._writeFileLog('⚠ send-fail save failed q=' + qid + ' f=' + (agent._currentFloorNum || 0) + ': ' + ((_feErr && _feErr.message) || _feErr)); } catch (_) { }
+                    });
                 }
             }
             if ($guideBtn) $guideBtn.disabled = true;
@@ -1677,8 +1786,10 @@ async function _executeSend(intent) {
                 var _gd = agent._guideUndelivered;
                 if (qid && qid === questActiveId) {
                     agent._guideUndelivered = null;
-                    if (_gd.text && typeof $input !== 'undefined' && $input && !$input.value.trim()) {
-                        $input.value = _gd.text;
+                    // ★ 输入框空着 → 直接回填；已有一半草稿 → 前置（禁静默丢原话，也禁覆盖用户正在写的字）
+                    if (_gd.text && typeof $input !== 'undefined' && $input) {
+                        var _gcDraft = String($input.value || '');
+                        $input.value = _gcDraft.trim() ? (_gd.text + '\n\n' + _gcDraft) : _gd.text;
                         if (typeof autoResizeInput === 'function') { try { autoResizeInput(); } catch (_ar) { } }
                         try { if ($input._resetUndo) $input._resetUndo(); } catch (_u) { }
                         try { $input.focus(); } catch (_f) { }
@@ -1686,7 +1797,10 @@ async function _executeSend(intent) {
                     }
                     try {
                         if (window.parent && window.parent.qqqideQoast) {
-                            window.parent.qqqideQoast.show(_qq('ai.guideFloorEnded', '楼层已结束，本次引导未送达'), { type: 'warning', duration: 6000 });
+                            // 原因随未送达账走：用户点停止 ≠ 楼层自然结束（#5：假原因也算 bug）
+                            var _gqKey = (_gd.reason === 'user_stop') ? 'ai.guideUserStopped' : 'ai.guideFloorEnded';
+                            var _gqFb = (_gd.reason === 'user_stop') ? '已停止，本次引导未送达' : '楼层已结束，本次引导未送达';
+                            window.parent.qqqideQoast.show(_qq(_gqKey, _gqFb), { type: 'warning', duration: 6000 });
                         }
                     } catch (_o) { }
                 }
@@ -1706,8 +1820,9 @@ async function _executeSend(intent) {
             agent._capLease = null;
             agent._capSendToken = null;
         }
-        if (agent && qid && agent._floorCompletedCleanly) {
-            try { await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { }
+        if (agent && qid && agent._floorCompletedCleanly) {
+            // ★ 终局落盘 + 读回校验（all.json 不在盘 = 整层楼隐形，见 panel-quest-persist._saveFloorVerified）
+            try { if (typeof _saveFloorVerified === 'function') await _saveFloorVerified(qid, agent, agent._currentFloorNum); else await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { }
             // ★ V12: 楼层完结 → 自动重组背包（原地追加饼干 + DE，零 splice，前缀缓存命中）
             //    必须在 _saveAgentQuestData 之后运行！压缩会从 conversation 中删除原楼层消息，
             //    若先压缩再保存 → all.json 丢失全部 assistant 消息 → search_quest 显示 (no answer)
@@ -1733,8 +1848,8 @@ async function _executeSend(intent) {
                 }
             } catch (_) { }
         }
-        if (agent && qid && !agent._floorCompletedCleanly && (agent._stopState === 'sending' || agent._floorFatal)) {
-            try { await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { }
+        if (agent && qid && !agent._floorCompletedCleanly && (agent._stopState === 'sending' || agent._floorFatal)) {
+            try { if (typeof _saveFloorVerified === 'function') await _saveFloorVerified(qid, agent, agent._currentFloorNum); else await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { }
         }
         if (typeof _stopAllTxtStream === 'function') _stopAllTxtStream(agent);
         if (agent && agent._floorTimerId) { clearInterval(agent._floorTimerId); agent._floorTimerId = null; }
@@ -1746,7 +1861,7 @@ async function _executeSend(intent) {
             agent._streaming = false;
             agent.setStopState('idle');
             setStreaming(false, agent);
-            if (qid) { try { await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { } }
+            if (qid) { try { if (typeof _saveFloorVerified === 'function') await _saveFloorVerified(qid, agent, agent._currentFloorNum); else await _saveAgentQuestData(qid, agent, agent._currentFloorNum); } catch (_) { } }
             agent._stopCtrl = null;
         }
         if (agent) {

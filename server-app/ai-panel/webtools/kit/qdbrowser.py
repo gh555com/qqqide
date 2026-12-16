@@ -18,12 +18,16 @@
     python qdbrowser.py list                        # 所有槽位（内核 / 端点 / 是否在跑）
     python qdbrowser.py label <槽> "<备注>"          # 给槽位起个人类可读标签
 
-档案布局（{Data} = 装包数据根；默认槽的内置档案保留历史路径）:
-    {Data}/browser-host/                        ← 槽 default + 引擎 builtin（历史路径，永不搬）
-    {Data}/browser-profiles/<槽>/slot.json      ← 槽元数据 {v,slot,label,active,engines}
-    {Data}/browser-profiles/<槽>/builtin/       ← 内置内核档案（Electron userData）
-    {Data}/browser-profiles/<槽>/external/      ← 外部内核档案（Chrome --user-data-dir）
-    {Data}/browser-profiles/default/external/   ← 默认槽 + 外部内核
+档案布局（档案根恒在【交换域之外】——升级换装 = 整树重命名 {包根}/gh555.com，Data 内任何被
+外部进程长期持有的句柄都会让交换第一步 rename 恒 err=5；而受控浏览器内核（Electron / 用户机
+Chrome）会把 Cache / Local Storage / Crashpad 全压在 --user-data-dir 里，窗口只要还开着就持柄。
+故档案根 = {交换域外根}/profiles（绿色包 {包根}/profiles；dev/mac/linux = {Data 父}/profiles）:
+    {profiles}/browser-host/                    ← 槽 default + 引擎 builtin（历史名，登录态原地保留）
+    {profiles}/<槽>/slot.json                   ← 槽元数据 {v,slot,label,active,engines}
+    {profiles}/<槽>/builtin/                    ← 内置内核档案（Electron userData）
+    {profiles}/<槽>/external/                   ← 外部内核档案（Chrome --user-data-dir）
+    {profiles}/default/external/                ← 默认槽 + 外部内核
+  旧布局（{Data}/browser-host、{Data}/browser-profiles/*）首次访问时一次性搬进档案根（profiles_root）。
 
 端点发现（唯一契约）：{档案目录}/host.json
     内置 → 壳层每 4s 心跳写；外部 → kit 启动时写（存活由 CDP 探测裁决）。
@@ -449,19 +453,110 @@ def resolve_data_root(data_root=None):
     raise RuntimeError("未能推导 qd 数据根（Data 目录）——请用 --data-root 显式指定")
 
 
-def profile_dir(slot="default", engine="builtin", data_root=None):
-    """档案目录（绝对路径）。默认槽 + 内置内核 → 历史路径 {Data}/browser-host（登录态原地保留）。"""
+# ── 档案根（交换域之外）──
+
+def _is_swapped_pack(host_dir):
+    """整树交换布局（绿色包）：win 且 {host 父}/qqqide.exe 在位——与壳层 isSwappedPack() 同口径。"""
+    if not IS_WIN:
+        return False
+    return os.path.exists(os.path.join(os.path.dirname(host_dir), "qqqide.exe"))
+
+
+_MIGRATED_ROOTS = set()      # 进程内已迁移的档案根（幂等：一次运行只折一次）
+
+
+def _migrate_hint(src, dst, e):
+    return ("受控浏览器档案迁移失败（已中止，绝不新建空档案——那等于丢登录态）：\n"
+            "  源  : %s\n  目标: %s\n  原因: %s\n"
+            "请先关掉该身份的浏览器窗口（或 python kit/qdbrowser.py stop --profile <槽>）后重试。"
+            % (src, dst, e))
+
+
+def _absorb_dir(src, dst):
+    """把旧档案目录移入档案根：同卷 rename（快且原子，数据不跨盘复制）。
+    ★ 目标已存在 = 早前迁移留下的两侧副本 → 整体归档为 <dst>.legacy[-N]：不合并、不覆盖、
+      不丢数据，且旧目录彻底离开 Data（否的话它仍是一个可能被持有的交换域内目录）。
+    被占用（浏览器还开着）→ RuntimeError 响亮失败，下次调用自动重试。"""
+    if not os.path.isdir(src):
+        return "absent"
+    try:
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+    except OSError as e:
+        raise RuntimeError(_migrate_hint(src, dst, e))
+    target, state, i = dst, "moved", 0
+    if os.path.exists(dst):
+        state = "archived"
+        while os.path.exists(target):
+            i += 1
+            target = dst + ".legacy" + ("-%d" % i if i > 1 else "")
+    try:
+        os.replace(src, target)
+    except OSError as e:
+        raise RuntimeError(_migrate_hint(src, target, e))
+    try:
+        sys.stderr.write("[qdbrowser] 档案迁移 %s: %s -> %s\n" % (state, src, target))
+    except Exception:
+        pass
+    return state
+
+
+def _migrate_legacy_profiles(dr, root):
+    """旧布局（{Data}/browser-host、{Data}/browser-profiles/*）一次性并入档案根。
+    幂等：源不存在即无操作；同一进程内每个档案根只跑一次。"""
+    if root in _MIGRATED_ROOTS:
+        return
+    _MIGRATED_ROOTS.add(root)
+    if _same_dir(dr, root):
+        return
+    _absorb_dir(os.path.join(dr, "browser-host"), os.path.join(root, "browser-host"))
+    legacy = os.path.join(dr, "browser-profiles")
+    if not os.path.isdir(legacy):
+        return
+    try:
+        names = sorted(os.listdir(legacy))
+    except OSError:
+        names = []
+    for n in names:
+        src = os.path.join(legacy, n)
+        if not os.path.isdir(src) or not _SLOT_RE.match(n):
+            continue             # .ensure.lock / 非槽目录：不进档案根
+        _absorb_dir(src, os.path.join(root, n))
+    try:
+        os.remove(os.path.join(legacy, ".ensure.lock"))
+    except OSError:
+        pass
+    try:
+        os.rmdir(legacy)
+    except OSError:
+        pass
+
+
+def profiles_root(data_root=None):
+    """档案根（绝对路径，唯一入口）= {交换域外根}/profiles。
+    ★ 铁律：档案禁落 {Data}——升级换装 = 整树重命名 {包根}/gh555.com，内核把 Cache / Local Storage /
+      Crashpad 全压在 --user-data-dir 里，窗口只要还开着就长期持柄 ⇒ 交换第一步 rename 恒 err=5，
+      升级无限推迟（2026-12-11 实机：八次重启全败）。
+    ★ 与壳层唯一实现同构：shell/portable-paths.ts getBrowserProfilesRoot()。两处只能同一规则。"""
     dr = resolve_data_root(data_root)
+    host = os.path.dirname(dr)                      # {Data} 的父 = 安装数据根
+    root = os.path.join(os.path.dirname(host) if _is_swapped_pack(host) else host, "profiles")
+    _migrate_legacy_profiles(dr, root)
+    return root
+
+
+def profile_dir(slot="default", engine="builtin", data_root=None):
+    """档案目录（绝对路径）。默认槽 + 内置内核 → 档案根下 browser-host（历史名，登录态原地保留）。"""
+    root = profiles_root(data_root)
     slot = _slot_of(slot)
     if engine not in ENGINES:
         raise RuntimeError("未知内核: %r（可选 %s）" % (engine, "/".join(ENGINES)))
     if slot == "default" and engine == "builtin":
-        return os.path.join(dr, "browser-host")
-    return os.path.join(dr, "browser-profiles", slot, engine)
+        return os.path.join(root, "browser-host")
+    return os.path.join(root, slot, engine)
 
 
 def _slot_meta_path(slot, data_root=None):
-    return os.path.join(resolve_data_root(data_root), "browser-profiles", _slot_of(slot), "slot.json")
+    return os.path.join(profiles_root(data_root), _slot_of(slot), "slot.json")
 
 
 def _read_slot_meta(slot, data_root=None):
@@ -681,26 +776,25 @@ def _same_dir(a, b):
 
 def list_slots(data_root=None):
     """所有档案槽（含默认槽）+ 每个引擎档案的存活状态。"""
-    dr = resolve_data_root(data_root)
+    root = profiles_root(data_root)
     names = set()
-    base = os.path.join(dr, "browser-profiles")
     try:
-        for n in os.listdir(base):
-            if os.path.isdir(os.path.join(base, n)) and _SLOT_RE.match(n):
+        for n in os.listdir(root):
+            if os.path.isdir(os.path.join(root, n)) and _SLOT_RE.match(n):
                 names.add(n)
     except Exception:
         pass
-    if os.path.isdir(os.path.join(dr, "browser-host")):
+    if os.path.isdir(os.path.join(root, "browser-host")):
         names.add("default")
     out = []
     for slot in sorted(names):
-        meta = _read_slot_meta(slot, dr)
+        meta = _read_slot_meta(slot, data_root)
         engines = []
         for e in ENGINES:
-            pd = profile_dir(slot, e, dr)
+            pd = profile_dir(slot, e, data_root)
             if not os.path.isdir(pd):
                 continue
-            ep = _endpoint_for(slot, e, dr)
+            ep = _endpoint_for(slot, e, data_root)
             engines.append({
                 "engine": e, "dataDir": pd, "running": bool(ep),
                 "cdpPort": (ep or {}).get("cdpPort"), "pid": (ep or {}).get("pid"),
@@ -730,7 +824,7 @@ class _LaunchLock(object):
     原子建文件 + 陈旧接管（90s）；拿不到 → RuntimeError（绝不无限等待）。"""
 
     def __init__(self, data_root, wait=120.0, stale=90.0):
-        self.path = os.path.join(resolve_data_root(data_root), "browser-profiles", ".ensure.lock")
+        self.path = os.path.join(profiles_root(data_root), ".ensure.lock")
         self.wait = wait
         self.stale = stale
         self.fd = None
@@ -816,7 +910,7 @@ def _dispatch_navigate(shell_bin, extra, rep, slot, rel, url, hidden=False, wait
 def _ensure_builtin(slot, prof, data_root, hidden, url, shell, app, report, wait,
                     exit_with, idle_exit):
     shell_bin, extra = resolve_shell(shell, app)
-    rel = os.path.relpath(prof, resolve_data_root(data_root)).replace("\\", "/")
+    rel = os.path.relpath(prof, profiles_root(data_root)).replace("\\", "/")
     need_profile = (rel != "browser-host")
     if not _supports_browser_host(shell_bin, extra, need_profile):
         if need_profile:
@@ -930,7 +1024,7 @@ def ensure_started(hidden=False, url=None, shell=None, app=None, report=None, wa
                 rep = report or default_report_path(None, slot, "builtin", dr)
                 try:
                     shell_bin, extra = resolve_shell(shell, app)
-                    rel = os.path.relpath(prof, dr).replace("\\", "/")
+                    rel = os.path.relpath(prof, profiles_root(dr)).replace("\\", "/")
                     _dispatch_navigate(shell_bin, extra, rep, slot, rel, url, hidden)
                 except Exception:
                     pass

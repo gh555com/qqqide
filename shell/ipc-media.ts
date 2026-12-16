@@ -74,6 +74,15 @@ export function registerMediaIpc(mediaService: MediaService): void {
         }
     });
 
+    // ★ 手动清理缓存（wq 卡片「清理」钮）：只清可再生派生品（媒体桶 h/ + 转码区 play/）
+    ipcMain.handle('qqqide:media:cleanCache', async (_e, opts: any) => {
+        try {
+            return await mediaService.cleanCache(opts);
+        } catch (e: any) {
+            return { ok: false, freedBytes: 0, freedFiles: 0, failed: 0, mediaBytes: 0, playBytes: 0, error: e.message || 'cleancache_exception' };
+        }
+    });
+
     // ★ 悬浮层播放/预览转码兜底（2026-09-21）：原生解不了的格式（avi/psd/prores-mov…）
     //   → ffmpeg 转码可播产物；进度经 qqqide:media:playable:progress 回发（同一 webContents）
     ipcMain.handle('qqqide:media:playable', async (e, opts: any) => {

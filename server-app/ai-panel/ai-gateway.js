@@ -30,22 +30,38 @@
     // 不暴露到 window，不对外读取
     // ════════════════════════════════════════════════════
 
-    var _URLS = {
-        chatPrimary: 'https://direct-cn.gh555.com/api/v3/ai/chat',
-        chatFallback: 'https://cnk.gh555.com/api/v3/ai/chat',
-        visionPrimary: 'https://direct-cn.gh555.com/api/v3/ai/vision',
-        visionFallback: 'https://cnk.gh555.com/api/v3/ai/vision',
-        imageGenPrimary: 'https://direct-cn.gh555.com/api/v3/ai/generate-image',
-        imageGenFallback: 'https://cnk.gh555.com/api/v3/ai/generate-image',
-        embedPrimary: 'https://direct-cn.gh555.com/api/v3/ai/embedding',
-        embedFallback: 'https://cnk.gh555.com/api/v3/ai/embedding',
-        searchPrimary: 'https://direct-cn.gh555.com/api/v3/search/web',
-        searchFallback: 'https://cnk.gh555.com/api/v3/search/web',
-        fetchPrimary: 'https://direct-cn.gh555.com/api/v3/fetch/webpage',
-        fetchFallback: 'https://cnk.gh555.com/api/v3/fetch/webpage',
-        segmentPrimary: 'https://direct-cn.gh555.com/api/v3/ai/segment',
-        segmentFallback: 'https://cnk.gh555.com/api/v3/ai/segment',
+    // ★ 线路表 = 现场拼装（禁写死主机）：基址唯一来源 = net-base.js
+    //   （= 壳层线路判定机的结论；判定机改档时由 net-base 订阅重拼）
+    //   只换主机不换路径；原地改写对象，使所有 `_URLS.xxx` 读取点自动跟随。
+    //   ★ 主/备必须与 system-prompt.js 的 GATEWAY_URL_PRIMARY/FALLBACK 同值——
+    //      agent-gateway 用「GATEWAY_URL===FALLBACK」决定 isFallback，两处不同源就会切错机器。
+    var _URLS = {};
+    var _URL_PATHS = {
+        chat: '/api/v3/ai/chat',
+        vision: '/api/v3/ai/vision',
+        imageGen: '/api/v3/ai/generate-image',
+        embed: '/api/v3/ai/embedding',
+        search: '/api/v3/search/web',
+        fetch: '/api/v3/fetch/webpage',
+        segment: '/api/v3/ai/segment',
     };
+    var _ORIGIN_RE = /^https:\/\/[A-Za-z0-9.\-]+$/;
+
+    function _rebuildUrls(base, alt) {
+        var b = (typeof base === 'string' && _ORIGIN_RE.test(base)) ? base : '';
+        if (!b) { return; }
+        var a = (typeof alt === 'string' && _ORIGIN_RE.test(alt)) ? alt : b;
+        for (var k in _URL_PATHS) {
+            if (!Object.prototype.hasOwnProperty.call(_URL_PATHS, k)) { continue; }
+            _URLS[k + 'Primary'] = b + _URL_PATHS[k];
+            _URLS[k + 'Fallback'] = a + _URL_PATHS[k];
+        }
+    }
+
+    _rebuildUrls('https://direct-cn.gh555.com', 'https://cnk.gh555.com');
+    try {
+        if (window.qqqNetBase) { window.qqqNetBase.onChange(_rebuildUrls); }
+    } catch (_) { }
 
     var _DEFAULT_TIMEOUT = 30000;
     var _CHAT_TIMEOUT = 1000000;

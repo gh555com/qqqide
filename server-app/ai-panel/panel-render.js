@@ -326,14 +326,13 @@ function _sendBtnTruth() {
     if (_st === 'stopping') return { label: 'Stop...', cls: 'stop', inert: true, st: _st, ag: _ag };
     if (_st === 'sending') return { label: 'Stop', cls: 'stop', inert: false, st: _st, ag: _ag };
     if (_st === 'fatal' && _ag) {
-        // ★ 红框 ACTIVE 态：按钮保持 Stop（红色可点）；无活跃红框（已封顶）→ Send
-        var _hasActive = false;
-        if (_ag._questErrorState) {
-            for (var _fn in _ag._questErrorState) {
-                if (!_ag._questErrorState[_fn].capped) { _hasActive = true; break; }
-            }
+        // ★ 红框 ACTIVE 态：按钮保持 Stop（红色可点）；无入口（已封顶 / 从未创建）→ Send
+        //   判据恒为 _fatalEntryOf（与发送闸门 _sendGateCode 同源）：
+        //   两侧各写一套判定 = 「字面 Send 而闸门拦下并指向一个已被删掉的链接」或
+        //   「字面 Stop 而点击零动作」——两神都是用户能直接看到的死锁。
+        if (typeof _fatalEntryOf === 'function' && _fatalEntryOf(_ag)) {
+            return { label: 'Stop', cls: 'stop', inert: false, st: _st, ag: _ag };
         }
-        if (_hasActive) return { label: 'Stop', cls: 'stop', inert: false, st: _st, ag: _ag };
     }
     return { label: 'Send', cls: '', inert: false, st: _st, ag: _ag };
 }
@@ -399,10 +398,18 @@ function _panelDesyncCheck() {
 
 // ★ 1s 对账机：任何来源的状态漂移最多存活 1s（自愈兜底；纯布尔读取 + diff 写入，零常态开销）
 setInterval(function () {
+    // ★ 定时发送到点检查（panel-sched）——放在 hidden 守卫之前：翼板收着 / 窗口最小化时
+    //   也要把到点的消息发出去（iframe 隐藏时定时器被节流到 ~1/min，最坏晚 1 分钟；
+    //   壳层日程闹钟会给准点唤醒，那条路不受节流影响）。
+    try { if (typeof _sdTick === 'function') _sdTick(); } catch (_) { }
     try {
         if (document.hidden) return;
         _renderSendBtn(true);
         _panelDesyncCheck();
+        // ★ 链锁守望（panel-pipeline）：真身 idle 而链忙恒真 = 发不出也没楼可停
+        if (typeof _chainWatchdog === 'function') _chainWatchdog();
+        // ★ 切换守望（panel-quest-ui）：全屏遮罩期一切点击被吞，切换挂死 = 只能重启窗口
+        if (typeof _switchWatchdog === 'function') _switchWatchdog();
     } catch (_) { }
 }, 1000);
 

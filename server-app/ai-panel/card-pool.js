@@ -246,6 +246,37 @@ var CardPool = (function () {
       await this._loadCardData(card);
     } else if (card.totalFloors === -1) {
       console.warn('[card-pool] card ' + questId + ' previously failed to load, skipping');
+    } else if (card.totalFloors > 0 && qs && typeof qs.peekFloorMax === 'function') {
+      // ★ 陈旧卡对账（唯一根治点）：旧判据只认「首次」（totalFloors === 0），卡一旦加载过就
+      //   永不回盘。于是「别的面板/窗口后来建的楼层」在本面板的旧卡里永远不可见——切走再切回
+      //   也看不见，用户读成「楼层掉了」；而磁盘上 all.json 完好，新开一个窗口/整窗刷新就又能
+      //   看到（这就是本 bug 的指纹）。代价 = 一次目录 list（不读任何楼层内容），毫秒级。
+      //   只有「磁盘最大层号 > 卡内最大层号」才重建 —— 正常切换零动作。
+      try {
+        var _diskMax = await qs.peekFloorMax(questId);
+        var _cardMax = 0;
+        for (var _cfi = 0; _cfi < card.floors.length; _cfi++) {
+          var _cfn = card.floors[_cfi].floorNum || 0;
+          if (_cfn > _cardMax) _cardMax = _cfn;
+        }
+        // 只认「还没为这个 diskMax 重建过」：孤儿目录（无 all.json）会让 diskMax 虚高，重建后
+        // 仍小于它；不记标记就会每次切换都全量重载一次（把一次性开销变成常驻开销）。
+        if (_diskMax > _cardMax && _diskMax > (card._diskMaxAtLoad || 0) && card._contentWrap) {
+          console.log('[card-pool] stale card ' + questId + ': diskMax=' + _diskMax + ' > cardMax=' + _cardMax + ' → reload from disk');
+          var _stBefore = 0;
+          try { var _cnt0 = card.dom && card.dom.parentNode; if (_cnt0) _stBefore = _cnt0.scrollTop || 0; } catch (_) { }
+          card._contentWrap.innerHTML = '';
+          card.floorDOM = {};
+          card.totalFloors = 0;
+          card.floors = [];
+          card._floorMetaMap = {};
+          card._keepFloors = {};
+          card._floorNodes = {};
+          card._diskMaxAtLoad = _diskMax;
+          await this._loadCardData(card);
+          try { var _cnt1 = card.dom && card.dom.parentNode; if (_cnt1) _cnt1.scrollTop = _stBefore; } catch (_) { }
+        }
+      } catch (_sc) { }
     }
     // [silent] already loaded, skip
 

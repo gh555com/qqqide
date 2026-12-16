@@ -29,7 +29,9 @@ AgentLoop.prototype._executeToolCallsParallel = async function (toolCalls, assis
     var allResults = [];
     // ★ 工具执行活跃标志（2026-08-12，q181 f21 事故）：工具执行期间无 onToken/onCost 信号，
     //   长工具（上传 116MB / 长命令）会被 20 分钟零进展看门狗误判为停滞拉断。
-    //   执行期间保持 true → 停滞看门狗续命；挂死工具由 ghrun 15min 失速看门狗兜底杀（< 20min）
+    //   执行期间保持 true → 停滞看门狗续命。挂死工具的兑底不靠这个标志：
+    //   run_command 预算到点即 park（默认 120s，转后台作业，见 tools-run-budget.js）+
+    //   壳层失速看门狗（15min，判据 >=、探针 ≤1s）双保险——楼层永不静默空等一条命令。
     self._toolExecActive = true;
     // ★ 实时分段阶段：工具执行 = other（余量段 = 黄）
     _livePhaseSet(self, 'other');

@@ -67,6 +67,8 @@ server-app/runtime/
 
 Data/
 gh555.com/
+# 受控浏览器档案根（开发树在项目根；交换域外，与绿色包 {包根}/profiles 同构）
+/profiles/
 
 # 私有数据（不公开）
 qqq*/

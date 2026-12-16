@@ -446,9 +446,7 @@ async function _restoreAgentFromStore(questId, ag) {
 
         // 重建 conversation：聚合所有楼层
         ag.conversation = [];
-        ag._questErrorLogByFloor = {};
-        ag._questErrorDivByFloor = {};
-        ag._questErrorState = {};
+        ag._questErrorState = {};   // ★ 红框唯一存储（归零；旧两张并行表已删除）
 
         // ★ ctx.json 优先 → 失败走 D 路径纯重建兜底
         var _ctxJson = (typeof _readCtxJson === 'function') ? (await _readCtxJson(questId)) : null;
@@ -595,8 +593,7 @@ async function _restoreAgentFromStore(questId, ag) {
             var _em = ag.conversation[_eli];
             if (_em._error && _em.role === 'assistant' && _em.content && !_em._recovered) {
                 var _efn = _em._floor || 0;
-                if (!ag._questErrorLogByFloor[_efn]) ag._questErrorLogByFloor[_efn] = [];
-                ag._questErrorLogByFloor[_efn].push({ time: _em._errorTime || '', reason: _em.content });  // ★ V9 fix: 恢复持久化的时间戳
+                ag.errLog(_efn).push({ time: _em._errorTime || '', reason: _em.content });  // ★ V9 fix: 恢复持久化的时间戳
             }
         }
         // ★ V2 fix: 扫描 biscuit 消息中的 [ERR] 标记（压缩时保留的错误信息）
@@ -611,7 +608,7 @@ async function _restoreAgentFromStore(questId, ag) {
                     if (_fm) { _curBiscuitFloor = parseInt(_fm[1], 10); continue; }
                     // ★ V8 fix: 解析 biscuit [ERR] 行，提取时间戳和原因
                     if (_bl.indexOf('[ERR]') === 0 && _curBiscuitFloor > 0) {
-                        if (!ag._questErrorLogByFloor[_curBiscuitFloor]) ag._questErrorLogByFloor[_curBiscuitFloor] = [];
+                        var _bcls = ag.errLog(_curBiscuitFloor);
                         var _errRest = _bl.slice(5).trim();  // 去掉 '[ERR]'
                         var _errTime = '';
                         var _tmMatch = _errRest.match(/^\[(\d{2}:\d{2})\]\s*/);
@@ -619,7 +616,7 @@ async function _restoreAgentFromStore(questId, ag) {
                             _errTime = _tmMatch[1];
                             _errRest = _errRest.slice(_tmMatch[0].length);
                         }
-                        ag._questErrorLogByFloor[_curBiscuitFloor].push({
+                        _bcls.push({
                             time: _errTime,
                             reason: _errRest
                         });
@@ -784,9 +781,9 @@ async function _restoreAgentFromStore(questId, ag) {
                 // ★ 恢复 _lastUserMsg（0-house 恢复需要原消息）
                 if (_lastUserContent3) ag._lastUserMsg = _lastUserContent3;
                 // ★ 若无已有 error log → 合成一条（让红框有内容可渲染）
-                if (!ag._questErrorLogByFloor[ag._currentFloorNum] || ag._questErrorLogByFloor[ag._currentFloorNum].length === 0) {
-                    if (!ag._questErrorLogByFloor[ag._currentFloorNum]) ag._questErrorLogByFloor[ag._currentFloorNum] = [];
-                    ag._questErrorLogByFloor[ag._currentFloorNum].push({
+                var _b3log = ag.errLog(ag._currentFloorNum);
+                if (_b3log.length === 0) {
+                    _b3log.push({
                         time: '',
                         reason: _qq('ai.errNoReply', '未收到 AI 回复')
                     });
@@ -814,9 +811,9 @@ async function _restoreAgentFromStore(questId, ag) {
                 //   +「继续任务」链接不渲染 → 用户无恢复入口，Enter 又被 fatal 闸门静默吞
                 //   （q184 实锤：f3 fatal exitReason='' 零 _error 消息 → 重启后发任何消息无反应）。
                 //   与 B3 段（无 house 1 合成）同款兜底，先于此处的 V14 同步段执行
-                if (!ag._questErrorLogByFloor[_lastFloor.floorNum] || ag._questErrorLogByFloor[_lastFloor.floorNum].length === 0) {
-                    if (!ag._questErrorLogByFloor[_lastFloor.floorNum]) ag._questErrorLogByFloor[_lastFloor.floorNum] = [];
-                    ag._questErrorLogByFloor[_lastFloor.floorNum].push({
+                var _lflog = ag.errLog(_lastFloor.floorNum);
+                if (_lflog.length === 0) {
+                    _lflog.push({
                         time: '',
                         reason: _lfData.exitReason || _qq('ai.taskAborted', '任务中断（楼层异常结束）')
                     });
@@ -830,9 +827,9 @@ async function _restoreAgentFromStore(questId, ag) {
                 var _erFloorNum = allFloors[_erfi].floorNum;
                 var _erData = allFloors[_erfi].data;
                 if (_erData && _erData.floorFatal && _erData.exitReason) {
-                    if (!ag._questErrorLogByFloor[_erFloorNum]) ag._questErrorLogByFloor[_erFloorNum] = [];
-                    if (ag._questErrorLogByFloor[_erFloorNum].length === 0) {
-                        ag._questErrorLogByFloor[_erFloorNum].push({
+                    var _erlog = ag.errLog(_erFloorNum);
+                    if (_erlog.length === 0) {
+                        _erlog.push({
                             time: '',
                             reason: _erData.exitReason
                         });
@@ -844,18 +841,9 @@ async function _restoreAgentFromStore(questId, ag) {
         // ★ 刷新服务器城市（Cloudflare 透传，用于 passby 地理位置展示）
         _refreshServerCity(ag);
 
-        // ★ V14: 同步旧 _questErrorLogByFloor → 新 _questErrorState（数据驱动渲染）
-        if (ag._questErrorLogByFloor) {
-            for (var _sfn in ag._questErrorLogByFloor) {
-                var _slog = ag._questErrorLogByFloor[_sfn];
-                if (_slog && _slog.length > 0) {
-                    if (!ag._questErrorState[_sfn]) ag._questErrorState[_sfn] = { log: [], capped: false, bubbleText: null };
-                    if (ag._questErrorState[_sfn].log.length === 0) {
-                        ag._questErrorState[_sfn].log = _slog.slice();
-                    }
-                }
-            }
-        }
+        // ★ 2026-12-13：旧「同步 _questErrorLogByFloor → _questErrorState」整段删除——
+        //   上面的恢复流程已全部直写唯一存储（ag.errLog），两张表并存的那段历史到此结束。
+
 
         // ★ 2026-09-19: 折叠后「僵尸实报」防线——恢复出的 conversation 不含当前楼层原始消息
         //   （该楼层已折叠进饼干，真实上下文体量已骤降）→ 元数据里的 lastApi 实报是折叠前旧

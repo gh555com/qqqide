@@ -131,12 +131,33 @@ export function globToRe(pat: string): RegExp {
     return new RegExp(out + '$');
 }
 
-/** .trash 文件名前缀 {base36 ts}~{原名} → 隔离时刻（无效 → null） */
-export function parseTrashTs(name: string): number | null {
+/** 隔离时刻合法窗下界（≈2001 年；比它早的毫秒值只可能是解析噪声） */
+const TRASH_TS_MIN = 978307200000;
+/** 隔离时刻合法窗上界容差（允许 1 天时钟漂移；再往后 = 解析失败而非「未来时刻」） */
+const TRASH_TS_FUTURE_MS = 864e5;
+
+/** .trash 文件名 → 隔离时刻（无效 → null）
+ *  生成端（executePlan）= {Date.now().toString(36)}{4 位随机 base36}~{原名}——时间戳恒为前 8 位。
+ *  ★ 禁把「~」前整段 parseInt：4 位随机后缀会被一起吃成 base36 值 → 时刻被推到极远未来
+ *    → now-ts 恒负 → 7 天 TTL 永不触发（隔离区只增不减，只剩 512MB 兜底）。
+ *  故按「8 位优先 → 7 位起逐位回退」取值，并夹在 [2001 年, now+1d] 合法窗内；窗外即判失败
+ *  （调用方回落 mtime，语义退化为「按文件时间起算 7 天」）。 */
+export function parseTrashTs(name: string, now: number = Date.now()): number | null {
     const i = name.indexOf('~');
     if (i <= 0) { return null; }
-    const v = parseInt(name.slice(0, i), 36);
-    return Number.isFinite(v) && v > 1e12 ? v : null;   // 合理毫秒下界（≈2001 年）
+    const pre = name.slice(0, i).toLowerCase();
+    const lens: number[] = [8];
+    for (let n = 7; n <= pre.length; n++) { lens.push(n); }
+    for (const n of lens) {
+        if (n > pre.length) { continue; }
+        const head = pre.slice(0, n);
+        if (!/^[0-9a-z]+$/.test(head)) { continue; }
+        const v = parseInt(head, 36);
+        if (!Number.isFinite(v)) { continue; }
+        if (v < TRASH_TS_MIN || v > now + TRASH_TS_FUTURE_MS) { continue; }
+        return v;
+    }
+    return null;
 }
 
 /** 出声判决（纯函数）：自动/补扫档双重静默（间隔 + 释放量门槛），手动恒答；无删且未超硬线 = 零声 */

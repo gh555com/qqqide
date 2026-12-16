@@ -34,6 +34,17 @@ const entries = [
   path.join(SRC, 'tray-popup-preload.ts'),
 ];
 
+// ★ 可选网络部件（源在则单独出一份 bundle，由 shell/net-link.ts 运行期按需装载）。
+//   源不在（发布树里没有这个文件）→ 不出产物，net-link 自动降级为「只有域名档」。
+//   禁并入 entries 常量：entries 是「恒存在的入口」，这里是「有才编」。
+function entryPointsWithOptional() {
+  const list = entries.slice();
+  const optSrc = path.join(SRC, 'net-origin.ts');
+  if (fs.existsSync(optSrc)) { list.push(optSrc); }
+  else { console.log('[esbuild] optional part absent -> skip (net-link degrades to domain tier)'); }
+  return list;
+}
+
 const baseOpts = {
   bundle: true,
   platform: 'node',
@@ -100,12 +111,14 @@ async function build() {
     console.log('[esbuild] copied qmd-pty.py ->', OUT);
   }
 
+  const eps = entryPointsWithOptional();
+
   if (isWatch) {
-    const ctx = await esbuild.context({ ...baseOpts, entryPoints: entries });
+    const ctx = await esbuild.context({ ...baseOpts, entryPoints: eps });
     await ctx.watch();
     console.log('[esbuild] watching shell/...');
   } else {
-    await esbuild.build({ ...baseOpts, entryPoints: entries });
+    await esbuild.build({ ...baseOpts, entryPoints: eps });
     console.log('[esbuild] built ->', OUT);
   }
 }

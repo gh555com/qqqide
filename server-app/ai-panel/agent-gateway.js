@@ -506,17 +506,17 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
                     _serverMsg = _json.error || _json.message || '';
                     if (_serverMsg && _serverMsg.length > 120) _serverMsg = _serverMsg.substring(0, 120) + '…';
                 } catch (_) { }
-                // ★ 429 时优先切换 key，再退避重试（自带密钥无 key 可换 → 跳过，走普通退避）
-                if (!_isByok && resp.status === 429 && _keyRotations < MAX_KEY_ROTATIONS) {
-                    if (_rotateKey()) {
-                        _keyRotations++;
-                        retry = -1;  // 重置重试计数（新 key 新机会）
-                        var _rotateWait = 1000;
-                        self._log('  gateway 429 → key rotated, retry in ' + _rotateWait + 'ms');
-                        await new Promise(function (r) { setTimeout(r, _rotateWait); });
-                        if (self._stopCtrl.signal.aborted) { clearTimeout(_fetchDeadline); return null; }
-                        continue;
-                    }
+                // ★ 429 限流：先换 key slot（0 → 1，与 402 同一套机制），换到就重来；
+                //   两把都在限流 → 落入下方普通退避重试（自带密钥无 slot 可换 → 直接退避）
+                if (!_isByok && resp.status === 429 && _keyRotations < MAX_KEY_ROTATIONS && self._questKeySlot === 0) {
+                    _keyRotations++;
+                    self._questKeySlot = 1;
+                    retry = -1;  // 重置重试计数（新 key 新机会）
+                    var _rotateWait = 1000;
+                    self._log('  gateway 429 → key slot switched to 1, retry in ' + _rotateWait + 'ms');
+                    await new Promise(function (r) { setTimeout(r, _rotateWait); });
+                    if (self._stopCtrl.signal.aborted) { clearTimeout(_fetchDeadline); return null; }
+                    continue;
                 }
                 if (ContentGateway.HttpError.isRetryable(resp.status) && retry < MAX_RETRIES) {
                     // ★ 502/503/504: retry 前半段重试同 URL（可能瞬态），后半段切线路

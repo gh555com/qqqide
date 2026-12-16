@@ -60,6 +60,21 @@ for untrusted code.
 - The payload is served from the app's own origin/protocol; pages declare a
   Content-Security-Policy meta tag.
 
+### TLS trust
+- Certificate errors are resolved by **exact host match only** — never by
+  substring. A certificate error is accepted for `gh555.com` or a dot-boundary
+  subdomain of it (our own domains, where a development proxy can present a
+  certificate whose name does not match), and for nothing else addressed by
+  name. The earlier issuer-substring and URL-substring checks are removed.
+- One narrow exception exists for a fallback connection whose trust cannot be
+  decided by name: the certificate presented there is checked against a pinned
+  SHA-256 fingerprint, recorded per host only after a successful
+  self-attestation. A pin is valid for at most 12 hours, is refreshed only by
+  a fresh self-attestation, and any mismatch tears the connection down. Pins
+  live under `Data/alphal/` — removing that file clears them.
+- Boot-time reachability probes (`healthCheck`) validate certificates normally;
+  there is no opt-out.
+
 ### Data handling
 - Text encoding machine (BOM/UTF-8/GBK aware) with atomic writes (tmp + rename) —
   no torn writes.

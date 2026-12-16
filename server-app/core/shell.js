@@ -289,8 +289,15 @@ function _executeCloseConfirm() {
   }
 }
 
-function showCloseConfirm() {
+function showCloseConfirm(payload) {
   if (_closeConfirmActive) return;
+  // ★ 文案分两种（主进程裁）：还有别的主窗 = 「关闭此窗口？」；最后一个窗 = 「退出 qd (qqqide)？」
+  //   缺 payload（老壳层）= 按退出文案（保守）
+  var _isLast = !payload || payload.last !== false;
+  var _titleKey = _isLast ? 'shell.exit.confirm' : 'shell.close.confirm';
+  var _titleFb = _isLast ? '确认退出？' : '关闭此窗口？';
+  var _okKey = _isLast ? 'shell.exit.ok' : 'shell.close.ok';
+  var _okFb = _isLast ? '确认退出' : '关闭此窗口';
   _closeConfirmActive = true;
   _closeConfirmUnblockAt = Date.now() + 1000; // 1s 内只能点确认，不能取消
   var bridge = _shBridge;
@@ -311,10 +318,10 @@ function showCloseConfirm() {
   var panel = document.createElement('div');
   panel.style.cssText = 'width:300px;max-width:90vw;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,0.35);padding:24px;text-align:center;background:' + bg + ';color:' + text + ';';
   panel.innerHTML =
-    '<div style="font-size:16px;margin-bottom:20px;color:' + text + ';">' + window._i('shell.exit.confirm', '确认退出？') + '</div>' +
+    '<div style="font-size:16px;margin-bottom:20px;color:' + text + ';">' + window._i(_titleKey, _titleFb) + '</div>' +
     '<div style="display:flex;gap:8px;">' +
     '<button id="qqq-exit-cancel" style="flex:1 1 0%;min-width:0;padding:10px 10px;border:1px solid ' + muted + ';border-radius:4px;background:transparent;color:' + muted + ';font-size:13px;cursor:default;white-space:normal;word-break:break-word;line-height:1.35;">' + window._i('common.cancel', '取消') + '</button>' +
-    '<button id="qqq-exit-confirm" data-no-cd style="flex:1 1 0%;min-width:0;padding:10px 10px;border:none;border-radius:4px;background:' + red + ';color:#fff;font-size:13px;font-weight:bold;white-space:normal;word-break:break-word;line-height:1.35;">' + window._i('shell.exit.ok', '确认退出') + '</button>' +
+    '<button id="qqq-exit-confirm" data-no-cd style="flex:1 1 0%;min-width:0;padding:10px 10px;border:none;border-radius:4px;background:' + red + ';color:#fff;font-size:13px;font-weight:bold;white-space:normal;word-break:break-word;line-height:1.35;">' + window._i(_okKey, _okFb) + '</button>' +
     '</div>';
 
   _closeConfirmOverlay.appendChild(panel);
@@ -370,19 +377,58 @@ function _onCloseConfirmKey(e) {
   else if (e.key === 'Enter') { _executeCloseConfirm(); }
 }
 
+function _trayUnavailableToast() {
+  try {
+    if (window.qqqideQoast && window.qqqideQoast.show) {
+      window.qqqideQoast.show(window._i('shell.tray.unavailable', '系统托盘不可用，窗口已留在屏幕上'), { type: 'error', duration: 8000 });
+    }
+  } catch (_) { }
+}
+
+/** 把当前窗口收进托盘（● 钮唯一入口）。主进程回 ok=false 时窗口已经亮回——如实上屏。 */
+function _sendToTray($btn) {
+  var bridge = _shBridge;
+  if (!bridge || !bridge.window || !bridge.window.toTray) { _trayUnavailableToast(); return; }
+  if ($btn) { $btn.disabled = true; }
+  var done = function () { if ($btn) { $btn.disabled = false; } };
+  try {
+    var p = bridge.window.toTray();
+    if (p && typeof p.then === 'function') {
+      p.then(function (r) {
+        done();
+        if (r && r.ok) return;
+        // ★ 正在退出：窗口马上消失，弹提示只会闪一下（不弹，但也不假称成功）
+        if (r && r.reason === 'quitting') return;
+        _trayUnavailableToast();
+      }, function () { done(); _trayUnavailableToast(); });
+    } else { done(); }
+  } catch (_) { done(); _trayUnavailableToast(); }
+}
+
 function bootWindowControls() {
   var bridge = _shBridge;
   var $min = document.getElementById('qqq-wc-min');
   var $max = document.getElementById('qqq-wc-max');
   var $close = document.getElementById('qqq-wc-close');
+  var $tray = document.getElementById('qqq-wc-tray');
   if ($min) $min.addEventListener('click', function () { bridge.window.minimize(); });
   if ($max) $max.addEventListener('click', async function () {
     var isMax = await bridge.window.isMaximized();
     if (isMax) bridge.window.unmaximize(); else bridge.window.maximize();
   });
   if ($close) $close.addEventListener('click', function () { bridge.window.close(); });
+  // ★ 收进托盘（●）：只在提供托盘的平台渲染（mac 不提供——红点本就不退出，再叠托盘 = 两套退出语义）
+  if ($tray) {
+    var _trayOk = !!(bridge && bridge.window && bridge.window.traySupported);
+    $tray.style.display = _trayOk ? 'flex' : 'none';
+    if (_trayOk) { $tray.addEventListener('click', function () { _sendToTray($tray); }); }
+  }
+  // ★ 托盘建不起来（主进程已把窗口亮回）：全窗如实上屏，禁静默
+  if (bridge.window && bridge.window.onTrayFailed) {
+    bridge.window.onTrayFailed(function () { _trayUnavailableToast(); });
+  }
 
-  // ★ 监听主进程的关闭确认请求（Alt+F4 / 点击 X → main 发 IPC）
+  // ★ 监听主进程的关闭确认请求（Alt+F4 / 点击 X → main 发 IPC）；payload.last 决定文案
   if (bridge.window && bridge.window.onCloseConfirm) {
     bridge.window.onCloseConfirm(showCloseConfirm);
   }
