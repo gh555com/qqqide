@@ -70,6 +70,17 @@
   var _GIT_SLOW_MS = 1500, _GIT_SLOW_RESET_MS = 1200, _GIT_UC_HITS = 2;
   var _GIT_KICK_DEBOUNCE_MS = 2500, _GIT_KICK_GAP_MS = 15000, _GIT_NONREPO_MS = 600000;
 
+  // ★ 2026-12-16 自动 git 调用的唯一硬化前缀（#28 / #29 规则）——不接受每处各写一遍。
+  //   仓库自带的 .git/config 能指挥 git 执行外部程序：
+  //     core.fsmonitor = <程序>  —— status / diff 会去跑它
+  //     core.hooksPath = <目录>  —— 写索引类命令会跑那目录里的钩子脚本
+  //     core.pager     = <程序>  —— 终端分页器被换成它
+  //   所以**自动发起**的 git 调用一律在命令行上钉死关掉这三项，不看仓库配置。
+  //   （core.hooksPath= 空值 = 不启用钩子目录；与不传时的钩子行为做过 on/off 对照。）
+  //   用户显式发起的操作（git 面板里点提交/拉取）不在本出口内，钩子语义保留。
+  var _GIT_AUTO_HARDEN = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=', '-c', 'core.pager=cat'];
+  function _gitAutoArgs(args) { return _GIT_AUTO_HARDEN.concat(args || []); }
+
   function _gitPollPaused() {
     return document.hidden || !_gitPoll.focused;
   }
@@ -182,7 +193,7 @@
       try {
         var cfg = await bridge.qz.spawn({
           cmd: _gitPoll.bin || 'git',
-          args: ['-C', path, 'config', '--get', 'core.untrackedCache'],
+          args: _gitAutoArgs(['-C', path, 'config', '--get', 'core.untrackedCache']),
           timeout: 8000
         });
         // 已开过 → 静默（慢是别的原因，别再打扰）
@@ -212,11 +223,11 @@
     }
     function _fail() { _qoast(window._i('gitPoll.ucFail', '该仓库不支持 untracked cache（可能非本地磁盘），未做任何修改'), 'warning', 0); }
     try {
-      var t = await bridge.qz.spawn({ cmd: gitBin, args: ['-C', path, 'update-index', '--test-untracked-cache'], timeout: 20000 });
+      var t = await bridge.qz.spawn({ cmd: gitBin, args: _gitAutoArgs(['-C', path, 'update-index', '--test-untracked-cache']), timeout: 20000 });
       if (!t || t.exitCode !== 0) { _fail(); return; }
-      var e1 = await bridge.qz.spawn({ cmd: gitBin, args: ['-C', path, 'update-index', '--untracked-cache'], timeout: 20000 });
+      var e1 = await bridge.qz.spawn({ cmd: gitBin, args: _gitAutoArgs(['-C', path, 'update-index', '--untracked-cache']), timeout: 20000 });
       if (!e1 || e1.exitCode !== 0) { _fail(); return; }
-      try { await bridge.qz.spawn({ cmd: gitBin, args: ['-C', path, 'config', 'core.untrackedCache', 'true'], timeout: 8000 }); } catch (_) { }
+      try { await bridge.qz.spawn({ cmd: gitBin, args: _gitAutoArgs(['-C', path, 'config', 'core.untrackedCache', 'true']), timeout: 8000 }); } catch (_) { }
       _gitPoll.slowHits[path] = 0;
       _gitPoll.lastDur = 0;   // 下一轮立即重测真实耗时
       _qoast(window._i('gitPoll.ucDone', '✓ 已为 {name} 开启 untracked cache，下次扫描起生效', { name: name }), 'info', 9000);
@@ -238,10 +249,10 @@
       // ★ 2026-12-10 硬化的第 1 处（PR#29 的规则，取规则不取补丁）：
       //   仓库 .git/config 里写了 core.fsmonitor=<程序> 时，`git status` 会去执行它 ——
       //   克隆来的、解包来的、别人递来的目录都能这么干（本地 = 我们已经在跑的进程权限）。
-      //   所以所有自动 git 调用一律在命令行上钉死关闭，不依赖对方的配置。
+      //   所有自动 git 调用一律经 _gitAutoArgs（唯一出口），不依赖对方的配置。
       var r = await bridge.qz.spawn({
         cmd: _gitPoll.bin,
-        args: ['-c', 'core.fsmonitor=false', '-C', proj.path, 'status', '--porcelain'],
+        args: _gitAutoArgs(['-C', proj.path, 'status', '--porcelain']),
         timeout: 20000   // 8s→20s: 大仓库给它跑完的机会（超时不再常态误判）
       });
       if (!r || r.exitCode !== 0) {

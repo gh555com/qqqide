@@ -16,13 +16,20 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
-const HARDEN = "'-c', 'core.fsmonitor=false'";
-
-test('① 定时 status 轮询（AI 视口徽标）钉死 core.fsmonitor=false', () => {
+test('① 自动 git 调用（含定时 status 轮询）经唯一出口 _gitAutoArgs，三件套一次钉死', () => {
     const js = read('server-app/core/ai-viewport.js');
-    assert.ok(js.includes("args: [" + HARDEN + ", '-C', proj.path, 'status', '--porcelain']"),
-        "badge 轮询必须以 '-c','core.fsmonitor=false' 开头（它是唯一每轮都跑的 git 调用）");
+    // 唯一硬化前缀：fsmonitor + hooksPath + pager 三件套
+    assert.ok(/var _GIT_AUTO_HARDEN = \['-c', 'core\.fsmonitor=false', '-c', 'core\.hooksPath=', '-c', 'core\.pager=cat'\];/.test(js),
+        '必须定义唯一硬化前缀（core.fsmonitor / core.hooksPath / core.pager 三件套）');
+    assert.ok(/function _gitAutoArgs\(args\) \{ return _GIT_AUTO_HARDEN\.concat\(args \|\| \[\]\); \}/.test(js),
+        '必须有唯一出口 _gitAutoArgs（禁每处各写一遍）');
+    // 定时 status 轮询（唯一每轮都跑的 git 调用）
+    assert.ok(js.includes("args: _gitAutoArgs(['-C', proj.path, 'status', '--porcelain'])"),
+        'badge 轮询必须走 _gitAutoArgs');
     assert.ok(!/args:\s*\['status'/.test(js), '不得留下裸 status 调用');
+    // 其他自动调用（untracked cache 探测/开启）也不得裸起头
+    assert.ok(!/args:\s*\['-C',/.test(js), 'ai-viewport 里不得残留裸 [-C …] 的 git 调用（一律经 _gitAutoArgs）');
+    assert.ok(!/args:\s*\[\s*'-c'/.test(js), '不得在调用点手写 -c 前缀（前缀只住 _GIT_AUTO_HARDEN）');
 });
 
 test('② git 面板：唯一出口 _gitCmd 统一前置，且活动踢仍用原始 args', () => {
