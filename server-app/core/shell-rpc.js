@@ -163,6 +163,10 @@ function hookFileExplorerToTabs() {
 }
 
 // ---- Unified postMessage RPC forwarder for all qood iframes ----
+// ★ 方法面白名单：RPC 只暴露给自有 iframe 的既有能力面（q2-roam 消费方）。
+//   qz.spawn / ghrun / secure / state.sql / assetRoots 等桥方法不在此列，即使帧被注入也无法经此调用。
+var _RPC_ALLOWED_PREFIX = /^(store|fs|clipboard|dialog|roam|shell|player|boot)\./;
+
 function bootRpcForwarder() {
   var bridge = window.qqqideBridge;
   window.addEventListener('message', async function (e) {
@@ -368,6 +372,13 @@ function bootRpcForwarder() {
     // 显式 spread: { __spread: true, args: [...] } 才解包）
     if (e.data.type === 'qqq-rpc') {
       var method = e.data.method, params = e.data.params, id = e.data.id;
+      // ★ 方法面白名单：拒绝 qz.spawn / ghrun / secure / state.sql 等桥外能力
+      if (typeof method !== 'string' || !_RPC_ALLOWED_PREFIX.test(method)) {
+        if (e.source) {
+          try { e.source.postMessage({ type: 'qqq-rpc-reply', id: id, result: null, error: { message: 'rpc method not allowed' } }, '*'); } catch (_) { }
+        }
+        return;
+      }
       try {
         var parts = method.split('.');
         var fn = bridge;
