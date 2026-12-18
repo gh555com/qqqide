@@ -51,14 +51,25 @@ for untrusted code.
 - All windows are created with `contextIsolation: true` and
   `nodeIntegration: false`.
 - `setWindowOpenHandler` denies every new-window request (external links go to
-  the user's browser); `will-navigate` is origin-pinned. Both are registered
-  before any window exists (`hardenWebContents` in `shell/shutdown.ts`).
+  the user's browser); `will-navigate` is origin-pinned and **`file://` is
+denied** — the only exception is a reload of the exact URL the page already
+  has (our own offline page). Both are registered before any window exists
+  (`hardenWebContents` in `shell/shutdown.ts`).
 - Page-level permissions (camera, microphone, geolocation, notifications, …) are
   denied by default via paired session handlers. The only allowlist is three
   user-gesture-driven capabilities used by first-party UI — clipboard read,
   clipboard write and fullscreen.
 - The payload is served from the app's own origin/protocol; pages declare a
   Content-Security-Policy meta tag.
+
+### Debug port
+- A Chromium remote-debugging (CDP) port is **off in packaged builds**. It is
+  opened automatically only when running unpacked (development), and a packaged
+  build can opt in with `QQQIDE_CDP=1` — the port is then assigned by the OS
+  (loopback only) and read back from Chromium's `DevToolsActivePort` file in the
+  user-data directory (also written once to `Data/alphal/cdp-port`).
+- The controlled-browser host (`--qqqide-browser`) keeps its own dedicated port
+  (8335+): it is a separate on-demand process that carries no IDE bridge.
 
 ### TLS trust
 - Certificate errors are resolved by **exact host match only** — never by

@@ -185,31 +185,49 @@ const _listenSnapshot = (): string => {
         } catch (e: any) { return (e && e.stdout) ? String(e.stdout) : ''; }   // lsof 无监听 = exit 1 零输出
     } catch { return ''; }
 };
-let _cdpPort = '8315';
+// ★ 调试端口（CDP）：打包版默认关闭 —— 127.0.0.1 上的 CDP 对本机任意进程开放，连上就能驱动
+//   渲染层执行全量 bridge 命令（见 SECURITY.md「Debug port」）。
+//   · 未打包（开发态）：自动开 —— IDE 8315 段 / 播放器宿主 8316 段，各探首个空闲口。
+//   · 打包版：默认不开；只有显式 QQQIDE_CDP=1 才开（IDE 域），端口交系统分配（0）、只监听回环，
+//     实际端口由 Chromium 写进 userData/DevToolsActivePort，whenReady 读回并落 Data/alphal/cdp-port。
+//   · 受控浏览器域（--qqqide-browser）的调试口是设计内的（webtools 的 qdbrowser 连它）——不受此限。
+//   实际端口 = global.__qqqCdpPort（单点——_setupCdpConsoleCapture 消费）；空串 = 无调试口，禁回落 8315。
+const _cdpOptIn = /^(1|true|yes|on)$/i.test(String(process.env.QQQIDE_CDP || '').trim());
+let _cdpPort = '';
 if (_browserHostMode) {
     // ★ 受控浏览器域：独立调试口段（8335 起探首个空闲）——IDE 的 8315 段、宿主的 8316 段互不争
+    _cdpPort = '8335';
     const _ns = _listenSnapshot();
     for (let _p = 8335; _p <= 8345; _p++) {
         if (!new RegExp(':' + _p + '(\\s|$)').test(_ns)) { _cdpPort = String(_p); break; }
     }
     browserHostPreReady();
-} else if (_playHostMode) {
-    // ★ 播放器宿主域（2026-10-02）：8315 恒保留给 IDE（_setupCdpConsoleCapture 依赖）——宿主从 8316 起探首个空闲口。
-    //   旧行为：宿主打包版也钉 8315 → 与在跑 IDE 冲突 → devtools 恒启动失败（bind 报错刷屏、宿主全盲）。
+} else if (!app.isPackaged) {
+    // 开发态：IDE 8315 段 / 播放器宿主 8316 段（8315 恒保留给 IDE）——各探首个空闲口
     const _ns = _listenSnapshot();
-    for (let _p = 8316; _p <= 8324; _p++) {
+    for (let _p = _playHostMode ? 8316 : 8315; _p <= 8324; _p++) {
         if (!new RegExp(':' + _p + '(\\s|$)').test(_ns)) { _cdpPort = String(_p); break; }
     }
-} else {
-    // ★ 打包版也探测（2026-10-02 实锤：快速重启/多实例并存时 8315 被占或幽灵残留 → 恒 8315 = 整会话无调试口）；
-    //   8315 空闲则恒取 8315（行为与旧一致，仅被占时右移）
-    const _ns = _listenSnapshot();
-    for (let _p = 8315; _p <= 8324; _p++) {
-        if (!new RegExp(':' + _p + '(\\s|$)').test(_ns)) { _cdpPort = String(_p); break; }
-    }
+} else if (_cdpOptIn && !_playHostMode) {
+    // 打包 IDE + 显式开关：端口由系统分配（0），只监听回环
+    _cdpPort = '0';
+    app.commandLine.appendSwitch('remote-debugging-address', '127.0.0.1');
 }
 (global as any).__qqqCdpPort = _cdpPort;
-app.commandLine.appendSwitch('remote-debugging-port', _cdpPort);
+if (_cdpPort) { app.commandLine.appendSwitch('remote-debugging-port', _cdpPort); }
+
+// 系统分配的调试口（QQQIDE_CDP=1）：Chromium 把实际端口写在 userData/DevToolsActivePort 第一行
+async function _resolveAssignedCdpPort(userDataDir: string): Promise<string> {
+    const f = path.join(userDataDir, 'DevToolsActivePort');
+    for (let i = 0; i < 60; i++) {
+        try {
+            const n = parseInt(fs.readFileSync(f, 'utf8').split(/\r?\n/)[0].trim(), 10);
+            if (n > 0 && n < 65536) return String(n);
+        } catch { /* 尚未写出 → 等下一轮 */ }
+        await new Promise((r) => setTimeout(r, 100));
+    }
+    return '';
+}
 
 // ── 自定义协议 qqqide:// — 浏览器登录成功后 push token 回 IDE（2026-06-29） ──
 // dev 模式必须传 app path（否则 Electron 启动默认 app→把 URL 当模块路径→炸）
@@ -838,6 +856,26 @@ app.whenReady().then(async () => {
             try { app.quit(); } catch { /* ignore */ }
         }
         return;
+    }
+
+    // ★ 打包版 opt-in 调试口：把系统分配的端口读回来（DevToolsActivePort 第一行）
+    if (_cdpPort === '0') {
+        const _real = await _resolveAssignedCdpPort(portable.userData);
+        _cdpPort = _real;
+        (global as any).__qqqCdpPort = _real;
+        if (_real) {
+            try {
+                const _d = path.join(portable.userData, 'alphal');
+                fs.mkdirSync(_d, { recursive: true });
+                fs.writeFileSync(path.join(_d, 'cdp-port'), _real + '\n', 'utf8');
+                console.log('[cdp] QQQIDE_CDP=1 → 127.0.0.1:' + _real);
+            } catch { /* ignore */ }
+        } else {
+            console.warn('[cdp] QQQIDE_CDP=1 但读不到 DevToolsActivePort —— 调试口不可达');
+        }
+    } else if (!_cdpPort) {
+        // 打包版默认关闭：清掉上次 opt-in 留下的端口文件（不让人连一个不存在的口）
+        try { fs.rmSync(path.join(portable.userData, 'alphal', 'cdp-port'), { force: true }); } catch { /* ignore */ }
     }
 
     // ★ 天罗地网: 必须在任何窗口/服务之前初始化 — 崩溃记录网络 (2026-08-08 F14)

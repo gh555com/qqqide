@@ -857,7 +857,9 @@ export function openDevToolsTracked(win: BrowserWindow): void {
 // ── CDP 控制台全量捕获 — Log.entryAdded = DevTools 另存为 100% 同源数据 ──
 // ★ v8: 延迟启动 + 重试 + 完整覆盖async function _setupCdpConsoleCapture(win: BrowserWindow): Promise<void> {
     // ★ 实际调试口 = main.ts 探测结果（多实例/幽灵占用时可能 ≠ 8315；禁硬编码——2026-10-02 实锤）
-    const PORT = (global as any).__qqqCdpPort || 8315;
+    //   空串 = 无调试口（打包版默认，见 SECURITY.md「Debug port」）→ 直接跳过；console-message 主线照常
+    const PORT = String((global as any).__qqqCdpPort || '');
+    if (!PORT) return;
     const allSockets: SimpleWebSocket[] = [];
     let _started = false;
 

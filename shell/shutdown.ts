@@ -413,7 +413,12 @@ export function hardenWebContents(bootConfig: BootConfig): void {
             try {
                 const target = new URL(url);
                 const allowed = new URL(bootConfig.url);
-                if (target.origin !== allowed.origin && !url.startsWith('file://')) {
+                if (target.origin !== allowed.origin) {
+                    // 同一 URL 的重载（离线兜底页的「重试」= location.reload）放行；
+                    // 其余 file:// 一律拦——放行等于让任意本地文件在主帧拿到全量 bridge
+                    let _sameUrl = false;
+                    try { _sameUrl = String(contents.getURL()) === url; } catch { /* ignore */ }
+                    if (_sameUrl) { return; }
                     e.preventDefault();
                     if (isExternalSchemeAllowed(url)) { openUrl(url); }
                 }
