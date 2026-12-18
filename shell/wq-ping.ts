@@ -5,8 +5,8 @@
 //
 // 职责：
 //   1. 生成/持久化 device_id (UUID v4) + factory_version 到 Data/alphal/
-//   2. 累计使用时长：跨重启持久化到 Data/alphal/cumulative_seconds
-//      → 每次 ping 上报绝对值 → 服务端 max(old, new) 接受
+//   2. 累计使用时长：跨重启持久化到 Data/alphal/cumulative_seconds.json（★ 按账号分桶）
+//      → 每次 ping 只报「当前账号」那一桶的绝对值 → 服务端裁决（max(old,new) + 流逝封顶）
 //   3. 定期 POST /api/wq/ping（首次 5~15s 随机抖动，后续按服务端建议）
 //   4. 失败退避阶梯（60 → 130 → 300 → 600s，向上抖动，封顶随在线窗口自适应）
 //
@@ -80,8 +80,10 @@ const WATCHDOG_SLACK_MS = 120_000;   // 计划点超期容忍（GC/休眠/事件
 // ── 状态 ────────────────────────────────────────────────────────────────────
 let _deviceId = '';
 let _factoryVersion = '';
-let _cumulativeSeconds = 0;          // 上次持久化的累计秒数
-let _sessionStartedAt = Date.now();  // 本次进程启动时间
+let _cumulativeSeconds = 0;          // 当前账号桶的基线（上次落盘值）
+let _sessionStartedAt = Date.now();  // 当前账号桶的起算时刻
+let _cumBook: Record<string, number> = {};   // 按账号分桶的累计秒数（doer → 秒）
+let _cumKey: string | null = null;   // 已装载的桶键（null = 尚未装载）
 let _stopped = false;
 let _retryStep = 0;                   // 0 = 健康节奏；n = 连续失败 n 次（决定退避阶梯档位）
 let _onlineWindowS = 0;               // 服务端下发在线窗口（0 = 未知；退避封顶据此自适应）
@@ -142,8 +144,8 @@ function factoryVersionPath(): string {
     return path.join(alphalDir(), 'factory_version');
 }
 
-function cumulativeSecondsPath(): string {
-    return path.join(alphalDir(), 'cumulative_seconds');
+function cumulativeBookPath(): string {
+    return path.join(alphalDir(), 'cumulative_seconds.json');
 }
 
 // ── Device ID ───────────────────────────────────────────────────────────────
@@ -183,28 +185,63 @@ function loadOrCreateFactoryVersion(): string {
     return fv;
 }
 
-// ── 累计秒数（跨重启持久化）────────────────────────────────────────────────
-function loadCumulativeSeconds(): number {
-    const fp = cumulativeSecondsPath();
+// ── 累计秒数（跨重启持久化 · ★ 按账号分桶）──────────────────────────────────
+// ★ 2026-12-17 定案：一个安装实例一份的全局累计会被「换号」污染 ——
+//   登录另一个账号时 force_reset 会把那个号在服务端的高水位写进本机累计，
+//   切回原账号后本机报的 total 永久高于服务端 → 每枪吃满服务端 delta 封顶（陪伴时长虚涨）。
+//   修法：cumulative_seconds.json 按 doer 分桶（{"<phone>": 秒, ...}），换号只换桶互不影响；
+//   未登录（doer='') 单独一桶。旧版单值文件 cumulative_seconds 不再读取（归属未知 → 丢弃；
+//   服务端按 doer 持有真值，首枪 force_reset 会把这个账号的真值原样取回来）。
+function loadCumulativeBook(): Record<string, number> {
+    const fp = cumulativeBookPath();
     try {
         if (fs.existsSync(fp)) {
-            const raw = fs.readFileSync(fp, 'utf8').trim();
-            const n = parseInt(raw, 10);
-            if (n >= 0 && n < 315360000) return n; // 0 ~ 10年
+            const raw = JSON.parse(fs.readFileSync(fp, 'utf8'));
+            if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+                const out: Record<string, number> = {};
+                for (const k of Object.keys(raw)) {
+                    const v = Number((raw as Record<string, unknown>)[k]);
+                    if (isFinite(v) && v >= 0 && v < 315360000) out[k] = Math.floor(v); // 0 ~ 10年
+                }
+                return out;
+            }
         }
     } catch (_) { }
-    return 0;
+    return {};
+}
+
+function saveCumulativeBook(): void {
+    try {
+        const fp = cumulativeBookPath();
+        const tmp = fp + '.tmp';
+        fs.writeFileSync(tmp, JSON.stringify(_cumBook), 'utf8');
+        fs.renameSync(tmp, fp);
+    } catch (_) { }
+}
+
+// 结算当前桶已流逝的时间，并切到「当前登录账号」的桶（换号 → 各自独立，互不污染）
+function ensureCumulativeBucket(): void {
+    const key = readDoerID() || '';
+    if (_cumKey === key) return;
+    if (_cumKey !== null) {
+        _cumBook[_cumKey] = _cumulativeSeconds + Math.floor((Date.now() - _sessionStartedAt) / 1000);
+        saveCumulativeBook();
+    }
+    _cumKey = key;
+    _cumulativeSeconds = _cumBook[key] || 0;
+    _sessionStartedAt = Date.now();
+}
+
+// 当前累计 = 当前账号桶上次落盘值 + 本次起算至今
+function currentTotalSeconds(): number {
+    ensureCumulativeBucket();
+    return _cumulativeSeconds + Math.floor((Date.now() - _sessionStartedAt) / 1000);
 }
 
 function persistCumulativeSeconds(total: number): void {
-    try {
-        fs.writeFileSync(cumulativeSecondsPath(), String(Math.floor(total)), 'utf8');
-    } catch (_) { }
-}
-
-// 当前累计 = 上次持久化值 + 本次进程存活时间
-function currentTotalSeconds(): number {
-    return _cumulativeSeconds + Math.floor((Date.now() - _sessionStartedAt) / 1000);
+    if (_cumKey === null) return;
+    _cumBook[_cumKey] = Math.floor(total);
+    saveCumulativeBook();
 }
 
 // ── Doer ID（从 auth.enc 读手机号）───────────────────────────────────────────
@@ -669,13 +706,16 @@ function _startWatchdog(): void {
 }
 
 /**
- * 服务端裁决对齐：force_reset = 我们报的累计比服务端记的少（多设备/重装/换目录）
- * → 采纳服务端总额。多设备从此收敛到同一把尺，不再「低值设备永远零增量」。
+ * 服务端裁决对齐（唯一入口）：force_reset = 服务端认为本地累计不对 → 一律采纳服务端总额。
+ *   · 本地比服务端少（多设备/重装/换目录）→ 抬上来，多设备收敛到同一把尺；
+ *   · 本地比服务端多（★ 2026-12-17 反向纠偏）→ 压下去（旧实现只认「服务端更大」，
+ *     虚高的本地值永远纠不回来，会一直给服务端送「天量增量」吃封顶）。
  */
 function applyServerTotal(res: PingResult): void {
     const st = Number(res.serverTotalSeconds);
     if (!res.forceReset || !isFinite(st) || st <= 0 || st > 315_360_000) return; // 0~10 年，越界不信
-    if (st <= currentTotalSeconds()) return;
+    ensureCumulativeBucket();                        // ★ 只对「当前账号」的桶生效
+    if (st === currentTotalSeconds()) return;
     _cumulativeSeconds = st;
     _sessionStartedAt = Date.now();
     persistCumulativeSeconds(st);
@@ -781,8 +821,9 @@ export function startWqPing(userDataPath?: string): void {
 
     _deviceId = loadOrCreateDeviceId();
     _factoryVersion = loadOrCreateFactoryVersion();
-    _cumulativeSeconds = loadCumulativeSeconds();
-    _sessionStartedAt = Date.now();
+    _cumBook = loadCumulativeBook();
+    _cumKey = null;
+    ensureCumulativeBucket();          // ★ 装载「当前账号」的桶（未登录 → 空桶）
     _stopped = false;
 
     // ★ 设备级指令通道初始化（执行机状态目录 = 同 _userDataPath 根）
