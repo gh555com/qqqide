@@ -3,9 +3,15 @@
 // ============================================================================
 // help-menu.js — 菜单行2 help 按钮（inbox 右边）· 数据驱动多级菜单（hover 逐级展开）
 //
-// 数据源（唯一真理）: {Data}/help-menu.json（Data = 运行时数据目录，boot:info.userData 解析；
-//   缺失/损坏 → 内置默认树 DEFAULT_TREE 兜底。读取走 bridge.fs.read（编码机器）。
-//   编辑器: op/帮助菜单编辑器.py（可视化增删改查 + 拖拽调级排序；保存后本机下次打开菜单即生效）。
+// 数据源（唯一真理）: 服务器静态 JSON —— /static/qqqide/help-menu.json
+//   （direct-cn.gh555.com → www.gh555.com 双线路，与 qqq-links / qqq-notice 同通道）。
+//   发布: op/帮助菜单编辑器.py「发布到服务器…」（内嵌：SFTP 原子写 → 公网回读 → 阿里云 CDN 刷新）；
+//   编辑草稿: {Data}/help-menu.json（op/帮助菜单编辑器.py；本地文件不再下发，发布到服务器才生效）。
+//   本地缓存: localStorage qqq.helpMenu.srv.v1 存上次成功拉取的树（首帧 / 离线兜底）。
+//   最后兜底: 内置默认树 DEFAULT_TREE（从未拉取成功时用）。
+//   同步策略（零常驻定时器）: 启动拉一次；打开菜单时距上次尝试 >SRV_TTL_MS(10min) 才后台复检
+//   （cache:'no-cache' 走 HTTP 条件请求，服务端 Last-Modified 未变 → 304，响应体 0 字节）；
+//   online / visibilitychange 触发同一节流。空闲时零请求零定时器。
 // schema v1: { v:1, items:[ { label, i18n?, action?, value?, qoast?, bold?, hideValue?, children?[] } ] }
 //   action 空/缺省 = 无动作（纯目录或纯文本行）｜url 打开网址｜copy 复制 + qoast｜
 //   command 内置动作（命令表 COMMANDS，与 op 工具清单镜像）｜download 下载文件（走下载机）｜
@@ -15,7 +21,7 @@
 //
 // 挂载点: gaea-host.js renderTabBar() 尾部 → window.qqqHelpMenu.mount(#qqq-goods-bar)
 //         （工具栏每次重建（goods 注册/切换/移除）自动重挂；mount 内先 close 防孤儿菜单）
-// 默认树内容三处同源: 本文件 DEFAULT_TREE ↔ Data/help-menu.json ↔ op 工具内置种子
+// 默认树内容同源: 本文件 DEFAULT_TREE ↔ op 工具内置种子（Data/help-menu.json 是编辑草稿）
 // 打开方式: 一律系统外部浏览器（bridge.shell.openExternal，window.open 兜底）
 // 交互: 纯 hover（进入即展开，250ms 延迟关闭）；Esc / 点击别处 / 窗口 resize 即关；
 //       全按钮与菜单行零自定义 cursor（光标铁律）
@@ -30,7 +36,7 @@
   var PAGE = 'https://www.gh555.com/gaea/d/qqqide';
   var LIVE_URL = 'https://live.bilibili.com/23005203';
 
-  // ★ 视频策展清单（仅默认树兜底用；日常维护改 Data/help-menu.json）
+  // ★ 视频策展清单（仅默认树兜底用；日常维护改服务器 help-menu.json）
   var HELP_VIDEOS = [
     { t: 'qqqide 总览', u: 'https://www.bilibili.com/video/BV1KiNM6JE73' },
     { t: 'qqqide 是怎样做出来的', u: 'https://www.bilibili.com/video/BV1UGth6kEdR' },
@@ -50,12 +56,16 @@
   ];
 
   var HOVER_CLOSE_DELAY = 250;
-  var DATA_FILE = 'help-menu.json';
-  var TREE_TTL_MS = 1000;   // 新鲜度窗口：打开菜单时距上次读取超窗才后台刷新（防 hover 级联刷屏）
+  var SRV_URLS = [
+    'https://direct-cn.gh555.com/static/qqqide/help-menu.json',
+    'https://www.gh555.com/static/qqqide/help-menu.json'
+  ];
+  var SRV_TTL_MS = 10 * 60 * 1000;   // 打开菜单时的复检节流（10 分钟内不重复请求；无定时器）
+  var SRV_LS_KEY = 'qqq.helpMenu.srv.v1';   // 上次成功拉取的服务器快照（首帧 / 离线兜底）
   var MAX_DEPTH = 20;       // 防御：异常深树截断（正常使用远达不到）
   var VALID_ACTIONS = ['', 'url', 'copy', 'command', 'download', 'image', 'separator'];
 
-  // ★ 默认树（文件缺失兜底；内容与 Data/help-menu.json、op 工具种子三处同源）
+  // ★ 默认树（服务器从未拉取成功时的最后兜底；内容与 op 工具种子同源）
   var DEFAULT_TREE = {
     v: 1,
     items: [
@@ -64,7 +74,7 @@
         label: 'contact', children: [
           { label: 'QQ', action: 'copy', value: '524906522' },
           { label: '邮箱', i18n: 'help.email', action: 'copy', value: 'info@gh555.com' },
-          { label: '电话号码', i18n: 'help.phone', action: 'copy', value: '+86 19232854249' }
+          { label: '紧急援助', i18n: 'help.phone', action: 'copy', value: '+86 19232854249' }
         ]
       },
       {
@@ -99,8 +109,10 @@
   var _rootEl = null;       // 主菜单
   var _chain = [];          // 打开的逐级子菜单链：_chain[level] = {rowEl, subEl}（level 行的子菜单落于此）
   var _tree = { v: 1, items: _normList(DEFAULT_TREE.items) };   // ★ 恒为 {v,items} 形状（数组形状会让 _tree.items 为 undefined → 首开必炸）
-  var _treeTs = 0;          // 上次读取数据文件的墙钟
-  var _fetching = false;
+  var _srvLastTry = 0;      // 上次服务器拉取尝试的墙钟（TTL 节流基准）
+  var _srvLoading = false;
+  var _netBound = false;
+  var _srvDownWarned = false;
   var _parseWarned = false; // 解析失败只提示一次（禁静默：失败必须可见）
   var _renderWarned = false; // 渲染异常回退只提示一次
   var _bootPromise = null;  // boot:info 缓存（Data/Logs/安装目录）
@@ -190,7 +202,7 @@
     window.removeEventListener('resize', _closeAll);
   }
 
-  // ── 数据加载（文件 → 归一化树；缺失/损坏保底） ──
+  // ── 数据加载（服务器 JSON → 归一化树；缓存/内置默认保底） ──
   function _normNode(n, depth) {
     if (!n || typeof n !== 'object' || depth > MAX_DEPTH) return null;
     var action = (typeof n.action === 'string') ? n.action.toLowerCase() : '';
@@ -242,42 +254,81 @@
     });
     return _bootPromise;
   }
-  function _fetchTree() {
-    if (_fetching) return;
-    _fetching = true;
-    _treeTs = Date.now();
-    _bootInfo().then(function (info) {
-      var dir = (info && (info.userData || info.dataDir)) || '';
-      var br = _bridge();
-      if (!dir || !br || !br.fs || !br.fs.read) return null;
-      return br.fs.read(String(dir).replace(/[\\/]+$/, '') + '/' + DATA_FILE);
-    }).then(function (text) {
-      _fetching = false;
-      if (typeof text !== 'string' || !text) return;   // 文件不存在 → 保持内置默认
-      var t = _parseTree(text);
-      if (!t) {
-        try { console.warn('[qqqHelpMenu] ' + DATA_FILE + ' 解析失败，沿用当前菜单'); } catch (e) { }
-        if (!_parseWarned) {
-          _parseWarned = true;
-          try {
-            if (window.qqqideQoast && window.qqqideQoast.show) {
-              window.qqqideQoast.show('[help] ' + DATA_FILE + ' 格式有误，已临时回退内置默认菜单', { type: 'error', duration: 12000 });
-            }
-          } catch (e) { }
+  // ── 服务器真理加载（启动一次 + 打开菜单按 TTL 条件复检；localStorage 缓存兜底） ──
+  function _lsGet() {
+    try { return window.localStorage ? window.localStorage.getItem(SRV_LS_KEY) : null; } catch (e) { return null; }
+  }
+  function _lsSet(text) {
+    try { if (window.localStorage) window.localStorage.setItem(SRV_LS_KEY, text); } catch (e) { }
+  }
+  function _loadCache() {
+    var raw = _lsGet();
+    if (!raw) return;
+    var t = _parseTree(raw);
+    if (t && t.items.length) _tree = t;   // 上次成功快照（首帧 / 离线立即可用）
+  }
+  function _saveCache(t) {
+    try { _lsSet(JSON.stringify(t)); } catch (e) { }
+  }
+  function _warnBadPayload() {
+    try { console.warn('[qqqHelpMenu] 服务器 help-menu.json 格式有误/为空，沿用当前菜单'); } catch (e) { }
+    if (_parseWarned) return;
+    _parseWarned = true;
+    try {
+      if (window.qqqideQoast && window.qqqideQoast.show) {
+        window.qqqideQoast.show('[help] 服务器菜单数据有误，已沿用当前菜单', { type: 'error', duration: 12000 });
+      }
+    } catch (e) { }
+  }
+  function _fetchServer(force) {
+    if (_srvLoading) return;
+    var now = Date.now();
+    if (!force && _srvLastTry && (now - _srvLastTry) < SRV_TTL_MS) return;
+    if (typeof window.fetch !== 'function') return;
+    _srvLoading = true;
+    _srvLastTry = now;
+    var badPayload = false;
+    var tryOne = function (i) {
+      if (i >= SRV_URLS.length) {
+        _srvLoading = false;
+        if (badPayload) _warnBadPayload();
+        else if (!_srvDownWarned) {
+          _srvDownWarned = true;
+          try { console.warn('[qqqHelpMenu] help-menu.json 拉取失败（双线路），沿用缓存/内置默认'); } catch (e) { }
         }
         return;
       }
-      if (!t.items.length) {
-        try { console.warn('[qqqHelpMenu] ' + DATA_FILE + ' 为空（items: []），沿用内置默认'); } catch (e) { }
-        return;
-      }
-      _tree = t;
-      if (_rootEl && _rootEl.parentNode) _rebuildOpen();   // 开着菜单 → 当场换新（编辑器保存即可见）
-    }).catch(function () { _fetching = false; });
+      var p;
+      try { p = window.fetch(SRV_URLS[i], { cache: 'no-cache' }); }
+      catch (e) { tryOne(i + 1); return; }
+      Promise.resolve(p).then(function (r) {
+        if (!r || !r.ok) throw new Error('HTTP ' + (r ? r.status : '?'));
+        return r.text();
+      }).then(function (text) {
+        var t = _parseTree(text);
+        if (!t || !t.items.length) { badPayload = true; tryOne(i + 1); return; }
+        _srvLoading = false;
+        _srvDownWarned = false;
+        _tree = t;
+        _saveCache(t);
+        if (_rootEl && _rootEl.parentNode) _rebuildOpen();   // 开着菜单 → 当场换新
+      }).catch(function () { tryOne(i + 1); });
+    };
+    tryOne(0);
   }
   function _kickRefresh() {
-    var now = Date.now();
-    if (!_fetching && (now - _treeTs) > TREE_TTL_MS) _fetchTree();
+    if (_srvLoading) return;
+    if (!_srvLastTry || (Date.now() - _srvLastTry) > SRV_TTL_MS) _fetchServer(false);
+  }
+  function _bindNet() {
+    if (_netBound) return;
+    _netBound = true;
+    try { window.addEventListener('online', function () { _kickRefresh(); }); } catch (e) { }
+    try {
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) _kickRefresh();
+      });
+    } catch (e) { }
   }
 
   // ── 行渲染（统一构建器：有无 children 决定箭头；行为决定整行内容与点击） ──
@@ -318,7 +369,7 @@
     return row;
   }
 
-  // 当前生效条目：数据文件给了非空树就用它，否则恒回内置默认（空树/坏树绝不接管 → 防空白菜单）
+  // 当前生效条目：服务器（或缓存）给了非空树就用它，否则恒回内置默认（空树/坏树绝不接管 → 防空白菜单）
   function _items() {
     if (_tree && Array.isArray(_tree.items) && _tree.items.length) return _tree.items;
     return _normList(DEFAULT_TREE.items);
@@ -641,15 +692,24 @@
     btn.addEventListener('mouseleave', _scheduleAll);
     tabBarEl.appendChild(btn);
     _btnEl = btn;
-    _kickRefresh();   // 预热：首次 hover 之前先读一次数据文件（首开即最新）
+    _loadCache();     // 先用上次成功快照（首帧秒出 / 离线可用）
+    _bindNet();
+    _kickRefresh();   // 预热：首次 hover 之前先拉一次服务器（首开即最新）
   }
 
-  // 手动刷新数据（调试/工具联动用；正常无需调用——打开菜单自动按 TTL 刷新）
-  function reload() { _treeTs = 0; _fetchTree(); }
+  // 手动刷新数据（调试/工具联动用；正常无需调用——打开菜单自动按 TTL 复检）
+  function reload() { _fetchServer(true); }
 
-  // 自检（调试/工具联动用）：当前生效条目数 + 是否已落数据文件 + 最近一次渲染错误
+  // 自检（调试/工具联动用）：当前生效条目数 + 树规模 + 是否已拉过服务器
   function diag() {
-    return { items: _items().length, treeItems: _tree.items.length, mounted: !!_btnEl, open: !!(_rootEl && _rootEl.parentNode) };
+    return {
+      items: _items().length,
+      treeItems: _tree.items.length,
+      mounted: !!_btnEl,
+      open: !!(_rootEl && _rootEl.parentNode),
+      srvTried: _srvLastTry,
+      cached: !!_lsGet()
+    };
   }
 
   window.qqqHelpMenu = { mount: mount, close: _closeAll, openAt: openAt, reload: reload, diag: diag };
