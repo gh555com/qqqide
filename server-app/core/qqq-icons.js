@@ -123,6 +123,13 @@
       '<path d="M5.88 7.06L10.12 4.94M5.88 8.94L10.12 11.06" fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round"/>',
     'act-star': '<path d="M8 1.9l1.5 4.24 4.49.11-3.56 2.74 1.27 4.31L8 10.75l-3.7 2.55 1.27-4.31-3.56-2.74 4.49-.11z" fill="none" stroke="#000" stroke-width="0.9" stroke-linejoin="round"/>',
     'act-star-on': '<path d="M8 1.9l1.5 4.24 4.49.11-3.56 2.74 1.27 4.31L8 10.75l-3.7 2.55 1.27-4.31-3.56-2.74 4.49-.11z" fill="#000" stroke="#000" stroke-width="0.9" stroke-linejoin="round"/>',
+    // 工具栏「我的分享」专用·实心版（2026-12-18 用户定案：菜单行2 的 ★ 是实心字重，空心三环并排显得轻一档）
+    //   与 act-share 同一套 16 网格坐标（圆心/连杆端点一字不改，r 2.1 正好等于连杆端点落在圆上）——只把三个节点填实
+    //   禁改回空心、禁另画形状；按钮无文字（只此一枚图形），tooltip 说人话
+    'act-share-on': '<circle cx="12" cy="4" r="2.1" fill="#000"/>' +
+      '<circle cx="4" cy="8" r="2.1" fill="#000"/>' +
+      '<circle cx="12" cy="12" r="2.1" fill="#000"/>' +
+      '<path d="M5.88 7.06L10.12 4.94M5.88 8.94L10.12 11.06" fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round"/>',
     // 邮件（细线加高版·直角：框 + 折信口——2026-10-03 再定案：上下加高、实心块改细线）
     'mail': '<rect x="2.2" y="2.9" width="11.6" height="10.3" fill="none" stroke="#000" stroke-width="1.2"/>' +
       '<path d="M2.7 3.4L8 8.2l5.3-4.8" fill="none" stroke="#000" stroke-width="1.2"/>',
@@ -256,7 +263,7 @@
   var VB = { 'folder-r': 13, 'file-r': 13, 'mail-r': 12, 'copy': 11, 'clock': 11 };
 
   // 悬停加粗档（同一份 path 只乘 stroke 系数 → 独立 mask）：消费方 CSS 用 var(--qqq-m-bold) 切换
-  var HOVER_BOLD = { 'act-copy': 1.8, 'act-share': 1.8, 'act-star': 1.8, 'act-star-on': 1.8 };
+  var HOVER_BOLD = { 'act-copy': 1.8, 'act-share': 1.8, 'act-star': 1.8, 'act-star-on': 1.8, 'act-share-on': 1.8 };
 
   function _uri(name, k) {
     var vb = VB[name] || 16;

@@ -17,7 +17,8 @@
 //
 // 收纳优先级（先收 → 后收；用户角度: 有旁路入口的先收，直连交互的最末）:
 //   kmd → qmd（x 键替身零损失）→ dsecret（低频安全工具）→ git（状态另由视口徽标承担）
-//   → help（子菜单收纳实验位）→ search（高频启动器）→ inbox（未读直连，最末）
+//   → help（子菜单收纳实验位）→ mys（我的分享，图标钮零文字，↦ ⋯ 里照样一行）
+//   → search（高频启动器）→ inbox（未读直连，最末）
 //   豁免（永不收纳）: 品牌（结构位）/ ★（收藏夹面板）/ qqq（工作台面板）——详铁律 §4.15
 //
 // ★ help 实验（带子菜单按钮的收纳 UX，用户定案）: ⋯ 下拉中 help 行 hover → 同一帮助菜单
@@ -40,7 +41,7 @@
   var HELP_CLOSE_DELAY = 260;   // help 行离开 → 帮助菜单关闭延迟
 
   // 收纳优先级（先收 → 后收）——唯一真理表，调整只改这一行（豁免件不在此表）
-  var ORDER = ['kmd', 'qmd', 'dsecret', 'git', 'help', 'search', 'inbox'];
+  var ORDER = ['kmd', 'qmd', 'dsecret', 'git', 'help', 'mys', 'search', 'inbox'];
 
   var row = null, toolbar = null, goodsBar = null, spacerEl = null;
   var _orderItems = [];         // [{key, el}] 按优先序（仅当前存在的件）
@@ -247,6 +248,8 @@
       }
       var t = String(el.textContent || '').trim();
       if (t) return t;
+      var ti = String(el.getAttribute('title') || '').trim();   // 无文字按钮（图标钮）取 tooltip 当行标签
+      if (ti) return ti;
     }
     return key;
   }

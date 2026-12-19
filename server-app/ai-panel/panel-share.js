@@ -260,8 +260,7 @@
 
         $dlg.innerHTML =
             '<div class="sh-hd">' +
-            '<div class="sh-tabs"><b class="on" data-tab="new">' + esc(T('ai.share.tabNew', '分享')) + '</b>' +
-            '<b data-tab="mine">' + esc(T('ai.share.tabMine', '我的分享')) + '</b></div>' +
+            '<div class="sh-tabs"><b class="on" data-tab="new">' + esc(T('ai.share.tabNew', '分享')) + '</b></div>' +
             '<span class="sh-x" data-act="close" title="' + esc(T('ai.share.close', '关闭')) + '">✕</span>' +
             '</div>' +
             '<div class="sh-body">' +
@@ -412,12 +411,10 @@
     }
 
     function bindCommon() {
-        var tabs = $dlg.querySelectorAll('.sh-tabs b');
+        // 只认这一个页签：清单已搬到主窗口（core/my-shares.js）——此处禁再长第二套清单
+        var tabs = $dlg.querySelectorAll('.sh-tabs b[data-tab="new"]');
         for (var i = 0; i < tabs.length; i++) {
-            tabs[i].addEventListener('click', function (e) {
-                var t = e.currentTarget.getAttribute('data-tab');
-                if (t === 'mine') renderMine(); else renderNew();
-            });
+            tabs[i].addEventListener('click', function () { renderNew(); });
         }
         var acts = $dlg.querySelectorAll('[data-act]');
         for (var j = 0; j < acts.length; j++) {
@@ -656,70 +653,6 @@
         qoast(T('ai.share.copied', '链接已复制'), 'success');
     }
 
-    // ─── 我的分享 ───
-    function renderMine() {
-        $dlg.innerHTML =
-            '<div class="sh-hd"><div class="sh-tabs"><b data-tab="new">' + esc(T('ai.share.tabNew', '分享')) + '</b>' +
-            '<b class="on" data-tab="mine">' + esc(T('ai.share.tabMine', '我的分享')) + '</b></div>' +
-            '<span class="sh-x" data-act="close">✕</span></div>' +
-            '<div class="sh-body one"><div class="sh-list" id="sh-list">' +
-            '<div class="sh-empty">' + esc(T('ai.share.loading', '加载中…')) + '</div></div></div>' +
-            '<div class="sh-ft"><span class="sh-cost"></span><button class="sh-btn" data-act="close">' +
-            esc(T('ai.share.close', '关闭')) + '</button></div>';
-        bindCommon();
-
-        S.mine().then(function (res) {
-            var list = (res && res.list) || [];
-            var box = $dlg.querySelector('#sh-list');
-            if (!box) return;
-            if (!list.length) {
-                box.innerHTML = '<div class="sh-empty">' + esc(T('ai.share.none', '还没有分享过')) + '</div>';
-                return;
-            }
-            box.innerHTML = list.map(function (it) {
-                var dead = it.revoked || it.expired;
-                // 免费档不可续（否则=永久免费在架）；永久档无需续——只在付费且有期限时亮续期钮
-                var canExtend = !dead && it.tier !== 'trial' && it.tier !== 'forever';
-                return '<div class="sh-row' + (dead ? ' dead' : '') + '" data-id="' + esc(it.id) + '">' +
-                    '<div class="sh-row-main">' +
-                    '<div class="sh-row-t">' + esc(it.title || '(无标题)') + '</div>' +
-                    '<div class="sh-row-m">' +
-                    '<span>' + esc((it.created_at || '').slice(0, 10)) + '</span>' +
-                    '<span>' + esc(it.revoked ? T('ai.share.revoked', '已撤销') : (it.expired ? T('ai.share.expired', '已到期') : T('ai.share.expires', '到期 {0}', { 0: (it.expires_at || '').slice(0, 10) }))) + '</span>' +
-                    '<span>' + esc(T('ai.share.viewsShort', '{0} 次阅读', { 0: it.views || 0 })) + '</span>' +
-                    '</div></div>' +
-                    '<div class="sh-row-act">' +
-                    '<b data-rowact="copy">' + esc(T('ai.share.copy', '复制链接')) + '</b>' +
-                    (canExtend ? '<b data-rowact="extend">' + esc(T('ai.share.extend', '续期 1 年（1 ge）')) + '</b>' : '') +
-                    (it.revoked ? '' : '<b data-rowact="revoke" class="danger">' + esc(T('ai.share.revoke', '撤销')) + '</b>') +
-                    '<b data-rowact="remove" class="danger">' + esc(T('ai.share.remove', '删除')) + '</b>' +
-                    '</div></div>';
-            }).join('');
-            box.addEventListener('click', function (e) {
-                var b = e.target.closest('b[data-rowact]');
-                if (!b) return;
-                var row = b.closest('.sh-row');
-                if (!row) return;
-                var id = row.getAttribute('data-id');
-                var act = b.getAttribute('data-rowact');
-                if (act === 'copy') { copyText(SHARE_WEB + id); qoast(T('ai.share.copied', '链接已复制'), 'success'); }
-                else if (act === 'extend') {
-                    S.extend(id, 'year').then(function () { qoast(T('ai.share.extended', '已续期'), 'success'); renderMine(); })
-                        .catch(function (err) { qoast(T('ai.share.fail', '操作失败：{0}', { 0: (err && err.message) || '' }), 'error'); });
-                } else if (act === 'revoke') {
-                    S.revoke(id).then(function () { qoast(T('ai.share.revoked2', '已撤销'), 'success'); renderMine(); })
-                        .catch(function (err) { qoast(T('ai.share.fail', '操作失败：{0}', { 0: (err && err.message) || '' }), 'error'); });
-                } else if (act === 'remove') {
-                    S.remove(id).then(function () { qoast(T('ai.share.removed', '已删除'), 'success'); renderMine(); })
-                        .catch(function (err) { qoast(T('ai.share.fail', '操作失败：{0}', { 0: (err && err.message) || '' }), 'error'); });
-                }
-            });
-        }).catch(function (err) {
-            var box = $dlg.querySelector('#sh-list');
-            if (box) box.innerHTML = '<div class="sh-warn">' + esc((err && err.message) || 'failed') + '</div>';
-        });
-    }
-
     // ─── 一键继问（深链 qqqide://share/{id} 落地）───────────────────────
     var IMPORT_CAP = 60000;
 
@@ -825,13 +758,7 @@
         }
     } catch (_) { }
 
-    // ─── 对外导出（唯一入口：AI 楼层 / 编辑器 / Roam 三个触发面共用同一台面板）───
+    // ─── 对外导出（唯一触发面 = AI 回答下的分享钮）───
     window.shareOpen = function (el, selText) { openAi(el, selText); };
-
     window.shareImport = importShare;
-    window.shareOpenMine = function () {
-        ensureDom();
-        renderMine();
-        $mask.style.display = 'flex';
-    };
 })();

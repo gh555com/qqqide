@@ -134,6 +134,33 @@
   }
   window.addEventListener('qqq-lang-change', function () { if (_favBtnEl) _favTipApply(_favBtnEl); });
 
+  // ★ 我的分享按钮（core/my-shares.js）——★ 右侧、无文字、只一枚手绘实心分享图形
+  //   （★ 是实心字重，空心三环并排会轻一档 → 用 act-share-on；图标只认 qqq-icons 唯一源）
+  var _mysBtnEl = null;
+  function _mysTipApply(btn) {
+    try { btn.title = window._i ? window._i('ai.share.tabMine', '我的分享') : '我的分享'; } catch (_) { btn.title = '我的分享'; }
+  }
+  function _renderMySharesButton() {
+    var btn = document.createElement('button');
+    btn.className = 'gaea-tab-btn qqq-goods-btn qqq-mys-btn';
+    btn.dataset.gaeaId = 'mys';   // 菜单行2 收纳机器按它认件（shell-menu-fit ORDER）
+    btn.style.cssText =
+      'height:22px; padding:0 8px; margin:0 1px; border:1px solid var(--border-color); border-radius:3px;' +
+      'background:transparent; color:var(--text-primary); transition: background 0.15s;' +
+      'display:inline-flex; align-items:center;';
+    var ic = document.createElement('span');
+    ic.className = (window.qqqIcons ? window.qqqIcons.cls('act-share-on') : 'qqi qqi-act-share-on');
+    ic.style.fontSize = '15px';
+    btn.appendChild(ic);
+    _mysTipApply(btn);
+    btn.addEventListener('click', function () {
+      try { if (window.qqqMyShares && window.qqqMyShares.open) window.qqqMyShares.open(); } catch (_) { }
+    });
+    _tabBarEl.appendChild(btn);
+    _mysBtnEl = btn;
+  }
+  window.addEventListener('qqq-lang-change', function () { if (_mysBtnEl) _mysTipApply(_mysBtnEl); });
+
   function renderTabBar() {
     if (!_tabBarEl) return;
     // ★ 2026-08-18 / 2026-09-27: 重建前清理 kmd·qmd 按钮残留 tooltip（hover 中切换 goods 会销毁按钮，tip 不残留）
@@ -200,6 +227,9 @@
 
     // ★ 收藏夹按钮 — goods 组尾（core/floor-favs.js 窗口；点开全窗居中悬浮收藏夹）
     _renderFavButton();
+
+    // ★ 我的分享 — ★ 右侧（core/my-shares.js；对话分享 + 页面发布 的统一清单）
+    _renderMySharesButton();
 
     // qqq 按钮（core/qqq-tools.js）— help 左边：hover 下拉 = 老项目侧边按钮组移植
     //   （Savor/Paste/Video Url/export doc/Pure/export Zip；必须在 help 挂载之前调用）

@@ -892,6 +892,8 @@ body {
 
 .qqq-fav-panel::-webkit-scrollbar,
 .qqq-fav-panel ::-webkit-scrollbar,
+.qqq-mys-panel::-webkit-scrollbar,
+.qqq-mys-panel ::-webkit-scrollbar,
 .qqq-mf-menu::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -919,6 +921,8 @@ body {
 
 .qqq-fav-panel::-webkit-scrollbar-track,
 .qqq-fav-panel ::-webkit-scrollbar-track,
+.qqq-mys-panel::-webkit-scrollbar-track,
+.qqq-mys-panel ::-webkit-scrollbar-track,
 .qqq-mf-menu::-webkit-scrollbar-track {
   background: transparent;
 }
@@ -945,6 +949,8 @@ body {
 
 .qqq-fav-panel::-webkit-scrollbar-thumb,
 .qqq-fav-panel ::-webkit-scrollbar-thumb,
+.qqq-mys-panel::-webkit-scrollbar-thumb,
+.qqq-mys-panel ::-webkit-scrollbar-thumb,
 .qqq-mf-menu::-webkit-scrollbar-thumb {
   background: rgba(128, 128, 128, 0.35);
   border-radius: 3px;
@@ -972,6 +978,8 @@ body {
 
 .qqq-fav-panel::-webkit-scrollbar-thumb:hover,
 .qqq-fav-panel ::-webkit-scrollbar-thumb:hover,
+.qqq-mys-panel::-webkit-scrollbar-thumb:hover,
+.qqq-mys-panel ::-webkit-scrollbar-thumb:hover,
 .qqq-mf-menu::-webkit-scrollbar-thumb:hover {
   background: rgba(128, 128, 128, 0.55);
 }
@@ -998,6 +1006,8 @@ body {
 
 .qqq-fav-panel::-webkit-scrollbar-corner,
 .qqq-fav-panel ::-webkit-scrollbar-corner,
+.qqq-mys-panel::-webkit-scrollbar-corner,
+.qqq-mys-panel ::-webkit-scrollbar-corner,
 .qqq-mf-menu::-webkit-scrollbar-corner {
   background: transparent;
 }
@@ -1024,6 +1034,7 @@ body {
 .qqq-notice-modal,
 .qqq-fav-panel,
 .qqq-fav-modal,
+.qqq-mys-panel,
 .qqq-mf-menu,
 .qqq-tools-menu,
 .qqq-tools-vurl-drop {
@@ -1046,6 +1057,7 @@ body {
 
 .qqq-fav-panel::selection, .qqq-fav-panel ::selection,
 .qqq-fav-modal::selection, .qqq-fav-modal ::selection,
+.qqq-mys-panel::selection, .qqq-mys-panel ::selection,
 .qqq-mf-menu::selection, .qqq-mf-menu ::selection,
 .qqq-tools-menu::selection, .qqq-tools-menu ::selection,
 .qqq-tools-vurl-drop::selection, .qqq-tools-vurl-drop ::selection,
@@ -1075,6 +1087,7 @@ html[data-theme="dark"] .qqq-diag-panel,
 html[data-theme="dark"] .qqq-notice-panel,
 html[data-theme="dark"] .qqq-notice-modal,
 html[data-theme="dark"] .qqq-fav-panel,
+html[data-theme="dark"] .qqq-mys-panel,
 html[data-theme="dark"] .qqq-fav-modal,
 html[data-theme="dark"] .qqq-squad-dropdown,
 html[data-theme="dark"] .qqq-phone-dropdown,
@@ -1653,4 +1666,185 @@ html[data-theme="dark"] .qc-pop {
   white-space: normal;
   word-break: break-word;
   pointer-events: none;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   我的分享（core/my-shares.js；2026-12-18 q449）
+   全窗居中悬浮（同收藏夹）：两张卡片 = 两个标签页（对话分享 / 页面发布）+ 一条在架时间轴
+   滚动条/拖选/暗色边界随「内嵌弹窗统一块」（本文件上半部，单源）
+   ───────────────────────────────────────────────────────────── */
+.qqq-mys-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 1000001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.qqq-mys-panel {
+  width: 620px;
+  max-width: 92vw;
+  max-height: 74vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--background-color);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
+  font-size: 14px;
+}
+.qqq-mys-head {
+  padding: 16px 20px 10px;
+}
+.qqq-mys-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+/* 两张卡片 = 两个标签页（当前页那张描边变金） */
+.qqq-mys-tabs {
+  display: flex;
+  gap: 10px;
+  padding: 0 20px 10px;
+}
+.qqq-mys-card {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.qqq-mys-card:hover {
+  color: var(--text-primary);
+}
+.qqq-mys-card.on {
+  color: var(--text-primary);
+  border-color: var(--yellow);
+}
+.qqq-mys-card-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qqq-mys-card-n {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.qqq-mys-search {
+  box-sizing: border-box;
+  margin: 0 20px 10px;
+  padding: 7px 10px;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  outline: none;
+}
+.qqq-mys-search:focus {
+  border-color: var(--yellow);
+}
+.qqq-mys-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 2px 12px 12px;
+  min-height: 160px;
+}
+.qqq-mys-row {
+  padding: 10px 10px 9px;
+  border-radius: 6px;
+}
+.qqq-mys-row + .qqq-mys-row {
+  box-shadow: inset 0 1px 0 var(--border-color);
+}
+.qqq-mys-row:hover {
+  background: var(--hover-bg);
+}
+.qqq-mys-row-h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.qqq-mys-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qqq-mys-status {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.qqq-mys-meta {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qqq-mys-row.dead .qqq-mys-name,
+.qqq-mys-row.dead .qqq-mys-meta,
+.qqq-mys-row.dead .qqq-mys-status {
+  color: var(--text-dim);
+}
+.qqq-mys-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+.qqq-mys-act {
+  padding: 2px 9px;
+  font-size: 12px;
+  line-height: 1.6;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.qqq-mys-act:hover {
+  color: var(--text-primary);
+}
+.qqq-mys-act.danger:hover {
+  color: var(--red);
+}
+.qqq-mys-act[data-armed="1"] {
+  color: var(--red);
+  border-color: var(--red);
+}
+.qqq-mys-empty {
+  padding: 30px 10px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.qqq-mys-warn {
+  margin: 6px 8px 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--red);
+  border: 1px solid var(--red);
+  border-radius: 3px;
+}
+.qqq-mys-retry {
+  display: flex;
+  justify-content: center;
+  padding: 0 10px 24px;
 }

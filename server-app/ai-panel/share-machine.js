@@ -780,10 +780,9 @@
             });
         },
 
-        mine: function () { return api('/share/mine'); },
-        extend: function (id, tier) { return api('/share/extend', { method: 'POST', body: JSON.stringify({ id: id, tier: tier }) }); },
-        revoke: function (id) { return api('/share/revoke', { method: 'POST', body: JSON.stringify({ id: id }) }); },
-        remove: function (id) { return api('/share/delete', { method: 'POST', body: JSON.stringify({ id: id }) }); }
+        // ★ 只留 mine：一次生成失败后的对账靠它（reconcileCreate）；
+        //   续期 / 撤销 / 删除的入口唯一在主窗口 core/my-shares.js（禁在这里再长第二套管理面）
+        mine: function () { return api('/share/mine'); }
     };
 
     window.QqqShare = Share;
