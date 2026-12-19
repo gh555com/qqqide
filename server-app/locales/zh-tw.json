@@ -689,12 +689,11 @@
             "bg": "後台執行中 {t}",
             "noOutput": "尚無輸出",
             "killFail": "結束未完成，仍在執行",
-            "reveal": "在資料夾",
             "eta": "預計 ~{t}",
             "etaOver": "已超預估（估 {t}）",
             "limit": "上限 {t}",
             "log": "日誌",
-            "logTip": "在資料夾中顯示這條的執行日誌"
+            "logTip": "展開此指令的執行日誌"
         },
         "title": "AI",
         "send": "傳送",
@@ -1196,7 +1195,6 @@
             "copy": "複製連結",
             "copied": "連結已複製",
             "loading": "載入中…",
-            "none": "還沒有分享過",
             "revoked": "已撤銷",
             "expired": "已到期",
             "viewsShort": "{0} 次瀏覽",
@@ -2042,6 +2040,21 @@
         "saveFail": "收藏儲存失敗",
         "deletedTag": "任務已刪除"
     },
+    "mys": {
+        "tabChat": "對話分享",
+        "tabPage": "頁面發佈",
+        "searchPh": "搜尋標題或連結",
+        "emptyChat": "還沒有分享過對話 · 在任意回答下方點分享鈕",
+        "emptyPage": "還沒有發佈過頁面 · 在 Roam 裡右鍵資料夾 → 發佈頁面…",
+        "noMatch": "沒有符合的分享",
+        "needLogin": "登入 qd 帳號後查看我的分享",
+        "fail": "載入失敗",
+        "retry": "重試",
+        "leftDays": "剩 {0} 天",
+        "files": "{0} 個檔案",
+        "confirmRevoke": "確認撤銷？",
+        "confirmRemove": "確認刪除？"
+    },
     "firstRun": {
         "expert": "我是專家，我懂得每一個指令的危害，我不用 qqqide 刪除檔案",
         "agree": "同意並繼續",
@@ -2062,7 +2075,7 @@
     },
     "help": {
         "email": "電子信箱",
-        "phone": "電話號碼",
+        "phone": "緊急援助",
         "copied": "已複製",
         "comments": "評論",
         "changelog": "更新日誌",

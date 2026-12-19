@@ -689,12 +689,11 @@
             "bg": "Läuft im Hintergrund {t}",
             "noOutput": "noch keine Ausgabe",
             "killFail": "Stopp unvollständig — läuft noch",
-            "reveal": "Im Ordner",
             "eta": "ca. {t}",
             "etaOver": "über Schätzung (war {t})",
             "limit": "Limit {t}",
             "log": "Log",
-            "logTip": "Protokoll dieses Befehls im Ordner zeigen"
+            "logTip": "Protokoll für diesen Befehl anzeigen"
         },
         "title": "KI",
         "send": "Senden",
@@ -1196,7 +1195,6 @@
             "copy": "Link kopieren",
             "copied": "Link wurde kopiert",
             "loading": "Wird geladen…",
-            "none": "Noch keine Freigaben vorhanden",
             "revoked": "Widerrufen",
             "expired": "Abgelaufen",
             "viewsShort": "{0} Aufrufe",
@@ -2042,6 +2040,21 @@
         "saveFail": "Favorit konnte nicht gespeichert werden",
         "deletedTag": "Aufgabe wurde gelöscht"
     },
+    "mys": {
+        "tabChat": "Chat-Freigaben",
+        "tabPage": "Veröffentlichte Seiten",
+        "searchPh": "Titel oder Link suchen",
+        "emptyChat": "Noch keine Chats geteilt · Teilen-Schaltfläche unter einer Antwort drücken",
+        "emptyPage": "Noch keine Seiten veröffentlicht · Ordner in Roam rechtsklicken → Seite veröffentlichen…",
+        "noMatch": "Keine passenden Freigaben",
+        "needLogin": "Melde dich mit deinem qd-Konto an, um deine Freigaben zu sehen",
+        "fail": "Laden fehlgeschlagen",
+        "retry": "Erneut versuchen",
+        "leftDays": "Noch {0} Tage",
+        "files": "{0} Dateien",
+        "confirmRevoke": "Widerrufen?",
+        "confirmRemove": "Löschen?"
+    },
     "firstRun": {
         "expert": "Ich bin ein Experte und kenne die Risiken jedes Befehls. Ich lösche keine Dateien mit qqqide.",
         "agree": "Zustimmen und fortfahren",
@@ -2062,7 +2075,7 @@
     },
     "help": {
         "email": "E-Mail",
-        "phone": "Telefonnummer",
+        "phone": "Notfallhilfe",
         "copied": "Kopiert",
         "comments": "Kommentare",
         "changelog": "Änderungsprotokoll",

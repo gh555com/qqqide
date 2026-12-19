@@ -689,12 +689,11 @@
             "bg": "Running in background {t}",
             "noOutput": "no output yet",
             "killFail": "stop incomplete — still running",
-            "reveal": "In folder",
             "eta": "est. ~{t}",
             "etaOver": "over est. (was {t})",
             "limit": "limit {t}",
             "log": "Log",
-            "logTip": "Show this command's log in its folder"
+            "logTip": "Expand the run log for this command"
         },
         "title": "AI",
         "send": "Send",
@@ -1196,7 +1195,6 @@
             "copy": "Copy Link",
             "copied": "Link copied",
             "loading": "Loading…",
-            "none": "No shares yet",
             "revoked": "Revoked",
             "expired": "Expired",
             "viewsShort": "{0} views",
@@ -2042,6 +2040,21 @@
         "saveFail": "Failed to save favorite",
         "deletedTag": "Task deleted"
     },
+    "mys": {
+        "tabChat": "Chat shares",
+        "tabPage": "Published pages",
+        "searchPh": "Search title or link",
+        "emptyChat": "No shared chats yet · tap the Share button under any answer",
+        "emptyPage": "No published pages yet · right-click a folder in Roam → Publish page…",
+        "noMatch": "No matching shares",
+        "needLogin": "Sign in to your qd account to view your shares",
+        "fail": "Failed to load",
+        "retry": "Retry",
+        "leftDays": "{0} days left",
+        "files": "{0} files",
+        "confirmRevoke": "Confirm revoke?",
+        "confirmRemove": "Confirm delete?"
+    },
     "firstRun": {
         "expert": "I am an expert. I understand the risks of every command. I do not use qqqide to delete files.",
         "agree": "Agree and Continue",
@@ -2062,7 +2075,7 @@
     },
     "help": {
         "email": "Email",
-        "phone": "Phone Number",
+        "phone": "Emergency Assistance",
         "copied": "Copied",
         "comments": "Comments",
         "changelog": "Changelog",

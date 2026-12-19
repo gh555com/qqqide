@@ -689,12 +689,11 @@
             "bg": "后台运行中 {t}",
             "noOutput": "尚无输出",
             "killFail": "结束未完成，仍在运行",
-            "reveal": "在文件夹",
             "eta": "预计 ~{t}",
             "etaOver": "已超预估（估 {t}）",
             "limit": "上限 {t}",
             "log": "日志",
-            "logTip": "在文件夹里显示这一条的运行日志"
+            "logTip": "展开这一条命令的运行日志"
         },
         "title": "AI",
         "send": "发送",
@@ -1196,7 +1195,6 @@
             "copy": "复制链接",
             "copied": "链接已复制",
             "loading": "加载中…",
-            "none": "还没有分享过",
             "revoked": "已撤销",
             "expired": "已到期",
             "viewsShort": "{0} 次阅读",
@@ -2042,6 +2040,21 @@
         "saveFail": "收藏保存失败",
         "deletedTag": "任务已删除"
     },
+    "mys": {
+        "tabChat": "对话分享",
+        "tabPage": "页面发布",
+        "searchPh": "搜索标题或链接",
+        "emptyChat": "还没有分享过对话 · 在任意回答下方点分享钮",
+        "emptyPage": "还没有发布过页面 · 在 Roam 里右键文件夹 → 发布页面…",
+        "noMatch": "没有匹配的分享",
+        "needLogin": "登录 qd 账号后查看我的分享",
+        "fail": "加载失败",
+        "retry": "重试",
+        "leftDays": "剩 {0} 天",
+        "files": "{0} 个文件",
+        "confirmRevoke": "确认撤销？",
+        "confirmRemove": "确认删除？"
+    },
     "firstRun": {
         "expert": "我是专家，我懂得每一个指令滴危害，我不用 qqqide 删除文件",
         "agree": "同意并继续",
@@ -2062,7 +2075,7 @@
     },
     "help": {
         "email": "邮箱",
-        "phone": "电话号码",
+        "phone": "紧急援助",
         "copied": "已复制",
         "comments": "评论",
         "changelog": "更新日志",

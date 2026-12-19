@@ -689,12 +689,11 @@
             "bg": "En arrière-plan {t}",
             "noOutput": "aucune sortie pour l'instant",
             "killFail": "arrêt incomplet — toujours en cours",
-            "reveal": "Dans le dossier",
             "eta": "~{t} estimé",
             "etaOver": "dépasse l'estimation ({t})",
             "limit": "limite {t}",
             "log": "Journal",
-            "logTip": "Afficher le journal de cette commande dans son dossier"
+            "logTip": "Afficher le journal d'exécution de cette commande"
         },
         "title": "IA",
         "send": "Envoyer",
@@ -1196,7 +1195,6 @@
             "copy": "Copier le lien",
             "copied": "Lien copié",
             "loading": "Chargement…",
-            "none": "Aucun partage effectué",
             "revoked": "Révoqué",
             "expired": "Expiré",
             "viewsShort": "{0} vues",
@@ -2042,6 +2040,21 @@
         "saveFail": "Échec de l'enregistrement des favoris",
         "deletedTag": "Tâche supprimée"
     },
+    "mys": {
+        "tabChat": "Partages de chat",
+        "tabPage": "Pages publiées",
+        "searchPh": "Rechercher un titre ou un lien",
+        "emptyChat": "Aucun chat partagé · cliquez sur Partager sous une réponse",
+        "emptyPage": "Aucune page publiée · clic droit sur un dossier dans Roam → Publier la page…",
+        "noMatch": "Aucun partage correspondant",
+        "needLogin": "Connectez-vous à votre compte qd pour voir vos partages",
+        "fail": "Échec du chargement",
+        "retry": "Réessayer",
+        "leftDays": "{0} jours restants",
+        "files": "{0} fichiers",
+        "confirmRevoke": "Confirmer la révocation ?",
+        "confirmRemove": "Confirmer la suppression ?"
+    },
     "firstRun": {
         "expert": "Je suis un expert, je connais les risques de chaque commande, je n'utilise pas qqqide pour supprimer des fichiers",
         "agree": "Accepter et continuer",
@@ -2062,7 +2075,7 @@
     },
     "help": {
         "email": "E-mail",
-        "phone": "Numéro de téléphone",
+        "phone": "Assistance d'urgence",
         "copied": "Copié",
         "comments": "Commentaires",
         "changelog": "Journal des modifications",

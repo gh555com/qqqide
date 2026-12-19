@@ -689,12 +689,11 @@
             "bg": "En segundo plano {t}",
             "noOutput": "sin salida aún",
             "killFail": "detención incompleta — sigue en ejecución",
-            "reveal": "En la carpeta",
             "eta": "~{t} aprox.",
             "etaOver": "supera lo estimado ({t})",
             "limit": "límite {t}",
             "log": "Registro",
-            "logTip": "Mostrar el registro de este comando en su carpeta"
+            "logTip": "Expandir el registro de ejecución de este comando"
         },
         "title": "IA",
         "send": "Enviar",
@@ -1196,7 +1195,6 @@
             "copy": "Copiar enlace",
             "copied": "Enlace copiado",
             "loading": "Cargando…",
-            "none": "Aún no ha compartido nada",
             "revoked": "Revocado",
             "expired": "Caducado",
             "viewsShort": "{0} lecturas",
@@ -2042,6 +2040,21 @@
         "saveFail": "Error al guardar en favoritos",
         "deletedTag": "Tarea eliminada"
     },
+    "mys": {
+        "tabChat": "Chats compartidos",
+        "tabPage": "Páginas publicadas",
+        "searchPh": "Buscar título o enlace",
+        "emptyChat": "Aún no has compartido chats · pulsa Compartir bajo cualquier respuesta",
+        "emptyPage": "Aún no has publicado páginas · clic derecho en una carpeta de Roam → Publicar página…",
+        "noMatch": "No hay compartidos que coincidan",
+        "needLogin": "Inicia sesión en tu cuenta qd para ver tus compartidos",
+        "fail": "Error al cargar",
+        "retry": "Reintentar",
+        "leftDays": "Quedan {0} días",
+        "files": "{0} archivos",
+        "confirmRevoke": "¿Confirmar revocación?",
+        "confirmRemove": "¿Confirmar eliminación?"
+    },
     "firstRun": {
         "expert": "Soy un experto, conozco los riesgos de cada comando y no uso qqqide para eliminar archivos",
         "agree": "Aceptar y continuar",
@@ -2062,7 +2075,7 @@
     },
     "help": {
         "email": "Correo electrónico",
-        "phone": "Número de teléfono",
+        "phone": "Asistencia de emergencia",
         "copied": "Copiado",
         "comments": "Comentarios",
         "changelog": "Registro de cambios",

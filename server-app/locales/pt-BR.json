@@ -689,12 +689,11 @@
             "bg": "Em segundo plano {t}",
             "noOutput": "sem saída ainda",
             "killFail": "parada incompleta — ainda em execução",
-            "reveal": "Na pasta",
             "eta": "~{t} aprox.",
             "etaOver": "acima do estimado ({t})",
             "limit": "limite {t}",
             "log": "Registro",
-            "logTip": "Mostrar o registro deste comando na pasta"
+            "logTip": "Expandir o log de execução deste comando"
         },
         "title": "IA",
         "send": "Enviar",
@@ -1196,7 +1195,6 @@
             "copy": "Copiar link",
             "copied": "Link copiado",
             "loading": "Carregando…",
-            "none": "Ainda não há compartilhamentos",
             "revoked": "Revogado",
             "expired": "Expirado",
             "viewsShort": "{0} visualizações",
@@ -2042,6 +2040,21 @@
         "saveFail": "Falha ao salvar nos favoritos",
         "deletedTag": "Tarefa excluída"
     },
+    "mys": {
+        "tabChat": "Chats compartilhados",
+        "tabPage": "Páginas publicadas",
+        "searchPh": "Buscar título ou link",
+        "emptyChat": "Nenhum chat compartilhado ainda · clique em Compartilhar abaixo de qualquer resposta",
+        "emptyPage": "Nenhuma página publicada ainda · clique com o botão direito em uma pasta no Roam → Publicar página…",
+        "noMatch": "Nenhum compartilhamento correspondente",
+        "needLogin": "Entre na sua conta qd para ver seus compartilhamentos",
+        "fail": "Falha ao carregar",
+        "retry": "Tentar novamente",
+        "leftDays": "{0} dias restantes",
+        "files": "{0} arquivos",
+        "confirmRevoke": "Confirmar revogação?",
+        "confirmRemove": "Confirmar exclusão?"
+    },
     "firstRun": {
         "expert": "Sou um especialista, conheço os riscos de cada comando e não uso o qqqide para excluir arquivos",
         "agree": "Concordar e continuar",
@@ -2062,7 +2075,7 @@
     },
     "help": {
         "email": "E-mail",
-        "phone": "Número de telefone",
+        "phone": "Assistência de emergência",
         "copied": "Copiado",
         "comments": "Comentários",
         "changelog": "Registro de alterações",

@@ -689,12 +689,11 @@
             "bg": "Chạy nền {t}",
             "noOutput": "chưa có đầu ra",
             "killFail": "chưa dừng được — vẫn đang chạy",
-            "reveal": "Trong thư mục",
             "eta": "khoảng {t}",
             "etaOver": "vượt dự kiến ({t})",
             "limit": "giới hạn {t}",
             "log": "Nhật ký",
-            "logTip": "Hiện nhật ký của lệnh này trong thư mục"
+            "logTip": "Mở rộng nhật ký chạy của lệnh này"
         },
         "title": "AI",
         "send": "Gửi",
@@ -1196,7 +1195,6 @@
             "copy": "Sao chép liên kết",
             "copied": "Đã sao chép liên kết",
             "loading": "Đang tải…",
-            "none": "Chưa có chia sẻ nào",
             "revoked": "Đã hủy",
             "expired": "Đã hết hạn",
             "viewsShort": "{0} lượt xem",
@@ -2042,6 +2040,21 @@
         "saveFail": "Lưu mục yêu thích thất bại",
         "deletedTag": "Nhiệm vụ đã bị xóa"
     },
+    "mys": {
+        "tabChat": "Chia sẻ trò chuyện",
+        "tabPage": "Trang đã đăng",
+        "searchPh": "Tìm tiêu đề hoặc liên kết",
+        "emptyChat": "Chưa chia sẻ trò chuyện nào · nhấn nút Chia sẻ dưới bất kỳ câu trả lời",
+        "emptyPage": "Chưa đăng trang nào · nhấp chuột phải vào thư mục trong Roam → Đăng trang…",
+        "noMatch": "Không có chia sẻ phù hợp",
+        "needLogin": "Đăng nhập tài khoản qd để xem các chia sẻ của bạn",
+        "fail": "Tải thất bại",
+        "retry": "Thử lại",
+        "leftDays": "Còn {0} ngày",
+        "files": "{0} tệp",
+        "confirmRevoke": "Xác nhận thu hồi?",
+        "confirmRemove": "Xác nhận xóa?"
+    },
     "firstRun": {
         "expert": "Tôi là chuyên gia, tôi hiểu rõ mọi rủi ro của từng lệnh, tôi không cần qqqide để xóa tệp",
         "agree": "Đồng ý và tiếp tục",
@@ -2062,7 +2075,7 @@
     },
     "help": {
         "email": "Email",
-        "phone": "Số điện thoại",
+        "phone": "Hỗ trợ khẩn cấp",
         "copied": "Đã sao chép",
         "comments": "Bình luận",
         "changelog": "Nhật ký thay đổi",
