@@ -123,6 +123,10 @@ function runStripBegin(agent, opts) {
     var bg = false;          // 预算到点转后台（条子留下继续计时 + 照旧能结束）
     var logPath = '';        // 壳层给的日志落点（有才显示「日志」钮）
     var logBox = null;       // 「日志」展开后的尾巴面板（再点一次收起）
+    // ★ 直接持有子节点引用，禁靠扫描 children 找（2026-12-18 实锤：旧实现读 attrs 字段 —— 那是测试桩
+    //   自造的，真 DOM 没有 → 永远找不到 → 日志框恒空，单测却全绿）
+    var logPathEl = null;
+    var logPre = null;
 
     var el = document.createElement('div');
     el.className = 'run-strip';
@@ -145,7 +149,7 @@ function runStripBegin(agent, opts) {
     logBtn.className = 'rs-log';
     logBtn.setAttribute('data-role', 'rs-log');
     logBtn.textContent = _rsT('ai.run.log', '日志');
-    logBtn.title = _rsT('ai.run.logTip', '在文件夹里显示这一条的运行日志');
+    logBtn.title = _rsT('ai.run.logTip', '展开这一条命令的运行日志');
     logBtn.setAttribute('hidden', '');     // 作业还没给出日志落点前，不显示死钮
     var btn = document.createElement('button');
     btn.type = 'button';
@@ -276,9 +280,7 @@ function runStripBegin(agent, opts) {
     }
 
     // ── 日志：点开就在条子内就地看尾巴（内容来自壳层，零 OS 依赖、三平台一致）──
-    //   2026-12-11 现场：旧实现只有「调用系统定位文件」这一条路 —— Win7 上 explorer 抢不到前台、
-    //   文件还没生成、或该 API 静默失败时，用户看到的就是「点了没反应」。
-    //   现在主路径 = 就地看（一定有画面），副路径 = 在文件夹里打开全量日志（给要深挖的人）。
+    //   去向只有一处：在 Roam 中定位这份日志（产品核心；不经 OS 文件管理器）。
     var _tailText = function (r) {
         var out = String((r && r.stdoutTail) || '');
         var err = String((r && r.stderrTail) || '');
@@ -287,51 +289,40 @@ function runStripBegin(agent, opts) {
     };
 
     function _logPathLabel() {
-        if (!logBox) return;
-        var span = null;
-        for (var i = 0; i < logBox.children.length; i++) {
-            var head = logBox.children[i];
-            for (var j = 0; j < (head.children || []).length; j++) {
-                if (head.children[j].attrs && head.children[j].attrs['data-role'] === 'rs-logpath') span = head.children[j];
-            }
-        }
-        if (!span) return;
-        span.textContent = _rsOneLine(String(logPath || '').split(/[\\/]/).pop(), 60);
-        span.title = String(logPath || '');
+        if (!logPathEl) return;
+        logPathEl.textContent = _rsOneLine(String(logPath || '').split(/[\\/]/).pop(), 60);
+        logPathEl.title = String(logPath || '');
     }
 
     function refreshLogTail(r) {
-        if (!logBox) return;
-        var pre = null;
-        for (var i = 0; i < logBox.children.length; i++) {
-            if (logBox.children[i].attrs && logBox.children[i].attrs['data-role'] === 'rs-logtail') pre = logBox.children[i];
-        }
-        if (!pre) return;
+        if (!logPre) return;
         var txt = _tailText(r);
         if (!txt) txt = _rsT('ai.run.noOutput', '尚无输出');
-        if (pre.textContent === txt) return;
+        if (logPre.textContent === txt) return;
         var atBottom = true;
-        try { atBottom = (pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 24); } catch (_) { }
-        pre.textContent = txt;   // 只走 textContent：命令输出是不可信输入
-        if (atBottom) { try { pre.scrollTop = pre.scrollHeight; } catch (_) { } }
+        try { atBottom = (logPre.scrollTop + logPre.clientHeight >= logPre.scrollHeight - 24); } catch (_) { }
+        logPre.textContent = txt;   // 只走 textContent：命令输出是不可信输入
+        if (atBottom) { try { logPre.scrollTop = logPre.scrollHeight; } catch (_) { } }
     }
 
-    function revealLog() {
-        var br = _rsBridge();
+    // 唯一去向 = Roam 定位引擎（主窗口 __qqq_roamRevealPath；同源 postMessage 兜底）
+    function openLogInRoam() {
         if (!logPath) return;
+        var pw = null;
+        try { if (typeof parent !== 'undefined' && parent) pw = parent; } catch (_) { pw = null; }
+        if (!pw) { try { pw = (typeof window !== 'undefined' && window.parent) ? window.parent : null; } catch (_) { pw = null; } }
         try {
-            if (br && br.shell) {
-                // 在文件夹里定位日志（不依赖 .log 的文件关联，Win7 上也能用）；没有就退开文件
-                if (br.shell.showItemInFolder) { br.shell.showItemInFolder(logPath); return; }
-                if (br.shell.openPath) { br.shell.openPath(logPath); }
-            }
+            if (pw && typeof pw.__qqq_roamRevealPath === 'function') { pw.__qqq_roamRevealPath(logPath); return; }
+        } catch (_) { }
+        try {
+            if (pw && pw.postMessage) pw.postMessage({ type: 'qqqide-overlay', action: 'roam-reveal-path', text: logPath, ctx: '', line: 0 }, '*');
         } catch (_) { }
     }
 
     function toggleLog() {
         if (logBox) {   // 再点一次收起
             try { el.removeChild(logBox); } catch (_) { }
-            logBox = null;
+            logBox = null; logPathEl = null; logPre = null;
             return;
         }
         var box = document.createElement('div');
@@ -347,10 +338,10 @@ function runStripBegin(agent, opts) {
         rev.type = 'button';
         rev.className = 'rs-reveal';
         rev.setAttribute('data-role', 'rs-reveal');
-        rev.textContent = _rsT('ai.run.reveal', '在文件夹');
+        rev.textContent = _rsT('ai.roamOpen', '在 Roam 中打开');
         rev.addEventListener('click', function (e) {
             try { e.preventDefault(); e.stopPropagation(); } catch (_) { }
-            revealLog();
+            openLogInRoam();
         });
         var pre = document.createElement('pre');
         pre.className = 'rs-logtail';
@@ -358,7 +349,7 @@ function runStripBegin(agent, opts) {
         pre.setAttribute('dir', 'ltr');
         head.appendChild(pth); head.appendChild(rev);
         box.appendChild(head); box.appendChild(pre);
-        logBox = box;
+        logBox = box; logPathEl = pth; logPre = pre;
         el.appendChild(box);
         _logPathLabel();
         refreshLogTail(last);      // 手上已有这一拍的尾巴就立刻显示，不等下一次轮询

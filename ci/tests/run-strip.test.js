@@ -47,6 +47,7 @@ function mkEl(tag) {
     removeChild(c) { const i = el.children.indexOf(c); if (i >= 0) el.children.splice(i, 1); c.parentNode = null; return c; },
     addEventListener(t, f) { (el.listeners[t] = el.listeners[t] || []).push(f); },
     setAttribute(k, v) { el.attrs[k] = v; },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(el.attrs, k) ? el.attrs[k] : null; },
     removeAttribute(k) { delete el.attrs[k]; },
     fire(t) { (el.listeners[t] || []).forEach((f) => f({ preventDefault() { }, stopPropagation() { } })); },
   };
@@ -294,14 +295,14 @@ test('i18n：实时条三个新文案键已在 13 语言里登记（bg / noOutpu
 // 2026-12-11：条子要说清「哪条命令 / 为什么跑 / 大概多久」
 // ════════════════════════════════════════════════════════════════════════════
 
-function mkStripEnv(bridge) {
+function mkStripEnv(bridge, extra) {
   const contentWrap = mkEl('div');
   const agent = { _activeAiDiv: { _contentWrap: contentWrap, _lastParaEl: null } };
-  const { runStripBegin } = loadStrip({
+  const { runStripBegin } = loadStrip(Object.assign({
     document: { createElement: (t) => mkEl(t) }, getBridge: () => bridge,
     // 宿主旧版（两参）：条子必须自己在回退路径插值，占位符绝不上屏
     _i: (k, fb) => fb, setTimeout, clearTimeout,
-  });
+  }, extra || {}));
   return { agent, contentWrap, runStripBegin };
 }
 
@@ -350,18 +351,19 @@ test('超过预估如实说超；没自报只说预算上限（禁编数字）',
   } finally { try { s1.end(); } catch (_) { } try { s2.end(); } catch (_) { } }
 });
 
-test('日志钮：壳层没给落点就不显示；点开就地看尾巴（再点收起），「在文件夹」才调系统定位', { timeout: 15000 }, async () => {
-  let opened = '';
+test('日志钮：点开就地看尾巴（文件名 + 内容都填上），「在 Roam 中打开」只走 Roam 定位', { timeout: 15000 }, async () => {
+  const roamCalls = [];
   const bridge = {
     qz: {
       job: async () => ({ ok: true, running: true, elapsedMs: 3000, silentMs: 200, stdoutBytes: 10, logPath: 'D:/proj/_qqq/tmp/run-1.log', stdoutTail: 'line-1\nline-2', stderrTail: '' }),
       kill: async () => true,
     },
-    shell: { showItemInFolder: (p) => { opened = p; return true; }, openPath: (p) => { opened = 'open:' + p; return true; } },
+    // 旧去向（OS 文件管理器）：现在绝不能再被调用
+    shell: { showItemInFolder: () => { throw new Error('禁止再走 OS 文件管理器'); }, openPath: () => { throw new Error('禁止再走 OS 文件管理器'); } },
   };
   const noLogBridge = { qz: { job: async () => ({ ok: true, running: true, elapsedMs: 3000, silentMs: 200, stdoutBytes: 10, logPath: '' }), kill: async () => true } };
   const envA = mkStripEnv(noLogBridge);
-  const envB = mkStripEnv(bridge);
+  const envB = mkStripEnv(bridge, { parent: { __qqq_roamRevealPath: (p) => { roamCalls.push(p); } } });
   const noLog = envA.runStripBegin(envA.agent, { jobId: 'j-nolog', cmd: 'a' });
   const withLog = envB.runStripBegin(envB.agent, { jobId: 'j-log', cmd: 'b' });
   try {
@@ -372,17 +374,39 @@ test('日志钮：壳层没给落点就不显示；点开就地看尾巴（再�
     assert.equal(logBtn.attrs.hidden, undefined, '壳层给了 logPath → 钮必须可见');
     assert.equal(findRole(noLog.el, 'rs-log').attrs.hidden, '', '壳层没给 logPath → 不摆一个点了没反应的钮');
     logBtn.fire('click');
-    // ★ 2026-12-11 现场：旧实现只调系统 API（explorer 不上前台 / 文件还没生成 / API 静默失败 = 用户看到「点了没反应」）。
-    //   主路径改成「就地看尾巴」：一定有画面；副路径才是去文件夹看全量。
+    // ★ 2026-12-18 现场：日志框永远是空框 —— 旧实现按 .attrs 扫子节点（测试桩自造属性，真 DOM 没有）。
     const box = findRole(withLog.el, 'rs-logbox');
     assert.ok(box, '点日志必须在条子里就地展开（零 OS 依赖，三平台一致）');
     assert.equal(findRole(box, 'rs-logtail').textContent, 'line-1\nline-2', '尾巴就是壳层状态里的原文（不是本地编的）');
-    assert.equal(opened, '', '展开本身不调系统 API');
+    assert.equal(findRole(box, 'rs-logpath').textContent, 'run-1.log', '日志文件名必须上屏（空着就是那个「空白小条」）');
     findRole(box, 'rs-reveal').fire('click');
-    assert.equal(opened, 'D:/proj/_qqq/tmp/run-1.log', '「在文件夹」才调系统定位（不依赖 .log 文件关联）');
+    assert.deepEqual(roamCalls, ['D:/proj/_qqq/tmp/run-1.log'], '打开 = 在 Roam 中定位这份日志（不经 OS 文件管理器）');
     logBtn.fire('click');
     assert.equal(findRole(withLog.el, 'rs-logbox'), null, '再点一次收起（少就是多：不常驻占位）');
   } finally { try { noLog.end(); } catch (_) { } try { withLog.end(); } catch (_) { } }
+});
+
+test('日志去向：父窗没有直调入口时，走同源 postMessage（roam-reveal-path）', { timeout: 15000 }, async () => {
+  const posted = [];
+  const bridge = {
+    qz: { job: async () => ({ ok: true, running: true, elapsedMs: 1000, silentMs: 100, stdoutBytes: 3, logPath: 'D:/p/_qqq/tmp/run-9.log', stdoutTail: 'abc' }), kill: async () => true },
+  };
+  const env = mkStripEnv(bridge, { parent: { postMessage: (m) => posted.push(m) } });
+  const s = env.runStripBegin(env.agent, { jobId: 'j-pm', cmd: 'x' });
+  try {
+    await sleep(60);
+    findRole(s.el, 'rs-log').fire('click');
+    findRole(findRole(s.el, 'rs-logbox'), 'rs-reveal').fire('click');
+    assert.equal(posted.length, 1, '必须发出一条定位消息');
+    assert.equal(posted[0].type, 'qqqide-overlay');
+    assert.equal(posted[0].action, 'roam-reveal-path');
+    assert.equal(posted[0].text, 'D:/p/_qqq/tmp/run-9.log');
+  } finally { try { s.end(); } catch (_) { } }
+});
+
+test('源码闸：实时条只用真实 DOM API（.attrs 是测试桩自造属性 —— 真实 DOM 没有 → 单测全绿而界面恒空）', () => {
+  const src = fs.readFileSync(STRIP, 'utf8');
+  assert.ok(!/\.attrs\b/.test(src), '实时条源码禁读 .attrs（2026-12-18：日志框永远空白就是这个）');
 });
 
 test('日志尾巴：零输出说「尚无输出」；stderr 单独成段（两路都不丢）', { timeout: 15000 }, async () => {
@@ -426,10 +450,10 @@ test('接线：命令原文 / 为什么跑 / 预计 三项都下到壳层（后�
   assert.ok(/etaSec: \{ type: 'number'/.test(defs), 'etaSec 必须是数字参数（说清「大概多久」）');
 });
 
-test('i18n：预计/超预估/上限/日志/在文件夹 六键 ×13 语言齐（占位符一个不能丢）', () => {
+test('i18n：预计/超预估/上限/日志/提示 五键 ×13 语言齐；打开去向复用 ai.roamOpen（reveal 已废）', () => {
   const dir = path.join(ROOT, 'server-app', 'locales');
   const langs = ['zh', 'zh-tw', 'en', 'ja', 'ko', 'de', 'fr', 'es', 'ru', 'ar', 'hi', 'vi', 'pt-BR'];
-  const need = { eta: '{t}', etaOver: '{t}', limit: '{t}', log: null, logTip: null, reveal: null };
+  const need = { eta: '{t}', etaOver: '{t}', limit: '{t}', log: null, logTip: null };
   for (const l of langs) {
     const j = JSON.parse(fs.readFileSync(path.join(dir, l + '.json'), 'utf8'));
     const run = (j.ai && j.ai.run) || {};
@@ -437,5 +461,10 @@ test('i18n：预计/超预估/上限/日志/在文件夹 六键 ×13 语言齐�
       assert.ok(typeof run[k] === 'string' && run[k].length > 0, '[' + l + '] ai.run.' + k + ' 缺失');
       if (need[k]) assert.ok(run[k].indexOf(need[k]) >= 0, '[' + l + '] ai.run.' + k + ' 必须保留 ' + need[k] + '：' + run[k]);
     }
+    assert.ok(run.reveal === undefined, '[' + l + '] ai.run.reveal 已废（去向改 Roam，禁两套文案）');
+    assert.ok(typeof j.ai.roamOpen === 'string' && j.ai.roamOpen.indexOf('Roam') >= 0, '[' + l + '] ai.roamOpen 必须存在且带 Roam');
   }
+  const strip = fs.readFileSync(STRIP, 'utf8');
+  assert.ok(/\b_rsT\('ai\.roamOpen'/.test(strip), '打开钮文案必须复用 ai.roamOpen（唯一文案源）');
+  assert.ok(!/showItemInFolder|\.revealLog\b/.test(strip), '壳层 OS 定位通道必须已从实时条移除（产品核心是 Roam）');
 });
