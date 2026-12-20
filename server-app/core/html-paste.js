@@ -236,6 +236,35 @@
     return n >= 2;
   }
 
+  // ═══ 纯文本回声（2026-12-20）═══
+  //   浏览器复制一段普通文字时剪贴板同时带 text/html + text/plain；转换结果与 plain 原文一致 = 纯文本，
+  //   调用方必须原文直插（走块插入会在光标处补前置换行 + 末尾补 '\n'）。
+  function _echoNorm(s) {
+    return String(s == null ? '' : s)
+      .replace(/\u00A0/g, ' ')
+      .replace(/[\u200B\u200C\u200D\uFEFF]/g, '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[ \t\f\v]+/g, ' ')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+  function isPlainEcho(conv, plainText) {
+    if (!conv || !plainText) return false;
+    if (conv.meta && conv.meta.domMedia > 0) return false;
+    var blocks = conv.blocks || [];
+    if (!blocks.length) return false;
+    var parts = [];
+    for (var i = 0; i < blocks.length; i++) {
+      var b = blocks[i];
+      if (!b || b.type !== 'text') return false;
+      var t = _echoNorm(b.text);
+      if (t) parts.push(t);
+    }
+    var convText = _echoNorm(parts.join('\n'));
+    return !!convText && convText === _echoNorm(plainText);
+  }
+
   // ═══ DOM 清洗（脚本/样式/表单交互件移除；SVG 保留只取文本由 walker 处理）═══
   function _scrub(root) {
     var kill = root.querySelectorAll('script, style, noscript, template, link, meta, title, form, input, button, textarea, select, option');
@@ -808,6 +837,7 @@
     scanScriptText: scanScriptText,
     isPlatformVideoUrl: _isPlatformOrSegmentVideo,
     looksLikeMarkdown: looksLikeMarkdown,
+    isPlainEcho: isPlainEcho,
     repairMojibake: repairMojibake,
     _checkHtmlIntegrity: _checkHtmlIntegrity,
     _detectEncodingConfidence: _detectEncodingConfidence,

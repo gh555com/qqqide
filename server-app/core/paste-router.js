@@ -1570,7 +1570,10 @@
         if (conv && conv.blocks && conv.blocks.length) {
           // 老 q3 同规：纯文本像 Markdown 且 HTML 无媒体 → 原文直插（零改写）
           var markdownDirect = !!(plainStr && conv.meta && conv.meta.domMedia === 0 && window.qqqHtmlPaste.looksLikeMarkdown(plainStr));
-          if (markdownDirect) {
+          // ★ 2026-12-20：纯文本回声（HTML 转换结果 == plain 原文）→ 同样原文直插。
+          //   走 _richPaste 的块插入会给光标处补前置换行 + 末尾补 '\n'（行中间贴一个字符串凭空多出换行）。
+          var echoDirect = !!(plainStr && window.qqqHtmlPaste.isPlainEcho && window.qqqHtmlPaste.isPlainEcho(conv, plainStr));
+          if (markdownDirect || echoDirect) {
             _insertPlainAtCursor(targetEd, plainStr, anchor);
             return;
           }
@@ -1636,7 +1639,8 @@
         }
         if (conv && conv.blocks && conv.blocks.length) {
           var markdownDirect = !!(plainStr && conv.meta && conv.meta.domMedia === 0 && window.qqqHtmlPaste.looksLikeMarkdown(plainStr));
-          if (markdownDirect) {
+          var echoDirect = !!(plainStr && window.qqqHtmlPaste.isPlainEcho && window.qqqHtmlPaste.isPlainEcho(conv, plainStr));
+          if (markdownDirect || echoDirect) {
             _insertPlainAtCursor(targetEd, plainStr, anchor);
             return true;
           }
