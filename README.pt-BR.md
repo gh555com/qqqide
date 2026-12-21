@@ -36,7 +36,7 @@ Uma ferramenta substitui [ Codex (Workbuddy) **+** VS Code ] e esse tipo de cen�
 ## Uma IDE que protege de verdade sua privacidade e sua segurança
 
 1. **O código-fonte é público neste repositório e pode ser auditado.**
-2. **Promessa de cem anos: o servidor nunca guarda suas mensagens de conversa. Prometido em 2026.06.06** <sup><a href="#user-content-fn2">[2]</a></sup>.
+2. **Promessa de cem anos: o servidor nunca guarda suas mensagens de conversa.** <sup><a href="#user-content-fn2">[2]</a></sup>.
 3. **Mais amigável para empresas chinesas.** O responsável pelo 110 do qqqide é Xie Liaoran (谢了然), da Brigada Cibernética da Delegacia de Segurança Pública do distrito de Pidu (Chengdu). Em qualquer problema, ligue para o 110 e peça para ser transferido ao responsável direto. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **O sistema dsecret, exclusivo do qqqide,** é onde realmente começamos a pensar e a proteger sua privacidade e segurança: [Link 1](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [Link 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
