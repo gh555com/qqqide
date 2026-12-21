@@ -477,9 +477,12 @@ class AuthBrain {
         if (hadPending) this._broadcast('pending-cleared');
         // ★ 2026-11-20：先确认一条可用入口线（这是「用户浏览器能不能打开登录页」的唯一决定点）
         await ensureHost();
-        this._sessionHost = _host();
+        // ★ 2026-12-20：线路判定机已改档时，登录页与 API 必须同一基址（页面静态资源已改同源相对路径）；
+        //   域名档行为不变（_apiOrigin() 仍是当前 host 候选）。
+        const base = _apiOrigin();
+        this._sessionHost = base.replace(/^https:\/\//, '');
         const fresh = opts?.fresh ? '&fresh=1' : '';
-        const loginUrl = `${_origin()}/login?from=ide&session=${sessionId}&device_name=${_deviceName()}&goods=qqqide${fresh}`;
+        const loginUrl = `${base}/login?from=ide&session=${sessionId}&device_name=${_deviceName()}&goods=qqqide${fresh}`;
         this._sessionUrl = loginUrl;
 
         console.log('[auth-brain] login session: ' + sessionId.slice(0, 8) + (opts?.fresh ? ' (fresh)' : '') + '...');
