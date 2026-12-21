@@ -9,7 +9,7 @@
 
 **Một công cụ vibe coding kỳ cựu.** [Trực tiếp](https://live.bilibili.com/23005203)
 
-Một công cụ thay thế [ Codex (Workbuddy) + VS Code ] và những kịch bản tương tự. Chỉ một qqqide là đủ<sup><a href="#user-content-fn1">[1]</a></sup>.
+Một công cụ thay thế [ Codex (Workbuddy) **+** VS Code ] và những kịch bản tương tự. Chỉ một qd là đủ <sup><a href="#user-content-fn1">[1]</a></sup>.
 
 **Tải xuống:** <https://www.gh555.com/dl/qqqide> ｜ **Trang web:** <https://www.gh555.com/qd>
 
@@ -36,8 +36,8 @@ Một công cụ thay thế [ Codex (Workbuddy) + VS Code ] và những kịch b
 ## Một IDE thực sự bảo vệ quyền riêng tư và an toàn của bạn
 
 1. **Mã nguồn được công khai trong kho chứa này và có thể kiểm toán.**
-2. **Lời hứa trăm năm: máy chủ không bao giờ lưu tin nhắn trò chuyện của bạn. Ngày cam kết: 2026.06.06**<sup><a href="#user-content-fn2">[2]</a></sup>.
-3. **Thân thiện hơn với doanh nghiệp Trung Quốc.** Người phụ trách 110 của qqqide là Xie Liaoran (谢了然), thuộc Đội An ninh mạng, Công an Quận Pidu (Thành Đô). Có bất kỳ vấn đề gì, hãy gọi 110 và đề nghị chuyển đến người phụ trách trực tiếp. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556)<sup><a href="#user-content-fn3">[3]</a></sup>
+2. **Lời hứa trăm năm: máy chủ không bao giờ lưu tin nhắn trò chuyện của bạn. Ngày cam kết: 2026.06.06** <sup><a href="#user-content-fn2">[2]</a></sup>.
+3. **Thân thiện hơn với doanh nghiệp Trung Quốc.** Người phụ trách 110 của qqqide là Xie Liaoran (谢了然), thuộc Đội An ninh mạng, Công an Quận Pidu (Thành Đô). Có bất kỳ vấn đề gì, hãy gọi 110 và đề nghị chuyển đến người phụ trách trực tiếp. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **Hệ thống dsecret độc quyền của qqqide** thực sự bắt đầu suy nghĩ và bảo vệ an toàn riêng tư của người dùng: [Liên kết 1](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [Liên kết 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## Điểm nổi bật
