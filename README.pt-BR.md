@@ -60,7 +60,7 @@ Uma ferramenta substitui [ Codex (Workbuddy) **+** VS Code ] e esse tipo de cen�
 
 - **Qualquer modelo.** BYOK opcional — conecte qualquer API Key personalizada + modelos locais.
 
-- **Núcleo timeline próprio (patente depositada).** [Artigo 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Artigo 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
+- **Núcleo timeline próprio (patente depositada) — nossa barreira de entrada.** [Artigo 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Artigo 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
 - **Três em um.** Três painéis nativos e unificados, agente e memória de IA compartilhados, multitarefa de verdade em paralelo, além de monitoramento e orientação elegantes (melhor em um monitor 4K).
 

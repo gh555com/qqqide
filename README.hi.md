@@ -60,7 +60,7 @@
 
 - **कोई भी मॉडल।** वैकल्पिक रूप से BYOK — कोई भी कस्टम API Key + लोकल मॉडल।
 
-- **स्वयं विकसित पेटेंट timeline कोर।** [पेपर 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [पेपर 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
+- **स्वयं विकसित पेटेंट timeline कोर — हमारी प्रतिस्पर्धी बाधा।** [पेपर 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [पेपर 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
 - **तीन-में-एक।** तीन पैनल नेटिव रूप से एकजुट, साझा AI एजेंट और स्मृति, वास्तविक समानांतर मल्टीटास्किंग, और सुंदर निगरानी व मार्गदर्शन (4K डिस्प्ले पर अनुभव और बेहतर)।
 

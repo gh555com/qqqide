@@ -60,7 +60,7 @@
 
 - **あらゆるモデルに接続。** BYOK を選択可能 —— 任意のカスタム API キー + ローカルモデル。
 
-- **自社特許出願の timeline コア。** [論文一](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [論文二](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
+- **自社特許出願の timeline コア — 参入障壁。** [論文一](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [論文二](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
 - **三通 —— 3 パネル一体。** 3 つのパネルがネイティブに一体となり、AI エージェントと記憶を共有、マルチタスクは本当に並列、さらにエレガントな監視とガイド付き（4K ディスプレイでさらに快適）。
 

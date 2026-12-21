@@ -60,7 +60,7 @@
 
 - **어떤 모델이든.** 선택 가능한 BYOK — 사용자 지정 API Key + 로컬 모델.
 
-- **자체 특허 timeline 코어.** [논문 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [논문 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
+- **자체 특허 timeline 코어 — 진입 장벽.** [논문 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [논문 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
 - **삼통(三通) — 세 패널 일체.** 세 패널이 네이티브로 하나가 되어 AI 에이전트와 기억을 공유하고, 멀티태스크는 진짜 병렬로, 우아한 모니터링과 안내까지 (4K 디스플레이에서 더 좋은 경험).
 

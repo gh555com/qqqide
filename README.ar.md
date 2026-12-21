@@ -60,7 +60,7 @@
 
 - **أي نموذج.** BYOK اختياريًا — أي مفتاح API مخصّص + النماذج المحلية.
 
-- **نواة timeline مطوّرة داخليًا (براءة قيد التسجيل).** [الورقة 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [الورقة 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
+- **نواة timeline مطوّرة داخليًا (براءة قيد التسجيل) — حاجزنا التنافسي.** [الورقة 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [الورقة 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
 - **ثلاثة في واحد.** ثلاث لوحات أصلية ومتكاملة، وكيل ذكاء اصطناعي وذاكرة مشتركان، وتعدّد مهام متوازٍ حقيقي، مع مراقبة وإرشاد أنيقين (التجربة أفضل على شاشة 4K).
 

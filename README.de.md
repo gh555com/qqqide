@@ -60,7 +60,7 @@ Ein Werkzeug ersetzt [ Codex (Workbuddy) **+** VS Code ] und ähnliche Szenarien
 
 - **Jedes Modell.** Wahlweise BYOK — beliebiger eigener API-Schlüssel + lokale Modelle.
 
-- **Hausgemachter Timeline-Kern (Patent angemeldet).** [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
+- **Hausgemachter Timeline-Kern (Patent angemeldet) — unsere Wettbewerbsbarriere.** [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
 - **Drei in eins.** Drei Panels nativ vereint, mit gemeinsamem KI-Agenten und Gedächtnis, echtem parallelem Multitasking und eleganter Überwachung und Führung (am besten auf einem 4K-Display).
 

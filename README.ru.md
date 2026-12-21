@@ -60,7 +60,7 @@
 
 - **Любая модель.** BYOK по желанию — любой собственный API-ключ + локальные модели.
 
-- **Собственное ядро timeline (заявка на патент).** [Статья 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Статья 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
+- **Собственное ядро timeline (заявка на патент) — наш конкурентный барьер.** [Статья 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Статья 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
 - **Три в одном.** Три панели, нативно объединённые в одно целое: общий ИИ-агент и память, настоящая параллельная многозадачность, плюс изящный мониторинг и подсказки (лучше всего — на 4K-мониторе).
 

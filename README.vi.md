@@ -60,7 +60,7 @@ Một công cụ thay thế [ Codex (Workbuddy) **+** VS Code ] và những kị
 
 - **Bất kỳ mô hình nào.** BYOK tùy chọn — kết nối mọi API Key tùy chỉnh + mô hình cục bộ.
 
-- **Lõi timeline tự phát triển (đã nộp đơn patent).** [Bài 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Bài 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
+- **Lõi timeline tự phát triển (đã nộp đơn patent) — rào cản cạnh tranh của chúng tôi.** [Bài 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Bài 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
 - **Ba trong một.** Ba bảng điều khiển nguyên bản hợp nhất, dùng chung tác nhân AI và bộ nhớ, đa nhiệm song song thật sự, kèm giám sát và dẫn dắt tinh tế (trải nghiệm tốt hơn trên màn hình 4K).
 

@@ -60,7 +60,7 @@
 
 - **接任意模型。** 可選擇 BYOK —— 接任意自訂 API Key + 本地模型。
 
-- **自研專利 timeline 核心。** [論文一](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [論文二](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
+- **自研專利 timeline 核心壁壘。** [論文一](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [論文二](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
 - **三通。** 三面板原生一體，共享 AI 代理與記憶，多任務真並行，加上優雅的監控與引導（為 qqqide 配備 4K 顯示器體驗更佳）。
 

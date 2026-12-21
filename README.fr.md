@@ -60,7 +60,7 @@ Un seul outil remplace [ Codex (Workbuddy) **+** VS Code ] et ce genre de scéna
 
 - **N'importe quel modèle.** BYOK en option — n'importe quelle clé API personnalisée + des modèles locaux.
 
-- **Cœur timeline maison (brevet déposé).** [Article 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Article 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
+- **Cœur timeline maison (brevet déposé) — notre barrière à l'entrée.** [Article 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Article 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
 - **Trois en un.** Trois panneaux natifs et unifiés, un agent IA et une mémoire partagés, un vrai multitâche parallèle, plus une surveillance et un guidage élégants (idéal sur un écran 4K).
 

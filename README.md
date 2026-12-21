@@ -60,7 +60,7 @@ One tool replaces the [ Codex (Workbuddy) **+** VS Code ] kind of setup. One qd 
 
 - **Any model.** Optionally BYOK — plug in any custom API key, plus local models.
 
-- **In-house, patent-pending timeline core.** [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
+- **In-house, patent-pending timeline core — our moat.** [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
 - **Three-in-one.** Three panels native and unified, sharing one AI agent and memory, with true parallel multi-tasking, plus graceful monitoring and guidance (best experienced on a 4K display).
 
