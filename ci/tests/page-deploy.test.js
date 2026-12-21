@@ -59,6 +59,14 @@ test('页面发布：不新造上传器（唯一路径 reserve → PUT → creat
     assert.ok(DEPLOY.indexOf('/gaea/d/bed') > 0, '非页面文件唯一去处 = bed 网页');
 });
 
+test('页面发布：销毁动作只有一个词（删除）+ 一条接口（/deploy/delete），禁 purge 开关', () => {
+    assert.ok(DEPLOY.indexOf("api('/deploy/delete'") > 0, '删除必须走 /deploy/delete');
+    assert.ok(DEPLOY.indexOf('/deploy/revoke') < 0, '禁残留 revoke 端点（词与接口统一为 delete）');
+    assert.ok(DEPLOY.indexOf('purge: true') < 0, '禁再传 purge 开关（删除 = 立即下线 + 字节真删 + 行消失）');
+    assert.ok(DEPLOY.indexOf("T('deploy.remove'") > 0 && DEPLOY.indexOf("T('deploy.revoke'") < 0, '按钮文案统一为「删除」');
+    assert.ok(DEPLOY.indexOf('confirmRemove') > 0 && DEPLOY.indexOf('confirmRevoke') < 0, '二段确认状态只有一个名字');
+});
+
 test('页面发布：客户端上限与服务端同值（5 MiB）+ 宿主路径前缀一致', () => {
     const m = DEPLOY.match(/MAX_SITE\s*=\s*(\d+)\s*\*\s*1024\s*\*\s*1024/);
     assert.ok(m, '客户端必须有 MAX_SITE 常量');

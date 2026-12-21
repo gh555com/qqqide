@@ -300,7 +300,7 @@
             files: [], sel: {}, selBytes: 0, truncated: false,
             missing: 0, outside: 0, rootAbs: 0, oversize: 0,
             adv: false, err: '', url: '', id: '', existing: null,
-            pct: 0, cur: '', busy: false, confirmRevoke: 0
+            pct: 0, cur: '', busy: false, confirmRemove: 0
         };
     }
 
@@ -543,11 +543,11 @@
 				{ label: T('common.copy', '复制链接'), main: true, fn: function () { copyLink(); } },
 				{ label: T('deploy.open', '打开'), main: false, fn: function () { openUrl(); } },
 				{
-					label: st.confirmRevoke ? T('deploy.revokeConfirm', '再点一次确认撤销') : T('deploy.revoke', '撤销发布'),
-					main: false, danger: !!st.confirmRevoke,
+					label: st.confirmRemove ? T('deploy.removeConfirm', '确认删除？') : T('deploy.remove', '删除'),
+					main: false, danger: !!st.confirmRemove,
 					fn: function () {
-						if (!st.confirmRevoke) { st.confirmRevoke = 1; render(); setTimeout(function () { if (st) { st.confirmRevoke = 0; render(); } }, 3000); return; }
-						st.confirmRevoke = 0; revoke(st.id, true);
+						if (!st.confirmRemove) { st.confirmRemove = 1; render(); setTimeout(function () { if (st) { st.confirmRemove = 0; render(); } }, 3000); return; }
+						st.confirmRemove = 0; remove(st.id, true);
 					}
 				},
 				{ label: T('common.close', '关闭'), main: false, fn: close }
@@ -576,7 +576,7 @@
             var rowEx = _rowBtns([
                 { label: T('common.copy', '复制链接'), main: true, fn: function () { copyText(st.existing.url); } },
                 { label: T('deploy.open', '打开'), main: false, fn: function () { openExternal(st.existing.url); } },
-                { label: st.confirmRevoke ? T('deploy.revokeConfirm', '确认撤销？') : T('deploy.revoke', '撤销发布'), main: false, danger: !!st.confirmRevoke, fn: function () { revoke(st.existing.id, true); } },
+                { label: st.confirmRemove ? T('deploy.removeConfirm', '确认删除？') : T('deploy.remove', '删除'), main: false, danger: !!st.confirmRemove, fn: function () { remove(st.existing.id, true); } },
                 { label: T('common.close', '关闭'), main: false, fn: close }
             ]);
             panel.appendChild(rowEx);
@@ -833,8 +833,8 @@
         if (c === 'NET' || (e && e.status === 0)) return T('deploy.netFail', '网络中断，页面没有发布成功（可重试）');
         if (c === 'READ_FAIL') return T('deploy.readFail', '读不到文件：{f}', { f: (e && e.rel) || '' });
         if (c === 'PUT' || /^PUT_/.test(c)) return T('deploy.putFail', '上传失败：{f}（可重试）', { f: (e && e.rel) || '' });
-        if (c === 'QUOTA_EXCEEDED') return T('deploy.quota', '免费额度已满（在架 2 页 / 每天 5 页）——撤销一个旧页面再发');
-        if (c === 'BYTES_QUOTA') return T('deploy.bytesQuota', '在架字节额度已满——先撤销一个旧页面');
+        if (c === 'QUOTA_EXCEEDED') return T('deploy.quota', '免费额度已满（在架 2 页 / 每天 5 页）——删除一个旧页面再发');
+        if (c === 'BYTES_QUOTA') return T('deploy.bytesQuota', '在架字节额度已满——先删除一个旧页面');
         if (c === 'PAGE_TOO_LARGE') return T('deploy.tooLarge', '这个页面超过 {m}（单页上限）', { m: fmtBytes(MAX_SITE) });
         if (c === 'FILE_TOO_LARGE') return T('deploy.fileTooLarge', '有单个文件超过上限');
         if (c === 'FILE_MISSING') return T('deploy.fileMissing', '有文件没传成功：{f}', { f: ((e.payload && e.payload.path) || '') });
@@ -843,29 +843,33 @@
         return T('deploy.failDetail', '发布失败：{c}', { c: c || 'unknown' });
     }
 
-    // ── 撤销（第一次点击 = 待确认，3 秒后回落；禁静默真删）──
-    function revoke(id, fromExisting) {
+    // ── 删除（唯一销毁动作：立即下线 + 字节真删 + 行消失；第一次点击 = 待确认，3 秒后回落）──
+    function remove(id, fromExisting) {
         var targetId = id || st.id;
         if (!targetId) return;
-        if (!fromExisting && !st.confirmRevoke) {
-            st.confirmRevoke = 1;
+        if (!fromExisting && !st.confirmRemove) {
+            st.confirmRemove = 1;
             render();
-            setTimeout(function () { if (st) { st.confirmRevoke = 0; render(); } }, 3000);
+            setTimeout(function () { if (st) { st.confirmRemove = 0; render(); } }, 3000);
             return;
         }
- 		api('/deploy/revoke', { method: 'POST', body: JSON.stringify({ id: targetId, purge: true }) }).then(function () {
-			if (!st) return;
-			qoast(T('deploy.revoked', '已撤销（30 秒内全网失效）'), 'info');
-            st.existing = null; st.confirmRevoke = 0;
+        api('/deploy/delete', { method: 'POST', body: JSON.stringify({ id: targetId }) }).then(function (res) {
+            if (!st) return;
+            if (res && res.purged === false) {
+                qoast(T('mys.purgePending', '已下线；还有 {n} 个对象没删净，稍后重试或等待自动清理', { n: (res.failed || 0) }), 'error');
+            } else {
+                qoast(T('deploy.removed', '已删除（30 秒内全网失效）'), 'info');
+            }
+            st.existing = null; st.confirmRemove = 0;
             if (st.phase === 'done') { st.phase = 'ready'; st.url = ''; st.id = ''; }
             if (!st.files.length) { close(); return; }
             render();
- 		}, function (e) {
-			if (!st) return;
-			st.phase = 'error';
-			st.err = T('deploy.revokeFail', '撤销失败：{c}', { c: (e && e.code) || 'unknown' });
-			render();
-		});
+        }, function (e) {
+            if (!st) return;
+            st.phase = 'error';
+            st.err = T('deploy.removeFail', '删除失败：{c}', { c: (e && e.code) || 'unknown' });
+            render();
+        });
     }
 
     function copyLink() { copyText(st.url); }

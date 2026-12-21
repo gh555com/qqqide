@@ -45,6 +45,11 @@ test('分享导入：快照自足 —— 禁按 id 找回原 quest，图片仍�
     assert.ok(body.indexOf("SHARE_WEB + encodeURIComponent(mid) + '.json'") > 0, '快照来源必须是本条分享的 .json（自足读取）');
 });
 
+test('分享导入：没了就报「已失效」（服务端已统一 404，不再回 410）', () => {
+    const body = sliceImport();
+    assert.ok(/r\.status\s*===\s*404/.test(body), '导入必须把 404 认作「已到期或被删除」（服务端没了 = 404）');
+});
+
 test('分享导入：i18n 文案与新语义一致（新任务 / 如实告知）', () => {
     const share = ZH.ai && ZH.ai.share;
     assert.ok(share, 'zh.json 必须有 ai.share.*');

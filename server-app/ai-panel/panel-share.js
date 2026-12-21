@@ -714,7 +714,7 @@
             credentials: 'omit', mode: 'cors'
  		}).then(function (r) {
 			if (r.status === 403) throw new Error(T('ai.share.importPw', '该分享受口令保护，请先在浏览器里用口令打开'));
-			if (r.status === 410) throw new Error(T('ai.share.importGone', '该分享已到期或被撤销'));
+			if (r.status === 404 || r.status === 410) throw new Error(T('ai.share.importGone', '该分享已到期或被删除'));
 			if (!r.ok) throw new Error('HTTP ' + r.status);
 			return r.json();
 	        }).then(function (b) {

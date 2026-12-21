@@ -126,6 +126,7 @@
       '--btn-danger-text': dark ? '#e08b9f' : '#9d2255',
 
 
+
       // 布局（JS 可变；数值唯一源 = __LAYOUT_CONST §1b，2026-09-04 定案）
       '--a-zone-w': LAYOUT_CONST.PANEL_MIN + 'px',
       '--ai-zone-w': '389px',

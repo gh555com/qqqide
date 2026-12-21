@@ -6,10 +6,18 @@
 //   · 页面发布（/d/{id}/…）← GET /api/deploy/mine
 //   · 入口唯一 = 菜单行2 ★ 右侧那枚手绘图标（gaea-host _renderMySharesButton）——无文字，只画图形
 //     ★ AI 分享面板里的第二页签「我的分享」已删：那是有循环依赖（得先点某个回答才看得见）的第二套清单
-//   · 两张卡片 = 两个标签页；默认对话分享；对话为空而页面有内容 → 落到页面（不让人落在一张空表上）
-//   · 清单 = 在架清单（+ 守夜人还没清完的短暂窗口）：到期 / 撤销 / 删除 ⇒ 守夜人真删字节 → 条目消失
+//   · 底部标签栏 = 两个标签页（对话分享 / 页面发布）——移植网站钱袋卡片（swww-tip.js 的 tab rail）的 UI 逻辑：
+//     贴着面板底边、选中档与内容面板同色并去掉顶线（从底部向上凸入内容区）+ 金色底边指示条；
+//     只有选中 / 未选中两档配色（无系列色）；面板无可见标题（aria-label 兜无障碍）
+//     默认对话分享；对话为空而页面有内容 → 落到页面（不让人落在一张空表上）
+//   · 清单 = 在架清单（+ 守夜人还没清完的短暂窗口）：到期 / 删除 ⇒ 字节真删 + 行消失 → 条目消失
 //     ⇒ 不写墓碑、不留历史档案——「到期即真删」是隐私承诺，不是缺陷
-//   · 动作唯一真值 = 服务端接口；撤销 / 删除走二段确认（点一次变「确认…？」，3 秒回落）
+//   · 动作唯一真值 = 服务端接口；两个域只有一条销毁动作、一个词：**删除**
+//     （对话分享 /share/delete · 页面发布 /deploy/delete；立即下线 + 字节真删 + 行消失，无墓碑）
+//     走二段确认（点一次变「确认删除？」，3 秒回落）；行还在 = 还没删净（可再点重试）
+//   · 续费线（仅对话分享）：平时只有一枚「续费」钮（无价、误点不花钱）→ 点开画两根导线 →
+//     两个商品（1 年 / 永久）→ 点哪个哪个直接成交（选档那一步本身就是确认，无再确认）
+//     价格 / 可选项全由服务端报价（it.renew：year_ge / forever_ge）——客户端只显示，禁自己算价
 //   · 与收藏夹（floor-favs.js）同构：同一套 overlay 形态 / 同一套内嵌弹窗统一块（滚动条·拖选·暗色边界）
 
 (function () {
@@ -31,6 +39,8 @@
   var _busy = false;
   var _seq = 0;          // 请求序号（并发重拉只认最后一次；只增不回退）
   var _searchTimer = null;
+  var _paying = false;   // 一次只允许一笔续费在途（防双击 = 两次扣费）
+  var _payCid = null;    // { key, cid, at } —— 同一次续费的重试复用 cid（服务端幂等，不重复扣费）
 
   function _i(key, fb, params) {
     try { return window._i ? window._i(key, fb, params) : fb; } catch (_) { return fb; }
@@ -118,8 +128,13 @@
   }
 
   function _call(path, body, okMsg) {
-    return _api(path, { method: 'POST', body: JSON.stringify(body) }).then(function () {
-      _qoast(okMsg, 'success');
+    return _api(path, { method: 'POST', body: JSON.stringify(body) }).then(function (res) {
+      // 删除部分成功（链接已下线，字节没删净）：行留着，绝不谎报「已删净」
+      if (res && res.purged === false) {
+        _qoast(_i('mys.purgePending', '已下线；还有 {n} 个对象没删净，稍后重试或等待自动清理', { n: (res.failed || 0) }), 'error');
+      } else {
+        _qoast(okMsg, 'success');
+      }
       _load();                                    // 重拉（不在本地硬删）
     }, function (e) {
       if (e && e.status === 402) {
@@ -127,6 +142,69 @@
         return;
       }
       _qoast(_i('ai.share.fail', '操作失败：{0}', { 0: (e && e.code) || 'unknown' }), 'error');
+    });
+  }
+
+  // ── 续费（两步成交：展开 → 选档 = 确认；无再确认）──
+  function _newCid() {
+    try {
+      if (window.crypto && crypto.getRandomValues) {
+        var a = new Uint8Array(12);
+        crypto.getRandomValues(a);
+        var s = '';
+        for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
+        return Date.now().toString(36) + '-' + s;
+      }
+    } catch (_) { }
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  }
+  // 同一次续费（同一 id + 同一商品）的重试共用 cid；任何明确回执（成功/4xx）后作废，下次点击 = 新的一笔。
+  function _cidFor(key) {
+    if (_payCid && _payCid.key === key && Date.now() - _payCid.at < 600000) return _payCid.cid;
+    var c = _newCid();
+    _payCid = { key: key, cid: c, at: Date.now() };
+    return c;
+  }
+  function _lockOpts(container, dis) {
+    if (!container) return;
+    var bs = container.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) {
+      bs[i].disabled = !!dis || bs[i].classList.contains('off');
+    }
+  }
+  function _payExtend(it, tier, optsEl) {
+    if (_paying) return;
+    _paying = true;
+    _lockOpts(optsEl, true);
+    var cid = _cidFor(it.id + '|' + tier);
+    _api('/share/extend', { method: 'POST', body: JSON.stringify({ id: it.id, tier: tier, cid: cid }) }).then(function () {
+      _paying = false;
+      _payCid = null;
+      _qoast(tier === 'forever' ? _i('mys.renewUpgraded', '已升级为永久') : _i('mys.renewed', '已续费'), 'success');
+      _load();
+    }, function (e) {
+      _paying = false;
+      var code = (e && e.code) || '';
+      if (e && e.status === 402) {
+        _payCid = null;
+        _qoast(_i('ai.share.noBalance', '余额不足，需要 {0} ge', { 0: (e.payload && e.payload.needed_ge) || '?' }), 'error');
+        _lockOpts(optsEl, false);
+        return;
+      }
+      if (e && e.status >= 400 && e.status < 500) {
+        // 明确驳回（没扣费）→ cid 作废；服务端已判死（到期 / 已删 / 太大）→ 重拉让界面跟事实一致
+        _payCid = null;
+        var msg = code === 'EXPIRED' ? _i('mys.renewExpired', '已到期，无法续费')
+          : code === 'FOREVER_TOO_LARGE' ? _i('ai.share.foreverTooBig', '内容超过 512 KB，永久档不可用：请选 1 年档，或缩小范围')
+            : code === 'NOT_FOUND' ? _i('mys.renewGone', '该分享已不存在')
+              : _i('ai.share.fail', '操作失败：{0}', { 0: code || ('HTTP ' + e.status) });
+        _qoast(msg, 'error');
+        _load();
+        return;
+      }
+      // 网络层 / 5xx：不知道成没成 —— 保留 cid（再点一次同档 = 同一笔，服务端只成交一次）
+      _qoast(_i('ai.share.fail', '操作失败：{0}', { 0: code || 'unknown' }), 'error');
+      _lockOpts(optsEl, false);
     });
   }
 
@@ -146,7 +224,7 @@
     return d > 0 ? d : 0;
   }
   function _statusText(it) {
-    if (it.revoked) return _i('ai.share.revoked', '已撤销');
+    if (it.revoked) return _i('mys.purging', '待清理');
     if (it.expired) return _i('ai.share.expired', '已到期');
     if (it.tier === 'forever') return _i('ai.share.forever', '永久有效');
     var d = _leftDays(it);
@@ -208,40 +286,73 @@
       }
     }, CONFIRM_MS);
   }
+  // 续费控件：收起 = 一个「续费」钮（无价）；点开 = 根钮 + 两根导线 + 两个商品钮（1 年 / 永久）
+  function _renewCtl(it) {
+    var holder = document.createElement('span');
+    holder.className = 'qqq-mys-renews';
+    function paint(open) {
+      holder.textContent = '';
+      if (!open) {
+        holder.appendChild(_mkAct(_i('mys.renew', '续费'), '', function () { paint(true); }));
+        return;
+      }
+      holder.appendChild(_renewFork(it, function () { paint(false); }));
+    }
+    paint(false);
+    return holder;
+  }
+  function _renewFork(it, collapse) {
+    var fork = document.createElement('span');
+    fork.className = 'qqq-mys-fork';
+    fork.appendChild(_mkAct(_i('mys.renew', '续费'), 'on', function () { collapse(); }));
+    var wire = document.createElement('span');
+    wire.className = 'qqq-mys-wire';
+    wire.setAttribute('aria-hidden', 'true');
+    fork.appendChild(wire);
+    var opts = document.createElement('span');
+    opts.className = 'qqq-mys-opts';
+    var rn = it.renew || {};
+    if (rn.year_ge !== undefined && rn.year_ge !== '') {
+      opts.appendChild(_opt(it, 'year', _i('mys.renewYear', '1 年 · {0} ge', { 0: rn.year_ge }), false, '', fork));
+    }
+    if (rn.forever_ge !== undefined && rn.forever_ge !== '') {
+      opts.appendChild(_opt(it, 'forever', _i('mys.renewForever', '永久 · {0} ge', { 0: rn.forever_ge }), false, '', fork));
+    } else {
+      // 永久档被体积闸挡住（与 create 同一常量 512 KiB）：如实置灰 + 说清为什么
+      opts.appendChild(_opt(it, 'forever', _i('mys.renewForeverBlocked', '永久'), true,
+        _i('ai.share.foreverTooBig', '内容超过 512 KB，永久档不可用：请选 1 年档，或缩小范围'), fork));
+    }
+    if (opts.children.length === 1) fork.classList.add('one');
+    fork.appendChild(opts);
+    return fork;
+  }
+  function _opt(it, tier, label, off, title, optsEl) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'qqq-mys-act qqq-mys-opt' + (off ? ' off' : '');
+    b.textContent = label;
+    if (title) b.title = title;
+    if (off) b.disabled = true;
+    else b.addEventListener('click', function (e) { e.stopPropagation(); _payExtend(it, tier, optsEl); });
+    return b;
+  }
+
   function _acts(it, isChat) {
     var out = [];
     var url = WEB + (isChat ? '/p/' : '/d/') + it.id;
-    if (!it.revoked) {
+    if (!_dead(it)) {
       out.push(_mkAct(_i('ai.share.copy', '复制链接'), '', function () { _copyLink(url); }));
       out.push(_mkAct(_i('ai.share.open', '在浏览器打开'), '', function () { _openUrl(url); }));
     }
-    if (isChat) {
-      // 续期只对付费有期限档露出：免费档服务端 409（否则每日续一期 = 永久免费在架），永久档无需续
-      if (!it.revoked && it.tier !== 'trial' && it.tier !== 'forever') {
-        out.push(_mkAct(_i('ai.share.extend', '续期 1 年（1 ge）'), '', function () {
-          _call('/share/extend', { id: it.id, tier: 'year' }, _i('ai.share.extended', '已续期'));
-        }));
-      }
-      if (!it.revoked) {
-        out.push(_mkAct(_i('ai.share.revoke', '撤销'), 'danger', function (b) {
-          _confirm(b, _i('mys.confirmRevoke', '确认撤销？'), function () {
-            _call('/share/revoke', { id: it.id }, _i('ai.share.revoked2', '已撤销'));
-          });
-        }));
-      }
-      out.push(_mkAct(_i('ai.share.remove', '删除'), 'danger', function (b) {
-        _confirm(b, _i('mys.confirmRemove', '确认删除？'), function () {
-          _call('/share/delete', { id: it.id }, _i('ai.share.removed', '已删除'));
-        });
-      }));
-    } else if (!it.revoked) {
-      // 页面发布：撤销 = purge（连行一起删，我的发布里没有第二条删除语义）
-      out.push(_mkAct(_i('ai.share.revoke', '撤销'), 'danger', function (b) {
-        _confirm(b, _i('mys.confirmRevoke', '确认撤销？'), function () {
-          _call('/deploy/revoke', { id: it.id, purge: true }, _i('ai.share.revoked2', '已撤销'));
-        });
-      }));
-    }
+    // 续费：只有服务端报价可续（it.renew 存在 = 在架且非永久）才出现——到期 / 已删 / 永久一律没有这个钮
+    if (isChat && it.renew) out.push(_renewCtl(it));
+    // 删除 = 两域唯一销毁动作（词 / 语义 / 后果全一致：立即下线 + 字节真删 + 行消失，无墓碑）。
+    // 行还在 = 还没删净（revoked 但字节未清）→ 仍给删除钮重试；守夜人每 10 分钟也会接着删。
+    out.push(_mkAct(_i('ai.share.remove', '删除'), 'danger', function (b) {
+      _confirm(b, _i('mys.confirmRemove', '确认删除？'), function () {
+        _call(isChat ? '/share/delete' : '/deploy/delete', { id: it.id }, _i('ai.share.removed', '已删除'));
+      });
+    }));
     return out;
   }
   function _row(it) {
@@ -305,12 +416,6 @@
     var panel = document.createElement('div');
     panel.className = 'qqq-mys-panel';
 
-    var head = document.createElement('div');
-    head.className = 'qqq-mys-head';
-    var title = document.createElement('div');
-    title.className = 'qqq-mys-title';
-    head.appendChild(title);
-
     var tabs = document.createElement('div');
     tabs.className = 'qqq-mys-tabs';
     var cards = [];
@@ -318,6 +423,7 @@
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'qqq-mys-card';
+      b.dataset.tab = d[0];
       var nm = document.createElement('span');
       nm.className = 'qqq-mys-card-name';
       var n = document.createElement('span');
@@ -346,17 +452,16 @@
     var listEl = document.createElement('div');
     listEl.className = 'qqq-mys-list';
 
-    panel.appendChild(head);
-    panel.appendChild(tabs);
     panel.appendChild(search);
     panel.appendChild(listEl);
+    panel.appendChild(tabs);
     ov.appendChild(panel);
     ov.addEventListener('mousedown', function (e) { if (e.target === ov) _close(); });
     panel.addEventListener('mousedown', function (e) { e.stopPropagation(); });
 
     document.body.appendChild(ov);
     _ov = ov;
-    _ov._title = title;
+    _ov._panel = panel;
     _ov._search = search;
     _ov._list = listEl;
     _ov._cards = cards;
@@ -370,7 +475,7 @@
 
   function _render() {
     if (!_ov) return;
-    _ov._title.textContent = _i('ai.share.tabMine', '我的分享');
+    _ov._panel.setAttribute('aria-label', _i('ai.share.tabMine', '我的分享'));
     _ov._search.placeholder = _i('mys.searchPh', '搜索标题或链接');
     var cards = _ov._cards;
     for (var i = 0; i < cards.length; i++) {

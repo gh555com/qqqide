@@ -1691,6 +1691,7 @@ html[data-theme="dark"] .qc-pop {
   max-height: 74vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: var(--background-color);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
@@ -1698,39 +1699,48 @@ html[data-theme="dark"] .qc-pop {
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
   font-size: 14px;
 }
-.qqq-mys-head {
-  padding: 16px 20px 10px;
-}
-.qqq-mys-title {
-  font-size: 15px;
-  font-weight: 600;
-}
-/* 两张卡片 = 两个标签页（当前页那张描边变金） */
+/* 底部标签栏 —— 移植网站钱袋卡片（gaea swww-tip.js 的 tab rail）的 UI 逻辑，只有选中 / 未选中两档配色：
+   未选中 = 栅栏底色（--card-bg）+ 顶部细线（--border-color）；
+   选中   = 内容面板同色（--background-color）+ 去掉顶部细线 + 底边金色指示条（--yellow）
+   ⇒ 选中档从底部向上「凸入」内容区（下往上凸入，不是顶部往下）。无系列色、无第二套配色。 */
 .qqq-mys-tabs {
+  flex: none;
   display: flex;
-  gap: 10px;
-  padding: 0 20px 10px;
+  background: var(--card-bg);
+  border-radius: 0 0 9px 9px;
+  overflow: hidden;
 }
 .qqq-mys-card {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: transparent;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px 8px;
+  border: none;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: var(--card-bg);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
 .qqq-mys-card:hover {
   color: var(--text-primary);
 }
 .qqq-mys-card.on {
-  color: var(--text-primary);
-  border-color: var(--yellow);
+  z-index: 1;
+  border-top: none;
+  border-bottom-color: var(--yellow);
+  background: var(--background-color);
+  color: var(--yellow);
+  font-weight: 700;
 }
 .qqq-mys-card-name {
   white-space: nowrap;
@@ -1744,7 +1754,7 @@ html[data-theme="dark"] .qc-pop {
 }
 .qqq-mys-search {
   box-sizing: border-box;
-  margin: 0 20px 10px;
+  margin: 14px 20px 10px;
   padding: 7px 10px;
   font-size: 13px;
   color: var(--text-primary);
@@ -1807,6 +1817,7 @@ html[data-theme="dark"] .qc-pop {
 .qqq-mys-acts {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   margin-top: 7px;
 }
@@ -1828,6 +1839,84 @@ html[data-theme="dark"] .qc-pop {
 .qqq-mys-act[data-armed="1"] {
   color: var(--red);
   border-color: var(--red);
+}
+/* 续费线（展开态）：根钮 ─ 两根导线 ─ 两个商品钮（1 年 / 永久）。
+   几何是定值：选项钮 border-box 26px / 间距 4px ⇒ 导线竖段恰好从两个钮的中心（13px / 43px）起止；
+   单选项时（.one）竖段取消，只剩一根直通线（stem 100%）。导线用中性分隔线色（--border-strong），不加新色。 */
+.qqq-mys-renews {
+  display: inline-flex;
+  align-items: center;
+}
+.qqq-mys-fork {
+  display: inline-flex;
+  align-items: center;
+}
+.qqq-mys-act.on {
+  color: var(--text-primary);
+  border-color: var(--yellow);
+}
+.qqq-mys-wire {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 56px;
+}
+.qqq-mys-wire::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 4px;
+  height: 1px;
+  background: var(--border-strong);
+}
+.qqq-mys-wire::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 13px;
+  bottom: 13px;
+  width: 1px;
+  background: var(--border-strong);
+}
+.qqq-mys-fork.one .qqq-mys-wire {
+  height: 26px;
+}
+.qqq-mys-fork.one .qqq-mys-wire::before {
+  width: 100%;
+}
+.qqq-mys-fork.one .qqq-mys-wire::after {
+  display: none;
+}
+.qqq-mys-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.qqq-mys-opt {
+  position: relative;
+  box-sizing: border-box;
+  height: 26px;
+  padding: 0 9px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+.qqq-mys-opt::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: 5px;
+  height: 1px;
+  background: var(--border-strong);
+}
+.qqq-mys-opt:hover:not(:disabled) {
+  border-color: var(--yellow);
+}
+.qqq-mys-opt.off,
+.qqq-mys-opt:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .qqq-mys-empty {
   padding: 30px 10px;
