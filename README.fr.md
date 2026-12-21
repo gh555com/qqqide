@@ -17,7 +17,7 @@
 
 > Imaginez : aujourd'hui vous utilisez Doubao, demain GPT, après-demain Qwen. Si vous voulez simplement retrouver un ou deux mots-clés dans toute votre histoire, comment feriez-vous ? Vous ne pouvez pas — il n'y a pas de matière première. **qqqide le peut.**
 >
-> qqqide a été conçu dès le départ pour résoudre ce problème. Il peut se connecter à n'importe quel grand modèle, et sa structure adressable à cinq niveaux **project → quest → floor → house → room**, objet d'une demande de brevet, conserve toute votre histoire comme matière première : le raisonnement de l'IA, vos échanges avec elle, chaque commande exécutée par l'IA. Vous pouvez même retrouver cette tâche au milieu d'une mer d'historique à partir d'un ou deux paramètres de commande.
+> [qqqide a été conçu dès le départ pour résoudre ce problème.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Il peut se connecter à n'importe quel grand modèle, et sa structure adressable à cinq niveaux **project → quest → floor → house → room**, objet d'une demande de brevet, conserve toute votre histoire comme matière première : le raisonnement de l'IA, vos échanges avec elle, chaque commande exécutée par l'IA. Vous pouvez même retrouver cette tâche au milieu d'une mer d'historique à partir d'un ou deux paramètres de commande.
 >
 > **Vraiment la recherche plein texte ultime.**
 >
@@ -35,25 +35,27 @@
 
 ## Points forts
 
+- **Portable par conception — la seule édition.** Aucun encombrement sur le lecteur C : décompressez pour installer, supprimez pour désinstaller.
+
+- **Ultra-léger.** À constater tout de suite : 1/10 de l'empreinte mémoire.
+
 - **Collez tout, en WYSIWYG.** Captures d'écran, fichiers image / vidéo / audio, dossiers, pages HTML et fragments du presse-papiers se collent directement dans n'importe quel document — `.md`, `.txt`, extensions personnalisées, voire fichiers sans extension — et s'affichent sur place sous forme de cadres vivants que vous pouvez prévisualiser, lire et exporter.
 
   **Sans équivalent :** une façon de composer ses idées qui n'existe nulle part ailleurs sur terre.
 
 - **Gestionnaire de fichiers Roam.** Navigation sur toute la machine (pas seulement le projet en cours).
 
+- [**Viewport IA exclusif.** Une seule fenêtre coordonne le développement de plusieurs projets (particulièrement avantageux pour le développement conjoint front-end / back-end).](https://www.gh555.com/gaea/d/qqqide?lang=fr#docs/add-project)
+
 - **Trois en un.** Trois panneaux natifs et unifiés, un agent IA et une mémoire partagés, un vrai multitâche parallèle, plus une surveillance et un guidage élégants (idéal sur un écran 4K).
 
 - **N'importe quel modèle.** BYOK — n'importe quelle clé API personnalisée + des modèles locaux.
 
-- **Cœur timeline maison (brevet déposé).** Deux articles : [Article 1](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) · [Article 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability)
+- **Cœur timeline maison (brevet déposé).** [Article 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Article 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
-- **Portable par conception — la seule édition.** Aucun encombrement sur le lecteur C : décompressez pour installer, supprimez pour désinstaller.
-
-- **Ultra-léger.** À constater tout de suite : 1/10 de l'empreinte mémoire.
+- **Rapport qualité-prix imbattable.** En ressources consommées, en temps de développeur consommé, en argent consommé. Nous vous offrons une période gratuite généreuse — de quoi évaluer et répondre par vous-même : jusqu'où puis-je aller ?
 
 - **Multiplateforme.** Versions couvertes : Windows 7 SP1 → 11, macOS (Intel et Apple Silicon), Linux x64.
-
-- **Rapport qualité-prix imbattable.** En ressources consommées, en temps de développeur consommé, en argent consommé. Nous vous offrons une période gratuite généreuse — constatez-le : le roi absolu du rapport qualité-prix !
 
 ## Architecture
 

@@ -17,7 +17,7 @@
 
 > Stellen Sie sich vor: Heute nutzen Sie Doubao, morgen GPT, übermorgen Qwen. Wenn Sie nur ein oder zwei Stichwörter aus Ihrer gesamten Historie finden wollen — wie würden Sie das anstellen? Sie können es nicht — es gibt keinen Rohstoff. **qqqide kann es.**
 >
-> qqqide wurde von Anfang an entworfen, um genau dieses Problem zu lösen. Es lässt sich an jedes große Modell anbinden, und seine zum Patent angemeldete fünfstufig adressierbare Struktur **project → quest → floor → house → room** bewahrt Ihre gesamte Historie als Rohstoff auf: die Überlegungen der KI, Ihren Dialog mit ihr, jeden Befehl, den die KI ausgeführt hat. Sie können jene Aufgabe sogar anhand eines oder zweier Befehlsparameter aus einem Meer von Historie wiederfinden.
+> [qqqide wurde von Anfang an entworfen, um genau dieses Problem zu lösen.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Es lässt sich an jedes große Modell anbinden, und seine zum Patent angemeldete fünfstufig adressierbare Struktur **project → quest → floor → house → room** bewahrt Ihre gesamte Historie als Rohstoff auf: die Überlegungen der KI, Ihren Dialog mit ihr, jeden Befehl, den die KI ausgeführt hat. Sie können jene Aufgabe sogar anhand eines oder zweier Befehlsparameter aus einem Meer von Historie wiederfinden.
 >
 > **Wirklich die ultimative Volltextsuche.**
 >
@@ -35,25 +35,27 @@
 
 ## Highlights
 
+- **Von Grund auf portabel — die einzige Edition.** Kein Platzbedarf auf Laufwerk C: Entpacken heißt installieren, Löschen heißt deinstallieren.
+
+- **Extrem leicht.** Überzeugen Sie sich gleich: 1/10 Speicherbedarf.
+
 - **Alles einfügen, WYSIWYG.** Screenshots, Bild- / Video- / Audiodateien, Ordner, HTML-Seiten und Clipboard-Fragmente werden direkt in jedes Dokument eingefügt — `.md`, `.txt`, eigene Dateiendungen, sogar Dateien ohne Endung — und dort als lebendige Rahmen dargestellt, die Sie ansehen, abspielen und exportieren können.
 
   **Einzigartig:** eine Art, Ideen zu komponieren, die es sonst nirgends auf der Welt gibt.
 
 - **Roam-Dateimanager.** Navigation über den gesamten Rechner (nicht nur im aktuellen Projekt).
 
+- [**Eigener KI-Viewport.** Ein Fenster koordiniert die Entwicklung mehrerer Projekte (besonders vorteilhaft für gemeinsame Frontend-/Backend-Entwicklung).](https://www.gh555.com/gaea/d/qqqide?lang=de#docs/add-project)
+
 - **Drei in eins.** Drei Panels nativ vereint, mit gemeinsamem KI-Agenten und Gedächtnis, echtem parallelem Multitasking und eleganter Überwachung und Führung (am besten auf einem 4K-Display).
 
 - **Jedes Modell.** BYOK — beliebiger eigener API-Schlüssel + lokale Modelle.
 
-- **Hausgemachter Timeline-Kern (Patent angemeldet).** Zwei Papers: [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability)
+- **Hausgemachter Timeline-Kern (Patent angemeldet).** [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
-- **Von Grund auf portabel — die einzige Edition.** Kein Platzbedarf auf Laufwerk C: Entpacken heißt installieren, Löschen heißt deinstallieren.
-
-- **Extrem leicht.** Überzeugen Sie sich gleich: 1/10 Speicherbedarf.
+- **Unschlagbares Preis-Leistungs-Verhältnis.** Gemessen an verbrauchten Ressourcen, verbrauchter Entwicklerzeit, verbrauchtem Geld. Wir geben Ihnen eine großzügige kostenlose Phase — genug, damit Sie selbst bewerten und beantworten können: Wie weit komme ich?
 
 - **Plattformübergreifend.** Versionsabdeckung: Windows 7 SP1 → 11, macOS (Intel und Apple Silicon), Linux x64.
-
-- **Unschlagbares Preis-Leistungs-Verhältnis.** Gemessen an verbrauchten Ressourcen, verbrauchter Entwicklerzeit, verbrauchtem Geld. Wir geben Ihnen eine großzügige kostenlose Phase — überzeugen Sie sich selbst: der absolute Preis-Leistungs-König!
 
 ## Architektur
 

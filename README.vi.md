@@ -17,7 +17,7 @@
 
 > Hãy hình dung: hôm nay bạn dùng Doubao, mai dùng GPT, ngày kia dùng Qwen. Nếu bạn chỉ muốn tìm một hai từ khóa trong toàn bộ lịch sử của mình, bạn sẽ làm thế nào? Không thể — vì không có nguyên liệu. **qqqide làm được.**
 >
-> qqqide được thiết kế ngay từ đầu để giải quyết chính bài toán này. Nó kết nối được với bất kỳ mô hình lớn nào, và cấu trúc định địa chỉ năm cấp **project → quest → floor → house → room** (đã nộp đơn xin bằng sáng chế) lưu giữ toàn bộ lịch sử của bạn như nguyên liệu: từ lập luận của AI, cuộc trò chuyện giữa hai bên, đến từng lệnh mà AI đã thực thi. Bạn thậm chí có thể dùng một hai tham số lệnh để tìm lại nhiệm vụ đó giữa biển lịch sử.
+> [qqqide được thiết kế ngay từ đầu để giải quyết chính bài toán này.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Nó kết nối được với bất kỳ mô hình lớn nào, và cấu trúc định địa chỉ năm cấp **project → quest → floor → house → room** (đã nộp đơn xin bằng sáng chế) lưu giữ toàn bộ lịch sử của bạn như nguyên liệu: từ lập luận của AI, cuộc trò chuyện giữa hai bên, đến từng lệnh mà AI đã thực thi. Bạn thậm chí có thể dùng một hai tham số lệnh để tìm lại nhiệm vụ đó giữa biển lịch sử.
 >
 > **Thực sự là tìm kiếm toàn văn tối thượng.**
 >
@@ -35,25 +35,27 @@
 
 ## Điểm nổi bật
 
+- **Di động từ thiết kế — bản chính thức chỉ có bản di động.** Không chiếm chỗ trên ổ C: giải nén là cài, xóa là gỡ.
+
+- **Siêu nhẹ.** Bạn có thể thấy ngay: 1/10 mức dùng bộ nhớ.
+
 - **Dán mọi thứ, WYSIWYG.** Ảnh chụp màn hình, tệp hình ảnh / video / âm thanh, thư mục, trang HTML và đoạn clipboard được dán thẳng vào bất kỳ tài liệu nào — `.md`, `.txt`, phần mở rộng tùy chỉnh, thậm chí tệp không có phần mở rộng — và hiển thị ngay tại chỗ dưới dạng khung sống có thể xem trước, phát và xuất.
 
   **Độc nhất vô nhị:** một cách sắp xếp ý tưởng không nơi nào khác trên thế giới có.
 
 - **Trình quản lý tệp Roam.** Điều hướng khắp toàn máy (không chỉ dự án hiện tại).
 
+- [**Khung nhìn AI độc đáo.** Một cửa sổ có thể điều phối phát triển nhiều dự án (đặc biệt có lợi cho phát triển kết hợp front-end và back-end).](https://www.gh555.com/gaea/d/qqqide?lang=vi#docs/add-project)
+
 - **Ba trong một.** Ba bảng điều khiển nguyên bản hợp nhất, dùng chung tác nhân AI và bộ nhớ, đa nhiệm song song thật sự, kèm giám sát và dẫn dắt tinh tế (trải nghiệm tốt hơn trên màn hình 4K).
 
 - **Bất kỳ mô hình nào.** BYOK — kết nối mọi API Key tùy chỉnh + mô hình cục bộ.
 
-- **Lõi timeline tự phát triển (đã nộp đơn patent).** Hai bài báo: [Bài 1](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) · [Bài 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability)
+- **Lõi timeline tự phát triển (đã nộp đơn patent).** [Bài 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Bài 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
-- **Di động từ thiết kế — bản chính thức chỉ có bản di động.** Không chiếm chỗ trên ổ C: giải nén là cài, xóa là gỡ.
-
-- **Siêu nhẹ.** Bạn có thể thấy ngay: 1/10 mức dùng bộ nhớ.
+- **Giá trị vượt trội.** Từ tài nguyên tiêu thụ, thời gian nhà phát triển tiêu thụ, tiền bạc tiêu thụ. Chúng tôi trao bạn thời gian miễn phí đủ dài — để bạn tự đánh giá và trả lời: tôi có thể đi xa đến đâu?
 
 - **Đa nền tảng.** Độ phủ phiên bản: Windows 7 SP1 → 11, macOS (Intel và Apple Silicon), Linux x64.
-
-- **Giá trị vượt trội.** Từ tài nguyên tiêu thụ, thời gian nhà phát triển tiêu thụ, tiền bạc tiêu thụ. Chúng tôi trao bạn thời gian miễn phí đủ dài — hãy tự chứng kiến: đỉnh cao tuyệt đối về giá trị trên chi phí!
 
 ## Kiến trúc
 

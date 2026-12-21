@@ -17,7 +17,7 @@
 
 > Picture this: today you use Doubao, tomorrow GPT, the day after tomorrow Qwen. If all you want is to find one or two keywords out of all your history, how would you do it? You can't — there is no raw material. **qqqide can.**
 >
-> qqqide was designed from the very beginning to solve that problem. It connects to any large model, and its patent-pending **project → quest → floor → house → room** five-level addressable structure preserves all of your history as raw material: the AI's reasoning, your dialogue with it, every command the AI executed. You can even recover that one task from a sea of history by one or two command parameters.
+> [qqqide was designed from the very beginning to solve that problem.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) It connects to any large model, and its patent-pending **project → quest → floor → house → room** five-level addressable structure preserves all of your history as raw material: the AI's reasoning, your dialogue with it, every command the AI executed. You can even recover that one task from a sea of history by one or two command parameters.
 >
 > **Truly the ultimate full-text search.**
 >
@@ -35,25 +35,27 @@
 
 ## Highlights
 
+- **Portable by design — the only edition.** No space taken on the C: drive: unzip to install, delete to uninstall.
+
+- **Ultra-light.** See it for yourself right now: 1/10 memory footprint.
+
 - **Paste everything, WYSIWYG.** Screenshots, image / video / audio files, folders, HTML pages and clipboard fragments paste straight into any document — `.md`, `.txt`, custom extensions, even extension-less files — and render in place as live frames you can preview, play and export.
 
   **One of a kind:** a way of composing ideas that exists nowhere else on earth.
 
 - **Roam file manager.** Navigation across the whole machine (not just the current project).
 
+- [**Original AI viewport.** One window orchestrates development across multiple projects (especially useful for joint front-end / back-end work).](https://www.gh555.com/gaea/d/qqqide?lang=en#docs/add-project)
+
 - **Three-in-one.** Three panels native and unified, sharing one AI agent and memory, with true parallel multi-tasking, plus graceful monitoring and guidance (best experienced on a 4K display).
 
 - **Any model.** BYOK — plug in any custom API key, plus local models.
 
-- **In-house, patent-pending timeline core.** Two papers: [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability)
+- **In-house, patent-pending timeline core.** [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
-- **Portable by design — the only edition.** No space taken on the C: drive: unzip to install, delete to uninstall.
-
-- **Ultra-light.** See it for yourself right now: 1/10 memory footprint.
+- **Unbeatable value.** In resources consumed, developer time consumed, money consumed. We give you a generous free period — enough for you to evaluate and answer: how far can I go?
 
 - **Cross-platform.** Version coverage: Windows 7 SP1 → 11, macOS (Intel and Apple Silicon), Linux x64.
-
-- **Unbeatable value.** In resources consumed, developer time consumed, money consumed. We give you a generous free period — see for yourself: the absolute value-for-money king.
 
 ## Architecture
 

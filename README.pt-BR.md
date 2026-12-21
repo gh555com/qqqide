@@ -17,7 +17,7 @@
 
 > Pense assim: hoje você usa o Doubao, amanhã o GPT, depois de amanhã o Qwen. Se você só quer encontrar uma ou duas palavras-chave em todo o seu histórico, como faria? Não consegue — não há matéria-prima. **O qqqide consegue.**
 >
-> O qqqide foi projetado desde o início para resolver esse problema. Ele se conecta a qualquer modelo grande e sua estrutura endereçável de cinco níveis **project → quest → floor → house → room**, com patente requerida, preserva todo o seu histórico como matéria-prima: o raciocínio da IA, o diálogo de vocês, cada comando executado pela IA. Você pode até recuperar aquela tarefa de um mar de histórico com um ou dois parâmetros de comando.
+> [O qqqide foi projetado desde o início para resolver esse problema.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Ele se conecta a qualquer modelo grande e sua estrutura endereçável de cinco níveis **project → quest → floor → house → room**, com patente requerida, preserva todo o seu histórico como matéria-prima: o raciocínio da IA, o diálogo de vocês, cada comando executado pela IA. Você pode até recuperar aquela tarefa de um mar de histórico com um ou dois parâmetros de comando.
 >
 > **Verdadeiramente a busca em texto completo definitiva.**
 >
@@ -35,25 +35,27 @@
 
 ## Destaques
 
+- **Portátil por concepção — a única edição.** Sem ocupar espaço na unidade C: extrair é instalar, excluir é desinstalar.
+
+- **Leveza extrema.** Confira agora mesmo: 1/10 de memória.
+
 - **Cole tudo, WYSIWYG.** Capturas de tela, arquivos de imagem / vídeo / áudio, pastas, páginas HTML e trechos da área de transferência são colados diretamente em qualquer documento — `.md`, `.txt`, extensões personalizadas, até arquivos sem extensão — e renderizados ali mesmo como quadros vivos que você pode visualizar, reproduzir e exportar.
 
   **Única no mundo:** uma forma de compor ideias que não existe em nenhum outro lugar.
 
 - **Gerenciador de arquivos Roam.** Navegação por toda a máquina (não apenas o projeto atual).
 
+- [**Viewport de IA próprio.** Uma única janela coordena o desenvolvimento de vários projetos (especialmente vantajoso para o desenvolvimento conjunto de front-end e back-end).](https://www.gh555.com/gaea/d/qqqide?lang=pt-BR#docs/add-project)
+
 - **Três em um.** Três painéis nativos e unificados, agente e memória de IA compartilhados, multitarefa de verdade em paralelo, além de monitoramento e orientação elegantes (melhor em um monitor 4K).
 
 - **Qualquer modelo.** BYOK — conecte qualquer API Key personalizada + modelos locais.
 
-- **Núcleo timeline próprio (patente depositada).** Dois artigos: [Artigo 1](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) · [Artigo 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability)
+- **Núcleo timeline próprio (patente depositada).** [Artigo 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Artigo 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
-- **Portátil por concepção — a única edição.** Sem ocupar espaço na unidade C: extrair é instalar, excluir é desinstalar.
-
-- **Leveza extrema.** Confira agora mesmo: 1/10 de memória.
+- **Custo-benefício imbatível.** Em recursos consumidos, tempo de desenvolvedor consumido, dinheiro consumido. Damos a você um período gratuito suficiente — para você avaliar e responder: até onde posso ir?
 
 - **Multiplataforma.** Cobertura de versões: Windows 7 SP1 → 11, macOS (Intel e Apple Silicon), Linux x64.
-
-- **Custo-benefício imbatível.** Em recursos consumidos, tempo de desenvolvedor consumido, dinheiro consumido. Damos a você um período gratuito generoso — confira: o rei absoluto do custo-benefício!
 
 ## Arquitetura
 
