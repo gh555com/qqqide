@@ -39,6 +39,8 @@
 
   **Độc nhất vô nhị:** một cách sắp xếp ý tưởng không nơi nào khác trên thế giới có.
 
+- **Trình quản lý tệp Roam.** Điều hướng khắp toàn máy (không chỉ dự án hiện tại).
+
 - **Ba trong một.** Ba bảng điều khiển nguyên bản hợp nhất, dùng chung tác nhân AI và bộ nhớ, đa nhiệm song song thật sự, kèm giám sát và dẫn dắt tinh tế (trải nghiệm tốt hơn trên màn hình 4K).
 
 - **Bất kỳ mô hình nào.** BYOK — kết nối mọi API Key tùy chỉnh + mô hình cục bộ.

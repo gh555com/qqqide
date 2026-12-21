@@ -39,6 +39,8 @@
 
   **Sans équivalent :** une façon de composer ses idées qui n'existe nulle part ailleurs sur terre.
 
+- **Gestionnaire de fichiers Roam.** Navigation sur toute la machine (pas seulement le projet en cours).
+
 - **Trois en un.** Trois panneaux natifs et unifiés, un agent IA et une mémoire partagés, un vrai multitâche parallèle, plus une surveillance et un guidage élégants (idéal sur un écran 4K).
 
 - **N'importe quel modèle.** BYOK — n'importe quelle clé API personnalisée + des modèles locaux.

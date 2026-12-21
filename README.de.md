@@ -39,6 +39,8 @@
 
   **Einzigartig:** eine Art, Ideen zu komponieren, die es sonst nirgends auf der Welt gibt.
 
+- **Roam-Dateimanager.** Navigation über den gesamten Rechner (nicht nur im aktuellen Projekt).
+
 - **Drei in eins.** Drei Panels nativ vereint, mit gemeinsamem KI-Agenten und Gedächtnis, echtem parallelem Multitasking und eleganter Überwachung und Führung (am besten auf einem 4K-Display).
 
 - **Jedes Modell.** BYOK — beliebiger eigener API-Schlüssel + lokale Modelle.

@@ -39,6 +39,8 @@
 
   **Única en el mundo:** una forma de componer ideas que no existe en ningún otro lugar.
 
+- **Gestor de archivos Roam.** Navegación por toda la máquina (no solo el proyecto actual).
+
 - **Tres en uno.** Tres paneles nativos y unificados, con agente y memoria de IA compartidos, multitarea realmente en paralelo y una supervisión y guía elegantes (mejor con un monitor 4K).
 
 - **Cualquier modelo.** BYOK — conecta cualquier API Key personalizada + modelos locales.

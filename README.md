@@ -39,6 +39,8 @@
 
   **One of a kind:** a way of composing ideas that exists nowhere else on earth.
 
+- **Roam file manager.** Navigation across the whole machine (not just the current project).
+
 - **Three-in-one.** Three panels native and unified, sharing one AI agent and memory, with true parallel multi-tasking, plus graceful monitoring and guidance (best experienced on a 4K display).
 
 - **Any model.** BYOK — plug in any custom API key, plus local models.
