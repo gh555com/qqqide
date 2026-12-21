@@ -67,9 +67,8 @@
 
     // ── 常量 ──
     //   帧高度不再硬编码：frameDom._zoneH 由 frame-renderer 按帧族/偏好/媒体尺寸算出
-    //   锚点格式 v2：引号式（文件名含空白/锚点字符时）| 裸名式（向后兼容）
-    //   语法: 📎{sha≤64}:{名} | 📎{sha≤64}:"{含空格 名}"
-    this.ANCHOR_REGEX = /\u{1F4CE}([a-fA-F0-9]{0,64}):(?:"([^"\r\n]+)"|([^\s\u{1F4CE}\u{1F4C1}]+))/gu;
+    //   锚点语法（唯一真理 = core/paste-anchor.js，正则每次新实例——lastIndex 不跨视口共享）
+    this.ANCHOR_REGEX = QQQPasteAnchor.regex();
   }
 
   // ═══ 主入口: ViewportMachine ═══
@@ -435,27 +434,13 @@
       return tail.trim() ? tail : '';
     },
 
-    // 锚点路径候选根（.qqqvault 优先；同目录裸路径兑底）
+    // 锚点路径候选根（.qqqvault 优先；同目录裸路径兑底）——唯一真理 = core/paste-anchor.js
     _baseDirs: function (vp) {
-      var baseDirs = [];
       var cf = vp.filePath;
       if (!cf) {
         try { cf = vp.editor && vp.editor._qqqFilePath; } catch (_) {}
       }
-      if (cf) {
-        var sep = cf.indexOf('\\') >= 0 ? '\\' : '/';
-        var cfDir = cf.slice(0, cf.lastIndexOf(sep));
-        if (cfDir) {
-          baseDirs.push(cfDir + sep + '_qqqvault');
-          baseDirs.push(cfDir);
-        }
-      }
-      if (window._workspaceRoot) {
-        var ws = window._workspaceRoot.replace(/\\/g, '/').replace(/\/$/, '');
-        baseDirs.push(ws + '/_qqqvault');
-        baseDirs.push(ws);
-      }
-      return baseDirs;
+      return QQQPasteAnchor.baseDirs(cf || '', { wsRoot: window._workspaceRoot || '' });
     },
 
     _guessType: function (fileName) {

@@ -770,9 +770,10 @@ async function _executeSend(intent) {
                     } else {
                         try {
                             var fc = await _bridgeChip.fs.read(p);
-                            if (!fc && fc !== '') { contentParts.push('[File: ' + p + ']\n(read error: null result)'); continue; }
-                            // ★ 统一内容门
-                            fc = (typeof ContentGateway !== 'undefined' && ContentGateway.gate) ? ContentGateway.gate(fc) : fc;
+                            if (!fc && fc !== '') { contentParts.push('[File: ' + p + ']\n(read error: null result)'); continue; }                            // ★ 统一内容门（gateForAI：截断 + 粘贴锚点投影；sourcePath = 附件本体）
+                            fc = (typeof ContentGateway !== 'undefined' && ContentGateway.gateForAI)
+                                ? await ContentGateway.gateForAI(fc, { sourcePath: p })
+                                : ((typeof ContentGateway !== 'undefined' && ContentGateway.gate) ? ContentGateway.gate(fc) : fc);
                             contentParts.push('[File: ' + p + ']\n```\n' + fc + '\n```');
                         } catch (e) { contentParts.push('[File: ' + p + ']\n(read error: ' + e.message + ')'); }
                     }

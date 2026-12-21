@@ -165,6 +165,12 @@ window._injectRuleRefs = async function (rawText, bridge) {
             if (!_st || _st.isDir) continue;
             var _fc = await bridge.fs.read(_fp);
             if (_fc && _fc.length > 50) {
+                // 预加载文档里的 📎 锚点 → 素材清单（与工具结果同一投影；不吃尺寸门，保持原有注入语义）
+                try {
+                    if (typeof QQQPasteAnchor !== 'undefined' && QQQPasteAnchor.projectForAI) {
+                        _fc = await QQQPasteAnchor.projectForAI(_fc, { sourcePath: _fp, bridge: bridge });
+                    }
+                } catch (_p) { /* 投影失败保留原文 */ }
                 _injected.push('\n═══ AUTO-LOADED: ' + _fp + ' ═══\n' + _fc.replace(/\r\n/g, '\n'));
             }
         } catch (_) { }

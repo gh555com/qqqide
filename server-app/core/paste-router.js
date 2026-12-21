@@ -42,17 +42,9 @@
   var _pasteHandler = null;  // bound handler for cleanup
 
   // ═══ Token 生成 ═══
-  // ★ 引号式令牌：文件名含空白（空格）或锚点字符（📎/📁）时必须用 ASCII " 包裹——
-  //   旧式裸令牌在第一个空格处被锚点正则截断（📎:松尾早人 - xxx.mp3 → 只剩「松尾早人」）
-  //   → 路径解析必然落空 → 帧不显示/错帧。NTFS 禁止文件名含 " → 包裹零歧义。
-  //   与 AI 面板 chip 引号约定（铁律 §8.5）对齐；viewport-machine 正则双式兼容。
+  // 协议唯一真理 = core/paste-anchor.js（格式/解析/引号/候选根/AI 投影）；此处只决定写前 12 位。
   function _makeAnchorToken(sha256, fileName) {
-    var prefix = (sha256 || '').slice(0, 12);
-    var name = String(fileName || 'file');
-    // ★ 必须带 u 标志（2026-09-27 修）：缺 u 时 \u{...} 退化为字面字符类，'1F4CE{}u' 等
-    //   普通字符也命中 → 无空格文件名被误加引号（曾被咬：20260926-1527-00.1807203.mp4）。
-    if (/[\s\u{1F4CE}\u{1F4C1}]/u.test(name)) name = '"' + name + '"';
-    return '\u{1F4CE}' + prefix + ':' + name;
+    return QQQPasteAnchor.format(String(sha256 || '').slice(0, 12), fileName || 'file');
   }
 
   // ═══ VIG 履历埋点（老 q3 savePasteStats 语义：一次粘贴动作 n+1，字节累加） ═══

@@ -80,6 +80,26 @@
         return head + '\n\n... [' + str.length + ' chars total, showing first ' + CTX_HEAD_CHARS + ' + last ' + CTX_TAIL_CHARS + ' chars] ...\n\n' + tail;
     }
 
+    // ═══ AI 可见化门（唯一出口）= 截断门 + 粘贴锚点投影 ═══
+    //   文本里的 📎{sha}:{名} 是文档素材引用；投影追加「═══ PASTED MATERIALS ═══」清单
+    //   （绝对路径 + 类型/体积 + sha 校验 + 该用哪个工具），只增不改、幂等。
+    //   opts.sourcePath = 这段文本所属文档（或搜索/命令所在目录 + sourceIsDir）。
+    //   唯一实现 = core/paste-anchor.js；此门只管把两者串起来。
+    async function gateForAI(rawStr, opts) {
+        opts = opts || {};
+        var out = gate(rawStr, opts);
+        if (typeof out !== 'string' || out.indexOf('\uD83D\uDCCE') === -1) return out;
+        if (out.indexOf('═══ PASTED MATERIALS') !== -1) return out;
+        var PA = (typeof QQQPasteAnchor !== 'undefined') ? QQQPasteAnchor : null;
+        if (!PA || typeof PA.projectForAI !== 'function') return out;
+        try {
+            return await PA.projectForAI(out, { sourcePath: opts.sourcePath || '', sourceIsDir: !!opts.sourceIsDir });
+        } catch (e) {
+            // 投影失败不吐掉原文：如实附一行（静默失败 = 事故）
+            return out + '\n\n[PASTED MATERIALS: projection failed: ' + ((e && e.message) || e) + ']';
+        }
+    }
+
     // ═══ HTTP 错误码分类（单一真理源） ═══
     var HttpError = {
         isGatewayDown: function (code) { return code === 502 || code === 503 || code === 504; },
@@ -97,6 +117,7 @@
     // ═══ 暴露到全局 ═══
     window.ContentGateway = {
         gate: gate,
+        gateForAI: gateForAI,
         detectBinary: detectBinary,
         HttpError: HttpError,
         // 上下文截断

@@ -591,15 +591,12 @@
     if (ent && ent._rawLen > 0) return ent._rawLen;
     var sha = ent && ent.sha256 ? String(ent.sha256) : '';
     var name = ent && ent.fileName ? String(ent.fileName) : '';
-    if (/[\s"]/.test(name)) name = '"' + name + '"';   // 引号式令牌宽度同口径（漏它 → 重命名会啃掉半个令牌）
-    return 2 + sha.length + 1 + name.length;            // 📎 = 2 UTF-16 单元
+    return QQQPasteAnchor.format(sha, name).length;   // 宽度 = 唯一 format 的 UTF-16 长度（引号/📎 同口径）
   }
 
+  // 令牌格式唯一真理 = core/paste-anchor.js
   function _buildToken(sha, name) {
-    var s = sha ? String(sha).toLowerCase() : '';
-    var nm = String(name);
-    if (/[\s"]/.test(nm)) nm = '"' + nm + '"';
-    return '\uD83D\uDCCE' + s + ':' + nm;
+    return QQQPasteAnchor.format(sha ? String(sha).toLowerCase() : '', String(name));
   }
 
   // 重命名落地：改盘 + 改文档锚点令牌 + 视口重扫（帧跟着换）

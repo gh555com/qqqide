@@ -125,9 +125,24 @@ AgentLoop.prototype._executeToolCallsParallel = async function (toolCalls, assis
                 //     信任意图裸注入 → 上下文 1.18M tokens → 上游静默拒绝（usage-only 空流）→ 楼层 fatal。
                 //     bypass 加 200K 字符硬顶：超限回落标准 50K 门，保意图设计同时杜绝单条结果撑爆上下文。
                 var _bypass = item.name === 'read_file' && item.args && item.args.start_line && item.args.end_line && resultStr.length <= 200000;
-                var gated = (typeof ContentGateway !== 'undefined' && ContentGateway.gate)
-                    ? ContentGateway.gate(resultStr, { bypassCap: _bypass })
-                    : resultStr;
+                // ★ 锚点投影的源路径（opts.sourcePath）：read_file = 该文件；搜索/列目录/命令 = 目录（sourceIsDir）
+                var _srcPath = '';
+                var _srcIsDir = false;
+                try {
+                    if (item.args) {
+                        _srcPath = item.args.path || item.args.filePath || item.args.directory || item.args.cwd || '';
+                        _srcIsDir = !!(_isSearch || item.name === 'run_command' || item.name === 'list_files');
+                    }
+                } catch (_) { /* 参数不规则 → 不传源路径 */ }
+                if (_srcPath && typeof _resolveProjectPath === 'function') { _srcPath = _resolveProjectPath(_srcPath); }
+                var gated;
+                if (typeof ContentGateway !== 'undefined' && ContentGateway.gateForAI) {
+                    gated = await ContentGateway.gateForAI(resultStr, { bypassCap: _bypass, sourcePath: _srcPath, sourceIsDir: _srcIsDir });
+                } else if (typeof ContentGateway !== 'undefined' && ContentGateway.gate) {
+                    gated = ContentGateway.gate(resultStr, { bypassCap: _bypass });
+                } else {
+                    gated = resultStr;
+                }
                 return { call: item.call, content: gated, rawContent: resultStr };
             });
             var results = await Promise.all(promises);
