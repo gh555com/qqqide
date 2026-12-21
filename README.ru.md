@@ -124,7 +124,7 @@ npm run dev         # цикл разработки: esbuild watch + dev-сер�
 ## Контакты
 
 - Официальный сайт: <https://www.gh555.com/qd> · Загрузки: <https://www.gh555.com/dl/qqqide>
-- Обсуждения: <https://github.com/gh555com/qqqide/discussions> · Дорожная карта расширения: <https://github.com/gh555com/qqq/discussions>
+- Ход разработки с 2026.05.16: <https://github.com/gh555com/qqq/discussions/7>
 - Эл. почта: **ky@gh555.com** (общие вопросы) · **29492511@qq.com** (безопасность)
 
 <p align="center">

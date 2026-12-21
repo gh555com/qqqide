@@ -124,7 +124,7 @@ npm run dev         # 개발 루프: esbuild watch + 개발 서버 + Electron
 ## 연락처
 
 - 공식 사이트: <https://www.gh555.com/qd> · 다운로드: <https://www.gh555.com/dl/qqqide>
-- 토론: <https://github.com/gh555com/qqqide/discussions> · 확장 기능 로드맵: <https://github.com/gh555com/qqq/discussions>
+- 개발 진행 상황(2026.05.16부터): <https://github.com/gh555com/qqq/discussions/7>
 - 이메일: **ky@gh555.com**(일반) · **29492511@qq.com**(보안)
 
 <p align="center">

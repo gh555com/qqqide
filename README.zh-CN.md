@@ -124,7 +124,7 @@ npm run dev         # 开发循环：esbuild watch + 开发服务器 + Electron
 ## 联系
 
 - 官网：<https://www.gh555.com/qd> · 下载：<https://www.gh555.com/dl/qqqide>
-- 讨论：<https://github.com/gh555com/qqqide/discussions> · 扩展路线图：<https://github.com/gh555com/qqq/discussions>
+- 开发进度（2026.05.16 起）：<https://github.com/gh555com/qqq/discussions/7>
 - 邮箱：**ky@gh555.com**（综合） · **29492511@qq.com**（安全）
 
 <p align="center">

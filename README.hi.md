@@ -124,7 +124,7 @@ npm run dev         # डेव लूप: esbuild watch + डेव सर्�
 ## संपर्क
 
 - आधिकारिक साइट: <https://www.gh555.com/qd> · डाउनलोड: <https://www.gh555.com/dl/qqqide>
-- चर्चाएँ: <https://github.com/gh555com/qqqide/discussions> · एक्सटेंशन रोडमैप: <https://github.com/gh555com/qqq/discussions>
+- 2026.05.16 से विकास की प्रगति: <https://github.com/gh555com/qqq/discussions/7>
 - ईमेल: **ky@gh555.com** (सामान्य) · **29492511@qq.com** (सुरक्षा)
 
 <p align="center">
