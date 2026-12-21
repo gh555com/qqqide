@@ -13,13 +13,11 @@ Ein Werkzeug ersetzt [ Codex (Workbuddy) **+** VS Code ] und ähnliche Szenarien
 
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
-## Was dieses Repository ist
-
-Der Client-Runtime-Quellcode von qqqide: die Electron-Shell, die IDE-Payload, die Quellen des Rust-Prozessrunners, das Komponentenmanifest und die Build-Skripte — veröffentlicht, damit der Code gelesen und auditiert werden kann (siehe `LICENSE`; quelloffen einsehbar, aber kein Open-Source-Lizenzmodell).
-
-**Beiträge sind willkommen** — Fehlerberichte, Korrekturen, Dokumentation, Tests, Übersetzungen. Siehe `CONTRIBUTING.md`; Maintainer und ihre Bereiche stehen in `TEAM.md`.
-
-Das **VS-Code- / Code-OSS- / VSCodium-Geschwisterprojekt** — Alles-Einfügen und Rich Media innerhalb der VS-Code-Familie, samt Roadmap-Diskussionen — liegt unter **[gh555com/qqq](https://github.com/gh555com/qqq)**. Dieselbe Ideenbasis, zwei verschiedene Produkte: eine Erweiterung für Editoren, die Sie bereits nutzen, und eine eigenständige IDE.
+> **Was dieses Repository ist.** Der Client-Runtime-Quellcode von qqqide: die Electron-Shell, die IDE-Payload, die Quellen des Rust-Prozessrunners, das Komponentenmanifest und die Build-Skripte — veröffentlicht, damit der Code gelesen und auditiert werden kann (siehe `LICENSE`; quelloffen einsehbar, aber kein Open-Source-Lizenzmodell).
+>
+> **Beiträge sind willkommen** — Fehlerberichte, Korrekturen, Dokumentation, Tests, Übersetzungen. Siehe `CONTRIBUTING.md`; Maintainer und ihre Bereiche stehen in `TEAM.md`.
+>
+> Das **VS-Code- / Code-OSS- / VSCodium-Geschwisterprojekt** — Alles-Einfügen und Rich Media innerhalb der VS-Code-Familie, samt Roadmap-Diskussionen — liegt unter **[gh555com/qqq](https://github.com/gh555com/qqq)**. Dieselbe Ideenbasis, zwei verschiedene Produkte: eine Erweiterung für Editoren, die Sie bereits nutzen, und eine eigenständige IDE.
 
 ## Kernfunktionen
 

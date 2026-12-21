@@ -13,13 +13,11 @@ Un seul outil remplace [ Codex (Workbuddy) **+** VS Code ] et ce genre de scéna
 
 **Téléchargement :** <https://www.gh555.com/dl/qqqide> ｜ **Site web :** <https://www.gh555.com/qd>
 
-## Ce qu'est ce dépôt
-
-Le code source du runtime client de qqqide : la couche Electron, la charge utile de l'IDE, les sources du lanceur de processus Rust, le manifeste des composants et les scripts de construction — publiés pour que le code puisse être lu et audité (voir `LICENSE` ; code source visible, pas une licence open source).
-
-**Les contributions sont bienvenues** — rapports de bugs, correctifs, documentation, tests, traductions. Voir `CONTRIBUTING.md` ; les mainteneurs et leurs domaines sont listés dans `TEAM.md`.
-
-Le **projet frère VS Code / Code-OSS / VSCodium** — collage universel et médias riches au sein de la famille VS Code, avec les discussions de feuille de route — se trouve sur **[gh555com/qqq](https://github.com/gh555com/qqq)**. Même base d'idées, deux produits différents : une extension pour les éditeurs que vous utilisez déjà, et un IDE autonome.
+> **Ce qu'est ce dépôt.** Le code source du runtime client de qqqide : la couche Electron, la charge utile de l'IDE, les sources du lanceur de processus Rust, le manifeste des composants et les scripts de construction — publiés pour que le code puisse être lu et audité (voir `LICENSE` ; code source visible, pas une licence open source).
+>
+> **Les contributions sont bienvenues** — rapports de bugs, correctifs, documentation, tests, traductions. Voir `CONTRIBUTING.md` ; les mainteneurs et leurs domaines sont listés dans `TEAM.md`.
+>
+> Le **projet frère VS Code / Code-OSS / VSCodium** — collage universel et médias riches au sein de la famille VS Code, avec les discussions de feuille de route — se trouve sur **[gh555com/qqq](https://github.com/gh555com/qqq)**. Même base d'idées, deux produits différents : une extension pour les éditeurs que vous utilisez déjà, et un IDE autonome.
 
 ## Fonctionnalités clés
 

@@ -13,13 +13,11 @@ Một công cụ thay thế [ Codex (Workbuddy) **+** VS Code ] và những kị
 
 **Tải xuống:** <https://www.gh555.com/dl/qqqide> ｜ **Trang web:** <https://www.gh555.com/qd>
 
-## Kho chứa này là gì
-
-Mã nguồn runtime phía máy khách của qqqide: lớp vỏ Electron, phần tải của IDE, mã nguồn trình chạy tiến trình Rust, bảng kê thành phần và các tập lệnh biên dịch — được công bố để có thể đọc và kiểm toán mã (xem `LICENSE`; mã nguồn mở để xem, không phải giấy phép nguồn mở).
-
-**Hoan nghênh đóng góp** — báo lỗi, bản sửa, tài liệu, kiểm thử, bản dịch. Hãy bắt đầu từ `CONTRIBUTING.md`; người bảo trì và phạm vi của họ được liệt kê trong `TEAM.md`.
-
-**Dự án anh em cho VS Code / Code-OSS / VSCodium** — dán mọi thứ và truyền thông đa phương tiện ngay trong họ VS Code, kèm thảo luận lộ trình — nằm tại **[gh555com/qqq](https://github.com/gh555com/qqq)**. Cùng một nền tảng ý tưởng, hai sản phẩm khác nhau: một tiện ích cho trình soạn thảo bạn đang dùng, và một IDE độc lập.
+> **Kho chứa này là gì.** Mã nguồn runtime phía máy khách của qqqide: lớp vỏ Electron, phần tải của IDE, mã nguồn trình chạy tiến trình Rust, bảng kê thành phần và các tập lệnh biên dịch — được công bố để có thể đọc và kiểm toán mã (xem `LICENSE`; mã nguồn mở để xem, không phải giấy phép nguồn mở).
+>
+> **Hoan nghênh đóng góp** — báo lỗi, bản sửa, tài liệu, kiểm thử, bản dịch. Hãy bắt đầu từ `CONTRIBUTING.md`; người bảo trì và phạm vi của họ được liệt kê trong `TEAM.md`.
+>
+> **Dự án anh em cho VS Code / Code-OSS / VSCodium** — dán mọi thứ và truyền thông đa phương tiện ngay trong họ VS Code, kèm thảo luận lộ trình — nằm tại **[gh555com/qqq](https://github.com/gh555com/qqq)**. Cùng một nền tảng ý tưởng, hai sản phẩm khác nhau: một tiện ích cho trình soạn thảo bạn đang dùng, và một IDE độc lập.
 
 ## Tính năng cốt lõi
 

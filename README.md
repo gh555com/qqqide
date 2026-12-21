@@ -13,13 +13,11 @@ One tool replaces the [ Codex (Workbuddy) **+** VS Code ] kind of setup. One qd 
 
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
-## What this repository is
-
-The client runtime source of qqqide: the Electron shell, the IDE payload, the Rust process-runner sources, the component manifest and the build scripts — published so the code can be read and audited (see `LICENSE`; source-available, not open source).
-
-**Contributions are welcome** — bug reports, fixes, docs, tests, translations. See `CONTRIBUTING.md`; maintainers and their areas are listed in `TEAM.md`.
-
-The **VS Code / Code-OSS / VSCodium sibling** — paste-everything and rich-media inside the VS Code family, with roadmap discussions — lives at **[gh555com/qqq](https://github.com/gh555com/qqq)**. Same idea base, two different products: an extension for editors you already run, and a standalone IDE.
+> **What this repository is.** The client runtime source of qqqide: the Electron shell, the IDE payload, the Rust process-runner sources, the component manifest and the build scripts — published so the code can be read and audited (see `LICENSE`; source-available, not open source).
+>
+> **Contributions are welcome** — bug reports, fixes, docs, tests, translations. See `CONTRIBUTING.md`; maintainers and their areas are listed in `TEAM.md`.
+>
+> The **VS Code / Code-OSS / VSCodium sibling** — paste-everything and rich-media inside the VS Code family, with roadmap discussions — lives at **[gh555com/qqq](https://github.com/gh555com/qqq)**. Same idea base, two different products: an extension for editors you already run, and a standalone IDE.
 
 ## Core Features
 

@@ -13,13 +13,11 @@
 
 **下載：** <https://www.gh555.com/dl/qqqide> ｜ **官網：** <https://www.gh555.com/qd>
 
-## 本倉庫是什麼
-
-qqqide 的用戶端執行時原始碼：Electron 殼層、IDE 載荷、Rust 行程執行器原始碼、元件清單與建置腳本——公開出來以便閱讀與稽核（見 `LICENSE`；原始碼可見，非開源授權）。
-
-**歡迎貢獻**——缺陷回報、修正、文件、測試、翻譯。見 `CONTRIBUTING.md`；維護者及其負責範圍列於 `TEAM.md`。
-
-**VS Code / Code-OSS / VSCodium 姊妹專案**——在 VS Code 家族裡貼上一切與富媒體，附路線圖討論——位於 **[gh555com/qqq](https://github.com/gh555com/qqq)**。同一理念底座，兩個不同的產品：一個給你正在用的編輯器做擴充，一個獨立 IDE。
+> **本倉庫是什麼。** qqqide 的用戶端執行時原始碼：Electron 殼層、IDE 載荷、Rust 行程執行器原始碼、元件清單與建置腳本——公開出來以便閱讀與稽核（見 `LICENSE`；原始碼可見，非開源授權）。
+>
+> **歡迎貢獻**——缺陷回報、修正、文件、測試、翻譯。見 `CONTRIBUTING.md`；維護者及其負責範圍列於 `TEAM.md`。
+>
+> **VS Code / Code-OSS / VSCodium 姊妹專案**——在 VS Code 家族裡貼上一切與富媒體，附路線圖討論——位於 **[gh555com/qqq](https://github.com/gh555com/qqq)**。同一理念底座，兩個不同的產品：一個給你正在用的編輯器做擴充，一個獨立 IDE。
 
 ## 核心特色
 
