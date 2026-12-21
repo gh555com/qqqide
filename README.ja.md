@@ -9,7 +9,7 @@
 
 **老舗の vibe coding ツール。** [ライブ配信](https://live.bilibili.com/23005203)
 
-1 つのツールで Codex（Workbuddy）+ VS Code のような場面を置き換えます。qqqide ひとつで十分です<sup><a href="#user-content-fn1">[1]</a></sup>。
+1 つのツールで [ Codex（Workbuddy）+ VS Code ] のような場面を置き換えます。qqqide ひとつで十分です<sup><a href="#user-content-fn1">[1]</a></sup>。
 
 **ダウンロード：** <https://www.gh555.com/dl/qqqide> ｜ **公式サイト：** <https://www.gh555.com/qd>
 
@@ -38,7 +38,7 @@
 1. **ソースコードは本リポジトリで公開され、監査できます。**
 2. **百年の約束：サーバーはユーザーのチャット内容を一切保存しません。約束日：2026.06.06**<sup><a href="#user-content-fn2">[2]</a></sup>。
 3. **中国企業にとってより使いやすい。** qqqide の 110 担当責任者は、成都市郫都区公安局サイバーセキュリティ大隊の「謝了然」。問題があれば 110 に電話し、直接の担当責任者への転送を依頼してください。[川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556)<sup><a href="#user-content-fn3">[3]</a></sup>
-4. **qqqide 独自の dsecret 体系**は、ユーザーのプライバシーとセキュリティを真剣に考え、守るためのものです：[リンク 1](server-app/goods/dsecret/dsecret.js) · [リンク 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
+4. **qqqide 独自の dsecret 体系**は、ユーザーのプライバシーとセキュリティを真剣に考え、守るためのものです：[リンク 1](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [リンク 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## ハイライト
 

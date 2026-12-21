@@ -9,7 +9,7 @@
 
 **老牌的 vibe coding 工具。** [直播間](https://live.bilibili.com/23005203)
 
-一個工具取代 Codex（Workbuddy）+ VS Code 的類似場景。一個 qqqide 就夠<sup><a href="#user-content-fn1">[1]</a></sup>。
+一個工具取代 [ Codex（Workbuddy）+ VS Code ] 的那類場景。一個 qqqide 就夠<sup><a href="#user-content-fn1">[1]</a></sup>。
 
 **下載：** <https://www.gh555.com/dl/qqqide> ｜ **官網：** <https://www.gh555.com/qd>
 
@@ -38,7 +38,7 @@
 1. **原始碼在本倉公開可審計。**
 2. **百年承諾：伺服器永不儲存使用者聊天訊息，承諾時間：2026.06.06**<sup><a href="#user-content-fn2">[2]</a></sup>。
 3. **對中國企業更友善。** qqqide 對應的 110 責任人是：郫都區公安局網安大隊「謝了然」，有任何問題可直接撥打 110 轉直接責任人。[川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556)<sup><a href="#user-content-fn3">[3]</a></sup>
-4. **qqqide 獨有的 dsecret 體系**真正開始思考、保障使用者的隱私安全問題：[連結一](server-app/goods/dsecret/dsecret.js) · [連結二](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
+4. **qqqide 獨有的 dsecret 體系**真正開始思考、保障使用者的隱私安全：[連結一](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [連結二](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## 亮點
 

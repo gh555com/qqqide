@@ -9,7 +9,7 @@
 
 **أداة vibe coding عريقة.** [مباشر](https://live.bilibili.com/23005203)
 
-أداة واحدة تغني عن سيناريو مثل Codex (Workbuddy) + VS Code. يكفي qqqide واحد<sup><a href="#user-content-fn1">[1]</a></sup>.
+أداة واحدة تغني عن [ Codex (Workbuddy) + VS Code ] وما شابهها من سيناريوهات. يكفي qqqide واحد<sup><a href="#user-content-fn1">[1]</a></sup>.
 
 **التنزيل:** <https://www.gh555.com/dl/qqqide> ｜ **الموقع:** <https://www.gh555.com/qd>
 
@@ -38,7 +38,7 @@
 1. **الشيفرة المصدرية منشورة في هذا المستودع وقابلة للتدقيق.**
 2. **وعد لمئة عام: الخادم لا يحفظ رسائل محادثاتك أبدًا. تاريخ الوعد: 2026.06.06**<sup><a href="#user-content-fn2">[2]</a></sup>.
 3. **أكثر ملاءمة للشركات الصينية.** المسؤول عن 110 لدى qqqide هو Xie Liaoran (谢了然) من وحدة الأمن السيبراني في مكتب الأمن العام لمنطقة بيدو (تشنغدو). عند أي مشكلة اتصل بالرقم 110 واطلب التحويل إلى المسؤول المباشر. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556)<sup><a href="#user-content-fn3">[3]</a></sup>
-4. **نظام dsecret الحصري لدى qqqide** هو حيث نبدأ حقًا في التفكير في خصوصيتك وأمانك وحمايتهما: [الرابط 1](server-app/goods/dsecret/dsecret.js) · [الرابط 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
+4. **نظام dsecret الحصري لدى qqqide** هو حيث نبدأ حقًا في التفكير في خصوصيتك وأمانك وحمايتهما: [الرابط 1](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [الرابط 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## أبرز الميزات
 

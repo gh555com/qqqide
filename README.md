@@ -9,7 +9,7 @@
 
 **A veteran vibe-coding tool.** [Live](https://live.bilibili.com/23005203)
 
-One tool replaces the Codex (Workbuddy) + VS Code kind of setup. One qqqide is enough.<sup><a href="#user-content-fn1">[1]</a></sup>
+One tool replaces the [ Codex (Workbuddy) + VS Code ] kind of setup. One qqqide is enough.<sup><a href="#user-content-fn1">[1]</a></sup>
 
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
@@ -38,7 +38,7 @@ One tool replaces the Codex (Workbuddy) + VS Code kind of setup. One qqqide is e
 1. **The source is public in this repository and open to audit.**
 2. **A hundred-year promise: the server never stores your chat messages. Promised on 2026.06.06**<sup><a href="#user-content-fn2">[2]</a></sup>.
 3. **Friendlier to Chinese enterprises.** qqqide's 110 responsible officer is Xie Liaoran (谢了然) of the Cybersecurity Brigade, Pidu District Public Security Bureau (Chengdu). If anything comes up, dial 110 and ask to be transferred to the directly responsible officer. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556)<sup><a href="#user-content-fn3">[3]</a></sup>
-4. **qqqide's exclusive dsecret system** truly starts thinking about and safeguarding your privacy and security: [Link 1](server-app/goods/dsecret/dsecret.js) · [Link 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
+4. **qqqide's exclusive dsecret system** truly starts thinking about and safeguarding your privacy and security: [Link 1](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [Link 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## Highlights
 
