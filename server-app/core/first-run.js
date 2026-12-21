@@ -3,7 +3,8 @@
 // ============================================================================
 // first-run.js — 首次启动专家确认弹窗（唯一入口；每份程序数据只弹一次）
 //
-// 弹窗: 专家声明行（主题 = 指令危害认知）+ 「同意并继续」/「退出」两按钮
+// 弹窗: 两行声明（1 资产归属 / 2 专家声明=指令危害认知）+ 「同意并继续」/「退出」两按钮——
+//   同意 = 同时同意这两条（无分项勾选）
 //   同意 → 写标记后关闭（此后静默，永不再弹）
 //   退出 → bridge.app.quitAll()（不写标记，下次启动再弹）
 //   标记: 双通道（任一通道有 → 不弹）
@@ -168,16 +169,23 @@
         return row;
     }
 
-    // ── 专家声明 ──
+    // ── 声明两行（编号在译文里，行序 = 1 资产归属 / 2 专家声明） ──
+    function _mkDeclLine(key, fallback, marginTop) {
+        var p = document.createElement('p');
+        p.setAttribute('data-i18n', key);
+        p.textContent = fallback;
+        p.style.cssText = 'margin:' + marginTop + ' 0 0;font-size:15px;font-weight:600;';
+        return p;
+    }
+
     function _showExpert() {
         var panel = _makeOverlay();
         if (!panel) return;
 
-        var p = document.createElement('p');
-        p.setAttribute('data-i18n', 'firstRun.expert');
-        p.textContent = '我是专家，我懂得每一个指令滴危害，我不用 qqqide 删除文件';
-        p.style.cssText = 'margin:0;font-size:15px;font-weight:600;';
-        panel.appendChild(p);
+        panel.appendChild(_mkDeclLine('firstRun.asset',
+            '1. qqqide：历史资产归你。 qqqide之外：资产归账号（不能离线）。', '0'));
+        panel.appendChild(_mkDeclLine('firstRun.expert',
+            '2. 我是专家，我懂得每一个指令滴危害，我不用 qqqide 删除文件', '8px'));
 
         var row = _mkBtnRow();
 

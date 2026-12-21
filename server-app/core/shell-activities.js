@@ -10,7 +10,7 @@
 //    点击 → 任务清单弹窗（下载登录 ✓ / 消费达标 ✓ / 赞助行 / 底部「领取双倍 ge」）
 //    领取双倍（终身一次）：门槛 = 总消费（实扣+白嫖）≥ 50；选一笔历史赞助等额补一笔
 //    （支付时已按 1:1 到账一笔 = 合计总体双倍）；无赞助 → 弹赞助卡片 + qoast
-// ③ 2026, 我, vibe coding（qqq-act-vibe）：循环免费窗口豆腐块
+// ③ 2026, vibe coding（qqq-act-vibe）：循环免费窗口豆腐块
 //    免费时段（UTC）：周日全天 + 每日 01:00-03:00 / 13:00-15:00
 //    进度条 = 随机免费余额剩余比例；数字 = 免费中显示余额 / 非免费显示距下次倒计时
 //    点击 → 活动弹窗（余额 + 免费结束倒计时 + 距离下次免费 + 时段说明）
@@ -65,7 +65,7 @@ function bootActivities(boot) {
   var $vibe = document.getElementById('qqq-act-vibe');
   var $vibeFill = document.getElementById('qqq-act-vibe-fill');
   var $vibeNum = document.getElementById('qqq-act-vibe-num');
-  var $vibeName = null;    // 「2026, 我, vibe coding」名称 — 免费窗口内替换为「剩余/预算」数字
+  var $vibeName = null;    // 「2026, vibe coding」名称 — 免费窗口内替换为「剩余/预算」数字
   var $vibePrefix = null; // 「剩/距下次」前缀 — 独立于等宽数字，与赞助商文字同外观
   var $eye = document.getElementById('qqq-act-eye'); // 美丽滴眼睛（清爽达标才显示，位置动态插）
   if (!$cool || !$ge50) return;
@@ -710,7 +710,7 @@ function bootActivities(boot) {
     var html =
       '<div class="qqq-act-celebrate">🎁</div>' +
       '<h2>' + t('act.ge50.name', '原料与基本权利') + '</h2>' +
-      '<p class="qqq-act-csub">' + t('act.ge50.subtitle', '你滴上下文资产现在归你，即便你不再用 qqqide，一切历史，仍在你手上') + '</p>' +
+      '<p class="qqq-act-csub">' + t('act.ge50.subtitle', 'qqqide：历史资产归你。 qqqide之外：资产归账号（不能离线）。') + '</p>' +
       '<p class="qqq-act-sub">' + t('act.ge50.popSub', '实扣 + 白嫖合计达到 50 ge 即可领取') + '</p>' +
       '<div class="qqq-act-bigbar"><span class="qqq-act-bigfill qqq-act-ge50-fill' + (total >= target ? ' qqq-act-full' : '') + '" style="width:' + pct + '%"></span></div>' +
       '<div class="qqq-act-bignum">' + fmt(total) + ' / ' + target + ' ge</div>' +
@@ -850,7 +850,7 @@ function bootActivities(boot) {
     });
   }
 
-  // ── ③ 2026, 我, vibe coding（循环免费窗口豆腐块） ──────────────────────
+  // ── ③ 2026, vibe coding（循环免费窗口豆腐块） ──────────────────────
   // 免费时段: 周日全天 + 每日 01:00-03:00 / 13:00-15:00 (UTC)
   function isFreeWindow(utcMs) {
     var d = new Date(utcMs);
@@ -975,13 +975,13 @@ function bootActivities(boot) {
     var st = vibeState(vibeUtcNow());
     var b = vibeBudget();
 
-    // ★ 免费窗口内：豆腐块名称「2026, 我, vibe coding」替换为「剩余/预算」数字（如 1.3 / 4.1，1 位小数）
+    // ★ 免费窗口内：豆腐块名称「2026, vibe coding」替换为「剩余/预算」数字（如 1.3 / 4.1，1 位小数）
     //   非免费 / 未登录 / 余额未拉到 → 显示回活动名
     if (!$vibeName) $vibeName = $vibe.querySelector('.qqq-act-name');
     if ($vibeName) {
       var _vn = (st.free && b.valid)
         ? fmt1(b.rem) + ' / ' + fmt1(b.bud)
-        : t('act.vibe.name', '2026, 我, vibe coding');
+        : t('act.vibe.name', '2026, vibe coding');
       if ($vibeName.textContent !== _vn) $vibeName.textContent = _vn; // ★ 值同零写（2026-10-02 审计）
     }
 
@@ -1101,7 +1101,7 @@ function bootActivities(boot) {
 
     var html =
       '<div class="qqq-act-celebrate">💎</div>' +
-      '<h2>' + t('act.vibe.name', '2026, 我, vibe coding') + '</h2>' +
+      '<h2>' + t('act.vibe.name', '2026, vibe coding') + '</h2>' +
       budgetHtml +
       vibeHistoryHtml() +
       '<p class="qqq-act-desc">' +
