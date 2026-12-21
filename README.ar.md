@@ -7,7 +7,7 @@
 
 [English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ **العربية** ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
 
-**أداة vibe coding عريقة.**
+**أداة vibe coding عريقة.** [مباشر](https://live.bilibili.com/23005203)
 
 **التنزيل:** <https://www.gh555.com/dl/qqqide> ｜ **الموقع:** <https://www.gh555.com/qd>
 

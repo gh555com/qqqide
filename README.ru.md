@@ -7,7 +7,7 @@
 
 [English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ **Русский** ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
 
-**Проверенный временем инструмент для vibe coding.**
+**Проверенный временем инструмент для vibe coding.** [Эфир](https://live.bilibili.com/23005203)
 
 **Загрузка:** <https://www.gh555.com/dl/qqqide> ｜ **Сайт:** <https://www.gh555.com/qd>
 

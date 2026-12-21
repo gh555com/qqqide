@@ -7,7 +7,7 @@
 
 [English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ **한국어** ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
 
-**오래된 vibe coding 도구.**
+**오래된 vibe coding 도구.** [라이브](https://live.bilibili.com/23005203)
 
 **다운로드:** <https://www.gh555.com/dl/qqqide> ｜ **웹사이트:** <https://www.gh555.com/qd>
 

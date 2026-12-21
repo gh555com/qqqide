@@ -7,7 +7,7 @@
 
 [English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ **日本語** ｜ [한국어](README.ko.md) ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
 
-**老舗の vibe coding ツール。**
+**老舗の vibe coding ツール。** [ライブ配信](https://live.bilibili.com/23005203)
 
 **ダウンロード：** <https://www.gh555.com/dl/qqqide> ｜ **公式サイト：** <https://www.gh555.com/qd>
 
