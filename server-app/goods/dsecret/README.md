@@ -1,82 +1,84 @@
-# dsecret — 密钥脱敏专职控制台
+# dsecret — the dedicated secret-redaction console
 
-> qqqide 独有。引擎在 [`server-app/core/secret-guard.js`](../../core/secret-guard.js)；本目录是它的**唯一处置界面**。
+**English** ｜ [简体中文](README.zh-CN.md)
 
-qqqide 会把「原料级上下文」落盘在项目里（对话全文、子弹、时间线快照…）：好处是可检索，代价是**明文密钥也可能跟着落盘**——一旦这个项目被推上公开仓库，就是一次泄露。
+> Exclusive to qqqide. The engine lives in [`server-app/core/secret-guard.js`](../../core/secret-guard.js); this directory is its **only handling surface**.
 
-`dsecret` 是这条链路的最后一道阀门：**只在你明确开启、且文件即将被 git 提交的那一刻出手**，把将要提交的密钥处理干净；其余时间它完全不存在。
+qqqide writes "raw-material context" to disk inside your project (full transcripts, bullets, timeline snapshots…). That is what makes everything searchable — and the price is that **plaintext secrets can land on disk too**: push that project to a public repository once and it is a leak.
 
-- **开关**：设置 → 高级 →「协助密钥脱敏」（`secret.maskHelp`，出厂默认关）
-- **入口**：X 区 gaea 分组页签 `dsecret`（单例）· 常驻提醒「去处理」（带项目焦点接力）
-- **唯一处置面**：本页签；引擎不自带第二套面板
+`dsecret` is the last valve on that chain: **it acts only when you have switched it on and a file is about to be committed to git**, cleaning the secrets out of what is about to be committed; the rest of the time it does not exist at all.
 
-## 本目录
+- **Switch**: Settings → Advanced → "Assisted secret redaction" (`secret.maskHelp`, off by default)
+- **Entry**: X-zone, gaea group tab `dsecret` (single instance) · the persistent reminder "go handle it" (with project focus relay)
+- **Only handling surface**: this tab; the engine ships no second panel
 
-| 文件 | 角色 |
+## This directory
+
+| File | Role |
 |---|---|
-| `dsecret.js` | goods 注册（`qqqGaea.register`）+ iframe 中转（`dsecret:*` 消息 → `window.__qqqSecretGuard`）+ 事件桥 |
-| `dsecret-ui.html` | 控制台 UI（iframe）：处理队列 / 审计日志 / 白名单 / 忽略与暴露 |
-| `PROTOCOL.md` | iframe ↔ parent ↔ 引擎 的完整消息表与生命周期 |
+| `dsecret.js` | goods registration (`qqqGaea.register`) + iframe relay (`dsecret:*` messages → `window.__qqqSecretGuard`) + event bridge |
+| `dsecret-ui.html` | Console UI (iframe): pending queue / audit log / whitelist / ignore & exposure |
+| `PROTOCOL.md` | Full message tables and lifecycle for iframe ↔ parent ↔ engine |
+| `README.md` · `README.zh-CN.md` | This document (English · 简体中文) |
 
-## 什么时候出手
+## When it acts
 
-不做全盘扫描。AI 视口的 git badge 轮询发出 `qqq:git-dirty` 事件时，引擎取 `git status --porcelain` 原文做**上升沿**判定（原文没变就跳过），对未提交文件逐个过一遍：
+No full-disk scanning. When the AI viewport's git badge polling emits a `qqq:git-dirty` event, the engine takes the raw `git status --porcelain` output and does a **rising-edge** check (if the text has not changed, skip), then walks the uncommitted files one by one:
 
-1. 跳过 `_qqq/`、`_qqqvault/`、`.git/`；跳过目录项、大于 2MB 的文件、二进制文件；
-2. 三层识别（下一节）→ 得到命中项；
-3. 过滤白名单（文件级 / 值级）与 30 天内的值级去重（`state.json`）；
-4. **能自动的**（T1 × 配置/文档类 × 引擎不陈旧 × 编辑器无未保存修改）→ 抹成 `***REDACTED***` 写回盘，过语法门后通知编辑器净刷新；已暂存的文件顺手 `git add`；
-5. **其余全部进协同队列** → 常驻提醒 + 控制台里由人拍板。
+1. Skip `_qqq/`, `_qqqvault/`, `.git/`; skip directory entries, files larger than 2MB, binary files;
+2. Three-tier detection (next section) → hits;
+3. Filter against the whitelist (file-level / value-level) and the 30-day value-level de-duplication (`state.json`);
+4. **What can be automatic** (T1 × config/doc type × engine not stale × no unsaved editor changes) → rewritten to `***REDACTED***` on disk, passes the syntax gate, then the editor is told to do a clean refresh; staged files are also `git add`ed;
+5. **Everything else goes to the collaborative queue** → persistent reminder + decided by a human in the console.
 
-## 三层识别
+## Three-tier detection
 
-| 层 | 判据 | 形态举例 | 自动权 |
+| Tier | Test | Examples | Auto power |
 |---|---|---|---|
-| **T1 强签名** | 前缀 + 格式双重校验 | 云厂商 AK、代码托管 / 支付 / 通讯平台令牌、PEM 私钥块、带凭据的连接串 | **仅**配置/文档类文件自动抹除（保留前缀，如 `LTAI***REDACTED***`）；源码类只协同 |
-| **T2 强标签 + 高熵** | `api_key` / `token` / `密码` 等强标签后跟高熵值（长度 ≥ 12 且熵 ≥ 3.2） | `token: <随机串>` | 不自动 —— 一律协同 |
-| **T3 弱信号** | 宽泛标签（`key` / `code` / `session`…）或边界熵 | `pwd: <短串>` | 不自动 —— 常驻提醒 + 协同队列 |
+| **T1 strong signature** | prefix + format double check | cloud AKs, code-hosting / payment / messaging platform tokens, PEM private key blocks, connection strings with credentials | **only** config/doc files are redacted automatically (prefix kept, e.g. `LTAI***REDACTED***`); source code only goes to the queue |
+| **T2 strong label + high entropy** | a strong label such as `api_key` / `token` / `password` followed by a high-entropy value (length ≥ 12 and entropy ≥ 3.2) | `token: <random string>` | never automatic — always collaborative |
+| **T3 weak signal** | broad labels (`key` / `code` / `session`…) or borderline entropy | `pwd: <short string>` | never automatic — persistent reminder + queue |
 
-T1 自动抹除的文件类型白名单：`.env` / `.env.*`，以及 `conf ini txt md yaml yml toml json cfg properties xml`。
-源码文件（js / ts / py / html …）里 99% 的「密钥」是变量引用，真密钥该进 `.env`——所以源码类一律只进协同。
+T1 auto-redaction file-type whitelist: `.env` / `.env.*`, plus `conf ini txt md yaml yml toml json cfg properties xml`. In source files (js / ts / py / html …) 99% of "secrets" are variable references, and real secrets belong in `.env` — so source code only ever goes to the collaborative queue.
 
-**值形态过滤**（三层共用的前置）：模板/变量（含 `$ % { } *`）、URL、路径、注释、括号开头、函数调用、属性访问链、单个标识符、全大写枚举、含冒号的值 —— 都视为非密钥。
+**Value-shape filter** (a pre-filter shared by all three tiers): templates/variables (containing `$ % { } *`), URLs, paths, comments, leading brackets, function calls, property access chains, bare identifiers, ALL-CAPS enums, values containing a colon — all treated as not a secret.
 
-## 安全阀
+## Safety valves
 
-1. **T2 没有自动权** —— 历史误伤全出在 T2（表达式 / 属性链 / 裸标识符），一律降级为协同。
-2. **文件类型分流** —— T1 的自动抹除只落在配置/文档类；源码类只协同。
-3. **语法门** —— 自动抹除与人工抹除在落盘前都要过语法校验（`.json` 严格 `JSON.parse`，`.js/.mjs/.cjs` 走 `new Function`）。失败 → **不落盘**（自动回滚）+ 全部转协同 + 审计写 `GATE-FAIL`。
-4. **陈旧引擎自检** —— 每次扫描前 `fetch('core/secret-guard.js')` 比对规则版本号（`SG_VER`）；不一致 → 本次**零自动抹除**（只读协同），审计写 `STALE-ENGINE`。
-5. **编辑器闸门** —— 唯一口径：**有未保存修改才跳过**。干净打开的文件照常抹除，写后 `notifyExternalWrite` 净刷新（保光标 / 滚动位置）；有未保存修改 → 不写盘，降级进协同队列并标记 `editor-dirty`（保存后重扫即自动生效，绝不静默消失）。
-6. **开关默认关** —— 关掉即停监听、清队列，后台不留任何东西。
+1. **T2 has no auto power** — every historical false positive came from T2 (expressions / property chains / bare identifiers), so it is always downgraded to collaborative.
+2. **File-type split** — T1 auto-redaction only lands on config/doc files; source code only goes to the queue.
+3. **Syntax gate** — both automatic and manual redaction pass a syntax check before writing (`.json` strict `JSON.parse`, `.js/.mjs/.cjs` via `new Function`). Failure → **nothing is written** (auto rollback) + everything moves to the queue + audit writes `GATE-FAIL`.
+4. **Stale-engine self-check** — before every scan `fetch('core/secret-guard.js')` compares the rule version (`SG_VER`); mismatch → **zero auto-redaction** for this run (read-only collaborative), audit writes `STALE-ENGINE`.
+5. **Editor gate** — the single rule: **skip only when there are unsaved changes**. A cleanly opened file is redacted as usual and then `notifyExternalWrite` does a clean refresh (cursor / scroll preserved); with unsaved changes → no disk write, downgraded into the collaborative queue marked `editor-dirty` (a rescan after saving applies it automatically; it never silently disappears).
+6. **Off by default** — switching it off stops the listener and clears the queue; nothing is left behind.
 
-## 控制台
+## Console
 
-工具条：项目下拉（每行带该项目待协同数 + `ALL（所有项目）` 汇总）· 模式（**未提交** / **全量体检**）· 扫描 · 协助脱敏开关（与设置面板同键双向同步）。
+Toolbar: project dropdown (each line carries that project's pending count + the `ALL (all projects)` aggregate) · mode (**Uncommitted** / **Full checkup**) · Scan · assisted-redaction switch (two-way sync with the same key in Settings).
 
-| 页签 | 内容 |
+| Tab | Contents |
 |---|---|
-| 处理队列 | 自动抹除结果 + T3 待协同（每条：抹除 / 保留 / 忽略此文件；批量：全部抹除 / 全部保留）；点条目原文行 → 右侧编辑器只读预览并跳行 |
-| 审计日志 | `{项目}/_qqq/secret-guard.log`：`REDACT[...]` / `SKIP` / `GATE-FAIL` / `ERROR` / `(user-confirmed)` |
-| 白名单 | 文件级忽略 / 值级保留，可逐条「移除」 |
-| 忽略与暴露 | 上次扫描命中的文件 → 一键加入 `.gitignore` / 忽略并取消跟踪（`git rm --cached`）；历史暴露检查 = `git log --all -S <值>` |
+| Pending queue | Auto-redaction results + T3 items awaiting a decision (per item: erase / keep / ignore this file; bulk: erase all / keep all); clicking an item's source line → read-only preview in the right-hand editor, jumping to that line |
+| Audit log | `{project}/_qqq/secret-guard.log`: `REDACT[...]` / `SKIP` / `GATE-FAIL` / `ERROR` / `(user-confirmed)` |
+| Whitelist | file-level ignore / value-level keep, each removable |
+| Ignore & exposure | files hit by the last scan → one click to add to `.gitignore` / ignore and untrack (`git rm --cached`); history exposure check = `git log --all -S <value>` |
 
-- **未提交**（dirty）与后台事件路径同一套；**全量体检**（full）只读遍历全项目，零写盘。
-- **ALL** 只汇总引擎内存里已发现的待协同（不扫盘、不写盘）；批量动作按每条自带项目归属回投，不跨项目串位。
-- 白名单语义：**保留** = 值级白名单（同文件别的值、或换了新值仍会报）；**忽略此文件** = 文件级白名单（当前与未来全部跳过）。
+- **Uncommitted** (dirty) is the same path as the background event; **Full checkup** (full) walks the whole project read-only, zero disk writes.
+- **ALL** only aggregates pending items the engine has already found in memory (no disk scan, no disk write); bulk actions go back to each item's own project, never crossing projects.
+- Whitelist semantics: **keep** = value-level whitelist (other values in the same file, or a new value, will still be reported); **ignore this file** = file-level whitelist (skipped now and in the future).
 
-## 落盘文件
+## Files on disk
 
-| 路径 | 作用 |
+| Path | Purpose |
 |---|---|
-| `{项目}/_qqq/secret-guard/state.json` | 值级去重：`hash(值) → 时间戳`，30 天 TTL |
-| `{项目}/_qqq/secret-guard/whitelist.json` | 白名单：`files`（文件级）/ `values`（值级，键 = 相对路径 + `\0` + 值 hash） |
-| `{项目}/_qqq/secret-guard.log` | 审计日志（append） |
+| `{project}/_qqq/secret-guard/state.json` | value-level de-duplication: `hash(value) → timestamp`, 30-day TTL |
+| `{project}/_qqq/secret-guard/whitelist.json` | whitelist: `files` (file-level) / `values` (value-level, key = relative path + `\0` + value hash) |
+| `{project}/_qqq/secret-guard.log` | audit log (append) |
 
-三份都在项目的 `_qqq/` 下，而引擎扫描本身默认跳过 `_qqq/`。
+All three live under the project's `_qqq/`, which the engine itself skips by default.
 
-## 相关
+## Related
 
-- 站内文档：<https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction>
-- 根 README「真正保护你隐私安全的 IDE」一节
-- 版权：`Copyright (C) 2025-2026 Sichuan Dream Technology Co., Ltd. All Rights Reserved.`（见仓库 `LICENSE`）
+- Site docs: <https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction>
+- Root README section "An IDE that truly protects your privacy and security"
+- Copyright: `Copyright (C) 2025-2026 Sichuan Dream Technology Co., Ltd. All Rights Reserved.` (see `LICENSE` in the repository)
