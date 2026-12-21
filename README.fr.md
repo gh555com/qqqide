@@ -39,6 +39,10 @@
 
 - **Ultra-léger.** À constater tout de suite : 1/10 de l'empreinte mémoire.
 
+- **Multiplateforme.** Versions couvertes : Windows 7 SP1 → 11, macOS (Intel et Apple Silicon), Linux x64.
+
+- **Multimodal intégré.** Fenêtre de contexte, raisonnement et capacités multimodales de premier ordre. Prêt à l'emploi.
+
 - **Collez tout, en WYSIWYG.** Captures d'écran, fichiers image / vidéo / audio, dossiers, pages HTML et fragments du presse-papiers se collent directement dans n'importe quel document — `.md`, `.txt`, extensions personnalisées, voire fichiers sans extension — et s'affichent sur place sous forme de cadres vivants que vous pouvez prévisualiser, lire et exporter.
 
   **Sans équivalent :** une façon de composer ses idées qui n'existe nulle part ailleurs sur terre.
@@ -47,15 +51,24 @@
 
 - [**Viewport IA exclusif.** Une seule fenêtre coordonne le développement de plusieurs projets (particulièrement avantageux pour le développement conjoint front-end / back-end).](https://www.gh555.com/gaea/d/qqqide?lang=fr#docs/add-project)
 
-- **Trois en un.** Trois panneaux natifs et unifiés, un agent IA et une mémoire partagés, un vrai multitâche parallèle, plus une surveillance et un guidage élégants (idéal sur un écran 4K).
-
-- **N'importe quel modèle.** BYOK — n'importe quelle clé API personnalisée + des modèles locaux.
+- **N'importe quel modèle.** BYOK en option — n'importe quelle clé API personnalisée + des modèles locaux.
 
 - **Cœur timeline maison (brevet déposé).** [Article 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Article 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
+- **Trois en un.** Trois panneaux natifs et unifiés, un agent IA et une mémoire partagés, un vrai multitâche parallèle, plus une surveillance et un guidage élégants (idéal sur un écran 4K).
+
 - **Rapport qualité-prix imbattable.** En ressources consommées, en temps de développeur consommé, en argent consommé. Nous vous offrons une période gratuite généreuse — de quoi évaluer et répondre par vous-même : jusqu'où puis-je aller ?
 
-- **Multiplateforme.** Versions couvertes : Windows 7 SP1 → 11, macOS (Intel et Apple Silicon), Linux x64.
+## Comparaison
+
+| Critère | Solution courante | qd (qqqide) |
+| --- | --- | --- |
+| Origine | Parasite de plugin / fork (le noyau reste intouchable) | Noyau développé en interne, chaque standard conçu depuis zéro |
+| Contexte | Boîte noire, l'utilisateur n'a aucun pouvoir | Transparent, gouvernance ouverte à la participation |
+| Historique | Aucune « matière première » | Actif de niveau matière première ＋ recherche globale hors ligne, retrouve n'importe quelle tâche passée |
+| Multitâche | Une conversation, une seule ligne | Trois panneaux nativement unifiés · vrai parallélisme |
+| Forme | Lié à l'hôte, de plus en plus lourd | Application autonome · ~1/10 d'occupation · portable |
+| Propriété | Les données suivent le compte | Les actifs suivent la personne, utilisables hors ligne |
 
 ## Architecture
 

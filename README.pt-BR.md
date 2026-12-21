@@ -39,6 +39,10 @@
 
 - **Leveza extrema.** Confira agora mesmo: 1/10 de memória.
 
+- **Multiplataforma.** Cobertura de versões: Windows 7 SP1 → 11, macOS (Intel e Apple Silicon), Linux x64.
+
+- **Multimodal integrado.** Janela de contexto, raciocínio e capacidades multimodais de primeira linha. Pronto para usar.
+
 - **Cole tudo, WYSIWYG.** Capturas de tela, arquivos de imagem / vídeo / áudio, pastas, páginas HTML e trechos da área de transferência são colados diretamente em qualquer documento — `.md`, `.txt`, extensões personalizadas, até arquivos sem extensão — e renderizados ali mesmo como quadros vivos que você pode visualizar, reproduzir e exportar.
 
   **Única no mundo:** uma forma de compor ideias que não existe em nenhum outro lugar.
@@ -47,15 +51,24 @@
 
 - [**Viewport de IA próprio.** Uma única janela coordena o desenvolvimento de vários projetos (especialmente vantajoso para o desenvolvimento conjunto de front-end e back-end).](https://www.gh555.com/gaea/d/qqqide?lang=pt-BR#docs/add-project)
 
-- **Três em um.** Três painéis nativos e unificados, agente e memória de IA compartilhados, multitarefa de verdade em paralelo, além de monitoramento e orientação elegantes (melhor em um monitor 4K).
-
-- **Qualquer modelo.** BYOK — conecte qualquer API Key personalizada + modelos locais.
+- **Qualquer modelo.** BYOK opcional — conecte qualquer API Key personalizada + modelos locais.
 
 - **Núcleo timeline próprio (patente depositada).** [Artigo 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Artigo 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
+- **Três em um.** Três painéis nativos e unificados, agente e memória de IA compartilhados, multitarefa de verdade em paralelo, além de monitoramento e orientação elegantes (melhor em um monitor 4K).
+
 - **Custo-benefício imbatível.** Em recursos consumidos, tempo de desenvolvedor consumido, dinheiro consumido. Damos a você um período gratuito suficiente — para você avaliar e responder: até onde posso ir?
 
-- **Multiplataforma.** Cobertura de versões: Windows 7 SP1 → 11, macOS (Intel e Apple Silicon), Linux x64.
+## Comparação
+
+| Dimensão | Solução convencional | qd (qqqide) |
+| --- | --- | --- |
+| Origem | Parasita de plugin / fork (não mexe no núcleo) | Núcleo desenvolvido em casa, cada padrão desenhado do zero |
+| Contexto | Caixa-preta, o usuário não tem governança | Transparente, com governança participativa |
+| Ativo histórico | Sem “matéria-prima” | Ativo de nível matéria-prima ＋ busca global offline, recupera qualquer tarefa passada |
+| Multitarefa | Uma conversa, uma linha | Três painéis nativamente unificados · paralelismo real |
+| Forma | Preso ao hospedeiro, cada vez mais pesado | App independente · ~1/10 de ocupação · portátil |
+| Propriedade | Os dados seguem a conta | Os ativos seguem a pessoa, usáveis offline |
 
 ## Arquitetura
 

@@ -39,6 +39,10 @@
 
 - **Ligereza extrema.** Compruébalo ahora mismo: 1/10 de memoria.
 
+- **Multiplataforma.** Cobertura de versiones: Windows 7 SP1 → 11, macOS (Intel y Apple Silicon), Linux x64.
+
+- **Multimodal integrado.** Ventana de contexto, razonamiento y capacidades multimodales de primer nivel. Listo para usar.
+
 - **Pega todo, WYSIWYG.** Capturas de pantalla, archivos de imagen / vídeo / audio, carpetas, páginas HTML y fragmentos del portapapeles se pegan directamente en cualquier documento — `.md`, `.txt`, extensiones personalizadas, incluso archivos sin extensión — y se renderizan en su sitio como marcos vivos que puedes previsualizar, reproducir y exportar.
 
   **Única en el mundo:** una forma de componer ideas que no existe en ningún otro lugar.
@@ -47,15 +51,24 @@
 
 - [**Viewport de IA propio.** Una sola ventana coordina el desarrollo de varios proyectos (especialmente ventajoso para el desarrollo conjunto de front-end y back-end).](https://www.gh555.com/gaea/d/qqqide?lang=es#docs/add-project)
 
-- **Tres en uno.** Tres paneles nativos y unificados, con agente y memoria de IA compartidos, multitarea realmente en paralelo y una supervisión y guía elegantes (mejor con un monitor 4K).
-
-- **Cualquier modelo.** BYOK — conecta cualquier API Key personalizada + modelos locales.
+- **Cualquier modelo.** BYOK opcional — conecta cualquier API Key personalizada + modelos locales.
 
 - **Núcleo timeline propio (patente en trámite).** [Artículo 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Artículo 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
+- **Tres en uno.** Tres paneles nativos y unificados, con agente y memoria de IA compartidos, multitarea realmente en paralelo y una supervisión y guía elegantes (mejor con un monitor 4K).
+
 - **Relación calidad-precio insuperable.** En recursos consumidos, tiempo de desarrollador consumido, dinero consumido. Te damos un periodo gratuito suficiente — para que evalúes y respondas: ¿hasta dónde puedo llegar?
 
-- **Multiplataforma.** Cobertura de versiones: Windows 7 SP1 → 11, macOS (Intel y Apple Silicon), Linux x64.
+## Comparación
+
+| Dimensión | Solución convencional | qd (qqqide) |
+| --- | --- | --- |
+| Origen | Parásito de plugin / fork (no toca el núcleo) | Núcleo desarrollado en casa, cada estándar diseñado desde 0 |
+| Contexto | Caja negra, el usuario no tiene gobernanza | Transparente, con gobernanza participativa |
+| Activo histórico | Sin «materia prima» | Activo de nivel materia prima ＋ búsqueda global sin conexión, recupera cualquier tarea pasada |
+| Multitarea | Una conversación, una línea | Tres paneles nativamente unificados · paralelismo real |
+| Forma | Atado al anfitrión, cada vez más pesado | App independiente · ~1/10 de ocupación · portátil |
+| Propiedad | Los datos siguen a la cuenta | Los activos siguen a la persona, usables sin conexión |
 
 ## Arquitectura
 

@@ -39,6 +39,10 @@
 
 - **Ultra-light.** See it for yourself right now: 1/10 memory footprint.
 
+- **Cross-platform.** Version coverage: Windows 7 SP1 → 11, macOS (Intel and Apple Silicon), Linux x64.
+
+- **Built-in multimodal.** Top-tier context window, reasoning and multimodal capability. Ready out of the box.
+
 - **Paste everything, WYSIWYG.** Screenshots, image / video / audio files, folders, HTML pages and clipboard fragments paste straight into any document — `.md`, `.txt`, custom extensions, even extension-less files — and render in place as live frames you can preview, play and export.
 
   **One of a kind:** a way of composing ideas that exists nowhere else on earth.
@@ -47,15 +51,24 @@
 
 - [**Original AI viewport.** One window orchestrates development across multiple projects (especially useful for joint front-end / back-end work).](https://www.gh555.com/gaea/d/qqqide?lang=en#docs/add-project)
 
-- **Three-in-one.** Three panels native and unified, sharing one AI agent and memory, with true parallel multi-tasking, plus graceful monitoring and guidance (best experienced on a 4K display).
-
-- **Any model.** BYOK — plug in any custom API key, plus local models.
+- **Any model.** Optionally BYOK — plug in any custom API key, plus local models.
 
 - **In-house, patent-pending timeline core.** [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
+- **Three-in-one.** Three panels native and unified, sharing one AI agent and memory, with true parallel multi-tasking, plus graceful monitoring and guidance (best experienced on a 4K display).
+
 - **Unbeatable value.** In resources consumed, developer time consumed, money consumed. We give you a generous free period — enough for you to evaluate and answer: how far can I go?
 
-- **Cross-platform.** Version coverage: Windows 7 SP1 → 11, macOS (Intel and Apple Silicon), Linux x64.
+## Comparison
+
+| Aspect | Mainstream approach | qd (qqqide) |
+| --- | --- | --- |
+| Origin | Plugin parasite / fork (cannot touch the core) | Core built in-house, every standard designed from zero |
+| Context | Black box — users have no governing power | Transparent, governance open to participation |
+| History as an asset | No "raw material" | Raw-material-grade assets ＋ offline global search — recover any past task |
+| Multi-tasking | One conversation, one line | Three panels natively integrated · true parallelism |
+| Form factor | Bound to the host, ever heavier | Standalone app · ~1/10 footprint · portable |
+| Ownership | Data follows the account | Assets follow the person, available offline |
 
 ## Architecture
 

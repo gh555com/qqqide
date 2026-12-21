@@ -39,6 +39,10 @@
 
 - **Extrem leicht.** Überzeugen Sie sich gleich: 1/10 Speicherbedarf.
 
+- **Plattformübergreifend.** Versionsabdeckung: Windows 7 SP1 → 11, macOS (Intel und Apple Silicon), Linux x64.
+
+- **Multimodal eingebaut.** Erstklassiges Kontextfenster, erstklassiges Schlussfolgern, erstklassische multimodale Fähigkeiten. Sofort einsatzbereit.
+
 - **Alles einfügen, WYSIWYG.** Screenshots, Bild- / Video- / Audiodateien, Ordner, HTML-Seiten und Clipboard-Fragmente werden direkt in jedes Dokument eingefügt — `.md`, `.txt`, eigene Dateiendungen, sogar Dateien ohne Endung — und dort als lebendige Rahmen dargestellt, die Sie ansehen, abspielen und exportieren können.
 
   **Einzigartig:** eine Art, Ideen zu komponieren, die es sonst nirgends auf der Welt gibt.
@@ -47,15 +51,24 @@
 
 - [**Eigener KI-Viewport.** Ein Fenster koordiniert die Entwicklung mehrerer Projekte (besonders vorteilhaft für gemeinsame Frontend-/Backend-Entwicklung).](https://www.gh555.com/gaea/d/qqqide?lang=de#docs/add-project)
 
-- **Drei in eins.** Drei Panels nativ vereint, mit gemeinsamem KI-Agenten und Gedächtnis, echtem parallelem Multitasking und eleganter Überwachung und Führung (am besten auf einem 4K-Display).
-
-- **Jedes Modell.** BYOK — beliebiger eigener API-Schlüssel + lokale Modelle.
+- **Jedes Modell.** Wahlweise BYOK — beliebiger eigener API-Schlüssel + lokale Modelle.
 
 - **Hausgemachter Timeline-Kern (Patent angemeldet).** [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
+- **Drei in eins.** Drei Panels nativ vereint, mit gemeinsamem KI-Agenten und Gedächtnis, echtem parallelem Multitasking und eleganter Überwachung und Führung (am besten auf einem 4K-Display).
+
 - **Unschlagbares Preis-Leistungs-Verhältnis.** Gemessen an verbrauchten Ressourcen, verbrauchter Entwicklerzeit, verbrauchtem Geld. Wir geben Ihnen eine großzügige kostenlose Phase — genug, damit Sie selbst bewerten und beantworten können: Wie weit komme ich?
 
-- **Plattformübergreifend.** Versionsabdeckung: Windows 7 SP1 → 11, macOS (Intel und Apple Silicon), Linux x64.
+## Vergleich
+
+| Dimension | Mainstream-Ansatz | qd (qqqide) |
+| --- | --- | --- |
+| Herkunft | Plugin-Parasit / Fork (Kern nicht anfassbar) | Kern im eigenen Haus, jeder Standard ab 0 entworfen |
+| Kontext | Blackbox — Nutzer ohne Mitsprache | Transparent, Mitsprache möglich |
+| Verlaufs-Assets | Kein „Rohmaterial“ | Rohmaterial auf Asset-Niveau ＋ Offline-Global-Suche, findet jede vergangene Aufgabe zurück |
+| Multitasking | Ein Dialog, eine Linie | Drei Panels nativ vereint · echte Parallelität |
+| Form | An den Host gebunden, immer schwerer | Eigenständige App · ca. 1/10 Belegung · portabel |
+| Eigentum | Daten folgen dem Konto | Assets folgen der Person, offline nutzbar |
 
 ## Architektur
 

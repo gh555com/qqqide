@@ -39,6 +39,10 @@
 
 - **Siêu nhẹ.** Bạn có thể thấy ngay: 1/10 mức dùng bộ nhớ.
 
+- **Đa nền tảng.** Độ phủ phiên bản: Windows 7 SP1 → 11, macOS (Intel và Apple Silicon), Linux x64.
+
+- **Đa phương thức tích hợp.** Cửa sổ ngữ cảnh, suy luận và năng lực đa phương thức hàng đầu. Dùng ngay sau khi mở.
+
 - **Dán mọi thứ, WYSIWYG.** Ảnh chụp màn hình, tệp hình ảnh / video / âm thanh, thư mục, trang HTML và đoạn clipboard được dán thẳng vào bất kỳ tài liệu nào — `.md`, `.txt`, phần mở rộng tùy chỉnh, thậm chí tệp không có phần mở rộng — và hiển thị ngay tại chỗ dưới dạng khung sống có thể xem trước, phát và xuất.
 
   **Độc nhất vô nhị:** một cách sắp xếp ý tưởng không nơi nào khác trên thế giới có.
@@ -47,15 +51,24 @@
 
 - [**Khung nhìn AI độc đáo.** Một cửa sổ có thể điều phối phát triển nhiều dự án (đặc biệt có lợi cho phát triển kết hợp front-end và back-end).](https://www.gh555.com/gaea/d/qqqide?lang=vi#docs/add-project)
 
-- **Ba trong một.** Ba bảng điều khiển nguyên bản hợp nhất, dùng chung tác nhân AI và bộ nhớ, đa nhiệm song song thật sự, kèm giám sát và dẫn dắt tinh tế (trải nghiệm tốt hơn trên màn hình 4K).
-
-- **Bất kỳ mô hình nào.** BYOK — kết nối mọi API Key tùy chỉnh + mô hình cục bộ.
+- **Bất kỳ mô hình nào.** BYOK tùy chọn — kết nối mọi API Key tùy chỉnh + mô hình cục bộ.
 
 - **Lõi timeline tự phát triển (đã nộp đơn patent).** [Bài 1](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability) · [Bài 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff)
 
+- **Ba trong một.** Ba bảng điều khiển nguyên bản hợp nhất, dùng chung tác nhân AI và bộ nhớ, đa nhiệm song song thật sự, kèm giám sát và dẫn dắt tinh tế (trải nghiệm tốt hơn trên màn hình 4K).
+
 - **Giá trị vượt trội.** Từ tài nguyên tiêu thụ, thời gian nhà phát triển tiêu thụ, tiền bạc tiêu thụ. Chúng tôi trao bạn thời gian miễn phí đủ dài — để bạn tự đánh giá và trả lời: tôi có thể đi xa đến đâu?
 
-- **Đa nền tảng.** Độ phủ phiên bản: Windows 7 SP1 → 11, macOS (Intel và Apple Silicon), Linux x64.
+## So sánh
+
+| Tiêu chí | Giải pháp chính thống | qd (qqqide) |
+| --- | --- | --- |
+| Xuất thân | Ký sinh vào plugin / fork (không chạm được lõi) | Lõi tự phát triển, mọi chuẩn đều thiết kế từ 0 |
+| Ngữ cảnh | Hộp đen, người dùng không có quyền quản trị | Minh bạch, có thể cùng tham gia quản trị |
+| Tài sản lịch sử | Không có "nguyên liệu" | Tài sản cấp nguyên liệu ＋ tìm kiếm toàn cục ngoại tuyến, lấy lại bất kỳ tác vụ nào đã qua |
+| Đa nhiệm | Một hội thoại một dòng | Ba panel hợp nhất nguyên bản · song song thật |
+| Hình thức | Bám chặt vào vật chủ, ngày càng nặng | Ứng dụng độc lập · chiếm dụng ~1/10 · di động |
+| Thuộc về | Dữ liệu đi theo tài khoản | Tài sản đi theo con người, dùng được ngoại tuyến |
 
 ## Kiến trúc
 
