@@ -9,7 +9,7 @@
 
 **Ein etabliertes Vibe-Coding-Tool.** [Livestream](https://live.bilibili.com/23005203)
 
-Ein Werkzeug ersetzt ein Szenario wie Codex (Workbuddy) + VS Code — ein qqqide genügt<sup><a href="#user-content-fn1">[1]</a></sup>.
+Ein Werkzeug ersetzt ein Szenario wie Codex (Workbuddy) + VS Code. Ein qqqide genügt<sup><a href="#user-content-fn1">[1]</a></sup>.
 
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
@@ -32,6 +32,13 @@ Ein Werkzeug ersetzt ein Szenario wie Codex (Workbuddy) + VS Code — ein qqqide
 > **Beiträge sind willkommen** — Fehlerberichte, Korrekturen, Dokumentation, Tests, Übersetzungen. Siehe `CONTRIBUTING.md`; Maintainer und ihre Bereiche stehen in `TEAM.md`.
 >
 > Das **VS-Code- / Code-OSS- / VSCodium-Geschwisterprojekt** — Alles-Einfügen und Rich Media innerhalb der VS-Code-Familie, samt Roadmap-Diskussionen — liegt unter **[gh555com/qqq](https://github.com/gh555com/qqq)**. Dieselbe Ideenbasis, zwei verschiedene Produkte: eine Erweiterung für Editoren, die Sie bereits nutzen, und eine eigenständige IDE.
+
+## Eine IDE, die Ihre Privatsphäre und Sicherheit wirklich schützt
+
+1. **Der Quellcode ist in diesem Repository öffentlich und kann überprüft werden.**
+2. **Hundertjähriges Versprechen: Der Server speichert niemals Ihre Chatnachrichten. Versprochen am 2026.06.06**<sup><a href="#user-content-fn2">[2]</a></sup>.
+3. **Freundlicher für chinesische Unternehmen.** Der 110-Verantwortliche von qqqide ist Xie Liaoran (谢了然) von der Cyber-Sicherheitsbrigade des Bezirkspolizeiamts Pidu (Chengdu). Bei Fragen rufen Sie einfach die 110 an und lassen Sie sich an den direkt Verantwortlichen durchstellen. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556)<sup><a href="#user-content-fn3">[3]</a></sup>
+4. **qqqides exklusives dsecret-System** ist der Ort, an dem wir wirklich über Ihre Privatsphäre und Sicherheit nachdenken und sie schützen: [Link 1](server-app/goods/dsecret/dsecret.js) · [Link 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## Highlights
 
@@ -158,5 +165,9 @@ Sichuan Dream Technology Co., Ltd. · Chengdu, China
 </p>
 
 <sub id="fn1">[1] Weniger ist mehr. Was wir wirklich brauchen, ist nur die sauberste Basis, die die nativen Fähigkeiten des Modells am besten freisetzt. Mit dieser Basis können wir alles tun. qqqide bringt einen Editor, den patentangemeldeten Versionsverwalter und alle weiteren Abhängigkeiten mit — sofort einsatzbereit.</sub>
+
+<sub id="fn2">[2] Damit die Abrechnung prüfbar bleibt, speichert der Server nur den Kopf Ihrer Frage. Wenn Sie ausdrücklich um Speicherung bitten (etwa beim Teilen), speichert der Server nur nach Ihrer Anweisung.</sub>
+
+<sub id="fn3">[3] Im Kern ist qqqide vielleicht die einzige IDE, die Sie nutzen können, die der Zuständigkeit der chinesischen öffentlichen Sicherheit unterliegt.</sub>
 
 <sub>Schlagwörter: KI-IDE, portable IDE, WYSIWYG Einfügen, Bild einfügen, Dateimanager, Rich Media, Markdown-Vorschau, Medienvorschau, Zeitachse, Diff, verschlüsselte Updates, Ed25519, Editor, Windows 7, Volltextsuche über die gesamte Historie, fünfstufig adressierbar, 粘贴图片, ファイルマネージャー, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं, Dán hình ảnh</sub>

@@ -9,7 +9,7 @@
 
 **A veteran vibe-coding tool.** [Live](https://live.bilibili.com/23005203)
 
-One tool replaces the Codex (Workbuddy) + VS Code kind of setup — one qqqide is enough.<sup><a href="#user-content-fn1">[1]</a></sup>
+One tool replaces the Codex (Workbuddy) + VS Code kind of setup. One qqqide is enough.<sup><a href="#user-content-fn1">[1]</a></sup>
 
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
@@ -32,6 +32,13 @@ One tool replaces the Codex (Workbuddy) + VS Code kind of setup — one qqqide i
 > **Contributions are welcome** — bug reports, fixes, docs, tests, translations. See `CONTRIBUTING.md`; maintainers and their areas are listed in `TEAM.md`.
 >
 > The **VS Code / Code-OSS / VSCodium sibling** — paste-everything and rich-media inside the VS Code family, with roadmap discussions — lives at **[gh555com/qqq](https://github.com/gh555com/qqq)**. Same idea base, two different products: an extension for editors you already run, and a standalone IDE.
+
+## An IDE that truly protects your privacy and security
+
+1. **The source is public in this repository and open to audit.**
+2. **A hundred-year promise: the server never stores your chat messages. Promised on 2026.06.06**<sup><a href="#user-content-fn2">[2]</a></sup>.
+3. **Friendlier to Chinese enterprises.** qqqide's 110 responsible officer is Xie Liaoran (谢了然) of the Cybersecurity Brigade, Pidu District Public Security Bureau (Chengdu). If anything comes up, dial 110 and ask to be transferred to the directly responsible officer. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556)<sup><a href="#user-content-fn3">[3]</a></sup>
+4. **qqqide's exclusive dsecret system** truly starts thinking about and safeguarding your privacy and security: [Link 1](server-app/goods/dsecret/dsecret.js) · [Link 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## Highlights
 
@@ -158,5 +165,9 @@ Sichuan Dream Technology Co., Ltd. · Chengdu, China
 </p>
 
 <sub id="fn1">[1] Less is more. What we really need is just the cleanest base — the one that best unleashes the model's native capability. With that base, we can do anything. qqqide ships with an editor, the patent-pending version manager and every other dependency — ready out of the box.</sub>
+
+<sub id="fn2">[2] To make the books auditable, the server keeps only the head of your question. Otherwise, if you explicitly ask us to save it — for example through Share — the server retains it only as you instructed.</sub>
+
+<sub id="fn3">[3] In essence, qqqide may be the only IDE you can use that is under the jurisdiction of Chinese public security.</sub>
 
 <sub>Keywords: AI IDE, portable IDE, WYSIWYG paste, paste image, file explorer, rich media, markdown preview, media preview, timeline, diff, encrypted update, Ed25519, editor, Windows 7, 粘贴图片, 文件管理器, 富媒体, 所见即所得, 预览, 时间线, 便携, 画像の貼り付け, ファイルマネージャー, プレビュー, Bild einfügen, Dateimanager, Vorschau, 이미지 붙여넣기, 파일 관리자, 미리보기, Вставить изображение, Проводник, WYSIWYG, Предварительный просмотр, لصق الصورة, مدير الملفات, معاينة, Pegar imagen, Gestor de archivos, Vista previa, Coller une image, Gestionnaire de fichiers, Aperçu, Colar imagem, Gerenciador de arquivos, Pré-visualização, छवि चिपकाएं, फ़ाइल प्रबंधक, पूर्वावलोकन, Dán hình ảnh, Trình quản lý tệp, Xem trước</sub>

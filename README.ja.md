@@ -9,7 +9,7 @@
 
 **老舗の vibe coding ツール。** [ライブ配信](https://live.bilibili.com/23005203)
 
-1 つのツールで Codex（Workbuddy）+ VS Code のような場面を置き換える——qqqide ひとつで十分です<sup><a href="#user-content-fn1">[1]</a></sup>。
+1 つのツールで Codex（Workbuddy）+ VS Code のような場面を置き換えます。qqqide ひとつで十分です<sup><a href="#user-content-fn1">[1]</a></sup>。
 
 **ダウンロード：** <https://www.gh555.com/dl/qqqide> ｜ **公式サイト：** <https://www.gh555.com/qd>
 
@@ -32,6 +32,13 @@
 > **コントリビューションを歓迎します**——バグ報告、修正、ドキュメント、テスト、翻訳。`CONTRIBUTING.md` から始めてください。メンテナーと担当領域は `TEAM.md` にあります。
 >
 > **VS Code / Code-OSS / VSCodium の兄弟プロジェクト**——VS Code ファミリーの中で何でも貼り付け・リッチメディアを実現し、ロードマップの議論も行われている——は **[gh555com/qqq](https://github.com/gh555com/qqq)** にあります。同じコンセプトの土台から生まれた二つの製品：すでに使っているエディターの拡張機能と、独立した IDE です。
+
+## あなたのプライバシーとセキュリティを本当に守る IDE
+
+1. **ソースコードは本リポジトリで公開され、監査できます。**
+2. **百年の約束：サーバーはユーザーのチャット内容を一切保存しません。約束日：2026.06.06**<sup><a href="#user-content-fn2">[2]</a></sup>。
+3. **中国企業にとってより使いやすい。** qqqide の 110 担当責任者は、成都市郫都区公安局サイバーセキュリティ大隊の「謝了然」。問題があれば 110 に電話し、直接の担当責任者への転送を依頼してください。[川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556)<sup><a href="#user-content-fn3">[3]</a></sup>
+4. **qqqide 独自の dsecret 体系**は、ユーザーのプライバシーとセキュリティを真剣に考え、守るためのものです：[リンク 1](server-app/goods/dsecret/dsecret.js) · [リンク 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## ハイライト
 
@@ -158,5 +165,9 @@ npm run dev         # 開発ループ：esbuild watch + 開発サーバー + Ele
 </p>
 
 <sub id="fn1">[1] レス・イズ・モア。私たちに本当に必要なのは、最もクリーンで、モデルのネイティブ能力を最も引き出せる基盤だけです。その基盤があれば、何でもできます。qqqide はエディター、特許出願中のバージョンマネージャーなど、あらゆる依存を備え、すぐに使い始められます。</sub>
+
+<sub id="fn2">[2] 監査しやすくするため、サーバーはユーザーの質問の先頭部分のみを保持します。なお、ユーザーが自ら保存を求めた場合（「共有」など）は、ユーザーの指示に従ってのみサーバーが保存します。</sub>
+
+<sub id="fn3">[3] 本質的に言えば、qqqide は中国の公安の管轄下にある、あなたが使える唯一の IDE かもしれません。</sub>
 
 <sub>キーワード：AI IDE、ポータブル IDE、WYSIWYG 貼り付け、画像の貼り付け、ファイルエクスプローラー、リッチメディア、Markdown プレビュー、メディアプレビュー、タイムライン、差分、暗号化更新、Ed25519、エディター、Windows 7、全履歴検索、五階層アドレス可能、画像の貼り付け, ファイルマネージャー, Bild einfügen, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं, Dán hình ảnh</sub>

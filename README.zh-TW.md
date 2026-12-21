@@ -9,7 +9,7 @@
 
 **老牌的 vibe coding 工具。** [直播間](https://live.bilibili.com/23005203)
 
-一個工具取代類似 Codex（Workbuddy）+ VS Code 的場景，一個 qqqide 就夠<sup><a href="#user-content-fn1">[1]</a></sup>。
+一個工具取代 Codex（Workbuddy）+ VS Code 的類似場景。一個 qqqide 就夠<sup><a href="#user-content-fn1">[1]</a></sup>。
 
 **下載：** <https://www.gh555.com/dl/qqqide> ｜ **官網：** <https://www.gh555.com/qd>
 
@@ -32,6 +32,13 @@
 > **歡迎貢獻**——缺陷回報、修正、文件、測試、翻譯。見 `CONTRIBUTING.md`；維護者及其負責範圍列於 `TEAM.md`。
 >
 > **VS Code / Code-OSS / VSCodium 姊妹專案**——在 VS Code 家族裡貼上一切與富媒體，附路線圖討論——位於 **[gh555com/qqq](https://github.com/gh555com/qqq)**。同一理念底座，兩個不同的產品：一個給你正在用的編輯器做擴充，一個獨立 IDE。
+
+## 真正保護你隱私安全的 IDE
+
+1. **原始碼在本倉公開可審計。**
+2. **百年承諾：伺服器永不儲存使用者聊天訊息，承諾時間：2026.06.06**<sup><a href="#user-content-fn2">[2]</a></sup>。
+3. **對中國企業更友善。** qqqide 對應的 110 責任人是：郫都區公安局網安大隊「謝了然」，有任何問題可直接撥打 110 轉直接責任人。[川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556)<sup><a href="#user-content-fn3">[3]</a></sup>
+4. **qqqide 獨有的 dsecret 體系**真正開始思考、保障使用者的隱私安全問題：[連結一](server-app/goods/dsecret/dsecret.js) · [連結二](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## 亮點
 
@@ -158,5 +165,9 @@ npm run dev         # 開發循環：esbuild watch + 開發伺服器 + Electron
 </p>
 
 <sub id="fn1">[1] 少就是多，我們需要的其實只是一個最乾淨的、最能釋放模型原生能力的基座。有那個基座，我們能做任何事。qqqide 自帶編輯器、已申請專利的版本管理器等一切依賴，開箱即用。</sub>
+
+<sub id="fn2">[2] 為方便查帳，伺服器僅留存使用者的提問頭。另一方面，如使用者主動要求保存，如「分享」等場景伺服器會依使用者指令留存。</sub>
+
+<sub id="fn3">[3] 本質上來講，qqqide 可能是你能用到的唯一受中國公安管轄的整合開發環境。</sub>
 
 <sub>關鍵詞：AI IDE、可攜式 IDE、所見即所得貼上、貼上圖片、檔案管理員、富媒體、Markdown 預覽、媒體預覽、時間軸、diff、加密更新、Ed25519、編輯器、Windows 7、全歷史檢索、五級可定址、貼上圖片, ファイルマネージャー, Bild einfügen, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं, Dán hình ảnh</sub>

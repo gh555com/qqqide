@@ -9,7 +9,7 @@
 
 **Một công cụ vibe coding kỳ cựu.** [Trực tiếp](https://live.bilibili.com/23005203)
 
-Một công cụ thay thế cho kịch bản kiểu Codex (Workbuddy) + VS Code — chỉ một qqqide là đủ<sup><a href="#user-content-fn1">[1]</a></sup>.
+Một công cụ thay thế cho kịch bản kiểu Codex (Workbuddy) + VS Code. Chỉ một qqqide là đủ<sup><a href="#user-content-fn1">[1]</a></sup>.
 
 **Tải xuống:** <https://www.gh555.com/dl/qqqide> ｜ **Trang web:** <https://www.gh555.com/qd>
 
@@ -32,6 +32,13 @@ Một công cụ thay thế cho kịch bản kiểu Codex (Workbuddy) + VS Code 
 > **Hoan nghênh đóng góp** — báo lỗi, bản sửa, tài liệu, kiểm thử, bản dịch. Hãy bắt đầu từ `CONTRIBUTING.md`; người bảo trì và phạm vi của họ được liệt kê trong `TEAM.md`.
 >
 > **Dự án anh em cho VS Code / Code-OSS / VSCodium** — dán mọi thứ và truyền thông đa phương tiện ngay trong họ VS Code, kèm thảo luận lộ trình — nằm tại **[gh555com/qqq](https://github.com/gh555com/qqq)**. Cùng một nền tảng ý tưởng, hai sản phẩm khác nhau: một tiện ích cho trình soạn thảo bạn đang dùng, và một IDE độc lập.
+
+## Một IDE thực sự bảo vệ quyền riêng tư và an toàn của bạn
+
+1. **Mã nguồn được công khai trong kho chứa này và có thể kiểm toán.**
+2. **Lời hứa trăm năm: máy chủ không bao giờ lưu tin nhắn trò chuyện của bạn. Ngày cam kết: 2026.06.06**<sup><a href="#user-content-fn2">[2]</a></sup>.
+3. **Thân thiện hơn với doanh nghiệp Trung Quốc.** Người phụ trách 110 của qqqide là Xie Liaoran (谢了然), thuộc Đội An ninh mạng, Công an Quận Pidu (Thành Đô). Có bất kỳ vấn đề gì, hãy gọi 110 và đề nghị chuyển đến người phụ trách trực tiếp. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556)<sup><a href="#user-content-fn3">[3]</a></sup>
+4. **Hệ thống dsecret độc quyền của qqqide** thực sự bắt đầu suy nghĩ và bảo vệ vấn đề an toàn riêng tư của người dùng: [Liên kết 1](server-app/goods/dsecret/dsecret.js) · [Liên kết 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## Điểm nổi bật
 
@@ -158,5 +165,9 @@ Sichuan Dream Technology Co., Ltd. · Thành Đô, Trung Quốc
 </p>
 
 <sub id="fn1">[1] Ít là nhiều. Thứ chúng ta thực sự cần chỉ là một nền tảng sạch nhất, có thể phóng thích tốt nhất năng lực nguyên bản của mô hình. Có nền tảng đó, chúng ta làm được mọi việc. qqqide đã có sẵn trình soạn thảo, trình quản lý phiên bản đang chờ cấp bằng sáng chế cùng mọi phụ thuộc khác — dùng được ngay.</sub>
+
+<sub id="fn2">[2] Để tiện đối chiếu sổ sách, máy chủ chỉ lưu phần đầu câu hỏi của người dùng. Mặt khác, nếu người dùng chủ động yêu cầu lưu — như các trường hợp 「Chia sẻ」 — máy chủ sẽ lưu theo chỉ dẫn của người dùng.</sub>
+
+<sub id="fn3">[3] Về bản chất, qqqide có thể là IDE duy nhất bạn dùng được nằm dưới thẩm quyền của công an Trung Quốc.</sub>
 
 <sub>Từ khóa: AI IDE, IDE di động, dán WYSIWYG, dán hình ảnh, trình quản lý tệp, đa phương tiện, xem trước Markdown, xem trước phương tiện, dòng thời gian, diff, cập nhật mã hóa, Ed25519, trình soạn thảo, Windows 7, tìm kiếm toàn bộ lịch sử, định địa chỉ năm cấp, 粘贴图片, ファイルマネージャー, Bild einfügen, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं</sub>
