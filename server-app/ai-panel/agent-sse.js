@@ -444,6 +444,8 @@ AgentLoop.prototype._parseSSE = async function (body, onToken, onReasoning) {
                     function: { name: _fbb.name, arguments: JSON.stringify(_fbb.args) }
                 });
             }
+            // ★ #9 ①：回生出的工具名必须过 TOOL_DEFINITIONS 白名单（未知名字当场丢弃，记一行日志）
+            finalized.textToolCalls = _qqqFilterTextToolCalls(finalized.textToolCalls, 'fallback', function (_m) { self._log(_m); });
             // 从 cleanContent 剥离已解析的文本工具调用块（防止显示给用户）
             finalized.cleanContent = (finalized.cleanContent || '')
                 .replace(/<function_calls>[\s\S]*?<\/function_calls>/gi, '')

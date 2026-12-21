@@ -19,6 +19,38 @@ function _utf8Trunc(str, maxBytes) {
     return new TextDecoder().decode(bytes.slice(0, maxBytes)); // 兜底（含替换符）
 }
 
+// ═══ 文本回生工具名白名单（#9 ①）═══
+// 从正文回生出来的工具名必须存在于 TOOL_DEFINITIONS（工具面唯一真值源）；
+// 未知名字当场丢弃并记一行日志，不交给执行层去报 Unknown tool。
+function _qqqKnownToolNameSet() {
+    try {
+        if (typeof TOOL_DEFINITIONS === 'undefined' || !Array.isArray(TOOL_DEFINITIONS)) return null;
+        if (TOOL_DEFINITIONS.length === 0) return null;   // 空表 = 尚未就绪 → 不过滤（宁可放过，不误杀）
+        var set = Object.create(null);
+        for (var i = 0; i < TOOL_DEFINITIONS.length; i++) {
+            var n = TOOL_DEFINITIONS[i] && TOOL_DEFINITIONS[i].name;
+            if (n) set[n] = true;
+        }
+        return set;
+    } catch (_) { return null; }
+}
+
+function _qqqFilterTextToolCalls(calls, tag, logFn) {
+    var set = _qqqKnownToolNameSet();
+    if (!set || !calls || !calls.length) return calls;
+    var out = [], dropped = [];
+    for (var i = 0; i < calls.length; i++) {
+        var nm = calls[i] && calls[i].function && calls[i].function.name;
+        if (nm && set[nm] === true) out.push(calls[i]);
+        else dropped.push(String(nm || '?'));
+    }
+    if (dropped.length) {
+        var msg = '[textToolCalls] dropped unknown tool name(s) (' + (tag || 'envelope') + '): ' + dropped.join(', ');
+        try { if (typeof logFn === 'function') logFn(msg); else console.warn(msg); } catch (_) { }
+    }
+    return out;
+}
+
 // ═══ EnvelopeStripper: 流式剥离 ___qqq_env___ 信封 + <floor_summary> 回退 ═══
 // "硬约束桥" — 代码强行剥离并校验结构化信封，不靠 prompt 自觉
 function EnvelopeStripper(onToken) {
@@ -218,5 +250,5 @@ EnvelopeStripper.prototype.finalize = function () {
     // 统一收尾：去除清理产生的连续空行
     cleanContent = cleanContent.replace(/\x0a{3,}/g, '\x0a\x0a').replace(/^\x0a+/, '').trim();
 
-    return { cleanContent: cleanContent, envelope: envelope, summary: summary, lang: lang, textToolCalls: _textToolCalls };
+    return { cleanContent: cleanContent, envelope: envelope, summary: summary, lang: lang, textToolCalls: _qqqFilterTextToolCalls(_textToolCalls, 'envelope') };
 };
