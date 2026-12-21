@@ -36,14 +36,22 @@
 ## Points forts
 
 - **Collez tout, en WYSIWYG.** Captures d'écran, fichiers image / vidéo / audio, dossiers, pages HTML et fragments du presse-papiers se collent directement dans n'importe quel document — `.md`, `.txt`, extensions personnalisées, voire fichiers sans extension — et s'affichent sur place sous forme de cadres vivants que vous pouvez prévisualiser, lire et exporter.
-- **Explorateur de fichiers Roam.** Navigation au clavier sur toute la machine (pas seulement le projet en cours), emplacements récents, copie / déplacement / suppression transactionnels avec reprise, et intégration du presse-papiers avec le gestionnaire de fichiers du système.
-- **Panneau IA.** Chat multitâche avec étages persistants, compression du contexte, niveaux d'IA par tâche, appels d'outils (fichiers, recherche, terminaux, web) et **BYOK** — apportez votre propre clé API, directement vers le point de terminaison que vous configurez.
-- **Éditeur et chronologie.** Éditeur basé sur Monaco avec chronologie locale des versions de fichiers (instantanés lors des modifications et des écritures pilotées par l'IA / les outils), comparaisons côte à côte et restauration.
-- **goods — composants intégrés.** Un hôte de composants pilote les outils maison (terminal, boîte de réception, recherche, git, collage d'images, explorateur de fichiers, …) avec un protocole d'enregistrement unique.
-- **Mise à jour automatique signée et atomique.** Les mises à jour complètes du paquet sont vérifiées par signature Ed25519 (clé publique intégrée au lanceur), préparées en arrière-plan et échangées de façon atomique au démarrage. Détails dans `SECURITY.md`.
-- **Portable par conception — la seule édition.** Aucun installateur et aucun encombrement sur le lecteur C : décompressez pour installer, supprimez pour désinstaller. L'application s'exécute depuis un dossier, et les données de projet comme de l'application voyagent avec lui. Un petit dossier d'état au niveau de l'OS (`%LOCALAPPDATA%\qqqide` sous Windows) conserve l'état entre fenêtres ; la liste exacte est dans `PRIVACY.md`.
-- **1/10 de l'empreinte mémoire.** Environ un dixième de la mémoire des IDE de bureau courants — un lanceur fin, une couche légère et un exécuteur de processus natif.
-- **Toutes les plateformes, toutes les puces.** Windows 7 SP1 → 11, macOS (Intel et Apple Silicon) et Linux, en x64 comme en arm64 — une seule base de code.
+
+  **Sans équivalent :** une façon de composer ses idées qui n'existe nulle part ailleurs sur terre.
+
+- **Trois en un.** Trois panneaux natifs et unifiés, un agent IA et une mémoire partagés, un vrai multitâche parallèle, plus une surveillance et un guidage élégants (idéal sur un écran 4K).
+
+- **N'importe quel modèle.** BYOK — n'importe quelle clé API personnalisée + des modèles locaux.
+
+- **Cœur timeline maison (brevet déposé).** Deux articles : [Article 1](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) · [Article 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability)
+
+- **Portable par conception — la seule édition.** Aucun encombrement sur le lecteur C : décompressez pour installer, supprimez pour désinstaller.
+
+- **Ultra-léger.** À constater tout de suite : 1/10 de l'empreinte mémoire.
+
+- **Multiplateforme.** Versions couvertes : Windows 7 SP1 → 11, macOS (Intel et Apple Silicon), Linux x64.
+
+- **Rapport qualité-prix imbattable.** En ressources consommées, en temps de développeur consommé, en argent consommé. Nous vous offrons une période gratuite généreuse — constatez-le : le roi absolu du rapport qualité-prix !
 
 ## Architecture
 

@@ -36,14 +36,22 @@
 ## Điểm nổi bật
 
 - **Dán mọi thứ, WYSIWYG.** Ảnh chụp màn hình, tệp hình ảnh / video / âm thanh, thư mục, trang HTML và đoạn clipboard được dán thẳng vào bất kỳ tài liệu nào — `.md`, `.txt`, phần mở rộng tùy chỉnh, thậm chí tệp không có phần mở rộng — và hiển thị ngay tại chỗ dưới dạng khung sống có thể xem trước, phát và xuất.
-- **Trình duyệt tệp Roam.** Điều hướng ưu tiên bàn phím trên toàn bộ máy (không chỉ dự án hiện tại), vị trí gần đây, sao chép / di chuyển / xóa theo giao dịch có thể tiếp tục, và tích hợp clipboard với trình quản lý tệp của hệ điều hành.
-- **Bảng AI.** Trò chuyện đa nhiệm với các tầng được lưu bền, nén ngữ cảnh, cấp độ AI theo từng nhiệm vụ, gọi công cụ (tệp, tìm kiếm, terminal, web) và **BYOK** — mang khóa API của riêng bạn, kết nối trực tiếp tới điểm cuối bạn cấu hình.
-- **Trình soạn thảo và dòng thời gian.** Trình soạn thảo dựa trên Monaco với dòng thời gian phiên bản tệp cục bộ (chụp nhanh khi chỉnh sửa và khi AI / công cụ ghi xuống), so sánh cạnh nhau và khôi phục.
-- **goods — thành phần tích hợp sẵn.** Một máy chủ thành phần điều khiển các công cụ của chính sản phẩm (terminal, hộp thư đến, tìm kiếm, git, dán ảnh, trình duyệt tệp, …) bằng một giao thức đăng ký duy nhất.
-- **Tự cập nhật có chữ ký và nguyên tử.** Bản cập nhật toàn gói được xác minh bằng chữ ký Ed25519 (khóa công khai nhúng trong trình khởi chạy), được chuẩn bị ở nền và hoán đổi nguyên tử khi khởi động. Chi tiết trong `SECURITY.md`.
-- **Di động từ thiết kế — phiên bản duy nhất.** Không cần trình cài đặt và không chiếm chỗ trên ổ C: giải nén là cài, xóa là gỡ — ứng dụng chạy từ một thư mục, dữ liệu dự án và ứng dụng đi theo. Một thư mục trạng thái cấp hệ điều hành nhỏ (`%LOCALAPPDATA%\qqqide` trên Windows) lưu trạng thái giữa các cửa sổ; danh sách chính xác trong `PRIVACY.md`.
-- **1/10 bộ nhớ.** Khoảng một phần mười bộ nhớ so với các IDE máy tính phổ thông — trình khởi chạy mỏng, lớp vỏ gọn và trình chạy tiến trình gốc.
-- **Mọi nền tảng, mọi chip.** Windows 7 SP1 → 11, macOS (Intel và Apple Silicon), Linux — trên cả x64 lẫn arm64, cùng một mã nguồn.
+
+  **Độc nhất vô nhị:** một cách sắp xếp ý tưởng không nơi nào khác trên thế giới có.
+
+- **Ba trong một.** Ba bảng điều khiển nguyên bản hợp nhất, dùng chung tác nhân AI và bộ nhớ, đa nhiệm song song thật sự, kèm giám sát và dẫn dắt tinh tế (trải nghiệm tốt hơn trên màn hình 4K).
+
+- **Bất kỳ mô hình nào.** BYOK — kết nối mọi API Key tùy chỉnh + mô hình cục bộ.
+
+- **Lõi timeline tự phát triển (đã nộp đơn patent).** Hai bài báo: [Bài 1](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) · [Bài 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability)
+
+- **Di động từ thiết kế — bản chính thức chỉ có bản di động.** Không chiếm chỗ trên ổ C: giải nén là cài, xóa là gỡ.
+
+- **Siêu nhẹ.** Bạn có thể thấy ngay: 1/10 mức dùng bộ nhớ.
+
+- **Đa nền tảng.** Độ phủ phiên bản: Windows 7 SP1 → 11, macOS (Intel và Apple Silicon), Linux x64.
+
+- **Giá trị vượt trội.** Từ tài nguyên tiêu thụ, thời gian nhà phát triển tiêu thụ, tiền bạc tiêu thụ. Chúng tôi trao bạn thời gian miễn phí đủ dài — hãy tự chứng kiến: đỉnh cao tuyệt đối về giá trị trên chi phí!
 
 ## Kiến trúc
 

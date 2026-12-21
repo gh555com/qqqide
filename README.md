@@ -36,14 +36,22 @@
 ## Highlights
 
 - **Paste everything, WYSIWYG.** Screenshots, image / video / audio files, folders, HTML pages and clipboard fragments paste straight into any document — `.md`, `.txt`, custom extensions, even extension-less files — and render in place as live frames you can preview, play and export.
-- **Roam file explorer.** Keyboard-first navigation across your whole machine (not just the current project), recent locations, transactional copy / move / delete with resume, and clipboard integration with the OS file manager.
-- **AI panel.** Multi-task chat with floors that persist, context compaction, per-task AI tiers, tool-calling (files, search, terminals, web), and **BYOK** — bring your own API key, direct to the endpoint you configure.
-- **Editor & timeline.** Monaco-based editor with a local file-version timeline (snapshots on edits and on AI/tool-driven writes), side-by-side diffs, and restore.
-- **goods — built-in components.** A component host drives first-party tools (terminal, inbox, search, git, image paste, file explorer, …) with a single registration protocol.
-- **Signed, atomic self-update.** Full-package updates verified with Ed25519 signatures (public key embedded in the launcher) are staged in the background and swapped in atomically at startup. Details in `SECURITY.md`.
-- **Portable by design — the only edition.** No installer, no space taken on the C: drive: unzip to install, delete to uninstall. The app runs from a folder, and project + app data travel with it. A small OS-level state folder (`%LOCALAPPDATA%\qqqide` on Windows) holds cross-window state; see `PRIVACY.md` for the exact list.
-- **1/10 memory footprint.** About one-tenth the memory of mainstream desktop IDEs — a thin launcher, a lean shell and a native process runner.
-- **Every platform, every chip.** Windows 7 SP1 → 11, macOS (Intel and Apple Silicon) and Linux, on x64 and arm64 — one codebase across all of them.
+
+  **One of a kind:** a way of composing ideas that exists nowhere else on earth.
+
+- **Three-in-one.** Three panels native and unified, sharing one AI agent and memory, with true parallel multi-tasking, plus graceful monitoring and guidance (best experienced on a 4K display).
+
+- **Any model.** BYOK — plug in any custom API key, plus local models.
+
+- **In-house, patent-pending timeline core.** Two papers: [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability)
+
+- **Portable by design — the only edition.** No space taken on the C: drive: unzip to install, delete to uninstall.
+
+- **Ultra-light.** See it for yourself right now: 1/10 memory footprint.
+
+- **Cross-platform.** Version coverage: Windows 7 SP1 → 11, macOS (Intel and Apple Silicon), Linux x64.
+
+- **Unbeatable value.** In resources consumed, developer time consumed, money consumed. We give you a generous free period — see for yourself: the absolute value-for-money king.
 
 ## Architecture
 

@@ -36,14 +36,22 @@
 ## Destaques
 
 - **Cole tudo, WYSIWYG.** Capturas de tela, arquivos de imagem / vídeo / áudio, pastas, páginas HTML e trechos da área de transferência são colados diretamente em qualquer documento — `.md`, `.txt`, extensões personalizadas, até arquivos sem extensão — e renderizados ali mesmo como quadros vivos que você pode visualizar, reproduzir e exportar.
-- **Explorador de arquivos Roam.** Navegação focada no teclado por toda a máquina (não apenas o projeto atual), locais recentes, cópia / movimentação / exclusão transacionais com retomada e integração da área de transferência com o gerenciador de arquivos do sistema.
-- **Painel de IA.** Chat multitarefa com andares persistentes, compactação de contexto, níveis de IA por tarefa, chamada de ferramentas (arquivos, busca, terminais, web) e **BYOK** — traga sua própria chave de API, direto para o endpoint que você configurar.
-- **Editor e linha do tempo.** Editor baseado no Monaco com linha do tempo local de versões de arquivos (instantâneos ao editar e nas gravações feitas por IA / ferramentas), diffs lado a lado e restauração.
-- **goods — componentes integrados.** Um host de componentes conduz as ferramentas próprias (terminal, caixa de entrada, busca, git, colagem de imagens, explorador de arquivos, …) com um único protocolo de registro.
-- **Atualização automática assinada e atômica.** As atualizações do pacote completo são verificadas com assinatura Ed25519 (chave pública embutida no lançador), preparadas em segundo plano e trocadas de forma atômica na inicialização. Detalhes em `SECURITY.md`.
-- **Portátil por concepção — a única edição.** Sem instalador e sem ocupar espaço na unidade C: extrair é instalar, excluir é desinstalar. O aplicativo roda a partir de uma pasta, e os dados do projeto e do aplicativo viajam com ela. Uma pequena pasta de estado em nível de SO (`%LOCALAPPDATA%\qqqide` no Windows) guarda o estado entre janelas; a lista exata está em `PRIVACY.md`.
-- **1/10 de memória.** Cerca de um décimo da memória dos IDEs de desktop mais comuns — um lançador fino, uma camada leve e um executor de processos nativo.
-- **Todas as plataformas, todos os chips.** Windows 7 SP1 → 11, macOS (Intel e Apple Silicon) e Linux, em x64 e arm64 — uma única base de código.
+
+  **Única no mundo:** uma forma de compor ideias que não existe em nenhum outro lugar.
+
+- **Três em um.** Três painéis nativos e unificados, agente e memória de IA compartilhados, multitarefa de verdade em paralelo, além de monitoramento e orientação elegantes (melhor em um monitor 4K).
+
+- **Qualquer modelo.** BYOK — conecte qualquer API Key personalizada + modelos locais.
+
+- **Núcleo timeline próprio (patente depositada).** Dois artigos: [Artigo 1](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) · [Artigo 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability)
+
+- **Portátil por concepção — a única edição.** Sem ocupar espaço na unidade C: extrair é instalar, excluir é desinstalar.
+
+- **Leveza extrema.** Confira agora mesmo: 1/10 de memória.
+
+- **Multiplataforma.** Cobertura de versões: Windows 7 SP1 → 11, macOS (Intel e Apple Silicon), Linux x64.
+
+- **Custo-benefício imbatível.** Em recursos consumidos, tempo de desenvolvedor consumido, dinheiro consumido. Damos a você um período gratuito generoso — confira: o rei absoluto do custo-benefício!
 
 ## Arquitetura
 

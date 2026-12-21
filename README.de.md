@@ -36,14 +36,22 @@
 ## Highlights
 
 - **Alles einfügen, WYSIWYG.** Screenshots, Bild- / Video- / Audiodateien, Ordner, HTML-Seiten und Clipboard-Fragmente werden direkt in jedes Dokument eingefügt — `.md`, `.txt`, eigene Dateiendungen, sogar Dateien ohne Endung — und dort als lebendige Rahmen dargestellt, die Sie ansehen, abspielen und exportieren können.
-- **Roam-Datei-Explorer.** Tastaturorientierte Navigation über den gesamten Rechner (nicht nur das aktuelle Projekt), letzte Orte, transaktionales Kopieren / Verschieben / Löschen mit Wiederaufnahme und Clipboard-Integration mit dem Dateimanager des Betriebssystems.
-- **KI-Panel.** Multi-Task-Chat mit dauerhaften Etagen, Kontextkomprimierung, KI-Stufen pro Aufgabe, Tool-Aufrufe (Dateien, Suche, Terminals, Web) und **BYOK** — eigenen API-Schlüssel mitbringen, direkt an den von Ihnen konfigurierten Endpunkt.
-- **Editor & Zeitachse.** Monaco-basierter Editor mit lokaler Dateiversions-Zeitachse (Snapshots bei Bearbeitungen und bei Schreibzugriffen durch KI/Tools), nebeneinanderliegenden Diffs und Wiederherstellung.
-- **goods — eingebaute Komponenten.** Ein Komponentenhost steuert eigene Werkzeuge (Terminal, Posteingang, Suche, git, Bild-Paste, Datei-Explorer, …) über ein einziges Registrierungsprotokoll.
-- **Signiertes, atomares Selbst-Update.** Vollpaket-Updates werden per Ed25519-Signatur geprüft (der öffentliche Schlüssel ist im Launcher eingebettet), im Hintergrund vorbereitet und beim Start atomar ausgetauscht. Details in `SECURITY.md`.
-- **Von Grund auf portabel — die einzige Edition.** Kein Installer und kein Platzbedarf auf Laufwerk C: Entpacken heißt installieren, Löschen heißt deinstallieren. Die App läuft aus einem Ordner, Projekt- und App-Daten reisen mit. Ein kleines Zustandsverzeichnis auf Betriebssystemebene (`%LOCALAPPDATA%\qqqide` unter Windows) hält den Zustand zwischen Fenstern; die genaue Liste steht in `PRIVACY.md`.
-- **1/10 Speicherbedarf.** Rund ein Zehntel des Speicherbedarfs gängiger Desktop-IDEs — ein schlanker Launcher, eine schlanke Shell und ein nativer Prozessrunner.
-- **Jede Plattform, jeder Chip.** Windows 7 SP1 → 11, macOS (Intel und Apple Silicon) und Linux, jeweils für x64 und arm64 — eine Codebasis für alle.
+
+  **Einzigartig:** eine Art, Ideen zu komponieren, die es sonst nirgends auf der Welt gibt.
+
+- **Drei in eins.** Drei Panels nativ vereint, mit gemeinsamem KI-Agenten und Gedächtnis, echtem parallelem Multitasking und eleganter Überwachung und Führung (am besten auf einem 4K-Display).
+
+- **Jedes Modell.** BYOK — beliebiger eigener API-Schlüssel + lokale Modelle.
+
+- **Hausgemachter Timeline-Kern (Patent angemeldet).** Zwei Papers: [Paper 1](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) · [Paper 2](https://www.gh555.com/gaea/d/qqqide#docs/timeline-diff-ai-capability)
+
+- **Von Grund auf portabel — die einzige Edition.** Kein Platzbedarf auf Laufwerk C: Entpacken heißt installieren, Löschen heißt deinstallieren.
+
+- **Extrem leicht.** Überzeugen Sie sich gleich: 1/10 Speicherbedarf.
+
+- **Plattformübergreifend.** Versionsabdeckung: Windows 7 SP1 → 11, macOS (Intel und Apple Silicon), Linux x64.
+
+- **Unschlagbares Preis-Leistungs-Verhältnis.** Gemessen an verbrauchten Ressourcen, verbrauchter Entwicklerzeit, verbrauchtem Geld. Wir geben Ihnen eine großzügige kostenlose Phase — überzeugen Sie sich selbst: der absolute Preis-Leistungs-König!
 
 ## Architektur
 
