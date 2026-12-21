@@ -9,8 +9,6 @@
 
 **Một công cụ vibe coding kỳ cựu.**
 
-**Một IDE di động có AI cho Windows 7–11 (x64) và macOS.** Dán mọi thứ với xem trước WYSIWYG, duyệt bất kỳ thư mục nào, lưu mọi phiên bản tệp trong dòng thời gian, và lập kế hoạch / xây dựng / đánh giá bằng bảng AI tích hợp — chỉ từ một thư mục, không cần trình cài đặt.
-
 **Tải xuống:** <https://www.gh555.com/dl/qqqide> ｜ **Trang web:** <https://www.gh555.com/qd>
 
 ## Vì sao là qqqide
@@ -45,11 +43,11 @@
 
 - **Dán mọi thứ, WYSIWYG.** Ảnh chụp màn hình, tệp hình ảnh / video / âm thanh, thư mục, trang HTML và đoạn clipboard được dán thẳng vào bất kỳ tài liệu nào — `.md`, `.txt`, phần mở rộng tùy chỉnh, thậm chí tệp không có phần mở rộng — và hiển thị ngay tại chỗ dưới dạng khung sống có thể xem trước, phát và xuất.
 
-  **Độc nhất vô nhị:** một cách sắp xếp ý tưởng không nơi nào khác trên thế giới có.
+  Độc nhất vô nhị: một cách sắp xếp ý tưởng không nơi nào khác trên thế giới có.
 
 - **Trình quản lý tệp Roam.** Điều hướng khắp toàn máy (không chỉ dự án hiện tại).
 
-- [**Khung nhìn AI độc đáo.** Một cửa sổ có thể điều phối phát triển nhiều dự án (đặc biệt có lợi cho phát triển kết hợp front-end và back-end).](https://www.gh555.com/gaea/d/qqqide?lang=vi#docs/add-project)
+- **Khung nhìn AI độc đáo.** [Một cửa sổ có thể điều phối phát triển nhiều dự án (đặc biệt có lợi cho phát triển kết hợp front-end và back-end).](https://www.gh555.com/gaea/d/qqqide?lang=vi#docs/add-project)
 
 - **Bất kỳ mô hình nào.** BYOK tùy chọn — kết nối mọi API Key tùy chỉnh + mô hình cục bộ.
 
@@ -57,17 +55,17 @@
 
 - **Ba trong một.** Ba bảng điều khiển nguyên bản hợp nhất, dùng chung tác nhân AI và bộ nhớ, đa nhiệm song song thật sự, kèm giám sát và dẫn dắt tinh tế (trải nghiệm tốt hơn trên màn hình 4K).
 
-- **Giá trị vượt trội.** Từ tài nguyên tiêu thụ, thời gian nhà phát triển tiêu thụ, tiền bạc tiêu thụ. Chúng tôi trao bạn thời gian miễn phí đủ dài — để bạn tự đánh giá và trả lời: tôi có thể đi xa đến đâu?
+- **Giá trị vượt trội.** Từ tài nguyên tiêu thụ, thời gian nhà phát triển tiêu thụ, tiền bạc tiêu thụ. Chúng tôi trao bạn thời gian miễn phí đủ dài — để bạn tự đánh giá và trả lời: [tôi có thể đi xa đến đâu?](https://www.gh555.com/qd)
 
 ## So sánh
 
 | Tiêu chí | Giải pháp chính thống | qd (qqqide) |
 | --- | --- | --- |
-| Xuất thân | Ký sinh vào plugin / fork (không chạm được lõi) | Lõi tự phát triển, mọi chuẩn đều thiết kế từ 0 |
+| Xuất thân | Ký sinh vào plugin / fork VSCodium (không chạm được lõi) | Lõi tự phát triển, mọi chuẩn đều thiết kế từ 0 |
 | Ngữ cảnh | Hộp đen, người dùng không có quyền quản trị | Minh bạch, có thể cùng tham gia quản trị |
-| Tài sản lịch sử | Không có "nguyên liệu" | Tài sản cấp nguyên liệu ＋ tìm kiếm toàn cục ngoại tuyến, lấy lại bất kỳ tác vụ nào đã qua |
-| Đa nhiệm | Một hội thoại một dòng | Ba panel hợp nhất nguyên bản · song song thật |
-| Hình thức | Bám chặt vào vật chủ, ngày càng nặng | Ứng dụng độc lập · chiếm dụng ~1/10 · di động |
+| Tài sản lịch sử | Không có "nguyên liệu" | Tài sản cấp nguyên liệu ＋ tìm kiếm toàn cục ngoại tuyến, lấy lại ngay bất kỳ tác vụ nào đã qua |
+| Đa nhiệm | Một hội thoại một dòng | Ba panel (ba trong một) hợp nhất nguyên bản · song song thật |
+| Hình thức | Bám chặt vào vật chủ, ngày càng nặng | Ứng dụng độc lập · chiếm dụng ~1/10 tài nguyên · di động |
 | Thuộc về | Dữ liệu đi theo tài khoản | Tài sản đi theo con người, dùng được ngoại tuyến |
 
 ## Kiến trúc

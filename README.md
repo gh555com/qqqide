@@ -9,8 +9,6 @@
 
 **A veteran vibe-coding tool.**
 
-**A portable AI-powered IDE for Windows 7–11 (x64) and macOS.** Paste anything with WYSIWYG preview, roam any directory, keep every file version in a timeline, and plan / build / review with an integrated AI panel — from a single folder, no installer required.
-
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
 ## Why qqqide
@@ -45,11 +43,11 @@
 
 - **Paste everything, WYSIWYG.** Screenshots, image / video / audio files, folders, HTML pages and clipboard fragments paste straight into any document — `.md`, `.txt`, custom extensions, even extension-less files — and render in place as live frames you can preview, play and export.
 
-  **One of a kind:** a way of composing ideas that exists nowhere else on earth.
+  One of a kind: a way of composing ideas that exists nowhere else on earth.
 
 - **Roam file manager.** Navigation across the whole machine (not just the current project).
 
-- [**Original AI viewport.** One window orchestrates development across multiple projects (especially useful for joint front-end / back-end work).](https://www.gh555.com/gaea/d/qqqide?lang=en#docs/add-project)
+- **Original AI viewport.** [One window orchestrates development across multiple projects (especially useful for joint front-end / back-end work).](https://www.gh555.com/gaea/d/qqqide?lang=en#docs/add-project)
 
 - **Any model.** Optionally BYOK — plug in any custom API key, plus local models.
 
@@ -57,17 +55,17 @@
 
 - **Three-in-one.** Three panels native and unified, sharing one AI agent and memory, with true parallel multi-tasking, plus graceful monitoring and guidance (best experienced on a 4K display).
 
-- **Unbeatable value.** In resources consumed, developer time consumed, money consumed. We give you a generous free period — enough for you to evaluate and answer: how far can I go?
+- **Unbeatable value.** In resources consumed, developer time consumed, money consumed. We give you a generous free period — enough for you to evaluate and answer: [how far can I go?](https://www.gh555.com/qd)
 
 ## Comparison
 
 | Aspect | Mainstream approach | qd (qqqide) |
 | --- | --- | --- |
-| Origin | Plugin parasite / fork (cannot touch the core) | Core built in-house, every standard designed from zero |
+| Origin | Plugin parasite / fork VSCodium (cannot touch the core) | Core built in-house, every standard designed from zero |
 | Context | Black box — users have no governing power | Transparent, governance open to participation |
-| History as an asset | No "raw material" | Raw-material-grade assets ＋ offline global search — recover any past task |
-| Multi-tasking | One conversation, one line | Three panels natively integrated · true parallelism |
-| Form factor | Bound to the host, ever heavier | Standalone app · ~1/10 footprint · portable |
+| History as an asset | No "raw material" | Raw-material-grade assets ＋ offline global search — instantly recover any past task |
+| Multi-tasking | One conversation, one line | Three panels (three-in-one) natively integrated · true parallelism |
+| Form factor | Bound to the host, ever heavier | Standalone app · ~1/10 resource footprint · portable |
 | Ownership | Data follows the account | Assets follow the person, available offline |
 
 ## Architecture

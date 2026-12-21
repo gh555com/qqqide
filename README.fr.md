@@ -9,8 +9,6 @@
 
 **Un outil de vibe coding de longue date.**
 
-**Un IDE portable propulsé par l'IA pour Windows 7–11 (x64) et macOS.** Collez tout avec un aperçu WYSIWYG, parcourez n'importe quel répertoire, conservez chaque version de fichier dans une chronologie et planifiez / construisez / relisez avec un panneau IA intégré — depuis un simple dossier, sans installateur.
-
 **Téléchargement :** <https://www.gh555.com/dl/qqqide> ｜ **Site web :** <https://www.gh555.com/qd>
 
 ## Pourquoi qqqide
@@ -45,11 +43,11 @@
 
 - **Collez tout, en WYSIWYG.** Captures d'écran, fichiers image / vidéo / audio, dossiers, pages HTML et fragments du presse-papiers se collent directement dans n'importe quel document — `.md`, `.txt`, extensions personnalisées, voire fichiers sans extension — et s'affichent sur place sous forme de cadres vivants que vous pouvez prévisualiser, lire et exporter.
 
-  **Sans équivalent :** une façon de composer ses idées qui n'existe nulle part ailleurs sur terre.
+  Sans équivalent : une façon de composer ses idées qui n'existe nulle part ailleurs sur terre.
 
 - **Gestionnaire de fichiers Roam.** Navigation sur toute la machine (pas seulement le projet en cours).
 
-- [**Viewport IA exclusif.** Une seule fenêtre coordonne le développement de plusieurs projets (particulièrement avantageux pour le développement conjoint front-end / back-end).](https://www.gh555.com/gaea/d/qqqide?lang=fr#docs/add-project)
+- **Viewport IA exclusif.** [Une seule fenêtre coordonne le développement de plusieurs projets (particulièrement avantageux pour le développement conjoint front-end / back-end).](https://www.gh555.com/gaea/d/qqqide?lang=fr#docs/add-project)
 
 - **N'importe quel modèle.** BYOK en option — n'importe quelle clé API personnalisée + des modèles locaux.
 
@@ -57,17 +55,17 @@
 
 - **Trois en un.** Trois panneaux natifs et unifiés, un agent IA et une mémoire partagés, un vrai multitâche parallèle, plus une surveillance et un guidage élégants (idéal sur un écran 4K).
 
-- **Rapport qualité-prix imbattable.** En ressources consommées, en temps de développeur consommé, en argent consommé. Nous vous offrons une période gratuite généreuse — de quoi évaluer et répondre par vous-même : jusqu'où puis-je aller ?
+- **Rapport qualité-prix imbattable.** En ressources consommées, en temps de développeur consommé, en argent consommé. Nous vous offrons une période gratuite généreuse — de quoi évaluer et répondre par vous-même : [jusqu'où puis-je aller ?](https://www.gh555.com/qd)
 
 ## Comparaison
 
 | Critère | Solution courante | qd (qqqide) |
 | --- | --- | --- |
-| Origine | Parasite de plugin / fork (le noyau reste intouchable) | Noyau développé en interne, chaque standard conçu depuis zéro |
+| Origine | Parasite de plugin / fork VSCodium (le noyau reste intouchable) | Noyau développé en interne, chaque standard conçu depuis zéro |
 | Contexte | Boîte noire, l'utilisateur n'a aucun pouvoir | Transparent, gouvernance ouverte à la participation |
-| Historique | Aucune « matière première » | Actif de niveau matière première ＋ recherche globale hors ligne, retrouve n'importe quelle tâche passée |
-| Multitâche | Une conversation, une seule ligne | Trois panneaux nativement unifiés · vrai parallélisme |
-| Forme | Lié à l'hôte, de plus en plus lourd | Application autonome · ~1/10 d'occupation · portable |
+| Historique | Aucune « matière première » | Actif de niveau matière première ＋ recherche globale hors ligne, retrouve instantanément n'importe quelle tâche passée |
+| Multitâche | Une conversation, une seule ligne | Trois panneaux (trois en un) nativement unifiés · vrai parallélisme |
+| Forme | Lié à l'hôte, de plus en plus lourd | Application autonome · ~1/10 des ressources occupées · portable |
 | Propriété | Les données suivent le compte | Les actifs suivent la personne, utilisables hors ligne |
 
 ## Architecture

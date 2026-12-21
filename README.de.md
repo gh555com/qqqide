@@ -9,8 +9,6 @@
 
 **Ein etabliertes Vibe-Coding-Tool.**
 
-**Eine portable KI-gestützte IDE für Windows 7–11 (x64) und macOS.** Fügen Sie alles mit WYSIWYG-Vorschau ein, durchstreifen Sie jedes Verzeichnis, halten Sie jede Dateiversion in einer Zeitachse fest und planen / bauen / prüfen Sie mit einem integrierten KI-Panel — aus einem einzigen Ordner heraus, ohne Installationsprogramm.
-
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
 ## Warum qqqide
@@ -45,11 +43,11 @@
 
 - **Alles einfügen, WYSIWYG.** Screenshots, Bild- / Video- / Audiodateien, Ordner, HTML-Seiten und Clipboard-Fragmente werden direkt in jedes Dokument eingefügt — `.md`, `.txt`, eigene Dateiendungen, sogar Dateien ohne Endung — und dort als lebendige Rahmen dargestellt, die Sie ansehen, abspielen und exportieren können.
 
-  **Einzigartig:** eine Art, Ideen zu komponieren, die es sonst nirgends auf der Welt gibt.
+  Einzigartig: eine Art, Ideen zu komponieren, die es sonst nirgends auf der Welt gibt.
 
 - **Roam-Dateimanager.** Navigation über den gesamten Rechner (nicht nur im aktuellen Projekt).
 
-- [**Eigener KI-Viewport.** Ein Fenster koordiniert die Entwicklung mehrerer Projekte (besonders vorteilhaft für gemeinsame Frontend-/Backend-Entwicklung).](https://www.gh555.com/gaea/d/qqqide?lang=de#docs/add-project)
+- **Eigener KI-Viewport.** [Ein Fenster koordiniert die Entwicklung mehrerer Projekte (besonders vorteilhaft für gemeinsame Frontend-/Backend-Entwicklung).](https://www.gh555.com/gaea/d/qqqide?lang=de#docs/add-project)
 
 - **Jedes Modell.** Wahlweise BYOK — beliebiger eigener API-Schlüssel + lokale Modelle.
 
@@ -57,17 +55,17 @@
 
 - **Drei in eins.** Drei Panels nativ vereint, mit gemeinsamem KI-Agenten und Gedächtnis, echtem parallelem Multitasking und eleganter Überwachung und Führung (am besten auf einem 4K-Display).
 
-- **Unschlagbares Preis-Leistungs-Verhältnis.** Gemessen an verbrauchten Ressourcen, verbrauchter Entwicklerzeit, verbrauchtem Geld. Wir geben Ihnen eine großzügige kostenlose Phase — genug, damit Sie selbst bewerten und beantworten können: Wie weit komme ich?
+- **Unschlagbares Preis-Leistungs-Verhältnis.** Gemessen an verbrauchten Ressourcen, verbrauchter Entwicklerzeit, verbrauchtem Geld. Wir geben Ihnen eine großzügige kostenlose Phase — genug, damit Sie selbst bewerten und beantworten können: [Wie weit komme ich?](https://www.gh555.com/qd)
 
 ## Vergleich
 
 | Dimension | Mainstream-Ansatz | qd (qqqide) |
 | --- | --- | --- |
-| Herkunft | Plugin-Parasit / Fork (Kern nicht anfassbar) | Kern im eigenen Haus, jeder Standard ab 0 entworfen |
+| Herkunft | Plugin-Parasit / Fork VSCodium (Kern nicht anfassbar) | Kern im eigenen Haus, jeder Standard ab 0 entworfen |
 | Kontext | Blackbox — Nutzer ohne Mitsprache | Transparent, Mitsprache möglich |
-| Verlaufs-Assets | Kein „Rohmaterial“ | Rohmaterial auf Asset-Niveau ＋ Offline-Global-Suche, findet jede vergangene Aufgabe zurück |
-| Multitasking | Ein Dialog, eine Linie | Drei Panels nativ vereint · echte Parallelität |
-| Form | An den Host gebunden, immer schwerer | Eigenständige App · ca. 1/10 Belegung · portabel |
+| Verlaufs-Assets | Kein „Rohmaterial“ | Rohmaterial auf Asset-Niveau ＋ Offline-Global-Suche, findet jede vergangene Aufgabe sofort zurück |
+| Multitasking | Ein Dialog, eine Linie | Drei Panels (drei in eins) nativ vereint · echte Parallelität |
+| Form | An den Host gebunden, immer schwerer | Eigenständige App · ca. 1/10 Ressourcenbelegung · portabel |
 | Eigentum | Daten folgen dem Konto | Assets folgen der Person, offline nutzbar |
 
 ## Architektur
