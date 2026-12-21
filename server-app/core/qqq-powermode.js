@@ -1,17 +1,17 @@
 // Copyright (C) 2025-2026 Sichuan Dream Technology Co., Ltd. All Rights Reserved.
 
 // ============================================================================
-// qqq-powermode.js — 编辑器打字爆炸（Power Mode · particles 预设的完整移植）
+// qqq-powermode.js — 编辑器打字爆炸（Power Mode · particles 预设移植 · 原厂内置，无设置项）
 //
 // 外观 = 原版 10 张原子爆炸 GIF（base64 内嵌）以 mask 绘制：
 //   background-color: currentColor（= 编辑器文字色）+ -webkit-mask-image(GIF)
-//   + filter: saturate(150%)；盒子 = size ch × size rem，左移 floor((size-1)/2) ch，
-//   上抬 size × offset% rem（默认 10 × 0.25 = 2.5rem → 爆炸落在光标上方）。
-// 触发 = 内容变更且持键盘焦点（程序化刷新 / 无焦点 / isFlush 一律不爆）；
-//   按键计数闲置 1 秒清零，计数 % frequency === 0 才爆（默认 1 = 每次按键都爆）。
-// 清理 = duration 毫秒后移除；同时最多 maxExplosions 个（超出丢最老）。
-// 偏好（core/qqq-prefs.js）：powerMode / powerModeSize / powerModeFrequency /
-//   powerModeDuration / powerModeMax / powerModeOffset
+//   + filter: saturate(150%)；盒子 = 10ch × 10rem，左移 4ch，上抬 2.5rem → 爆炸落在光标上方。
+// 触发 = 内容变更且持键盘焦点（程序化刷新 / 无焦点 / isFlush 一律不爆）；每次按键都爆。
+// 清理 = 400ms 后移除；同时最多 3 个（超出丢最老）。
+// 参数固定在文件顶部 SIZE / OFFSET / DURATION / MAX —— 不暴露设置项。
+// 性能：静态样式整页一份（#qqq-pm-gif-css）+ 元素只写 left/top；元素池复用（不 createElement）；
+//   字体度量只在建层 / 布局变化时取一次；单个到期定时器（不在每元素上各挂一个）；
+//   闲置时零定时器、零 rAF、零监听开销（内容变更 / 滚动回调空转即返）。
 // 暴露：window.qqqPowerMode = { attach(ed, monaco) }
 // ============================================================================
 
@@ -33,21 +33,10 @@
     "data:image/gif;base64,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"
   ];
 
-  function _pref(key, fb) {
-    try {
-      var P = window.qqqPrefs;
-      if (P && P.get) {
-        var v = P.get(key);
-        if (v !== undefined && v !== null) return v;
-      }
-    } catch (e) { /* 偏好机缺席：用默认 */ }
-    return fb;
-  }
-  function _num(key, fb, lo, hi) {
-    var n = parseFloat(_pref(key, fb));
-    if (!isFinite(n)) n = fb;
-    return Math.max(lo, Math.min(hi, n));
-  }
+  var SIZE = 10;        // 盒子 = SIZE ch × SIZE rem
+  var OFFSET = 25;      // 上抬 = SIZE × OFFSET% rem（10 × 0.25 = 2.5rem）
+  var DURATION = 400;   // 毫秒
+  var MAX = 3;          // 同时最多几个
 
   // 字体度量（按 字号|字族 缓存）：ch = 半角字宽（= CSS ch 口径），fontH = 升降部总高（= inline 盒高）
   var _fm = null;
@@ -76,12 +65,17 @@
     return _fm;
   }
 
-  // 整页一份 GIF 样式表（懒建）：每次爆炸只挂一个类，不把 6KB base64 塞进元素内联样式
-  var _gifCssOk = false;
-  function _ensureGifCss() {
-    if (_gifCssOk) return true;
+  // 整页一份样式表（懒建）：静态样式全在 .qqq-pm-explosion 类里，元素只写 left/top
+  var _cssOk = false;
+  var _staticCss = 'position:absolute;display:inline-block;z-index:1;pointer-events:none;'
+    + 'color:var(--vscode-editor-foreground,currentColor);background-color:currentColor;'
+    + '-webkit-mask-repeat:no-repeat;-webkit-mask-position:0 0;-webkit-mask-size:contain;filter:saturate(150%);'
+    + 'width:' + SIZE + 'ch;height:' + SIZE + 'rem;'
+    + 'margin-left:-' + Math.floor((SIZE - 1) / 2) + 'ch;margin-top:-' + (SIZE * OFFSET / 100) + 'rem;';
+  function _ensureCss() {
+    if (_cssOk) return true;
     try {
-      var css = '';
+      var css = '.qqq-pm-explosion{' + _staticCss + '}';
       for (var i = 0; i < GIFS.length; i++) {
         css += '.qqq-pm-gif-' + i + '{-webkit-mask-image:url("' + GIFS[i] + '");}';
       }
@@ -89,9 +83,9 @@
       st.id = 'qqq-pm-gif-css';
       st.textContent = css;
       (document.head || document.documentElement).appendChild(st);
-      _gifCssOk = true;
+      _cssOk = true;
     } catch (e) { /* 无 head：退回内联 */ }
-    return _gifCssOk;
+    return _cssOk;
   }
 
   function attach(ed, monaco) {
@@ -101,49 +95,82 @@
     var guard = root && root.querySelector ? root.querySelector('.overflow-guard') : null;
     if (!guard) return;
 
-    var st = { layer: null, live: [], counter: -1, idleTimer: 0, disposed: false };
+    var st = { layer: null, live: [], pool: [], m: null, timer: 0, disposed: false };
     try { ed._qqqPm = st; } catch (e) { /* 冻结对象：仅不加标记 */ }
 
-    function ensureLayer() {
-      if (st.layer && st.layer.parentNode) return st.layer;
-      var d = document.createElement('div');
-      d.className = 'qqq-pm-layer';
-      d.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:1;';
-      guard.appendChild(d);
-      st.layer = d;
-      return d;
+    // 度量挂在 st 上：只在建层 / 布局变化时重算（每次按键零 getOption）
+    function refreshMetrics() {
+      var m = _metrics(ed, monaco);
+      if (st.m === m) return;
+      st.m = m;
+      if (st.layer) { st.layer.style.fontFamily = m.family; st.layer.style.fontSize = m.fontSize + 'px'; }
     }
 
-    function kill(item) {
-      if (item.timer) { clearTimeout(item.timer); item.timer = 0; }
+    // 层自带字体：ch 单位对子元素继承生效，元素上不再写字体
+    function ensureLayer() {
+      var L = st.layer;
+      if (L && L.parentNode) return L;
+      L = document.createElement('div');
+      L.className = 'qqq-pm-layer';
+      L.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none;z-index:1;contain:layout style;';
+      guard.appendChild(L);
+      st.layer = L;
+      st.m = null;
+      refreshMetrics();
+      return L;
+    }
+
+    // 释放一个爆炸：摘掉、进池（下次复用 = 零 createElement）
+    function release(item) {
       var i = st.live.indexOf(item);
       if (i >= 0) st.live.splice(i, 1);
-      try { if (item.el && item.el.parentNode) item.el.parentNode.removeChild(item.el); } catch (e) { /* 已随层消失 */ }
+      var el = item.el;
+      item.el = null;
+      if (!el) return;
+      if (el.parentNode) el.parentNode.removeChild(el);
+      if (st.pool.length < MAX) st.pool.push(el);
+    }
+
+    // 单一到期定时器：只盯最老那个（时长恒定，列表恒按到期先后）
+    function schedule() {
+      if (st.timer || !st.live.length) return;
+      var wait = st.live[0].exp - Date.now();
+      st.timer = setTimeout(onTimer, wait > 0 ? wait : 0);
+    }
+    function onTimer() {
+      st.timer = 0;
+      var now = Date.now();
+      while (st.live.length && st.live[0].exp <= now) release(st.live[0]);
+      schedule();
     }
 
     // 锚点 = 模型位置（滚动 / 布局变化后按同一位置重算 = 原版装饰随文本滚动）
     function place(item) {
       var vp = null;
       try { vp = ed.getScrolledVisiblePosition({ lineNumber: item.line, column: item.col }); } catch (e) { /* 编辑器已销毁 */ }
-      if (!vp) { item.el.style.visibility = 'hidden'; return; }
-      var m = _metrics(ed, monaco);
-      var pad = Math.max(0, ((vp.height || 0) - m.fontH) / 2);   // inline 盒顶 = 行顶 + 半行距
-      item.el.style.visibility = '';
-      item.el.style.left = vp.left + 'px';
-      item.el.style.top = (vp.top + pad) + 'px';
+      var el = item.el;
+      if (!vp) {
+        if (!item.hidden) { item.hidden = true; el.style.visibility = 'hidden'; }
+        return;
+      }
+      var pad = Math.max(0, ((vp.height || 0) - st.m.fontH) / 2);   // inline 盒顶 = 行顶 + 半行距
+      if (item.hidden) { item.hidden = false; el.style.visibility = ''; }
+      el.style.left = vp.left + 'px';
+      el.style.top = (vp.top + pad) + 'px';
     }
 
     function sync() {
+      if (st.disposed || !st.live.length) return;
       for (var i = 0; i < st.live.length; i++) place(st.live[i]);
+    }
+    function onLayout() {
+      if (st.disposed) return;
+      refreshMetrics();
+      sync();
     }
 
     function explode(left) {
       if (st.disposed) return;
-      var size = Math.round(_num('powerModeSize', 10, 1, 30));
-      var offset = _num('powerModeOffset', 25, -100, 200);
-      var dur = Math.round(_num('powerModeDuration', 400, 50, 3000));
-      var maxN = Math.max(1, Math.round(_num('powerModeMax', 3, 1, 20)));
-
       var pos = null;
       try { pos = ed.getPosition(); } catch (e) { /* 编辑器已销毁 */ }
       if (!pos) return;
@@ -154,53 +181,37 @@
       try { vp = ed.getScrolledVisiblePosition({ lineNumber: pos.lineNumber, column: col }); } catch (e) { /* 同上 */ }
       if (!vp) return;
 
-      var m = _metrics(ed, monaco);
-      while (st.live.length >= maxN) kill(st.live[0]);
+      var L = ensureLayer();
+      while (st.live.length >= MAX) release(st.live[0]);
 
+      var m = st.m;
       var gi = Math.floor(Math.random() * GIFS.length);
-      var el = document.createElement('div');
-      el.className = 'qqq-pm-explosion qqq-pm-gif-' + gi;
-      el.style.cssText = [
-        'position:absolute',
-        'display:inline-block',
-        'z-index:1',
-        'pointer-events:none',
-        'color:var(--vscode-editor-foreground,currentColor)',
-        'background-color:currentColor',
-        '-webkit-mask-repeat:no-repeat',
-        '-webkit-mask-position:0 0',
-        '-webkit-mask-size:contain',
-        'filter:saturate(150%)',
-        'width:' + size + 'ch',
-        'height:' + size + 'rem',
-        'margin-left:-' + Math.floor((size - 1) / 2) + 'ch',
-        'margin-top:-' + (size * offset / 100) + 'rem'
-      ].join(';') + ';';
-      el.style.fontFamily = m.family;
-      el.style.fontSize = m.fontSize + 'px';
-      if (!_ensureGifCss()) { el.style.webkitMaskImage = 'url("' + GIFS[gi] + '")'; }
+      var el = st.pool.pop();
+      if (el) {
+        el.className = 'qqq-pm-explosion qqq-pm-gif-' + gi;
+      } else {
+        el = document.createElement('div');
+        el.className = 'qqq-pm-explosion qqq-pm-gif-' + gi;
+        if (!_ensureCss()) el.style.cssText = _staticCss + 'font-family:' + m.family + ';font-size:' + m.fontSize + 'px;';
+      }
 
-      ensureLayer().appendChild(el);
-      var item = { el: el, line: pos.lineNumber, col: col, timer: 0 };
-      place(item);
-      st.live.push(item);
-      item.timer = setTimeout(function () { kill(item); }, dur);
+      // 几何在 append 前写好 → 一次插入、不触发布局抖动（vp 已算过，不重复问 Monaco）
+      el.style.visibility = '';
+      el.style.left = vp.left + 'px';
+      el.style.top = (vp.top + Math.max(0, ((vp.height || 0) - m.fontH) / 2)) + 'px';
+      L.appendChild(el);
+
+      st.live.push({ el: el, line: pos.lineNumber, col: col, exp: Date.now() + DURATION, hidden: false });
+      schedule();
     }
 
     function onChange(e) {
       if (st.disposed) return;
       if (ed._isRefreshing || window.__qqqGlobalRefreshLock) return;
       if (e && e.isFlush) return;
-      if (!_pref('powerMode', true)) return;
       var focused = false;
       try { focused = ed.hasWidgetFocus(); } catch (err) { /* 老壳无此 API */ }
       if (!focused) return;
-
-      if (st.idleTimer) clearTimeout(st.idleTimer);
-      st.idleTimer = setTimeout(function () { st.idleTimer = 0; st.counter = -1; }, 1000);
-      st.counter = st.counter + 1;
-      var freq = Math.max(1, Math.round(_num('powerModeFrequency', 1, 1, 20)));
-      if (st.counter % freq !== 0) return;
 
       var chg = e && e.changes && e.changes[0];
       var left = !!(chg && (!chg.text || chg.text.length === 0));
@@ -209,15 +220,16 @@
 
     function onDispose() {
       st.disposed = true;
-      if (st.idleTimer) { clearTimeout(st.idleTimer); st.idleTimer = 0; }
-      while (st.live.length) kill(st.live[0]);
+      if (st.timer) { clearTimeout(st.timer); st.timer = 0; }
+      while (st.live.length) release(st.live[0]);
+      st.pool.length = 0;
       try { if (st.layer && st.layer.parentNode) st.layer.parentNode.removeChild(st.layer); } catch (e) { /* */ }
       st.layer = null;
     }
 
     try { ed.onDidChangeModelContent(onChange); } catch (e) { /* */ }
     try { ed.onDidScrollChange(sync); } catch (e) { /* */ }
-    try { ed.onDidLayoutChange(sync); } catch (e) { /* */ }
+    try { ed.onDidLayoutChange(onLayout); } catch (e) { /* */ }
     try { ed.onDidDispose(onDispose); } catch (e) { /* */ }
   }
 

@@ -1262,7 +1262,7 @@
 
       // 中心视口管线（锚点/相框唯一渲染真相 = viewport-machine）
       attachQ1v3(ed, monaco, filePath);
-      // 打字粒子爆炸（core/qqq-powermode.js 唯一实现；开关与参数走 qqq-prefs）
+      // 打字粒子爆炸（core/qqq-powermode.js 唯一实现；原厂内置，无设置项）
       try { if (window.qqqPowerMode && window.qqqPowerMode.attach) { window.qqqPowerMode.attach(ed, monaco); } } catch (_) { }
       // ★ 初始化完成，解除 _isRefreshing 屏蔽（在 attachQ1v3 之后，防止 viewport 管线触发 model 变更事件导致误报 dirty）
       ed._isRefreshing = false;

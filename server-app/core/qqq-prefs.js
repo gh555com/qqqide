@@ -75,31 +75,6 @@
       desc: '👁️ codelens level：0=none；1=open file；7=全套（open folder/rename/copy/open/qqqide）',
     },
 
-    // ── 编辑器打字爆炸（Power Mode · particles 预设移植） ──
-    'powerMode': {
-      type: 'bool', default: true,
-      desc: '编辑器打字爆炸（每次按键在光标上方炸开一朵小烟花，颜色 = 文字色）',
-    },
-    'powerModeSize': {
-      type: 'int', default: 10, min: 1, max: 30,
-      desc: '爆炸大小：盒子 = size ch × size rem（1-30，默认 10）',
-    },
-    'powerModeFrequency': {
-      type: 'int', default: 1, min: 1, max: 20,
-      desc: '每输入多少次触发一次爆炸（1=每次都爆，2=每两次爆一次）',
-    },
-    'powerModeDuration': {
-      type: 'int', default: 400, min: 50, max: 3000,
-      desc: '一次爆炸持续多少毫秒（50-3000，默认 400）',
-    },
-    'powerModeMax': {
-      type: 'int', default: 3, min: 1, max: 20,
-      desc: '最多同时存在的爆炸数（超出即丢弃最老的一次）',
-    },
-    'powerModeOffset': {
-      type: 'int', default: 25, min: -100, max: 200,
-      desc: '爆炸上抬高度 = size × offset% rem（默认 25 → 10×0.25 = 2.5rem，落在光标上方）',
-    },
 
     // ── 🛸 漫游器（roam） ──
     'szDisplayMode': {
