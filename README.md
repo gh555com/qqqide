@@ -9,9 +9,11 @@
 
 **A veteran vibe-coding tool.** [Live](https://live.bilibili.com/23005203)
 
+One tool replaces the Codex (Workbuddy) + VS Code kind of setup — one qqqide is enough.<sup><a href="#user-content-fn1">[1]</a></sup>
+
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
-## Why qqqide
+## Core Features
 
 > Picture this: today you use Doubao, tomorrow GPT, the day after tomorrow Qwen. If all you want is to find one or two keywords out of all your history, how would you do it? You can't — there is no raw material. **qqqide can.**
 >
@@ -154,5 +156,7 @@ New to the terminology (`floor`, `house`, `goods`, `qgs`, …)? See `docs/GLOSSA
 <p align="center">
 Sichuan Dream Technology Co., Ltd. · Chengdu, China
 </p>
+
+<sub id="fn1">[1] Less is more. What we really need is just the cleanest base — the one that best unleashes the model's native capability. With that base, we can do anything. qqqide ships with an editor, the patent-pending version manager and every other dependency — ready out of the box.</sub>
 
 <sub>Keywords: AI IDE, portable IDE, WYSIWYG paste, paste image, file explorer, rich media, markdown preview, media preview, timeline, diff, encrypted update, Ed25519, editor, Windows 7, 粘贴图片, 文件管理器, 富媒体, 所见即所得, 预览, 时间线, 便携, 画像の貼り付け, ファイルマネージャー, プレビュー, Bild einfügen, Dateimanager, Vorschau, 이미지 붙여넣기, 파일 관리자, 미리보기, Вставить изображение, Проводник, WYSIWYG, Предварительный просмотр, لصق الصورة, مدير الملفات, معاينة, Pegar imagen, Gestor de archivos, Vista previa, Coller une image, Gestionnaire de fichiers, Aperçu, Colar imagem, Gerenciador de arquivos, Pré-visualização, छवि चिपकाएं, फ़ाइल प्रबंधक, पूर्वावलोकन, Dán hình ảnh, Trình quản lý tệp, Xem trước</sub>

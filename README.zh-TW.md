@@ -9,9 +9,11 @@
 
 **老牌的 vibe coding 工具。** [直播間](https://live.bilibili.com/23005203)
 
+一個工具取代類似 Codex（Workbuddy）+ VS Code 的場景，一個 qqqide 就夠<sup><a href="#user-content-fn1">[1]</a></sup>。
+
 **下載：** <https://www.gh555.com/dl/qqqide> ｜ **官網：** <https://www.gh555.com/qd>
 
-## 為什麼是 qqqide
+## 核心特色
 
 > 試想一種情境：你今天用豆包、明天用 GPT、後天用千問。如果只是想從全部歷史中找出一兩個關鍵字，你要怎樣才能做到？做不到——因為沒有原料。**qqqide 能做到。**
 >
@@ -154,5 +156,7 @@ npm run dev         # 開發循環：esbuild watch + 開發伺服器 + Electron
 <p align="center">
 四川的夢科技有限公司 · 中國成都
 </p>
+
+<sub id="fn1">[1] 少就是多，我們需要的其實只是一個最乾淨的、最能釋放模型原生能力的基座。有那個基座，我們能做任何事。qqqide 自帶編輯器、已申請專利的版本管理器等一切依賴，開箱即用。</sub>
 
 <sub>關鍵詞：AI IDE、可攜式 IDE、所見即所得貼上、貼上圖片、檔案管理員、富媒體、Markdown 預覽、媒體預覽、時間軸、diff、加密更新、Ed25519、編輯器、Windows 7、全歷史檢索、五級可定址、貼上圖片, ファイルマネージャー, Bild einfügen, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं, Dán hình ảnh</sub>

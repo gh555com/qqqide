@@ -9,9 +9,11 @@
 
 **Một công cụ vibe coding kỳ cựu.** [Trực tiếp](https://live.bilibili.com/23005203)
 
+Một công cụ thay thế cho kịch bản kiểu Codex (Workbuddy) + VS Code — chỉ một qqqide là đủ<sup><a href="#user-content-fn1">[1]</a></sup>.
+
 **Tải xuống:** <https://www.gh555.com/dl/qqqide> ｜ **Trang web:** <https://www.gh555.com/qd>
 
-## Vì sao là qqqide
+## Tính năng cốt lõi
 
 > Hãy hình dung: hôm nay bạn dùng Doubao, mai dùng GPT, ngày kia dùng Qwen. Nếu bạn chỉ muốn tìm một hai từ khóa trong toàn bộ lịch sử của mình, bạn sẽ làm thế nào? Không thể — vì không có nguyên liệu. **qqqide làm được.**
 >
@@ -154,5 +156,7 @@ Mới làm quen với thuật ngữ (`floor`, `house`, `goods`, `qgs`, …)? Xem
 <p align="center">
 Sichuan Dream Technology Co., Ltd. · Thành Đô, Trung Quốc
 </p>
+
+<sub id="fn1">[1] Ít là nhiều. Thứ chúng ta thực sự cần chỉ là một nền tảng sạch nhất, có thể phóng thích tốt nhất năng lực nguyên bản của mô hình. Có nền tảng đó, chúng ta làm được mọi việc. qqqide đã có sẵn trình soạn thảo, trình quản lý phiên bản đang chờ cấp bằng sáng chế cùng mọi phụ thuộc khác — dùng được ngay.</sub>
 
 <sub>Từ khóa: AI IDE, IDE di động, dán WYSIWYG, dán hình ảnh, trình quản lý tệp, đa phương tiện, xem trước Markdown, xem trước phương tiện, dòng thời gian, diff, cập nhật mã hóa, Ed25519, trình soạn thảo, Windows 7, tìm kiếm toàn bộ lịch sử, định địa chỉ năm cấp, 粘贴图片, ファイルマネージャー, Bild einfügen, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं</sub>

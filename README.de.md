@@ -9,9 +9,11 @@
 
 **Ein etabliertes Vibe-Coding-Tool.** [Livestream](https://live.bilibili.com/23005203)
 
+Ein Werkzeug ersetzt ein Szenario wie Codex (Workbuddy) + VS Code — ein qqqide genügt<sup><a href="#user-content-fn1">[1]</a></sup>.
+
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
-## Warum qqqide
+## Kernfunktionen
 
 > Stellen Sie sich vor: Heute nutzen Sie Doubao, morgen GPT, übermorgen Qwen. Wenn Sie nur ein oder zwei Stichwörter aus Ihrer gesamten Historie finden wollen — wie würden Sie das anstellen? Sie können es nicht — es gibt keinen Rohstoff. **qqqide kann es.**
 >
@@ -154,5 +156,7 @@ Neu bei der Terminologie (`floor`, `house`, `goods`, `qgs`, …)? Siehe `docs/GL
 <p align="center">
 Sichuan Dream Technology Co., Ltd. · Chengdu, China
 </p>
+
+<sub id="fn1">[1] Weniger ist mehr. Was wir wirklich brauchen, ist nur die sauberste Basis, die die nativen Fähigkeiten des Modells am besten freisetzt. Mit dieser Basis können wir alles tun. qqqide bringt einen Editor, den patentangemeldeten Versionsverwalter und alle weiteren Abhängigkeiten mit — sofort einsatzbereit.</sub>
 
 <sub>Schlagwörter: KI-IDE, portable IDE, WYSIWYG Einfügen, Bild einfügen, Dateimanager, Rich Media, Markdown-Vorschau, Medienvorschau, Zeitachse, Diff, verschlüsselte Updates, Ed25519, Editor, Windows 7, Volltextsuche über die gesamte Historie, fünfstufig adressierbar, 粘贴图片, ファイルマネージャー, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं, Dán hình ảnh</sub>

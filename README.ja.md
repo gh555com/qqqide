@@ -9,9 +9,11 @@
 
 **老舗の vibe coding ツール。** [ライブ配信](https://live.bilibili.com/23005203)
 
+1 つのツールで Codex（Workbuddy）+ VS Code のような場面を置き換える——qqqide ひとつで十分です<sup><a href="#user-content-fn1">[1]</a></sup>。
+
 **ダウンロード：** <https://www.gh555.com/dl/qqqide> ｜ **公式サイト：** <https://www.gh555.com/qd>
 
-## なぜ qqqide なのか
+## コア機能
 
 > 想像してみてください。今日は Doubao、明日は GPT、明後日は Qwen を使う。そのすべての履歴からキーワードをひとつかふたつ探したいだけなのに、どうやって見つけますか？ 見つけられません——原料がないからです。**qqqide ならできます。**
 >
@@ -154,5 +156,7 @@ npm run dev         # 開発ループ：esbuild watch + 開発サーバー + Ele
 <p align="center">
 四川的夢科技有限公司 · 中国・成都
 </p>
+
+<sub id="fn1">[1] レス・イズ・モア。私たちに本当に必要なのは、最もクリーンで、モデルのネイティブ能力を最も引き出せる基盤だけです。その基盤があれば、何でもできます。qqqide はエディター、特許出願中のバージョンマネージャーなど、あらゆる依存を備え、すぐに使い始められます。</sub>
 
 <sub>キーワード：AI IDE、ポータブル IDE、WYSIWYG 貼り付け、画像の貼り付け、ファイルエクスプローラー、リッチメディア、Markdown プレビュー、メディアプレビュー、タイムライン、差分、暗号化更新、Ed25519、エディター、Windows 7、全履歴検索、五階層アドレス可能、画像の貼り付け, ファイルマネージャー, Bild einfügen, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं, Dán hình ảnh</sub>
