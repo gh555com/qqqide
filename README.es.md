@@ -7,6 +7,8 @@
 
 [English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ **Español** ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
 
+**Una herramienta veterana de vibe coding.**
+
 **Un IDE portátil impulsado por IA para Windows 7–11 (x64) y macOS.** Pega cualquier cosa con vista previa WYSIWYG, recorre cualquier directorio, guarda cada versión de archivo en una línea de tiempo y planifica / construye / revisa con un panel de IA integrado — desde una sola carpeta, sin instalador.
 
 **Descarga:** <https://www.gh555.com/dl/qqqide> ｜ **Sitio web:** <https://www.gh555.com/qd>
@@ -39,7 +41,9 @@
 - **Editor y línea de tiempo.** Editor basado en Monaco con línea de tiempo local de versiones de archivos (instantáneas al editar y en las escrituras hechas por IA / herramientas), diferencias lado a lado y restauración.
 - **goods — componentes integrados.** Un anfitrión de componentes impulsa las herramientas propias (terminal, bandeja de entrada, búsqueda, git, pegado de imágenes, explorador de archivos, …) con un único protocolo de registro.
 - **Actualización automática firmada y atómica.** Las actualizaciones del paquete completo se verifican con firma Ed25519 (clave pública integrada en el lanzador), se preparan en segundo plano y se intercambian de forma atómica al arrancar. Detalles en `SECURITY.md`.
-- **Portátil por diseño.** Sin instalador — la aplicación se ejecuta desde una carpeta, y los datos de proyecto y de la aplicación viajan con ella. Una pequeña carpeta de estado a nivel del SO (`%LOCALAPPDATA%\qqqide` en Windows) guarda el estado entre ventanas; la lista exacta está en `PRIVACY.md`. Una sola compilación x64 cubre Win7 SP1 → Win11.
+- **Portátil por diseño — la única edición.** Sin instalador y sin ocupar espacio en la unidad C: descomprimir es instalar, borrar es desinstalar. La aplicación se ejecuta desde una carpeta, y los datos de proyecto y de la aplicación viajan con ella. Una pequeña carpeta de estado a nivel del SO (`%LOCALAPPDATA%\qqqide` en Windows) guarda el estado entre ventanas; la lista exacta está en `PRIVACY.md`.
+- **1/10 de memoria.** Alrededor de una décima parte de la memoria de los IDE de escritorio habituales — un lanzador fino, una capa ligera y un ejecutor de procesos nativo.
+- **Todas las plataformas, todos los chips.** Windows 7 SP1 → 11, macOS (Intel y Apple Silicon) y Linux, en x64 y arm64 — un solo código base.
 
 ## Arquitectura
 

@@ -7,6 +7,8 @@
 
 [English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ **繁體中文** ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
 
+**老牌的 vibe coding 工具。**
+
 **適用於 Windows 7–11（x64）與 macOS 的可攜式 AI IDE。** 所見即所得地貼上一切；可在整台機器上任意漫遊；每個檔案版本都留存於時間軸；並在內建 AI 面板中完成規劃 / 建構 / 審查——一個資料夾即可執行，無需安裝。
 
 **下載：** <https://www.gh555.com/dl/qqqide> ｜ **官網：** <https://www.gh555.com/qd>
@@ -39,7 +41,9 @@
 - **編輯器與時間軸。** 以 Monaco 為基礎的編輯器，搭配本機檔案版本時間軸（編輯時以及 AI / 工具寫入時留快照），並排比對與還原。
 - **goods —— 內建元件。** 元件宿主驅動第一方工具（終端、收件匣、搜尋、git、圖片貼上、檔案管理員……），只需一套註冊協定。
 - **簽章、原子的自更新。** 全量包更新由 Ed25519 簽章驗證（公鑰內嵌於啟動器），背景暫存，啟動時原子切換。詳見 `SECURITY.md`。
-- **生而可攜。** 無需安裝——應用程式從一個資料夾執行，專案與應用資料隨身攜帶。一個小的 OS 級狀態目錄（Windows 上為 `%LOCALAPPDATA%\qqqide`）保存跨視窗狀態；確切清單見 `PRIVACY.md`。一份 x64 建置支援 Win7 SP1 → Win11。
+- **生而可攜，官方只做可攜版。** 不佔 C 槽空間：解壓即安裝，刪除即卸載——應用程式從一個資料夾執行，專案與應用資料隨身攜帶。一個小的 OS 級狀態目錄（Windows 上為 `%LOCALAPPDATA%\qqqide`）保存跨視窗狀態；確切清單見 `PRIVACY.md`。
+- **1/10 記憶體佔用。** 約為主流桌面 IDE 十分之一的記憶體——薄啟動器、精簡殼層加原生行程執行器。
+- **全平台、全晶片。** Windows 7 SP1 → 11、macOS（Intel 與 Apple Silicon）、Linux，皆支援 x64 與 arm64——同一套程式碼。
 
 ## 架構
 

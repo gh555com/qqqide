@@ -7,6 +7,8 @@
 
 [English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ **Tiếng Việt**
 
+**Một công cụ vibe coding kỳ cựu.**
+
 **Một IDE di động có AI cho Windows 7–11 (x64) và macOS.** Dán mọi thứ với xem trước WYSIWYG, duyệt bất kỳ thư mục nào, lưu mọi phiên bản tệp trong dòng thời gian, và lập kế hoạch / xây dựng / đánh giá bằng bảng AI tích hợp — chỉ từ một thư mục, không cần trình cài đặt.
 
 **Tải xuống:** <https://www.gh555.com/dl/qqqide> ｜ **Trang web:** <https://www.gh555.com/qd>
@@ -39,7 +41,9 @@
 - **Trình soạn thảo và dòng thời gian.** Trình soạn thảo dựa trên Monaco với dòng thời gian phiên bản tệp cục bộ (chụp nhanh khi chỉnh sửa và khi AI / công cụ ghi xuống), so sánh cạnh nhau và khôi phục.
 - **goods — thành phần tích hợp sẵn.** Một máy chủ thành phần điều khiển các công cụ của chính sản phẩm (terminal, hộp thư đến, tìm kiếm, git, dán ảnh, trình duyệt tệp, …) bằng một giao thức đăng ký duy nhất.
 - **Tự cập nhật có chữ ký và nguyên tử.** Bản cập nhật toàn gói được xác minh bằng chữ ký Ed25519 (khóa công khai nhúng trong trình khởi chạy), được chuẩn bị ở nền và hoán đổi nguyên tử khi khởi động. Chi tiết trong `SECURITY.md`.
-- **Di động từ thiết kế.** Không cần trình cài đặt — ứng dụng chạy từ một thư mục, dữ liệu dự án và ứng dụng đi theo. Một thư mục trạng thái cấp hệ điều hành nhỏ (`%LOCALAPPDATA%\qqqide` trên Windows) lưu trạng thái giữa các cửa sổ; danh sách chính xác trong `PRIVACY.md`. Một bản dựng x64 hỗ trợ Win7 SP1 → Win11.
+- **Di động từ thiết kế — phiên bản duy nhất.** Không cần trình cài đặt và không chiếm chỗ trên ổ C: giải nén là cài, xóa là gỡ — ứng dụng chạy từ một thư mục, dữ liệu dự án và ứng dụng đi theo. Một thư mục trạng thái cấp hệ điều hành nhỏ (`%LOCALAPPDATA%\qqqide` trên Windows) lưu trạng thái giữa các cửa sổ; danh sách chính xác trong `PRIVACY.md`.
+- **1/10 bộ nhớ.** Khoảng một phần mười bộ nhớ so với các IDE máy tính phổ thông — trình khởi chạy mỏng, lớp vỏ gọn và trình chạy tiến trình gốc.
+- **Mọi nền tảng, mọi chip.** Windows 7 SP1 → 11, macOS (Intel và Apple Silicon), Linux — trên cả x64 lẫn arm64, cùng một mã nguồn.
 
 ## Kiến trúc
 

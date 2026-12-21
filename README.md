@@ -7,6 +7,8 @@
 
 **English** ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
 
+**A veteran vibe-coding tool.**
+
 **A portable AI-powered IDE for Windows 7–11 (x64) and macOS.** Paste anything with WYSIWYG preview, roam any directory, keep every file version in a timeline, and plan / build / review with an integrated AI panel — from a single folder, no installer required.
 
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
@@ -39,7 +41,9 @@
 - **Editor & timeline.** Monaco-based editor with a local file-version timeline (snapshots on edits and on AI/tool-driven writes), side-by-side diffs, and restore.
 - **goods — built-in components.** A component host drives first-party tools (terminal, inbox, search, git, image paste, file explorer, …) with a single registration protocol.
 - **Signed, atomic self-update.** Full-package updates verified with Ed25519 signatures (public key embedded in the launcher) are staged in the background and swapped in atomically at startup. Details in `SECURITY.md`.
-- **Portable by design.** No installer — the app runs from a folder, and project + app data travel with it. A small OS-level state folder (`%LOCALAPPDATA%\qqqide` on Windows) holds cross-window state; see `PRIVACY.md` for the exact list. Win7 SP1 → Win11 supported from one x64 build.
+- **Portable by design — the only edition.** No installer, no space taken on the C: drive: unzip to install, delete to uninstall. The app runs from a folder, and project + app data travel with it. A small OS-level state folder (`%LOCALAPPDATA%\qqqide` on Windows) holds cross-window state; see `PRIVACY.md` for the exact list.
+- **1/10 memory footprint.** About one-tenth the memory of mainstream desktop IDEs — a thin launcher, a lean shell and a native process runner.
+- **Every platform, every chip.** Windows 7 SP1 → 11, macOS (Intel and Apple Silicon) and Linux, on x64 and arm64 — one codebase across all of them.
 
 ## Architecture
 

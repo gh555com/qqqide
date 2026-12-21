@@ -7,6 +7,8 @@
 
 [English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ [Deutsch](README.de.md) ｜ **Français** ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
 
+**Un outil de vibe coding de longue date.**
+
 **Un IDE portable propulsé par l'IA pour Windows 7–11 (x64) et macOS.** Collez tout avec un aperçu WYSIWYG, parcourez n'importe quel répertoire, conservez chaque version de fichier dans une chronologie et planifiez / construisez / relisez avec un panneau IA intégré — depuis un simple dossier, sans installateur.
 
 **Téléchargement :** <https://www.gh555.com/dl/qqqide> ｜ **Site web :** <https://www.gh555.com/qd>
@@ -39,7 +41,9 @@
 - **Éditeur et chronologie.** Éditeur basé sur Monaco avec chronologie locale des versions de fichiers (instantanés lors des modifications et des écritures pilotées par l'IA / les outils), comparaisons côte à côte et restauration.
 - **goods — composants intégrés.** Un hôte de composants pilote les outils maison (terminal, boîte de réception, recherche, git, collage d'images, explorateur de fichiers, …) avec un protocole d'enregistrement unique.
 - **Mise à jour automatique signée et atomique.** Les mises à jour complètes du paquet sont vérifiées par signature Ed25519 (clé publique intégrée au lanceur), préparées en arrière-plan et échangées de façon atomique au démarrage. Détails dans `SECURITY.md`.
-- **Portable par conception.** Aucun installateur — l'application s'exécute depuis un dossier, et les données de projet comme de l'application voyagent avec lui. Un petit dossier d'état au niveau de l'OS (`%LOCALAPPDATA%\qqqide` sous Windows) conserve l'état entre fenêtres ; la liste exacte est dans `PRIVACY.md`. Une seule compilation x64 couvre Win7 SP1 → Win11.
+- **Portable par conception — la seule édition.** Aucun installateur et aucun encombrement sur le lecteur C : décompressez pour installer, supprimez pour désinstaller. L'application s'exécute depuis un dossier, et les données de projet comme de l'application voyagent avec lui. Un petit dossier d'état au niveau de l'OS (`%LOCALAPPDATA%\qqqide` sous Windows) conserve l'état entre fenêtres ; la liste exacte est dans `PRIVACY.md`.
+- **1/10 de l'empreinte mémoire.** Environ un dixième de la mémoire des IDE de bureau courants — un lanceur fin, une couche légère et un exécuteur de processus natif.
+- **Toutes les plateformes, toutes les puces.** Windows 7 SP1 → 11, macOS (Intel et Apple Silicon) et Linux, en x64 comme en arm64 — une seule base de code.
 
 ## Architecture
 

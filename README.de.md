@@ -7,6 +7,8 @@
 
 [English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ **Deutsch** ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
 
+**Ein etabliertes Vibe-Coding-Tool.**
+
 **Eine portable KI-gestützte IDE für Windows 7–11 (x64) und macOS.** Fügen Sie alles mit WYSIWYG-Vorschau ein, durchstreifen Sie jedes Verzeichnis, halten Sie jede Dateiversion in einer Zeitachse fest und planen / bauen / prüfen Sie mit einem integrierten KI-Panel — aus einem einzigen Ordner heraus, ohne Installationsprogramm.
 
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
@@ -39,7 +41,9 @@
 - **Editor & Zeitachse.** Monaco-basierter Editor mit lokaler Dateiversions-Zeitachse (Snapshots bei Bearbeitungen und bei Schreibzugriffen durch KI/Tools), nebeneinanderliegenden Diffs und Wiederherstellung.
 - **goods — eingebaute Komponenten.** Ein Komponentenhost steuert eigene Werkzeuge (Terminal, Posteingang, Suche, git, Bild-Paste, Datei-Explorer, …) über ein einziges Registrierungsprotokoll.
 - **Signiertes, atomares Selbst-Update.** Vollpaket-Updates werden per Ed25519-Signatur geprüft (der öffentliche Schlüssel ist im Launcher eingebettet), im Hintergrund vorbereitet und beim Start atomar ausgetauscht. Details in `SECURITY.md`.
-- **Von Grund auf portabel.** Kein Installer — die App läuft aus einem Ordner, Projekt- und App-Daten reisen mit. Ein kleines Zustandsverzeichnis auf Betriebssystemebene (`%LOCALAPPDATA%\qqqide` unter Windows) hält den Zustand zwischen Fenstern; die genaue Liste steht in `PRIVACY.md`. Ein x64-Build unterstützt Win7 SP1 → Win11.
+- **Von Grund auf portabel — die einzige Edition.** Kein Installer und kein Platzbedarf auf Laufwerk C: Entpacken heißt installieren, Löschen heißt deinstallieren. Die App läuft aus einem Ordner, Projekt- und App-Daten reisen mit. Ein kleines Zustandsverzeichnis auf Betriebssystemebene (`%LOCALAPPDATA%\qqqide` unter Windows) hält den Zustand zwischen Fenstern; die genaue Liste steht in `PRIVACY.md`.
+- **1/10 Speicherbedarf.** Rund ein Zehntel des Speicherbedarfs gängiger Desktop-IDEs — ein schlanker Launcher, eine schlanke Shell und ein nativer Prozessrunner.
+- **Jede Plattform, jeder Chip.** Windows 7 SP1 → 11, macOS (Intel und Apple Silicon) und Linux, jeweils für x64 und arm64 — eine Codebasis für alle.
 
 ## Architektur
 

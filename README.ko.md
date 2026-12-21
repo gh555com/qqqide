@@ -7,6 +7,8 @@
 
 [English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ **한국어** ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
 
+**오래된 vibe coding 도구.**
+
 **Windows 7–11(x64)와 macOS를 위한 포터블 AI IDE.** 무엇이든 WYSIWYG 미리보기와 함께 붙여넣고, 컴퓨터 전체를 자유롭게 넘나들며, 모든 파일 버전을 타임라인에 남기고, 내장 AI 패널로 계획·구축·리뷰하세요 — 폴더 하나면 실행되고 설치가 필요 없습니다.
 
 **다운로드:** <https://www.gh555.com/dl/qqqide> ｜ **웹사이트:** <https://www.gh555.com/qd>
@@ -39,7 +41,9 @@
 - **편집기와 타임라인.** Monaco 기반 편집기 + 로컬 파일 버전 타임라인(편집 시 그리고 AI / 도구가 쓸 때 스냅샷), 나란히 비교, 복원.
 - **goods — 내장 컴포넌트.** 컴포넌트 호스트가 자사 도구(터미널, 받은편지함, 검색, git, 이미지 붙여넣기, 파일 탐색기, …)를 단일 등록 프로토콜로 구동합니다.
 - **서명된 원자적 자동 업데이트.** 전체 패키지 업데이트는 Ed25519 서명으로 검증되고(공개 키는 런처에 내장), 백그라운드에서 준비되어 시작 시 원자적으로 교체됩니다. 자세한 내용은 `SECURITY.md`.
-- **설계부터 포터블.** 설치 프로그램 없음 — 앱은 폴더 하나에서 실행되며 프로젝트와 앱 데이터도 함께 이동합니다. 작은 OS 수준 상태 폴더(Windows에서는 `%LOCALAPPDATA%\qqqide`)가 창 간 상태를 보관합니다(정확한 목록은 `PRIVACY.md`). 하나의 x64 빌드로 Win7 SP1 → Win11 지원.
+- **설계부터 포터블, 공식 배포는 포터블판뿐.** C 드라이브를 차지하지 않습니다: 압축을 풀면 설치, 삭제하면 제거 — 앱은 폴더 하나에서 실행되며 프로젝트와 앱 데이터도 함께 이동합니다. 작은 OS 수준 상태 폴더(Windows에서는 `%LOCALAPPDATA%\qqqide`)가 창 간 상태를 보관합니다(정확한 목록은 `PRIVACY.md`).
+- **1/10 메모리 사용량.** 일반적인 데스크톱 IDE의 약 10분의 1 — 얕은 런처, 가벼운 셸, 네이티브 프로세스 러너.
+- **모든 플랫폼, 모든 칩.** Windows 7 SP1 → 11, macOS(Intel 및 Apple Silicon), Linux — 모두 x64와 arm64 지원, 하나의 코드베이스로.
 
 ## 아키텍처
 
