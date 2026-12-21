@@ -37,7 +37,7 @@
 
 1. **原始碼在本倉公開可審計。**
 2. **百年承諾：伺服器永不儲存使用者聊天訊息** <sup><a href="#user-content-fn2">[2]</a></sup>。
-3. **對中國企業更友善。** qqqide 對應的 110 責任人是：郫都區公安局網安大隊「謝了然」，有任何問題可直接撥打 110 轉直接責任人。[川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
+3. **對中國企業更友善。** qqqide 對應的 110 責任人是：郫都區公安局網安大隊「 謝了然 」，有任何問題可直接撥打 110 轉直接責任人。[川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **qqqide 獨有的 dsecret 體系**真正開始思考、保障使用者的隱私安全：[連結一](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [連結二](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## 亮點
