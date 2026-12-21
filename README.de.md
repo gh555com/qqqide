@@ -1,0 +1,130 @@
+<p align="center">
+  <img src="https://cdn.gh555.com/u/01KK1SAAR5B53SJXGNVQWP5EB6/FPXKHX4NKOZJ6.gif" width="100%" alt="qd (qqqide)">
+  © 2005 <a href="https://www.gh555.com">gh555.com</a> All Rights Reserved.
+</p>
+
+# qd (qqqide)
+
+[English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ **Deutsch** ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
+
+**Eine portable KI-gestützte IDE für Windows 7–11 (x64) und macOS.** Fügen Sie alles mit WYSIWYG-Vorschau ein, durchstreifen Sie jedes Verzeichnis, halten Sie jede Dateiversion in einer Zeitachse fest und planen / bauen / prüfen Sie mit einem integrierten KI-Panel — aus einem einzigen Ordner heraus, ohne Installationsprogramm.
+
+**Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
+
+## Warum qqqide
+
+> Stellen Sie sich vor: Heute nutzen Sie Doubao, morgen GPT, übermorgen Qwen. Wenn Sie nur ein oder zwei Stichwörter aus Ihrer gesamten Historie finden wollen — wie würden Sie das anstellen? Sie können es nicht — es gibt keinen Rohstoff. **qqqide kann es.**
+>
+> qqqide wurde von Anfang an entworfen, um genau dieses Problem zu lösen. Es lässt sich an jedes große Modell anbinden, und seine zum Patent angemeldete fünfstufig adressierbare Struktur **project → quest → floor → house → room** bewahrt Ihre gesamte Historie als Rohstoff auf: die Überlegungen der KI, Ihren Dialog mit ihr, jeden Befehl, den die KI ausgeführt hat. Sie können jene Aufgabe sogar anhand eines oder zweier Befehlsparameter aus einem Meer von Historie wiederfinden.
+>
+> **Wirklich die ultimative Volltextsuche.**
+>
+> Das KI-Chatpanel von qqqide hat eine feste Breite, lässt sich aber im Editor aufklappen. Betrachten Sie jedes Detail des Designs genau, und Sie werden eines erkennen: In qqqide ist alles Recherche.
+>
+> **Wirklich das ultimative Durchsuchen der gesamten Historie.**
+>
+> **„Die Geschichte der Zusammenarbeit mit KI“ ist das Gut dieser Zeit.**
+
+> **Was dieses Repository ist.** Der Client-Runtime-Quellcode von qqqide: die Electron-Shell, die IDE-Payload, die Quellen des Rust-Prozessrunners, das Komponentenmanifest und die Build-Skripte — veröffentlicht, damit der Code gelesen und auditiert werden kann (siehe `LICENSE`; quelloffen einsehbar, aber kein Open-Source-Lizenzmodell).
+>
+> **Beiträge sind willkommen** — Fehlerberichte, Korrekturen, Dokumentation, Tests, Übersetzungen. Siehe `CONTRIBUTING.md`; Maintainer und ihre Bereiche stehen in `TEAM.md`.
+>
+> Das **VS-Code- / Code-OSS- / VSCodium-Geschwisterprojekt** — Alles-Einfügen und Rich Media innerhalb der VS-Code-Familie, samt Roadmap-Diskussionen — liegt unter **[gh555com/qqq](https://github.com/gh555com/qqq)**. Dieselbe Ideenbasis, zwei verschiedene Produkte: eine Erweiterung für Editoren, die Sie bereits nutzen, und eine eigenständige IDE.
+
+## Highlights
+
+- **Alles einfügen, WYSIWYG.** Screenshots, Bild- / Video- / Audiodateien, Ordner, HTML-Seiten und Clipboard-Fragmente werden direkt in jedes Dokument eingefügt — `.md`, `.txt`, eigene Dateiendungen, sogar Dateien ohne Endung — und dort als lebendige Rahmen dargestellt, die Sie ansehen, abspielen und exportieren können.
+- **Roam-Datei-Explorer.** Tastaturorientierte Navigation über den gesamten Rechner (nicht nur das aktuelle Projekt), letzte Orte, transaktionales Kopieren / Verschieben / Löschen mit Wiederaufnahme und Clipboard-Integration mit dem Dateimanager des Betriebssystems.
+- **KI-Panel.** Multi-Task-Chat mit dauerhaften Etagen, Kontextkomprimierung, KI-Stufen pro Aufgabe, Tool-Aufrufe (Dateien, Suche, Terminals, Web) und **BYOK** — eigenen API-Schlüssel mitbringen, direkt an den von Ihnen konfigurierten Endpunkt.
+- **Editor & Zeitachse.** Monaco-basierter Editor mit lokaler Dateiversions-Zeitachse (Snapshots bei Bearbeitungen und bei Schreibzugriffen durch KI/Tools), nebeneinanderliegenden Diffs und Wiederherstellung.
+- **goods — eingebaute Komponenten.** Ein Komponentenhost steuert eigene Werkzeuge (Terminal, Posteingang, Suche, git, Bild-Paste, Datei-Explorer, …) über ein einziges Registrierungsprotokoll.
+- **Signiertes, atomares Selbst-Update.** Vollpaket-Updates werden per Ed25519-Signatur geprüft (der öffentliche Schlüssel ist im Launcher eingebettet), im Hintergrund vorbereitet und beim Start atomar ausgetauscht. Details in `SECURITY.md`.
+- **Von Grund auf portabel.** Kein Installer — die App läuft aus einem Ordner, Projekt- und App-Daten reisen mit. Ein kleines Zustandsverzeichnis auf Betriebssystemebene (`%LOCALAPPDATA%\qqqide` unter Windows) hält den Zustand zwischen Fenstern; die genaue Liste steht in `PRIVACY.md`. Ein x64-Build unterstützt Win7 SP1 → Win11.
+
+## Architektur
+
+qqqide ist ein Desktop-System aus vier Schichten:
+
+| Schicht | Verzeichnis | Rolle |
+| --- | --- | --- |
+| Launcher | *(separate Distribution)* | Winziger nativer Launcher: Dispatch, verifiziertes atomares Selbst-Update |
+| Shell | `shell/` | Electron-Hauptprozess (TypeScript → esbuild): Fenster, IPC-Brücke, Prozess- und Komponentenverwaltung |
+| Runner | `ghrun/` | Rust-Prozessrunner: ein Prozess pro Befehl, Ressourcenlimits auf Kernel-Ebene, Watchdog gegen Stillstand |
+| Payload | `server-app/` | Die IDE selbst: UI, Editor, KI-Panel, eingebaute Komponenten (hot-reload-fähig) |
+
+Electron ist bewusst auf **22.3.27** festgelegt — das ist die letzte Linie, die unter Windows 7 SP1 läuft. Die daraus folgenden Kompromisse und die ausgleichenden Schutzmaßnahmen sind in `SECURITY.md` dokumentiert.
+
+## Repository-Aufbau
+
+```
+shell/            Quellen des Electron-Hauptprozesses (TypeScript)
+server-app/       IDE-Payload: core, KI-Panel, Editor, goods, locales (13 Sprachen)
+ghrun/            Rust-Prozessrunner + Watchdog (Quellen)
+shell-build/      Build-Skripte: esbuild-Bundling, Dev-Server, Packaging
+engines/          Komponentenmanifest + vorgebaute Binärdateien (Prozessrunner, ripgrep) + Python-Brücken
+assets/           App-lokale VC++-Runtime-DLLs (Windows-7-Kompatibilität)
+ci/               Statische Prüfungen (node --check) und Unit-Tests (node:test)
+docs/             Glossar und öffentliche Hinweise
+.github/          CI-Workflows
+```
+
+## Build & Test
+
+Voraussetzungen: **Node.js ≥ 16** (CI läuft mit Node 20), npm. Das Produkt zielt auf Windows; die Build-Skripte laufen unter Windows, Linux und macOS.
+
+```bash
+npm ci              # Dev-Toolchain installieren (esbuild, TypeScript, …)
+npm run build       # shell/*.ts → shell-out/ bündeln (esbuild)
+npm test            # Unit-Tests (node:test) — Encoding-Maschine, Versionsvergleich, cmd-Tokenizer, …
+npm run check       # vollständiges lokales Gate: Syntax + Typen + Tests
+npm run lint        # ESLint (drei Regeln, nur Warnungen) über die Payload
+npm run smoke       # End-to-End-Smoke: Boot → Probe → Exit (isoliertes Temp-Datenverzeichnis, Exit-Code ≠ 0 bei Fehler)
+npm run dev         # Dev-Loop: esbuild watch + Dev-Server + Electron
+```
+
+`npm test` deckt jene Teile ab, bei denen ein Fehler Daten beschädigt und nicht bloß stört: die Text-Encoding-Maschine (BOM / striktes UTF-8 / GBK), den Windows-Befehlstokenizer (Aufteilen von Anführungszeichen / Routing als Array-Spawn), den semantischen Versionsvergleich, den `.gitignore`-Probe-Parser und die Zusammenführungsregeln für Fenster-Formationen über mehrere Instanzen. Die CI (`.github/workflows/static-checks.yml`) führt bei jedem Push das Syntax-Gate, `tsc --noEmit`, die Testsuite und den Lint mit reinen Warnungen aus. `npm run smoke` startet die echte Shell gegen die mitgelieferte Webapp in einem isolierten Temp-Datenverzeichnis, wartet auf das Renderer-Bereitschaftssignal, prüft die Preload-Brücke per IPC und beendet sich mit einem Statuscode — die CI (`.github/workflows/smoke.yml`) führt auch dies bei jedem Push aus.
+
+## Was absichtlich nicht in diesem Repository liegt
+
+Damit der veröffentlichte Baum überprüfbar bleibt, liegen diese Teile außerhalb:
+
+| Teil | Grund |
+| --- | --- |
+| `launcher/` | Der native Launcher wird als Binärdatei verteilt; sein Quellcode wird separat gepflegt |
+| `op/`, `tools/`, `proxy/` | Interne Übersetzungspipeline, Release-Werkzeuge, Netzwerkhelfer |
+| `do/` | Interne Engineering-Dokumentation |
+| Build-Ausgaben | `shell-out/`, fertige Pakete und Release-Artefakte werden nie committet |
+
+Deshalb ist dieses Repository keine Ein-Befehl-Reproduktion des ausgelieferten Produkts — sondern der lesbare, auditierbare Kern: Shell + Payload + Runner + Build-Skripte, mit vollständig sichtbarem Pfad der Update-Integrität.
+
+## Sicherheit & Datenschutz
+
+- `SECURITY.md` — Bedrohungsmodell, vorhandene Schutzmaßnahmen (signierte Updates, Navigations-Härtung, atomare Schreibvorgänge) und die bekannten Kompromisse (warum `webSecurity`/`sandbox` für lokale Inhalte gelockert sind; warum Electron 22).
+- `PRIVACY.md` — die genauen Klassen der Telemetriefelder (nur aggregierte Zähler und Umgebungsinformationen; niemals Dateiinhalte, Prompts oder Tastendrücke) sowie die reine Lokalität von Projekt- und Clipboard-Daten.
+- `secret-guard` — ein optionaler lokaler Scanner, der bekannte Zugangsdaten-Formate aufspürt, bevor sie committet werden.
+
+Sicherheitsmeldungen sind wirklich willkommen: Siehe `SECURITY.md` für den vertraulichen Kanal.
+
+## Mitwirken
+
+**Externe Pull Requests sind offen.** Fehlerberichte, Korrekturen, Dokumentation, Tests und Übersetzungsverbesserungen sind alle willkommen; PRs gegen `qq` werden innerhalb von 3 Werktagen geprüft. Beginnen Sie mit `CONTRIBUTING.md`, und siehe `TEAM.md`, wer welchen Bereich betreut.
+
+Sicherheitsmeldungen gehen über den vertraulichen Kanal in `SECURITY.md` — bitte öffnen Sie für solche Themen kein öffentliches Issue.
+
+Neu bei der Terminologie (`floor`, `house`, `goods`, `qgs`, …)? Siehe `docs/GLOSSARY.md`. Die modulweise Karte der Payload und ihre globalen Integrationspunkte finden Sie in `docs/MODULE-MAP.md`.
+
+## Lizenz
+
+**Quellcode öffentlich & auditierbar — aber keine Open-Source-Lizenz.** Sie dürfen den Code zum persönlichen Studium, für Forschung und für Sicherheits-/Auditprüfungen einsehen und klonen. Kommerzielle Nutzung, Weiterverbreitung, Forks/Mirrors, abgeleitete Werke und die Nachahmung von UI/Trade Dress des Produkts sind nicht erlaubt. Vollständige Bedingungen: [`LICENSE`](LICENSE).
+
+## Kontakt
+
+- Offizielle Seite: <https://www.gh555.com/qd> · Downloads: <https://www.gh555.com/dl/qqqide>
+- Diskussionen: <https://github.com/gh555com/qqqide/discussions> · Roadmap der Erweiterung: <https://github.com/gh555com/qqq/discussions>
+- E-Mail: **ky@gh555.com** (allgemein) · **29492511@qq.com** (Sicherheit)
+
+<p align="center">
+Sichuan Dream Technology Co., Ltd. · Chengdu, China
+</p>
+
+<sub>Schlagwörter: KI-IDE, portable IDE, WYSIWYG Einfügen, Bild einfügen, Dateimanager, Rich Media, Markdown-Vorschau, Medienvorschau, Zeitachse, Diff, verschlüsselte Updates, Ed25519, Editor, Windows 7, Volltextsuche über die gesamte Historie, fünfstufig adressierbar, 粘贴图片, ファイルマネージャー, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं, Dán hình ảnh</sub>

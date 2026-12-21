@@ -1,0 +1,130 @@
+<p align="center">
+  <img src="https://cdn.gh555.com/u/01KK1SAAR5B53SJXGNVQWP5EB6/FPXKHX4NKOZJ6.gif" width="100%" alt="qd (qqqide)">
+  © 2005 <a href="https://www.gh555.com">gh555.com</a> All Rights Reserved.
+</p>
+
+# qd (qqqide)
+
+[English](README.md) ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ **Português (Brasil)** ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
+
+**Uma IDE portátil com IA para Windows 7–11 (x64) e macOS.** Cole qualquer coisa com visualização WYSIWYG, navegue por qualquer diretório, guarde cada versão de arquivo em uma linha do tempo e planeje / construa / revise com um painel de IA integrado — de uma única pasta, sem instalador.
+
+**Download:** <https://www.gh555.com/dl/qqqide> ｜ **Site:** <https://www.gh555.com/qd>
+
+## Por que o qqqide
+
+> Pense assim: hoje você usa o Doubao, amanhã o GPT, depois de amanhã o Qwen. Se você só quer encontrar uma ou duas palavras-chave em todo o seu histórico, como faria? Não consegue — não há matéria-prima. **O qqqide consegue.**
+>
+> O qqqide foi projetado desde o início para resolver esse problema. Ele se conecta a qualquer modelo grande e sua estrutura endereçável de cinco níveis **project → quest → floor → house → room**, com patente requerida, preserva todo o seu histórico como matéria-prima: o raciocínio da IA, o diálogo de vocês, cada comando executado pela IA. Você pode até recuperar aquela tarefa de um mar de histórico com um ou dois parâmetros de comando.
+>
+> **Verdadeiramente a busca em texto completo definitiva.**
+>
+> O painel de chat de IA do qqqide tem largura fixa, mas pode ser expandido no editor. Observe com atenção cada parte do design e você descobrirá: no qqqide, tudo é recuperação.
+>
+> **Verdadeiramente a recuperação definitiva de todo o histórico.**
+>
+> **"A história de colaborar com a IA" é o ativo desta era.**
+
+> **O que é este repositório.** O código-fonte do runtime de cliente do qqqide: a camada Electron, o payload da IDE, os fontes do executor de processos em Rust, o manifesto de componentes e os scripts de build — publicados para que o código possa ser lido e auditado (veja `LICENSE`; código visível, não é uma licença de código aberto).
+>
+> **Contribuições são bem-vindas** — relatos de bugs, correções, documentação, testes, traduções. Comece por `CONTRIBUTING.md`; os mantenedores e suas áreas estão em `TEAM.md`.
+>
+> O **projeto irmão do VS Code / Code-OSS / VSCodium** — colar qualquer coisa e mídia rica dentro da família VS Code, com discussões de roteiro — fica em **[gh555com/qqq](https://github.com/gh555com/qqq)**. A mesma base de ideias, dois produtos diferentes: uma extensão para os editores que você já usa e uma IDE independente.
+
+## Destaques
+
+- **Cole tudo, WYSIWYG.** Capturas de tela, arquivos de imagem / vídeo / áudio, pastas, páginas HTML e trechos da área de transferência são colados diretamente em qualquer documento — `.md`, `.txt`, extensões personalizadas, até arquivos sem extensão — e renderizados ali mesmo como quadros vivos que você pode visualizar, reproduzir e exportar.
+- **Explorador de arquivos Roam.** Navegação focada no teclado por toda a máquina (não apenas o projeto atual), locais recentes, cópia / movimentação / exclusão transacionais com retomada e integração da área de transferência com o gerenciador de arquivos do sistema.
+- **Painel de IA.** Chat multitarefa com andares persistentes, compactação de contexto, níveis de IA por tarefa, chamada de ferramentas (arquivos, busca, terminais, web) e **BYOK** — traga sua própria chave de API, direto para o endpoint que você configurar.
+- **Editor e linha do tempo.** Editor baseado no Monaco com linha do tempo local de versões de arquivos (instantâneos ao editar e nas gravações feitas por IA / ferramentas), diffs lado a lado e restauração.
+- **goods — componentes integrados.** Um host de componentes conduz as ferramentas próprias (terminal, caixa de entrada, busca, git, colagem de imagens, explorador de arquivos, …) com um único protocolo de registro.
+- **Atualização automática assinada e atômica.** As atualizações do pacote completo são verificadas com assinatura Ed25519 (chave pública embutida no lançador), preparadas em segundo plano e trocadas de forma atômica na inicialização. Detalhes em `SECURITY.md`.
+- **Portátil por concepção.** Sem instalador — o aplicativo roda a partir de uma pasta, e os dados do projeto e do aplicativo viajam com ela. Uma pequena pasta de estado em nível de SO (`%LOCALAPPDATA%\qqqide` no Windows) guarda o estado entre janelas; a lista exata está em `PRIVACY.md`. Um único build x64 cobre Win7 SP1 → Win11.
+
+## Arquitetura
+
+o qqqide é um sistema de desktop em quatro camadas:
+
+| Camada | Diretório | Papel |
+| --- | --- | --- |
+| Lançador | *(distribuição separada)* | Lançador nativo minúsculo: despacho, atualização automática atômica e verificada |
+| Casca | `shell/` | Processo principal do Electron (TypeScript → esbuild): janelas, ponte IPC, gerenciamento de processos e componentes |
+| Executor | `ghrun/` | Executor de processos em Rust: um processo por comando, limites de recursos em nível de kernel, watchdog de travamento |
+| Payload | `server-app/` | A própria IDE: UI, editor, painel de IA, componentes integrados (recarregáveis a quente) |
+
+O Electron está fixado em **22.3.27** de propósito — é a última linha que roda no Windows 7 SP1. Os trade-offs que isso implica e as defesas compensatórias estão documentados em `SECURITY.md`.
+
+## Estrutura do repositório
+
+```
+shell/            Fontes do processo principal do Electron (TypeScript)
+server-app/       Payload da IDE: core, painel de IA, editor, goods, locales (13 idiomas)
+ghrun/            Fontes do executor de processos em Rust + watchdog
+shell-build/      Scripts de build: empacotamento esbuild, servidor de desenvolvimento, packaging
+engines/          Manifesto de componentes + binários pré-compilados (executor de processos, ripgrep) + pontes Python
+assets/           DLLs de runtime VC++ locais do app (compatibilidade com Windows 7)
+ci/               Verificações estáticas (node --check) e testes unitários (node:test)
+docs/             Glossário e notas públicas
+.github/          Fluxos de CI
+```
+
+## Build e testes
+
+Requisitos: **Node.js ≥ 16** (a CI roda com Node 20), npm. O produto tem como alvo o Windows; os scripts de build rodam no Windows, Linux e macOS.
+
+```bash
+npm ci              # instala a cadeia de ferramentas de desenvolvimento (esbuild, TypeScript, …)
+npm run build       # empacota shell/*.ts → shell-out/ (esbuild)
+npm test            # testes unitários (node:test) — máquina de codificação, comparação de versões, tokenizador cmd, …
+npm run check       # portão local completo: sintaxe + tipos + testes
+npm run lint        # ESLint (três regras, apenas avisos) sobre o payload
+npm run smoke       # smoke de ponta a ponta: boot → sondagem → saída (diretório temporário de dados isolado, código de saída diferente de zero em falha)
+npm run dev         # loop de desenvolvimento: esbuild watch + servidor de desenvolvimento + Electron
+```
+
+O `npm test` cobre as partes em que um bug corrompe dados em vez de apenas se comportar mal: a máquina de codificação de texto (BOM / UTF-8 estrito / GBK), o tokenizador de comandos do Windows (divisão de aspas / roteamento de spawn em array), a comparação semântica de versões, o analisador da sonda `.gitignore` e as regras de fusão multi-instância das esquadras de janelas. A CI (`.github/workflows/static-checks.yml`) roda em cada push o portão de sintaxe, `tsc --noEmit`, a suíte de testes e o lint apenas com avisos. O `npm run smoke` inicia a casca real contra a webapp empacotada em um diretório temporário isolado, aguarda o sinal de prontidão do renderer, sonda a ponte preload via IPC e sai com um código de status — a CI (`.github/workflows/smoke.yml`) também o executa em cada push.
+
+## O que de propósito não está neste repositório
+
+Para manter a árvore publicada revisável, estas partes ficam fora:
+
+| Parte | Por quê |
+| --- | --- |
+| `launcher/` | O lançador nativo é distribuído como binário; seus fontes são mantidos separadamente |
+| `op/`, `tools/`, `proxy/` | Pipeline interno de tradução, ferramentas de release, auxiliares de rede |
+| `do/` | Documentação de engenharia interna |
+| Saídas de build | `shell-out/`, pacotes prontos e artefatos de release nunca são commitados |
+
+Por isso este repositório não é uma receita de um comando para reproduzir o produto distribuído — é o núcleo legível e auditável: casca + payload + executor + scripts de build, com os caminhos de integridade da atualização totalmente à vista.
+
+## Segurança e privacidade
+
+- `SECURITY.md` — modelo de ameaças, defesas em vigor (atualizações assinadas, endurecimento da navegação, gravações atômicas) e os trade-offs conhecidos (por que `webSecurity`/`sandbox` são relaxados para conteúdo local; por que Electron 22).
+- `PRIVACY.md` — as classes exatas de campos de telemetria (apenas contadores agregados e ambiente; nunca conteúdo de arquivos, prompts ou teclas), além da natureza puramente local dos dados de projeto e da área de transferência.
+- `secret-guard` — um scanner local opcional que detecta formatos conhecidos de credenciais antes de serem commitados.
+
+Relatos de segurança são muito bem-vindos: veja `SECURITY.md` para o canal privado.
+
+## Contribuindo
+
+**Pull requests externos estão abertos.** Relatos de bugs, correções, documentação, testes e correções de tradução são todos bem-vindos; PRs contra `qq` são revisados em até 3 dias úteis. Comece por `CONTRIBUTING.md`, e veja `TEAM.md` para saber quem mantém qual área.
+
+Relatos de segurança passam pelo canal privado em `SECURITY.md` — por favor, não abra uma issue pública para esses casos.
+
+Novo na terminologia (`floor`, `house`, `goods`, `qgs`, …)? Veja `docs/GLOSSARY.md`. Para o mapa em nível de módulo do payload e seus pontos de integração globais, veja `docs/MODULE-MAP.md`.
+
+## Licença
+
+**Código-fonte público e auditável — mas não é uma licença de código aberto.** Você pode ver e clonar o código para estudo pessoal, pesquisa e revisão de segurança/auditoria. Uso comercial, redistribuição, forks/espelhos, obras derivadas e imitação da UI/trade dress do produto não são permitidos. Termos completos: [`LICENSE`](LICENSE).
+
+## Contato
+
+- Site oficial: <https://www.gh555.com/qd> · Downloads: <https://www.gh555.com/dl/qqqide>
+- Discussões: <https://github.com/gh555com/qqqide/discussions> · Roteiro da extensão: <https://github.com/gh555com/qqq/discussions>
+- E-mail: **ky@gh555.com** (geral) · **29492511@qq.com** (segurança)
+
+<p align="center">
+Sichuan Dream Technology Co., Ltd. · Chengdu, China
+</p>
+
+<sub>Palavras-chave: IDE de IA, IDE portátil, colagem WYSIWYG, colar imagem, gerenciador de arquivos, mídia rica, visualização de Markdown, visualização de mídia, linha do tempo, diff, atualização criptografada, Ed25519, editor, Windows 7, busca em todo o histórico, endereçável em cinco níveis, 粘贴图片, ファイルマネージャー, Bild einfügen, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, छवि चिपकाएं, Dán hình ảnh</sub>

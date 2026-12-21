@@ -5,9 +5,25 @@
 
 # qd (qqqide)
 
+**English** ｜ [简体中文](README.zh-CN.md) ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
+
 **A portable AI-powered IDE for Windows 7–11 (x64) and macOS.** Paste anything with WYSIWYG preview, roam any directory, keep every file version in a timeline, and plan / build / review with an integrated AI panel — from a single folder, no installer required.
 
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
+
+## Why qqqide
+
+> Picture this: today you use Doubao, tomorrow GPT, the day after tomorrow Qwen. If all you want is to find one or two keywords out of all your history, how would you do it? You can't — there is no raw material. **qqqide can.**
+>
+> qqqide was designed from the very beginning to solve that problem. It connects to any large model, and its patent-pending **project → quest → floor → house → room** five-level addressable structure preserves all of your history as raw material: the AI's reasoning, your dialogue with it, every command the AI executed. You can even recover that one task from a sea of history by one or two command parameters.
+>
+> **Truly the ultimate full-text search.**
+>
+> qqqide's AI chat panel has a fixed width, yet it can be expanded in the editor. Look closely at every part of the design and you will find: in qqqide, everything is retrieval.
+>
+> **Truly the ultimate full-history retrieval.**
+>
+> **"The history of collaborating with AI" is the asset of this era.**
 
 > **What this repository is.** The client runtime source of qqqide: the Electron shell, the IDE payload, the Rust process-runner sources, the component manifest and the build scripts — published so the code can be read and audited (see `LICENSE`; source-available, not open source).
 >

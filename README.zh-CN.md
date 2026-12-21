@@ -1,0 +1,130 @@
+<p align="center">
+  <img src="https://cdn.gh555.com/u/01KK1SAAR5B53SJXGNVQWP5EB6/FPXKHX4NKOZJ6.gif" width="100%" alt="qd (qqqide)">
+  © 2005 <a href="https://www.gh555.com">gh555.com</a> All Rights Reserved.
+</p>
+
+# qd (qqqide)
+
+[English](README.md) ｜ **简体中文** ｜ [繁體中文](README.zh-TW.md) ｜ [日本語](README.ja.md) ｜ [한국어](README.ko.md) ｜ [Deutsch](README.de.md) ｜ [Français](README.fr.md) ｜ [Español](README.es.md) ｜ [Português](README.pt-BR.md) ｜ [Русский](README.ru.md) ｜ [العربية](README.ar.md) ｜ [हिन्दी](README.hi.md) ｜ [Tiếng Việt](README.vi.md)
+
+**面向 Windows 7–11（x64）与 macOS 的便携式 AI IDE。** 所见即所得地粘贴一切；可在整台机器上任意漫游；每个文件版本都留存在时间线里；并在内置的 AI 面板中完成规划 / 构建 / 评审——一个文件夹即可运行，无需安装。
+
+**下载：** <https://www.gh555.com/dl/qqqide> ｜ **官网：** <https://www.gh555.com/qd>
+
+## 为什么是 qqqide
+
+> 试想一种场景：你今天用豆包、明天用 GPT、后天用千问。如果只是想从全部历史中找出一两个关键字，你怎样才能做到？做不到——因为没有原料。**qqqide 能做到。**
+>
+> qqqide 从设计之初就是为了解决这个问题。它能接任意大模型，并依据已申请专利的 **project → quest → floor → house → room** 五级可寻址结构，为你留存一切历史原料：从 AI 的推理、你们的问答，到 AI 执行的每一条命令。你甚至能凭一两条命令参数，从海量历史中找回那个任务。
+>
+> **真正终极的全文检索。**
+>
+> qqqide 的 AI 聊天面板宽度虽固定，但可以在编辑器里展开。仔细观察一切设计，你会发现：qqqide 的一切皆为检索。
+>
+> **真正终极的全历史检索。**
+>
+> **「与 AI 协作的历史」就是当前时代的资产。**
+
+> **这个仓库是什么。** qqqide 的客户端运行时源码：Electron 壳层、IDE 载荷、Rust 进程运行器源码、组件清单与构建脚本——公开出来以便阅读与审计（见 `LICENSE`；源码可见，非开源许可）。
+>
+> **欢迎贡献**——缺陷报告、修复、文档、测试、翻译。见 `CONTRIBUTING.md`；维护者及其负责范围列在 `TEAM.md`。
+>
+> **VS Code / Code-OSS / VSCodium 姊妹项目**——在 VS Code 家族里粘贴一切与富媒体，附带路线图讨论——位于 **[gh555com/qqq](https://github.com/gh555com/qqq)**。同一理念底座，两个不同的产品：一个给你正在用的编辑器做扩展，一个独立 IDE。
+
+## 亮点
+
+- **粘贴一切，所见即所得。** 截图、图片 / 视频 / 音频文件、文件夹、HTML 页面与剪贴板片段，可直接粘贴进任何文档——`.md`、`.txt`、自定义扩展名，甚至没有扩展名的文件——并原地渲染为可预览、可播放、可导出的实时画框。
+- **漫游文件管理器（Roam）。** 键盘优先，跨整台机器导航（不只当前项目）；最近位置；可断点续做的复制 / 移动 / 删除事务；与系统文件管理器的剪贴板集成。
+- **AI 面板。** 多任务对话，楼层持久化，上下文压缩，按任务设置 AI 等级，工具调用（文件、搜索、终端、网页），以及 **BYOK**——自带 API Key，直连你配置的端点。
+- **编辑器与时间线。** 基于 Monaco 的编辑器，配本地文件版本时间线（编辑时以及 AI / 工具写入时留快照），并排对比与恢复。
+- **goods —— 内置组件。** 组件宿主驱动第一方工具（终端、收件箱、搜索、git、图片粘贴、文件管理器……），只需一套注册协议。
+- **签名、原子的自更新。** 全量包更新由 Ed25519 签名校验（公钥内嵌于启动器），后台暂存，启动时原子切换。详见 `SECURITY.md`。
+- **生而便携。** 无需安装——应用从一个文件夹运行，项目与应用数据随身携带。一个小的 OS 级状态目录（Windows 上为 `%LOCALAPPDATA%\qqqide`）保存跨窗口状态；确切清单见 `PRIVACY.md`。一份 x64 构建支持 Win7 SP1 → Win11。
+
+## 架构
+
+qqqide 是四层桌面系统：
+
+| 层 | 目录 | 职责 |
+| --- | --- | --- |
+| 启动器 | *（单独分发）* | 极小的原生启动器：分发、带校验的原子自更新 |
+| 壳层 | `shell/` | Electron 主进程（TypeScript → esbuild）：窗口、IPC 桥、进程与组件管理 |
+| 运行器 | `ghrun/` | Rust 进程运行器：一条命令一个进程、内核级资源限制、停滞看门狗 |
+| 载荷 | `server-app/` | IDE 本体：UI、编辑器、AI 面板、内置组件（可热重载） |
+
+Electron 特意锁定在 **22.3.27**——这是能在 Windows 7 SP1 上运行的最后一个版本线。由此带来的取舍与补偿性防线记录在 `SECURITY.md`。
+
+## 仓库布局
+
+```
+shell/            Electron 主进程源码（TypeScript）
+server-app/       IDE 载荷：core、AI 面板、编辑器、goods、locales（13 种语言）
+ghrun/            Rust 进程运行器 + 看门狗源码
+shell-build/      构建脚本：esbuild 打包、开发服务器、发版打包
+engines/          组件清单 + 预编译二进制（进程运行器、ripgrep）+ Python 桥
+assets/           应用本地 VC++ 运行库 DLL（Windows 7 兼容）
+ci/               静态检查（node --check）与单元测试（node:test）
+docs/             术语表与对外说明
+.github/          CI 工作流
+```
+
+## 构建与测试
+
+要求：**Node.js ≥ 16**（CI 使用 Node 20）、npm。产品面向 Windows；构建脚本可在 Windows、Linux 与 macOS 上运行。
+
+```bash
+npm ci              # 安装开发工具链（esbuild、TypeScript……）
+npm run build       # 打包 shell/*.ts → shell-out/（esbuild）
+npm test            # 单元测试（node:test）— 编码机器、版本比较、cmd 分词……
+npm run check       # 本地完整闸门：语法 + 类型 + 测试
+npm run lint        # ESLint（三条规则，仅警告）扫描载荷
+npm run smoke       # 端到端冒烟：启动 → 探测 → 退出（隔离的临时数据目录，失败非零退出）
+npm run dev         # 开发循环：esbuild watch + 开发服务器 + Electron
+```
+
+`npm test` 覆盖的是那些一旦出错就会损坏数据（而不只是行为异常）的部分：文本编码机器（BOM / 严格 UTF-8 / GBK）、Windows 命令分词器（引号拆分 / 数组形式 spawn 路由）、语义化版本比较、`.gitignore` 探测解析器，以及多实例窗口编队的合并规则。CI（`.github/workflows/static-checks.yml`）在每次推送时运行语法闸门、`tsc --noEmit`、测试套件与仅警告的 lint。`npm run smoke` 会以隔离的临时数据目录启动真实壳层连到随包 webapp，等待渲染端就绪信号，经 IPC 探测 preload 桥，然后带状态码退出——CI（`.github/workflows/smoke.yml`）同样在每次推送时运行它。
+
+## 有意不在此仓库中的部分
+
+为了保持公开树可审阅，这些部分留在仓库之外：
+
+| 部分 | 原因 |
+| --- | --- |
+| `launcher/` | 原生启动器以二进制分发；其源码另行维护 |
+| `op/`、`tools/`、`proxy/` | 内部翻译流水线、发布工具、网络辅助 |
+| `do/` | 内部工程文档 |
+| 构建产物 | `shell-out/`、打包成品与发布产物从不提交 |
+
+因此，本仓库不是一条命令即可复现发行产品的完整配方——它是可读、可审计的核心：壳层 + 载荷 + 运行器 + 构建脚本，更新完整性路径一览无余。
+
+## 安全与隐私
+
+- `SECURITY.md` —— 威胁模型、已部署的防线（签名更新、导航加固、原子写）以及已知取舍（为何对本地内容放宽 `webSecurity`/`sandbox`；为何是 Electron 22）。
+- `PRIVACY.md` —— 遥测字段的精确类别（仅聚合计数与环境信息；绝不包含文件内容、提示词或按键），以及项目数据与剪贴板数据的纯本地性质。
+- `secret-guard` —— 可选的本地扫描器，在凭据被提交前识别已知的凭据格式。
+
+安全报告非常欢迎：私密渠道见 `SECURITY.md`。
+
+## 贡献
+
+**外部拉取请求是开放的。** 缺陷报告、修复、文档、测试与翻译修正都欢迎；针对 `qq` 的 PR 在 3 个工作日内评审。从 `CONTRIBUTING.md` 开始，`TEAM.md` 列出谁维护哪个范围。
+
+安全报告请走 `SECURITY.md` 中的私密渠道——请不要为这类问题开公开 issue。
+
+不熟悉术语（`floor`、`house`、`goods`、`qgs`……）？见 `docs/GLOSSARY.md`。载荷的模块级地图及其全局集成点见 `docs/MODULE-MAP.md`。
+
+## 许可
+
+**源码公开且可审计——但不是开源许可。** 你可以查看与克隆代码用于个人学习、研究与安全 / 审计审阅。商业使用、再分发、派生 / 镜像、衍生作品以及模仿本产品 UI / 商业外观均不被允许。完整条款：`LICENSE`。
+
+## 联系
+
+- 官网：<https://www.gh555.com/qd> · 下载：<https://www.gh555.com/dl/qqqide>
+- 讨论：<https://github.com/gh555com/qqqide/discussions> · 扩展路线图：<https://github.com/gh555com/qqq/discussions>
+- 邮箱：**ky@gh555.com**（综合） · **29492511@qq.com**（安全）
+
+<p align="center">
+四川的梦科技有限公司 · 中国成都
+</p>
+
+<sub>关键词：AI IDE、便携 IDE、所见即所得粘贴、粘贴图片、文件管理器、富媒体、Markdown 预览、媒体预览、时间线、diff、加密更新、Ed25519、编辑器、Windows 7、全历史检索、五级可寻址、粘贴图片, ファイルマネージャー, Bild einfügen, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं, Dán hình ảnh</sub>
