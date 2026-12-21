@@ -13,25 +13,27 @@ Un seul outil remplace [ Codex (Workbuddy) **+** VS Code ] et ce genre de scéna
 
 **Téléchargement :** <https://www.gh555.com/dl/qqqide> ｜ **Site web :** <https://www.gh555.com/qd>
 
+## Ce qu'est ce dépôt
+
+Le code source du runtime client de qqqide : la couche Electron, la charge utile de l'IDE, les sources du lanceur de processus Rust, le manifeste des composants et les scripts de construction — publiés pour que le code puisse être lu et audité (voir `LICENSE` ; code source visible, pas une licence open source).
+
+**Les contributions sont bienvenues** — rapports de bugs, correctifs, documentation, tests, traductions. Voir `CONTRIBUTING.md` ; les mainteneurs et leurs domaines sont listés dans `TEAM.md`.
+
+Le **projet frère VS Code / Code-OSS / VSCodium** — collage universel et médias riches au sein de la famille VS Code, avec les discussions de feuille de route — se trouve sur **[gh555com/qqq](https://github.com/gh555com/qqq)**. Même base d'idées, deux produits différents : une extension pour les éditeurs que vous utilisez déjà, et un IDE autonome.
+
 ## Fonctionnalités clés
 
-> Imaginez : aujourd'hui vous utilisez Doubao, demain GPT, après-demain Qwen. Si vous voulez simplement retrouver un ou deux mots-clés dans toute votre histoire, comment feriez-vous ? Vous ne pouvez pas — il n'y a pas de matière première. **qqqide le peut.**
->
-> [qqqide a été conçu dès le départ pour résoudre ce problème.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Il peut se connecter à n'importe quel grand modèle, et sa structure adressable à cinq niveaux **project → quest → floor → house → room**, objet d'une demande de brevet, conserve toute votre histoire comme matière première : le raisonnement de l'IA, vos échanges avec elle, chaque commande exécutée par l'IA. Vous pouvez même retrouver cette tâche au milieu d'une mer d'historique à partir d'un ou deux paramètres de commande.
->
-> **Vraiment la recherche plein texte ultime.**
->
-> Le panneau de chat IA de qqqide a une largeur fixe, mais il peut être étendu dans l'éditeur. Regardez attentivement chaque détail de la conception et vous découvrirez ceci : dans qqqide, tout est recherche.
->
-> **Vraiment la recherche ultime dans tout l'historique.**
->
-> **« L'histoire de la collaboration avec l'IA » est l'actif de notre époque.**
+Imaginez : aujourd'hui vous utilisez Doubao, demain GPT, après-demain Qwen. Si vous voulez simplement retrouver un ou deux mots-clés dans toute votre histoire, comment feriez-vous ? Vous ne pouvez pas — il n'y a pas de matière première. **qqqide le peut.**
 
-> **Ce qu'est ce dépôt.** Le code source du runtime client de qqqide : la couche Electron, la charge utile de l'IDE, les sources du lanceur de processus Rust, le manifeste des composants et les scripts de construction — publiés pour que le code puisse être lu et audité (voir `LICENSE` ; code source visible, pas une licence open source).
->
-> **Les contributions sont bienvenues** — rapports de bugs, correctifs, documentation, tests, traductions. Voir `CONTRIBUTING.md` ; les mainteneurs et leurs domaines sont listés dans `TEAM.md`.
->
-> Le **projet frère VS Code / Code-OSS / VSCodium** — collage universel et médias riches au sein de la famille VS Code, avec les discussions de feuille de route — se trouve sur **[gh555com/qqq](https://github.com/gh555com/qqq)**. Même base d'idées, deux produits différents : une extension pour les éditeurs que vous utilisez déjà, et un IDE autonome.
+[qqqide a été conçu dès le départ pour résoudre ce problème.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Il peut se connecter à n'importe quel grand modèle, et sa structure adressable à cinq niveaux **project → quest → floor → house → room**, objet d'une demande de brevet, conserve toute votre histoire comme matière première : le raisonnement de l'IA, vos échanges avec elle, chaque commande exécutée par l'IA. Vous pouvez même retrouver cette tâche au milieu d'une mer d'historique à partir d'un ou deux paramètres de commande.
+
+**Vraiment la recherche plein texte ultime.**
+
+Le panneau de chat IA de qqqide a une largeur fixe, mais il peut être étendu dans l'éditeur. Regardez attentivement chaque détail de la conception et vous découvrirez ceci : dans qqqide, tout est recherche.
+
+**Vraiment la recherche ultime dans tout l'historique.**
+
+**« L'histoire de la collaboration avec l'IA » est l'actif de notre époque.**
 
 ## Une IDE qui protège vraiment votre vie privée et votre sécurité
 

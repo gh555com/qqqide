@@ -13,25 +13,27 @@ Một công cụ thay thế [ Codex (Workbuddy) **+** VS Code ] và những kị
 
 **Tải xuống:** <https://www.gh555.com/dl/qqqide> ｜ **Trang web:** <https://www.gh555.com/qd>
 
+## Kho chứa này là gì
+
+Mã nguồn runtime phía máy khách của qqqide: lớp vỏ Electron, phần tải của IDE, mã nguồn trình chạy tiến trình Rust, bảng kê thành phần và các tập lệnh biên dịch — được công bố để có thể đọc và kiểm toán mã (xem `LICENSE`; mã nguồn mở để xem, không phải giấy phép nguồn mở).
+
+**Hoan nghênh đóng góp** — báo lỗi, bản sửa, tài liệu, kiểm thử, bản dịch. Hãy bắt đầu từ `CONTRIBUTING.md`; người bảo trì và phạm vi của họ được liệt kê trong `TEAM.md`.
+
+**Dự án anh em cho VS Code / Code-OSS / VSCodium** — dán mọi thứ và truyền thông đa phương tiện ngay trong họ VS Code, kèm thảo luận lộ trình — nằm tại **[gh555com/qqq](https://github.com/gh555com/qqq)**. Cùng một nền tảng ý tưởng, hai sản phẩm khác nhau: một tiện ích cho trình soạn thảo bạn đang dùng, và một IDE độc lập.
+
 ## Tính năng cốt lõi
 
-> Hãy hình dung: hôm nay bạn dùng Doubao, mai dùng GPT, ngày kia dùng Qwen. Nếu bạn chỉ muốn tìm một hai từ khóa trong toàn bộ lịch sử của mình, bạn sẽ làm thế nào? Không thể — vì không có nguyên liệu. **qqqide làm được.**
->
-> [qqqide được thiết kế ngay từ đầu để giải quyết chính bài toán này.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Nó kết nối được với bất kỳ mô hình lớn nào, và cấu trúc định địa chỉ năm cấp **project → quest → floor → house → room** (đã nộp đơn xin bằng sáng chế) lưu giữ toàn bộ lịch sử của bạn như nguyên liệu: từ lập luận của AI, cuộc trò chuyện giữa hai bên, đến từng lệnh mà AI đã thực thi. Bạn thậm chí có thể dùng một hai tham số lệnh để tìm lại nhiệm vụ đó giữa biển lịch sử.
->
-> **Thực sự là tìm kiếm toàn văn tối thượng.**
->
-> Bảng trò chuyện AI của qqqide có chiều rộng cố định, nhưng có thể mở rộng trong trình soạn thảo. Hãy quan sát kỹ từng phần của thiết kế và bạn sẽ thấy: trong qqqide, mọi thứ đều là truy xuất.
->
-> **Thực sự là truy xuất toàn bộ lịch sử tối thượng.**
->
-> **“Lịch sử cộng tác với AI” chính là tài sản của thời đại này.**
+Hãy hình dung: hôm nay bạn dùng Doubao, mai dùng GPT, ngày kia dùng Qwen. Nếu bạn chỉ muốn tìm một hai từ khóa trong toàn bộ lịch sử của mình, bạn sẽ làm thế nào? Không thể — vì không có nguyên liệu. **qqqide làm được.**
 
-> **Kho chứa này là gì.** Mã nguồn runtime phía máy khách của qqqide: lớp vỏ Electron, phần tải của IDE, mã nguồn trình chạy tiến trình Rust, bảng kê thành phần và các tập lệnh biên dịch — được công bố để có thể đọc và kiểm toán mã (xem `LICENSE`; mã nguồn mở để xem, không phải giấy phép nguồn mở).
->
-> **Hoan nghênh đóng góp** — báo lỗi, bản sửa, tài liệu, kiểm thử, bản dịch. Hãy bắt đầu từ `CONTRIBUTING.md`; người bảo trì và phạm vi của họ được liệt kê trong `TEAM.md`.
->
-> **Dự án anh em cho VS Code / Code-OSS / VSCodium** — dán mọi thứ và truyền thông đa phương tiện ngay trong họ VS Code, kèm thảo luận lộ trình — nằm tại **[gh555com/qqq](https://github.com/gh555com/qqq)**. Cùng một nền tảng ý tưởng, hai sản phẩm khác nhau: một tiện ích cho trình soạn thảo bạn đang dùng, và một IDE độc lập.
+[qqqide được thiết kế ngay từ đầu để giải quyết chính bài toán này.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Nó kết nối được với bất kỳ mô hình lớn nào, và cấu trúc định địa chỉ năm cấp **project → quest → floor → house → room** (đã nộp đơn xin bằng sáng chế) lưu giữ toàn bộ lịch sử của bạn như nguyên liệu: từ lập luận của AI, cuộc trò chuyện giữa hai bên, đến từng lệnh mà AI đã thực thi. Bạn thậm chí có thể dùng một hai tham số lệnh để tìm lại nhiệm vụ đó giữa biển lịch sử.
+
+**Thực sự là tìm kiếm toàn văn tối thượng.**
+
+Bảng trò chuyện AI của qqqide có chiều rộng cố định, nhưng có thể mở rộng trong trình soạn thảo. Hãy quan sát kỹ từng phần của thiết kế và bạn sẽ thấy: trong qqqide, mọi thứ đều là truy xuất.
+
+**Thực sự là truy xuất toàn bộ lịch sử tối thượng.**
+
+**“Lịch sử cộng tác với AI” chính là tài sản của thời đại này.**
 
 ## Một IDE thực sự bảo vệ quyền riêng tư và an toàn của bạn
 

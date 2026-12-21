@@ -13,25 +13,27 @@ Ein Werkzeug ersetzt [ Codex (Workbuddy) **+** VS Code ] und ähnliche Szenarien
 
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
+## Was dieses Repository ist
+
+Der Client-Runtime-Quellcode von qqqide: die Electron-Shell, die IDE-Payload, die Quellen des Rust-Prozessrunners, das Komponentenmanifest und die Build-Skripte — veröffentlicht, damit der Code gelesen und auditiert werden kann (siehe `LICENSE`; quelloffen einsehbar, aber kein Open-Source-Lizenzmodell).
+
+**Beiträge sind willkommen** — Fehlerberichte, Korrekturen, Dokumentation, Tests, Übersetzungen. Siehe `CONTRIBUTING.md`; Maintainer und ihre Bereiche stehen in `TEAM.md`.
+
+Das **VS-Code- / Code-OSS- / VSCodium-Geschwisterprojekt** — Alles-Einfügen und Rich Media innerhalb der VS-Code-Familie, samt Roadmap-Diskussionen — liegt unter **[gh555com/qqq](https://github.com/gh555com/qqq)**. Dieselbe Ideenbasis, zwei verschiedene Produkte: eine Erweiterung für Editoren, die Sie bereits nutzen, und eine eigenständige IDE.
+
 ## Kernfunktionen
 
-> Stellen Sie sich vor: Heute nutzen Sie Doubao, morgen GPT, übermorgen Qwen. Wenn Sie nur ein oder zwei Stichwörter aus Ihrer gesamten Historie finden wollen — wie würden Sie das anstellen? Sie können es nicht — es gibt keinen Rohstoff. **qqqide kann es.**
->
-> [qqqide wurde von Anfang an entworfen, um genau dieses Problem zu lösen.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Es lässt sich an jedes große Modell anbinden, und seine zum Patent angemeldete fünfstufig adressierbare Struktur **project → quest → floor → house → room** bewahrt Ihre gesamte Historie als Rohstoff auf: die Überlegungen der KI, Ihren Dialog mit ihr, jeden Befehl, den die KI ausgeführt hat. Sie können jene Aufgabe sogar anhand eines oder zweier Befehlsparameter aus einem Meer von Historie wiederfinden.
->
-> **Wirklich die ultimative Volltextsuche.**
->
-> Das KI-Chatpanel von qqqide hat eine feste Breite, lässt sich aber im Editor aufklappen. Betrachten Sie jedes Detail des Designs genau, und Sie werden eines erkennen: In qqqide ist alles Recherche.
->
-> **Wirklich das ultimative Durchsuchen der gesamten Historie.**
->
-> **„Die Geschichte der Zusammenarbeit mit KI“ ist das Gut dieser Zeit.**
+Stellen Sie sich vor: Heute nutzen Sie Doubao, morgen GPT, übermorgen Qwen. Wenn Sie nur ein oder zwei Stichwörter aus Ihrer gesamten Historie finden wollen — wie würden Sie das anstellen? Sie können es nicht — es gibt keinen Rohstoff. **qqqide kann es.**
 
-> **Was dieses Repository ist.** Der Client-Runtime-Quellcode von qqqide: die Electron-Shell, die IDE-Payload, die Quellen des Rust-Prozessrunners, das Komponentenmanifest und die Build-Skripte — veröffentlicht, damit der Code gelesen und auditiert werden kann (siehe `LICENSE`; quelloffen einsehbar, aber kein Open-Source-Lizenzmodell).
->
-> **Beiträge sind willkommen** — Fehlerberichte, Korrekturen, Dokumentation, Tests, Übersetzungen. Siehe `CONTRIBUTING.md`; Maintainer und ihre Bereiche stehen in `TEAM.md`.
->
-> Das **VS-Code- / Code-OSS- / VSCodium-Geschwisterprojekt** — Alles-Einfügen und Rich Media innerhalb der VS-Code-Familie, samt Roadmap-Diskussionen — liegt unter **[gh555com/qqq](https://github.com/gh555com/qqq)**. Dieselbe Ideenbasis, zwei verschiedene Produkte: eine Erweiterung für Editoren, die Sie bereits nutzen, und eine eigenständige IDE.
+[qqqide wurde von Anfang an entworfen, um genau dieses Problem zu lösen.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Es lässt sich an jedes große Modell anbinden, und seine zum Patent angemeldete fünfstufig adressierbare Struktur **project → quest → floor → house → room** bewahrt Ihre gesamte Historie als Rohstoff auf: die Überlegungen der KI, Ihren Dialog mit ihr, jeden Befehl, den die KI ausgeführt hat. Sie können jene Aufgabe sogar anhand eines oder zweier Befehlsparameter aus einem Meer von Historie wiederfinden.
+
+**Wirklich die ultimative Volltextsuche.**
+
+Das KI-Chatpanel von qqqide hat eine feste Breite, lässt sich aber im Editor aufklappen. Betrachten Sie jedes Detail des Designs genau, und Sie werden eines erkennen: In qqqide ist alles Recherche.
+
+**Wirklich das ultimative Durchsuchen der gesamten Historie.**
+
+**„Die Geschichte der Zusammenarbeit mit KI“ ist das Gut dieser Zeit.**
 
 ## Eine IDE, die Ihre Privatsphäre und Sicherheit wirklich schützt
 

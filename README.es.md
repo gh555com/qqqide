@@ -13,25 +13,27 @@ Una herramienta sustituye a [ Codex (Workbuddy) **+** VS Code ] y ese tipo de es
 
 **Descarga:** <https://www.gh555.com/dl/qqqide> ｜ **Sitio web:** <https://www.gh555.com/qd>
 
+## Qué es este repositorio
+
+El código fuente del runtime de cliente de qqqide: la capa Electron, la carga útil del IDE, las fuentes del ejecutor de procesos en Rust, el manifiesto de componentes y los scripts de compilación — publicados para que el código pueda leerse y auditarse (véase `LICENSE`; código visible, no es una licencia de código abierto).
+
+**Las contribuciones son bienvenidas** — informes de errores, correcciones, documentación, pruebas, traducciones. Empieza por `CONTRIBUTING.md`; los mantenedores y sus áreas están en `TEAM.md`.
+
+El **proyecto hermano de VS Code / Code-OSS / VSCodium** — pegar cualquier cosa y medios enriquecidos dentro de la familia VS Code, con debates de hoja de ruta — está en **[gh555com/qqq](https://github.com/gh555com/qqq)**. La misma base de ideas, dos productos distintos: una extensión para los editores que ya usas y un IDE independiente.
+
 ## Características principales
 
-> Imagina esto: hoy usas Doubao, mañana GPT, pasado mañana Qwen. Si solo quieres encontrar una o dos palabras clave en todo tu historial, ¿cómo lo harías? No puedes — no hay materia prima. **qqqide sí puede.**
->
-> [qqqide fue diseñado desde el principio para resolver ese problema.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Se conecta a cualquier modelo grande y su estructura direccionable de cinco niveles **project → quest → floor → house → room**, con patente en trámite, conserva todo tu historial como materia prima: el razonamiento de la IA, vuestro diálogo, cada comando que la IA ejecutó. Incluso puedes recuperar aquella tarea de un mar de historial con uno o dos parámetros de comando.
->
-> **Verdaderamente la búsqueda de texto completo definitiva.**
->
-> El panel de chat de IA de qqqide tiene un ancho fijo, pero puede expandirse en el editor. Observa con atención cada parte del diseño y descubrirás esto: en qqqide, todo es recuperación.
->
-> **Verdaderamente la recuperación definitiva de todo el historial.**
->
-> **«La historia de colaborar con la IA» es el activo de esta época.**
+Imagina esto: hoy usas Doubao, mañana GPT, pasado mañana Qwen. Si solo quieres encontrar una o dos palabras clave en todo tu historial, ¿cómo lo harías? No puedes — no hay materia prima. **qqqide sí puede.**
 
-> **Qué es este repositorio.** El código fuente del runtime de cliente de qqqide: la capa Electron, la carga útil del IDE, las fuentes del ejecutor de procesos en Rust, el manifiesto de componentes y los scripts de compilación — publicados para que el código pueda leerse y auditarse (véase `LICENSE`; código visible, no es una licencia de código abierto).
->
-> **Las contribuciones son bienvenidas** — informes de errores, correcciones, documentación, pruebas, traducciones. Empieza por `CONTRIBUTING.md`; los mantenedores y sus áreas están en `TEAM.md`.
->
-> El **proyecto hermano de VS Code / Code-OSS / VSCodium** — pegar cualquier cosa y medios enriquecidos dentro de la familia VS Code, con debates de hoja de ruta — está en **[gh555com/qqq](https://github.com/gh555com/qqq)**. La misma base de ideas, dos productos distintos: una extensión para los editores que ya usas y un IDE independiente.
+[qqqide fue diseñado desde el principio para resolver ese problema.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Se conecta a cualquier modelo grande y su estructura direccionable de cinco niveles **project → quest → floor → house → room**, con patente en trámite, conserva todo tu historial como materia prima: el razonamiento de la IA, vuestro diálogo, cada comando que la IA ejecutó. Incluso puedes recuperar aquella tarea de un mar de historial con uno o dos parámetros de comando.
+
+**Verdaderamente la búsqueda de texto completo definitiva.**
+
+El panel de chat de IA de qqqide tiene un ancho fijo, pero puede expandirse en el editor. Observa con atención cada parte del diseño y descubrirás esto: en qqqide, todo es recuperación.
+
+**Verdaderamente la recuperación definitiva de todo el historial.**
+
+**«La historia de colaborar con la IA» es el activo de esta época.**
 
 ## Una IDE que protege de verdad tu privacidad y tu seguridad
 

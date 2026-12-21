@@ -13,25 +13,27 @@ One tool replaces the [ Codex (Workbuddy) **+** VS Code ] kind of setup. One qd 
 
 **Download:** <https://www.gh555.com/dl/qqqide> ｜ **Website:** <https://www.gh555.com/qd>
 
+## What this repository is
+
+The client runtime source of qqqide: the Electron shell, the IDE payload, the Rust process-runner sources, the component manifest and the build scripts — published so the code can be read and audited (see `LICENSE`; source-available, not open source).
+
+**Contributions are welcome** — bug reports, fixes, docs, tests, translations. See `CONTRIBUTING.md`; maintainers and their areas are listed in `TEAM.md`.
+
+The **VS Code / Code-OSS / VSCodium sibling** — paste-everything and rich-media inside the VS Code family, with roadmap discussions — lives at **[gh555com/qqq](https://github.com/gh555com/qqq)**. Same idea base, two different products: an extension for editors you already run, and a standalone IDE.
+
 ## Core Features
 
-> Picture this: today you use Doubao, tomorrow GPT, the day after tomorrow Qwen. If all you want is to find one or two keywords out of all your history, how would you do it? You can't — there is no raw material. **qqqide can.**
->
-> [qqqide was designed from the very beginning to solve that problem.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) It connects to any large model, and its patent-pending **project → quest → floor → house → room** five-level addressable structure preserves all of your history as raw material: the AI's reasoning, your dialogue with it, every command the AI executed. You can even recover that one task from a sea of history by one or two command parameters.
->
-> **Truly the ultimate full-text search.**
->
-> qqqide's AI chat panel has a fixed width, yet it can be expanded in the editor. Look closely at every part of the design and you will find: in qqqide, everything is retrieval.
->
-> **Truly the ultimate full-history retrieval.**
->
-> **"The history of collaborating with AI" is the asset of this era.**
+Picture this: today you use Doubao, tomorrow GPT, the day after tomorrow Qwen. If all you want is to find one or two keywords out of all your history, how would you do it? You can't — there is no raw material. **qqqide can.**
 
-> **What this repository is.** The client runtime source of qqqide: the Electron shell, the IDE payload, the Rust process-runner sources, the component manifest and the build scripts — published so the code can be read and audited (see `LICENSE`; source-available, not open source).
->
-> **Contributions are welcome** — bug reports, fixes, docs, tests, translations. See `CONTRIBUTING.md`; maintainers and their areas are listed in `TEAM.md`.
->
-> The **VS Code / Code-OSS / VSCodium sibling** — paste-everything and rich-media inside the VS Code family, with roadmap discussions — lives at **[gh555com/qqq](https://github.com/gh555com/qqq)**. Same idea base, two different products: an extension for editors you already run, and a standalone IDE.
+[qqqide was designed from the very beginning to solve that problem.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) It connects to any large model, and its patent-pending **project → quest → floor → house → room** five-level addressable structure preserves all of your history as raw material: the AI's reasoning, your dialogue with it, every command the AI executed. You can even recover that one task from a sea of history by one or two command parameters.
+
+**Truly the ultimate full-text search.**
+
+qqqide's AI chat panel has a fixed width, yet it can be expanded in the editor. Look closely at every part of the design and you will find: in qqqide, everything is retrieval.
+
+**Truly the ultimate full-history retrieval.**
+
+**"The history of collaborating with AI" is the asset of this era.**
 
 ## An IDE that truly protects your privacy and security
 
