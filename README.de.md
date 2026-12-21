@@ -70,7 +70,7 @@ Ein Werkzeug ersetzt [ Codex (Workbuddy) **+** VS Code ] und ähnliche Szenarien
 
 | Dimension | Mainstream-Ansatz | qd (qqqide) |
 | --- | --- | --- |
-| Herkunft | Plugin-Parasit / Fork VSCodium (Kern nicht anfassbar) | Kern im eigenen Haus, jeder Standard ab 0 entworfen |
+| Herkunft | Plugin-Parasit / Fork VSCodium (Kern nicht anfassbar) | Selbst entwickelter Kern, jeder Standard ab 0 entworfen |
 | Kontext | Blackbox — Nutzer ohne Mitsprache | Transparent, Mitsprache möglich |
 | Verlaufs-Assets | Kein „Rohmaterial“ | Rohmaterial auf Asset-Niveau ＋ Offline-Global-Suche, findet jede vergangene Aufgabe sofort zurück |
 | Multitasking | Ein Dialog, eine Linie | Drei Panels (drei in eins) nativ vereint · echte Parallelität |
