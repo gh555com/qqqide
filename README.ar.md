@@ -125,6 +125,7 @@ npm run dev         # حلقة التطوير: esbuild watch + خادم التط
 
 - الموقع الرسمي: <https://www.gh555.com/qd> · التنزيلات: <https://www.gh555.com/dl/qqqide>
 - تقدّم التطوير منذ 2026.05.16: <https://github.com/gh555com/qqq/discussions/7>
+- سجل التغييرات: <https://www.gh555.com/gaea/d/qqqide#changelog>
 - البريد: **ky@gh555.com** (عام) · **29492511@qq.com** (الأمان)
 
 <p align="center">

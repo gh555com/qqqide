@@ -125,6 +125,7 @@ npm run dev         # 開発ループ：esbuild watch + 開発サーバー + Ele
 
 - 公式サイト：<https://www.gh555.com/qd> · ダウンロード：<https://www.gh555.com/dl/qqqide>
 - 開発進捗（2026.05.16 より）：<https://github.com/gh555com/qqq/discussions/7>
+- 変更履歴：<https://www.gh555.com/gaea/d/qqqide#changelog>
 - メール：**ky@gh555.com**（一般） · **29492511@qq.com**（セキュリティ）
 
 <p align="center">

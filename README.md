@@ -125,6 +125,7 @@ New to the terminology (`floor`, `house`, `goods`, `qgs`, …)? See `docs/GLOSSA
 
 - Official site: <https://www.gh555.com/qd> · Downloads: <https://www.gh555.com/dl/qqqide>
 - Development Progress since 2026.05.16: <https://github.com/gh555com/qqq/discussions/7>
+- Changelog: <https://www.gh555.com/gaea/d/qqqide#changelog>
 - Email: **ky@gh555.com** (general) · **29492511@qq.com** (security)
 
 <p align="center">

@@ -125,6 +125,7 @@ Mới làm quen với thuật ngữ (`floor`, `house`, `goods`, `qgs`, …)? Xem
 
 - Trang chính thức: <https://www.gh555.com/qd> · Tải xuống: <https://www.gh555.com/dl/qqqide>
 - Tiến độ phát triển từ 2026.05.16: <https://github.com/gh555com/qqq/discussions/7>
+- Nhật ký thay đổi: <https://www.gh555.com/gaea/d/qqqide#changelog>
 - Email: **ky@gh555.com** (chung) · **29492511@qq.com** (bảo mật)
 
 <p align="center">

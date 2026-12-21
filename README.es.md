@@ -125,6 +125,7 @@ Los informes de seguridad van por el canal privado de `SECURITY.md` — por favo
 
 - Sitio oficial: <https://www.gh555.com/qd> · Descargas: <https://www.gh555.com/dl/qqqide>
 - Progreso del desarrollo desde el 2026.05.16: <https://github.com/gh555com/qqq/discussions/7>
+- Registro de cambios: <https://www.gh555.com/gaea/d/qqqide#changelog>
 - Correo: **ky@gh555.com** (general) · **29492511@qq.com** (seguridad)
 
 <p align="center">
