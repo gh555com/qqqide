@@ -3,6 +3,7 @@ name: Build ghrun
 on:
   workflow_dispatch:
   push:
+    branches: [qq, main]
     paths:
       - 'ghrun/**'          # 推送到 ghrun/ 自动编译（v0.2.0 shell 通道）
       - '.github/workflows/build-ghrun2.yml'   # workflow 自身改动也触发
