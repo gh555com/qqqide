@@ -179,3 +179,44 @@ test('planSweep：空输入零输出（静水期只清年龄线）', () => {
     assert.strictEqual(p.level, 'calm');
     assert.strictEqual(p.deleteList.length + p.quarantineList.length + p.rmdirList.length, 0);
 });
+
+// 实锤 bug 回归：① 隔离区删不掉（被占用）以前不入账 = 静默失败；② SweepOut.trashDirs 从未赋值 → 捞回入口永不出现。
+test('runSweep（沙盒）：隔离发生时回传 trashDirs；隔离区删不掉计入 failed + 失败样本', async () => {
+    const fs = require('fs');
+    const os = require('os');
+    const sand = fs.mkdtempSync(path.join(os.tmpdir(), 'qqqtm-'));
+    const proj = path.join(sand, 'proj');
+    const tmp = path.join(proj, '_qqq', 'tmp');
+    const trash = path.join(tmp, '.trash');
+    fs.mkdirSync(trash, { recursive: true });
+    // 31 天前的小文件 → 本轮隔离（隔离区真发生变更）
+    const aged = path.join(tmp, 'aged.txt');
+    fs.writeFileSync(aged, 'x'.repeat(32));
+    const t31 = new Date(Date.now() - 31 * DAY);
+    fs.utimesSync(aged, t31, t31);
+    // 过期但删不掉的隔离目录（非空 → rmdir 失败）→ 必须入账 failed，禁静默
+    const busyDir = path.join(trash, (Date.now() - 8 * DAY).toString(36) + 'abcd~busy');
+    fs.mkdirSync(busyDir);
+    fs.writeFileSync(path.join(busyDir, 'keep.txt'), 'k');
+    // 过期隔离文件 → 删得掉，计入 trashed
+    const gone = path.join(trash, (Date.now() - 8 * DAY).toString(36) + 'wxyz~gone.txt');
+    fs.writeFileSync(gone, 'bye');
+    const prev = process.cwd();
+    process.chdir(proj);
+    try {
+        const res = await tm.runSweep('manual');
+        assert.strictEqual(res.ok, true);
+        assert.strictEqual(res.quarantined, 1);
+        assert.ok(Array.isArray(res.trashDirs) && res.trashDirs.length === 1 && /\.trash$/.test(res.trashDirs[0]), 'trashDirs 必须随 SweepOut 回传（捞回入口）');
+        const led = JSON.parse(fs.readFileSync(path.join(proj, '_qqq', 'new_log', 'tmp-machine.json'), 'utf8'));
+        const last = led.runs[led.runs.length - 1];
+        assert.strictEqual(last.trashed, 1);
+        assert.strictEqual(last.failed, 1);
+        assert.ok(last.failedPaths.some((p) => p.indexOf('.trash/') === 0), '隔离区失败要进失败样本');
+        assert.ok(!fs.existsSync(gone));
+        assert.ok(!fs.existsSync(aged));
+    } finally {
+        process.chdir(prev);
+        try { fs.rmSync(sand, { recursive: true, force: true }); } catch (_) { /* 沙盒清理失败不影响断言 */ }
+    }
+});

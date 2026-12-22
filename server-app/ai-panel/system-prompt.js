@@ -150,7 +150,7 @@ if (typeof module !== 'undefined' && module.exports) {
 // ============================================================================
 
 // ★ 通用：解析规则文本中的 rule"..." 引用，返回预加载块（global/project 共用，2026-08-15 统一）
-window._injectRuleRefs = async function (rawText, bridge) {
+window._injectRuleRefs = async function (rawText, bridge, qid) {
     var _injected = [];
     var _seen = {};
     var _cleanLines = rawText.split('\n').filter(function (l) { return !/^\s*#/.test(l); }).join('\n');
@@ -171,6 +171,9 @@ window._injectRuleRefs = async function (rawText, bridge) {
                         _fc = await QQQPasteAnchor.projectForAI(_fc, { sourcePath: _fp, bridge: bridge });
                     }
                 } catch (_p) { /* 投影失败保留原文 */ }
+                if (typeof QQQContextCost !== 'undefined' && QQQContextCost.annotate) {
+                    _fc = QQQContextCost.annotate(_fc, { sourcePath: _fp, scope: 'rules', questId: qid || '' });
+                }
                 _injected.push('\n═══ AUTO-LOADED: ' + _fp + ' ═══\n' + _fc.replace(/\r\n/g, '\n'));
             }
         } catch (_) { }
@@ -271,7 +274,7 @@ window._qqqStripSuppressed = _qqqStripSuppressed;   // 同体出口：离线冒�
 //   mac = {宿主}/qqqide-data/Data——与 RULES 按钮写入端 login.js 同源同口径），与 project.txt 同权支持 rule"..."（2026-08-15）
 window.qqqideRulesContent = '';
 
-window.loadQqqideRules = async function () {
+window.loadQqqideRules = async function (qid) {
     try {
         var bridge = parent.qqqideBridge;
         if (bridge && bridge.app && bridge.app.root) {
@@ -305,6 +308,9 @@ window.loadQqqideRules = async function () {
             var rulesPath = _dr + '/global.txt';
             var text = await bridge.fs.read(rulesPath);
             if (text && _caps.suppress.length) text = _qqqStripSuppressed(text, _caps.suppress);
+            if (text && typeof QQQContextCost !== 'undefined' && QQQContextCost.annotate) {
+                text = QQQContextCost.annotate(text, { sourcePath: rulesPath, scope: 'rules', questId: qid || '' });
+            }
             var _out = '';
             if (text && text.trim()) {
                 _out = '[GLOBAL RULES — Permanent rules set by the user. You only see this message once at the start of the conversation. Remember and follow these rules in every interaction. Do NOT re-state or re-explain them unless asked.]\n\n' + text.trim() + '\n\n[END GLOBAL RULES]';
@@ -312,7 +318,7 @@ window.loadQqqideRules = async function () {
             if (_capBlock) _out = _out ? (_out + '\n\n' + _capBlock) : _capBlock;
             if (_envBlock) _out = _out ? (_out + '\n\n' + _envBlock) : _envBlock;
             if (text && text.trim()) {
-                var _pre = await window._injectRuleRefs(text, bridge);
+                var _pre = await window._injectRuleRefs(text, bridge, qid);
                 if (_pre) _out += _pre;
             }
             window.qqqideRulesContent = _out;
@@ -323,7 +329,7 @@ window.loadQqqideRules = async function () {
 // project.txt — 项目规则，仅当前项目生效（{projectRoot}/_qqq/alphal/rule/project.txt）
 window.qqqideProjectRulesContent = '';
 
-window.loadQqqideProjectRules = async function (projectRoot) {
+window.loadQqqideProjectRules = async function (projectRoot, qid) {
     try {
         if (!projectRoot) return;
         var bridge = parent.qqqideBridge;
@@ -346,10 +352,13 @@ window.loadQqqideProjectRules = async function (projectRoot) {
         window._qqqideProjectRulesMtime = _mtimeNow;
 
         var text = await bridge.fs.read(projPath);
+        if (text && typeof QQQContextCost !== 'undefined' && QQQContextCost.annotate) {
+            text = QQQContextCost.annotate(text, { sourcePath: projPath, scope: 'rules', questId: qid || '' });
+        }
         if (text && text.trim()) {
             window.qqqideProjectRulesContent = '[PROJECT RULES — Rules specific to this project. You only see this message once at the start of the conversation. Remember and follow these rules in every interaction about this project. Do NOT re-state or re-explain them unless asked.]\n\n' + text.trim() + '\n\n[END PROJECT RULES]';
 
-            var _pre = await window._injectRuleRefs(text, bridge);
+            var _pre = await window._injectRuleRefs(text, bridge, qid);
             if (_pre) window.qqqideProjectRulesContent += _pre;
         }
     } catch (e) { /* silent */ }

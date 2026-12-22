@@ -71,7 +71,8 @@
         return r;
       }
       var n = (r.deleted || 0) + (r.quarantined || 0);
-      settle(n > 0 ? compose(r, trashDirsOf(r)) : _T('shell.tmp.clean', '临时区干净，无需清理'), 'done');
+      var dirty = n > 0 || r.failed > 0 || r.overAfter;   // 有失败/仍超线也算有话说（禁报「干净」）
+      settle(dirty ? compose(r, trashDirsOf(r)) : _T('shell.tmp.clean', '临时区干净，无需清理'), 'done');
       return r;
     }).catch(function (e) {
       settle(_T('shell.tmp.fail', '轮转失败，请稍后重试'), 'fail');

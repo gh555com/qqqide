@@ -127,6 +127,7 @@ function _stopHealFire(_ag) {
     try { if (typeof _ag._writeFileLog === 'function') _ag._writeFileLog('⚑ STOP-HEAL fired floor=' + (_ag._currentFloorNum || '?') + ' — stop unwind exceeded ' + Math.round(STOP_HEAL_MS / 1000) + 's, forced settle'); } catch (_) { }
 }
 
+
 // ★ 串行执行器：意图追加到 quest 链尾。同 quest 排队执行（排队信封语义，永不丢消息），
 //   不同 quest 完全并行。链尾 .then 复位 _chainBusy（含异常路径，结构上无泄漏）。
 function _enqueueSend(questId, intent) {
@@ -771,18 +772,19 @@ async function _executeSend(intent) {
                         try {
                             var fc = await _bridgeChip.fs.read(p);
                             if (!fc && fc !== '') { contentParts.push('[File: ' + p + ']\n(read error: null result)'); continue; }                            // ★ 统一内容门（gateForAI：截断 + 粘贴锚点投影；sourcePath = 附件本体）
+                             var _fcNote = {};   // 成本提醒行不得落在代码栏内（否则被当成文件正文）
                             fc = (typeof ContentGateway !== 'undefined' && ContentGateway.gateForAI)
-                                ? await ContentGateway.gateForAI(fc, { sourcePath: p })
-                                : ((typeof ContentGateway !== 'undefined' && ContentGateway.gate) ? ContentGateway.gate(fc) : fc);
-                            contentParts.push('[File: ' + p + ']\n```\n' + fc + '\n```');
+                                ? await ContentGateway.gateForAI(fc, { sourcePath: p, questId: qid || '', noteOut: _fcNote })
+                                : ((typeof ContentGateway !== 'undefined' && ContentGateway.gate) ? ContentGateway.gate(fc) : fc);
+                            contentParts.push('[File: ' + p + ']\n```\n' + fc + '\n```' + (_fcNote.note ? '\n' + _fcNote.note : ''));
                         } catch (e) { contentParts.push('[File: ' + p + ']\n(read error: ' + e.message + ')'); }
                     }
                 }
             } catch (e) { contentParts.push('[Attached: ' + p + ']\n(error: ' + e.message + ')'); }
-        }
-        userContent = text + (contentParts.length ? '\n\n' + contentParts.join('\n\n') : '');
-    }
-
+        }        userContent = text + (contentParts.length ? '\n\n' + contentParts.join('\n\n') : '');
+    }
+
+
     // ── 用户气泡 ──
     var _deferUserBubble = agent && agent._deferRenderUntilHouse1;
     var userMsgEl;

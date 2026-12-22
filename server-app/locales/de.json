@@ -867,7 +867,20 @@
             "stallAbort": "Sendestau (>20 Minuten ohne Fortschritt) automatisch abgebrochen",
             "stallAbortQoast": "Sendestau (>20 Minuten ohne Fortschritt) automatisch abgebrochen. Klicken Sie auf den roten Rahmen der Etage „Aufgabe fortsetzen“, um fortzufahren",
             "stallAbortTool": "Ausführung des Tools stagniert (>2 Stunden ohne Fortschritt) automatisch abgebrochen",
-            "stallAbortToolQoast": "Ausführung des Tools stagniert (>2 Stunden ohne Fortschritt) automatisch abgebrochen. Klicken Sie auf den roten Rahmen der Etage „Aufgabe fortsetzen“, um fortzufahren"
+            "stallAbortToolQoast": "Ausführung des Tools stagniert (>2 Stunden ohne Fortschritt) automatisch abgebrochen. Klicken Sie auf den roten Rahmen der Etage „Aufgabe fortsetzen“, um fortzufahren",
+            "ctxCostTitle": "Kontextkosten · Ein teurer Inhalt ist jetzt in der Historie dieser Aufgabe",
+            "ctxCostSize": "≈{0} Token ({1} Zeichen{2})",
+            "ctxCostShapeComment": "{0}% Kommentare",
+            "ctxCostShapeDup": "{0}% doppelte Zeilen",
+            "ctxCostShapeLongest": "längste Zeile {0} Zeichen",
+            "ctxCostShapeAvg": "durchschnittliche Zeile {0} Zeichen",
+            "ctxCostNotOnce": "Es ist nicht einmalig: Er wird auf jeder weiteren Runde komplett erneut gesendet (10 weitere Runden ≈ {0} Token, 30 ≈ {1}; bis die Kontextkomprimierung ihn aus der Historie entfernt)",
+            "ctxCostRepeat": "In dieser Aufgabe {0}× injiziert, kumuliert ≈{1} Token",
+            "ctxCostKeep": "Beabsichtigt — so lassen",
+            "ctxCostHandAi": "KI die Kosten senken lassen",
+            "ctxCostHandAiQueued": "An die KI übergeben: Sie prüft es eigenständig und setzt es durch",
+            "ctxCostHandAiFail": "Kann jetzt nicht an die KI übergeben werden: Bitte zuerst die aktuelle Blockade (Anmeldung / unterbrochene Aufgabe) lösen",
+            "ctxCostAiPrompt": "[Kontextkosten · an die KI übergeben]\nIch übergebe dir diesen teuren Inhalt zur eigenständigen Prüfung und Behebung (er ist bereits in der Historie dieser Aufgabe und wird auf jeder weiteren Runde komplett erneut gesendet):\n\nQuelle: {path}\nGröße: ≈{tok} Token ({chars} Zeichen{shape})\nInjiziert: #{count} in dieser Aufgabe\n\nAnforderungen:\n1. Lies ihn selbst und beurteile eigenständig, warum er so groß ist und ob diese Größe nötig ist — vertraue nicht nur meiner Beschreibung.\n2. Liefere die Champion-Lösung: Senke die \"auf jeder Runde erneut abgerechneten\" Kosten, ohne Fähigkeiten oder Kontext zu verlieren. Behebe die Ursache statt zu flicken (z. B. Changelogs/Historie in eine Archivdatei auslagern und einen Zeiger hinterlassen, Redundanz entfernen, bei Bedarf auch den Erzeugungsprozess ändern).\n3. Zieh es bis zum Ende durch: ändere, verifiziere (Syntax / Tests / zugehörige Prüfungen) und berichte ehrlich, was geändert wurde und wie viel gespart wurde.\n4. Ist die Größe wirklich beabsichtigt und muss bleiben, begründe es und höre auf — ändere nichts mit Gewalt, nur um Token zu sparen."
         },
         "needLogin": "Bitte melden Sie sich zuerst über das Menü an",
         "seat": {

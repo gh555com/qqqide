@@ -538,9 +538,9 @@ var AgentLoop = (function () {
     AgentLoop.prototype._refreshRules = async function () {
         var self = this;
         // 每次从磁盘重读 rules 文件，确保外部更新能热替换到哨兵
-        if (typeof loadQqqideRules === "function") { await loadQqqideRules(); }
+        if (typeof loadQqqideRules === "function") { await loadQqqideRules(self._questId); }
         if (typeof loadQqqideProjectRules === "function" && typeof questStore !== "undefined" && questStore.getProjectRoot) {
-            await loadQqqideProjectRules(questStore.getProjectRoot());
+            await loadQqqideProjectRules(questStore.getProjectRoot(), self._questId);
         }
         if (typeof buildQqqideVisionContext === "function") { buildQqqideVisionContext(); }
         var parts = [];

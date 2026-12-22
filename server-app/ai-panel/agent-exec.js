@@ -137,7 +137,7 @@ AgentLoop.prototype._executeToolCallsParallel = async function (toolCalls, assis
                 if (_srcPath && typeof _resolveProjectPath === 'function') { _srcPath = _resolveProjectPath(_srcPath); }
                 var gated;
                 if (typeof ContentGateway !== 'undefined' && ContentGateway.gateForAI) {
-                    gated = await ContentGateway.gateForAI(resultStr, { bypassCap: _bypass, sourcePath: _srcPath, sourceIsDir: _srcIsDir });
+                    gated = await ContentGateway.gateForAI(resultStr, { bypassCap: _bypass, sourcePath: _srcPath, sourceIsDir: _srcIsDir, questId: self._questId || '' });
                 } else if (typeof ContentGateway !== 'undefined' && ContentGateway.gate) {
                     gated = ContentGateway.gate(resultStr, { bypassCap: _bypass });
                 } else {

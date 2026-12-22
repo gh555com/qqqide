@@ -867,7 +867,20 @@
             "stallAbort": "Envoi bloqué (>20 minutes sans progression), arrêté automatiquement",
             "stallAbortQoast": "Envoi bloqué (>20 minutes sans progression), arrêté automatiquement. Cliquez sur le cadre rouge de l'étage « Continuer la tâche » pour reprendre",
             "stallAbortTool": "Exécution de l'outil bloquée (>2 heures sans progression), arrêtée automatiquement",
-            "stallAbortToolQoast": "Exécution de l'outil bloquée (>2 heures sans progression), arrêtée automatiquement. Cliquez sur le cadre rouge de l'étage « Continuer la tâche » pour reprendre"
+            "stallAbortToolQoast": "Exécution de l'outil bloquée (>2 heures sans progression), arrêtée automatiquement. Cliquez sur le cadre rouge de l'étage « Continuer la tâche » pour reprendre",
+            "ctxCostTitle": "Coût de contexte · un contenu coûteux est entré dans l'historique de cette tâche",
+            "ctxCostSize": "≈{0} token ({1} caractères{2})",
+            "ctxCostShapeComment": "{0}% de commentaires",
+            "ctxCostShapeDup": "{0}% de lignes en double",
+            "ctxCostShapeLongest": "ligne la plus longue {0} caractères",
+            "ctxCostShapeAvg": "ligne moyenne {0} caractères",
+            "ctxCostNotOnce": "Ce n'est pas ponctuel : il sera renvoyé en entier à chaque tour suivant (10 tours de plus ≈ {0} token, 30 ≈ {1} ; jusqu'à ce que la compression du contexte l'en retire)",
+            "ctxCostRepeat": "Injecté {0}× dans cette tâche, cumul ≈{1} token",
+            "ctxCostKeep": "Volontaire — garder tel quel",
+            "ctxCostHandAi": "Confier la réduction à l'IA",
+            "ctxCostHandAiQueued": "Confié à l'IA : elle va l'auditer de façon indépendante et aller au bout",
+            "ctxCostHandAiFail": "Impossible de confier à l'IA pour l'instant : résolvez d'abord le blocage en cours (connexion / tâche interrompue)",
+            "ctxCostAiPrompt": "[Coût de contexte · confié à l'IA]\nJe te confie ce contenu coûteux pour un audit indépendant et une résolution complète (il est déjà dans l'historique de cette tâche et sera renvoyé en entier à chaque tour suivant) :\n\nSource : {path}\nTaille : ≈{tok} token ({chars} caractères{shape})\nInjecté : #{count} dans cette tâche\n\nExigences :\n1. Lis-le toi-même et juge de façon indépendante pourquoi il est aussi gros et si cette taille est nécessaire — ne te fie pas seulement à ma description.\n2. Livre la solution championne : réduire le coût « refacturé à chaque tour » sans perdre aucune capacité ni aucun contexte. Traite la cause racine plutôt qu'un pansement (ex. : déplacer les historiques/journaux dans un fichier d'archive avec un pointeur, supprimer la redondance, et corriger le processus qui le génère si nécessaire).\n3. Va jusqu'au bout : fais la modification, exécute les vérifications (syntaxe / tests / contrôles liés) et rapporte honnêtement ce qui a changé et combien a été économisé.\n4. Si cette taille est réellement voulue et doit rester, explique pourquoi et arrête-toi — ne force pas un changement juste pour économiser des tokens."
         },
         "needLogin": "Veuillez d'abord vous connecter via le menu",
         "seat": {

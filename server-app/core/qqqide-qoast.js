@@ -9,6 +9,8 @@
 //     opts.duration — 自动关闭毫秒 (默认 9000，0 = 不自动关)
 //     opts.type     — 'error'|'warning'|'success'|'info' (默认 'info')
 //     opts.action   — { label:'按钮文字', onClick:fn }
+//     opts.actions  — 多按钮并排（同上形）
+//     opts.onDismiss — 关闭回调（点动作钮 / 点✕ / 倒计时到点都走这一次；仅一次）
 //   返回 { dismiss } — 手动关闭
 // ============================================================================
 
@@ -75,6 +77,9 @@
     clearInterval(el._ticker);
     el.classList.remove('qqoast--show');
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 260);
+    var od = el._onDismiss;
+    el._onDismiss = null;
+    if (typeof od === 'function') { try { od(); } catch (_) { } }
   };
 
   window.qqqideQoast = {
@@ -89,6 +94,7 @@
 
       var el = document.createElement('div');
       el.className = 'qqoast qqoast--' + (type === 'warning' ? 'warn' : type);
+      el._onDismiss = (typeof opts.onDismiss === 'function') ? opts.onDismiss : null;
 
       var body = document.createElement('div');
       body.className = 'qqoast-body';

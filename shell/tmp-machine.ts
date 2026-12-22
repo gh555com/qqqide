@@ -15,7 +15,8 @@
 //
 // 节奏：UI 就绪后 60s 首扫 + 每 6h；未回落 30min 补扫 ≤3 连；手动 IPC（qqqide:tmp:sweep）。
 // 出声：自动档双重静默（24h ≤1 条 + 释放量 <20MB 的碎清不出声；失败/仍超硬线照常报）。
-// 统一收敛（覆盖极端边界）：任何单项失败 → 重试 3×200ms → 跳过 + 入账，绝不阻塞绝不冒险；
+// 统一收敛（覆盖极端边界）：直删/隔离失败 → 重试 3×200ms → 跳过 + 入账（failed + 失败样本）；
+//   隔离区自轮转失败不睡等（下轮再见），同样计入 failed/失败样本——绝不静默；
 //   无事务幂等（每项独立，下轮全量重扫）；符号链接/junction 一概不跟随；realpath + 前缀
 //   双断言（防跑飞）；单飞（内存 + per-root 锁，10min 陈旧接管）；符号链接 tmp 根拒绝运行；
 //   仅隔离区不可建立时降级直删；lstat 快照 + 删时失败重试覆盖 TOCTOU；纯 Node API
@@ -48,6 +49,7 @@ export const TMP = {
     NOTIFY_TRASH_MAX: 5,                             // 事件里带的隔离区路径上限
     MANUAL_GAP_MS: 60000,                            // 手动触发硬限（60s 防连点）
     MAX_ENTRIES: 200000, MAX_DEPTH: 64, YIELD_EVERY: 64,  // 扫描防线 / 分片让出
+    STAT_CHUNK: 64,                                  // 批量 lstat 并发块（4 线程池饱和，墙钟 ↓5×、CPU ↓1.7×）
     SAMPLE_MIN: 1024 * 1024,                         // 账本样本门槛（≥1MB 的删除/隔离逐项留名）
 } as const;
 
@@ -82,7 +84,7 @@ export interface LedgerRec {
     failed: number; failedPaths: string[];
     pinned: { count: number; mb: number };
     removedSample: { rel: string; mb: number }[];
-    symlinks: number; truncated: boolean;
+    symlinks: number; truncated: boolean; scanErrors: number;
     level: WaterLevel; levelAfter: WaterLevel;
 }
 
@@ -140,24 +142,16 @@ const TRASH_TS_FUTURE_MS = 864e5;
  *  生成端（executePlan）= {Date.now().toString(36)}{4 位随机 base36}~{原名}——时间戳恒为前 8 位。
  *  ★ 禁把「~」前整段 parseInt：4 位随机后缀会被一起吃成 base36 值 → 时刻被推到极远未来
  *    → now-ts 恒负 → 7 天 TTL 永不触发（隔离区只增不减，只剩 512MB 兜底）。
- *  故按「8 位优先 → 7 位起逐位回退」取值，并夹在 [2001 年, now+1d] 合法窗内；窗外即判失败
- *  （调用方回落 mtime，语义退化为「按文件时间起算 7 天」）。 */
+ *  故只取前 8 位（2001 年起的 base36 毫秒值恒为 8 位；7 位必 < 2001 年，更长必吃进随机后缀）
+ *  并夹在 [2001 年, now+1d] 合法窗内；窗外即判失败（调用方回落 mtime，按文件时间起算 7 天）。 */
 export function parseTrashTs(name: string, now: number = Date.now()): number | null {
     const i = name.indexOf('~');
-    if (i <= 0) { return null; }
-    const pre = name.slice(0, i).toLowerCase();
-    const lens: number[] = [8];
-    for (let n = 7; n <= pre.length; n++) { lens.push(n); }
-    for (const n of lens) {
-        if (n > pre.length) { continue; }
-        const head = pre.slice(0, n);
-        if (!/^[0-9a-z]+$/.test(head)) { continue; }
-        const v = parseInt(head, 36);
-        if (!Number.isFinite(v)) { continue; }
-        if (v < TRASH_TS_MIN || v > now + TRASH_TS_FUTURE_MS) { continue; }
-        return v;
-    }
-    return null;
+    if (i < 8) { return null; }
+    const head = name.slice(0, 8).toLowerCase();
+    if (!/^[0-9a-z]+$/.test(head)) { return null; }
+    const v = parseInt(head, 36);
+    if (!Number.isFinite(v) || v < TRASH_TS_MIN || v > now + TRASH_TS_FUTURE_MS) { return null; }
+    return v;
 }
 
 /** 出声判决（纯函数）：自动/补扫档双重静默（间隔 + 释放量门槛），手动恒答；无删且未超硬线 = 零声 */
@@ -268,6 +262,7 @@ export async function scanRoot(tmpRoot: string): Promise<ScanOut> {
         if (!pinned && cur.rel !== '') {   // 根 .pin = glob 名单（loadPinGlobs），整树钉只认子目录内 .pin
             for (const e of ents) { if (e.name === '.pin') { pinned = true; break; } }
         }
+        const pend: { rel: string; abs: string; hit: boolean }[] = [];
         for (const e of ents) {
             if (e.name === '.pin') { continue; }
             const rel = cur.rel ? cur.rel + '/' + e.name : e.name;
@@ -287,18 +282,29 @@ export async function scanRoot(tmpRoot: string): Promise<ScanOut> {
                 continue;
             }
             if (!e.isFile()) { continue; }   // socket/设备等一律不碰
-            let st: fs.Stats;
-            try { st = await fs.promises.lstat(abs2); }
-            catch { out.errors++; continue; }
-            if (hit) { out.pinCount++; out.pinSize += st.size; continue; }
-            out.files.push({ rel: rel, abs: abs2, size: st.size, mtimeMs: st.mtimeMs });
-            out.totalSize += st.size; out.totalCount++;
+            pend.push({ rel: rel, abs: abs2, hit: hit });
+        }
+        // 批量 lstat：同目录条目按 STAT_CHUNK 并发（串行 await 在繁忙主进程里
+        // 每个 await 都要吃一次事件循环往返，两万多个文件能拖到 30~70s）
+        for (let i = 0; i < pend.length; i += TMP.STAT_CHUNK) {
+            const part = pend.slice(i, i + TMP.STAT_CHUNK);
+            const stats = await Promise.all(part.map((p) => fs.promises.lstat(p.abs).catch(() => null)));
+            for (let k = 0; k < part.length; k++) {
+                const st = stats[k];
+                if (!st) { out.errors++; continue; }
+                const p = part[k];
+                if (p.hit) { out.pinCount++; out.pinSize += st.size; continue; }
+                out.files.push({ rel: p.rel, abs: p.abs, size: st.size, mtimeMs: st.mtimeMs });
+                out.totalSize += st.size; out.totalCount++;
+            }
         }
         if ((++ticks % TMP.YIELD_EVERY) === 0) { await _yield(); }
     }
     // 目录 mtime 补采（只对非钉目录——量小，单独一批）
-    for (const d of out.dirs) {
-        try { d.mtimeMs = (await fs.promises.lstat(d.abs)).mtimeMs; } catch { d.mtimeMs = 0; }
+    for (let i = 0; i < out.dirs.length; i += TMP.STAT_CHUNK) {
+        const part = out.dirs.slice(i, i + TMP.STAT_CHUNK);
+        const stats = await Promise.all(part.map((d) => fs.promises.lstat(d.abs).catch(() => null)));
+        for (let k = 0; k < part.length; k++) { const st = stats[k]; part[k].mtimeMs = st ? st.mtimeMs : 0; }
     }
     return out;
 }
@@ -309,35 +315,47 @@ async function _scanTrash(dir: string, out: ScanOut): Promise<void> {
     if (!st.isDirectory() || st.isSymbolicLink()) { return; }   // 异常形态 → 不碰
     let ents: fs.Dirent[];
     try { ents = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return; }
-    for (const e of ents) {
-        const abs2 = path.join(dir, e.name);
-        let st2: fs.Stats;
-        try { st2 = await fs.promises.lstat(abs2); } catch { continue; }
-        const isDir = e.isDirectory() && !e.isSymbolicLink();
-        out.trash.push({
-            abs: abs2, size: st2.size,
-            ts: parseTrashTs(e.name) ?? st2.mtimeMs,
-            isDir: isDir,
-        });
+    for (let i = 0; i < ents.length; i += TMP.STAT_CHUNK) {
+        const part = ents.slice(i, i + TMP.STAT_CHUNK);
+        const abss = part.map((e) => path.join(dir, e.name));
+        const stats = await Promise.all(abss.map((a) => fs.promises.lstat(a).catch(() => null)));
+        for (let k = 0; k < part.length; k++) {
+            const st2 = stats[k];
+            if (!st2) { continue; }
+            const e = part[k];
+            out.trash.push({
+                abs: abss[k], size: st2.size,
+                ts: parseTrashTs(e.name) ?? st2.mtimeMs,
+                isDir: e.isDirectory() && !e.isSymbolicLink(),
+            });
+        }
     }
 }
 
-/** unlink 重试：只读属性清一次再试；3×200ms；ENOENT 视为已达成 */
+/** unlink 一次（只读属性清一次立即再试）；ENOENT 视为已达成 */
+async function unlinkOnce(abs: string): Promise<boolean> {
+    try { await fs.promises.unlink(abs); return true; }
+    catch (e: any) {
+        if (!e || e.code === 'ENOENT') { return true; }
+        if (e.code !== 'EPERM' && e.code !== 'EACCES') { return false; }
+        try { await fs.promises.chmod(abs, 0o666); } catch { /* ignore */ }
+        try { await fs.promises.unlink(abs); return true; }
+        catch (e2: any) { return !!(e2 && e2.code === 'ENOENT'); }
+    }
+}
+
+/** unlink 重试（直删/隔离用）：3×200ms，宁可慢一轮也不误伤 */
 async function unlinkRetry(abs: string): Promise<boolean> {
     for (let i = 0; i < 3; i++) {
-        try { await fs.promises.unlink(abs); return true; }
-        catch (e: any) {
-            if (e && e.code === 'ENOENT') { return true; }
-            if (i === 0 && e && (e.code === 'EPERM' || e.code === 'EACCES')) {
-                try { await fs.promises.chmod(abs, 0o666); } catch { /* ignore */ }
-            }
-            if (i < 2) { await _sleep(200); }
-        }
+        if (await unlinkOnce(abs)) { return true; }
+        if (i < 2) { await _sleep(200); }
     }
     return false;
 }
 
 // ═══ 执行层 ═══
+
+const FAIL_SAMPLE_MAX = 20;   // 账本失败样本上限
 
 interface ExecOut {
     deleted: number; quarantined: number; freed: number; trashed: number;
@@ -357,16 +375,20 @@ async function executePlan(tmpRoot: string, plan: SweepPlan, scan: ScanOut, now:
             out.removedSample.push({ rel: rel, mb: Math.round(size / 1048576) });
         }
     };
+    const noteFail = (rel: string) => {
+        out.failed++;
+        if (out.failedPaths.length < FAIL_SAMPLE_MAX) { out.failedPaths.push(rel); }
+    };
 
     // ① 直删（熔断 / 大件）
     for (const f of plan.deleteList) {
-        if (!guard(f.abs)) { out.failed++; continue; }
+        if (!guard(f.abs)) { noteFail(f.rel); continue; }
         if (await unlinkRetry(f.abs)) { out.deleted++; out.freed += f.size; sample(f.rel, f.size); }
-        else { out.failed++; if (out.failedPaths.length < 20) { out.failedPaths.push(f.rel); } }
+        else { noteFail(f.rel); }
     }
     // ② 隔离（≤64MB）；无法隔离 → 直删降级
     for (const f of plan.quarantineList) {
-        if (!guard(f.abs)) { out.failed++; continue; }
+        if (!guard(f.abs)) { noteFail(f.rel); continue; }
         let done = false;
         if (canTrash) {
             const name = Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '~' + path.basename(f.abs);
@@ -376,33 +398,43 @@ async function executePlan(tmpRoot: string, plan: SweepPlan, scan: ScanOut, now:
             done = await unlinkRetry(f.abs);
         }
         if (done) { out.quarantined++; out.freed += f.size; sample(f.rel, f.size); }
-        else { out.failed++; if (out.failedPaths.length < 20) { out.failedPaths.push(f.rel); } }
+        else { noteFail(f.rel); }
     }
     // ③ 空目录收盘（readdir 空才删；失败=非空，跳过）
     for (const d of plan.rmdirList) {
         if (!guard(d.abs)) { continue; }
         try { await fs.promises.rmdir(d.abs); } catch { /* 非空/占用 → 留待下轮 */ }
     }
-    // ④ 隔离区自轮转（TTL + FIFO 双限）
-    out.trashed = await _rotateTrash(scan.trash, now);
+    // ④ 隔离区自轮转（TTL + FIFO 双限）——失败照样入账（禁静默）
+    const rot = await _rotateTrash(scan.trash, now);
+    out.trashed = rot.trashed;
+    out.failed += rot.failed;
+    for (const p of rot.failedPaths) {
+        if (out.failedPaths.length < FAIL_SAMPLE_MAX) { out.failedPaths.push(p); }
+    }
     return out;
 }
 
-async function _rotateTrash(items: ScanOut['trash'], now: number): Promise<number> {
-    let freed = 0;
+async function _rotateTrash(
+    items: ScanOut['trash'], now: number,
+): Promise<{ trashed: number; failed: number; failedPaths: string[] }> {
+    const out = { trashed: 0, failed: 0, failedPaths: [] as string[] };
     const sorted = items.slice().sort((a, b) => a.ts - b.ts);   // 最老先
     let total = 0;
     for (const it of items) { total += it.size; }
     for (const it of sorted) {
         const expired = now - it.ts >= TMP.TRASH_TTL_MS;
-        const overCap = total > TMP.TRASH_CAP;
-        if (!expired && !overCap) { break; }
+        if (!expired && total <= TMP.TRASH_CAP) { break; }
         let ok = false;
         if (it.isDir) { try { await fs.promises.rmdir(it.abs); ok = true; } catch { ok = false; } }
-        else { ok = await unlinkRetry(it.abs); }
-        if (ok) { total -= it.size; freed++; }
+        else { ok = await unlinkOnce(it.abs); }   // 占用失败不睡等：隔离区自有下轮，6h 后再试
+        if (ok) { total -= it.size; out.trashed++; continue; }
+        out.failed++;
+        if (out.failedPaths.length < FAIL_SAMPLE_MAX) {
+            out.failedPaths.push(TMP.TRASH + '/' + path.basename(it.abs));
+        }
     }
-    return freed;
+    return out;
 }
 
 // ═══ 锁 / 账本 ═══
@@ -454,7 +486,10 @@ async function appendLedger(root: string, rec: LedgerRec): Promise<void> {
         await fs.promises.mkdir(path.dirname(p), { recursive: true });
         await fs.promises.writeFile(tmp, JSON.stringify(led, null, 1), 'utf8');
         await fs.promises.rename(tmp, p);   // 原子换入
-    } catch { try { await fs.promises.unlink(tmp); } catch { /* ignore */ } }
+    } catch (e: any) {
+        try { await fs.promises.unlink(tmp); } catch { /* ignore */ }
+        try { console.warn('[tmp-machine] ledger write failed:', (e && e.message) || e); } catch { /* ignore */ }
+    }
 }
 
 // ═══ 单 root 轮次 ═══
@@ -469,6 +504,9 @@ async function sweepRoot(root: string, mode: SweepMode): Promise<LedgerRec | nul
         const scan = await scanRoot(tmpRoot);
         const plan = planSweep(scan.files, scan.dirs, scan.totalSize, scan.totalCount, Date.now());
         const exec = await executePlan(tmpRoot, plan, scan, Date.now());
+        // 水位按「实际结果」重算（计划值在删除失败时会说谎）
+        const afterSize = Math.max(0, scan.totalSize - exec.freed);
+        const afterCount = Math.max(0, scan.totalCount - exec.deleted - exec.quarantined);
         const rec: LedgerRec = {
             time: new Date().toISOString(), mode: mode, tookMs: Date.now() - t0,
             before: { mb: Math.round(scan.totalSize / 1048576), files: scan.totalCount },
@@ -476,7 +514,8 @@ async function sweepRoot(root: string, mode: SweepMode): Promise<LedgerRec | nul
             trashed: exec.trashed, failed: exec.failed, failedPaths: exec.failedPaths,
             pinned: { count: scan.pinCount, mb: Math.round(scan.pinSize / 1048576) },
             removedSample: exec.removedSample, symlinks: scan.symlinks, truncated: scan.truncated,
-            level: plan.level, levelAfter: plan.levelAfter,
+            scanErrors: scan.errors,
+            level: plan.level, levelAfter: waterline(afterSize, afterCount),
         };
         await appendLedger(root, rec);
         return rec;
@@ -554,6 +593,7 @@ export async function runSweep(mode: SweepMode): Promise<SweepOut> {
             deleted: deleted, quarantined: quarantined, failed: failed,
             freedMb: freedMb, pinMb: pinMb, overAfter: overAfter,
             levelAfter: recs.length ? worstAfter : null, tookMs: Date.now() - t0,
+            trashDirs: trashDirs,
         };
         // qoast 通知（判决唯一源 = shouldNotify：自动档 24h ≤1 条 + 碎清静默；手动必答不节流）
         if (recs.length > 0) {

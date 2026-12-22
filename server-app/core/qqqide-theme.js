@@ -459,11 +459,12 @@
           'input.border': '#555555',
           'inputOption.activeBorder': '#d4a017',
           'inputOption.activeBackground': '#3a3520',
-          'editor.findMatchBackground': '#d4a017cc',
-          'editor.findMatchBorder': '#f0c860dd',
-          'editor.findMatchHighlightBackground': '#d4a01766',
-          'editor.findMatchHighlightBorder': '#e0b040aa',
-          'editor.findRangeHighlightBackground': '#d4a01725',
+          'editor.findMatchBackground': '#f53400f2',
+          'editor.findMatchBorder': '#ffd24a',
+          'editor.findMatchHighlightBackground': '#ff5a1473',
+          'editor.findMatchHighlightBorder': '#ff8a3db3',
+          'editor.findRangeHighlightBackground': '#ff330026',
+          'editorOverviewRuler.findMatchForeground': '#ff6a1acc',
           // ═══ 选词全文匹配高亮（双击选词 → 全文同词）═══
           // 暗底上橙黄实底 + 亮金描边（暗主题全息淡蓝默认值禁用，禁回潮）。
           'editor.selectionHighlightBackground': '#e0a82080',

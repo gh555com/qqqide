@@ -1732,6 +1732,9 @@
       } else if (r && (r.freedBytes || r.freedMb || r.deleted || r.quarantined)) {
         var freed = r.freedBytes != null ? _stSize(r.freedBytes) : _stSize((Number(r.freedMb) || 0) * 1048576);
         msg = _i('shell.wq.cacheCleanDone', '已清理：释放 {size}', { size: freed });
+        if (r.failed > 0) { msg += ' · ' + _i('shell.tmp.occupied', '{n} 项被占用，稍后重试', { n: r.failed }); }
+      } else if (r && r.failed > 0) {
+        msg = _i('shell.tmp.occupied', '{n} 项被占用，稍后重试', { n: r.failed });
       } else {
         msg = _i('shell.wq.cacheCleanNone', '缓存已空');
       }

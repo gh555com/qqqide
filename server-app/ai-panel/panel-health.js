@@ -18,6 +18,7 @@
         var checks = [
             // AI 核心
             { name: 'content-gateway.js', test: function () { return typeof ContentGateway !== 'undefined'; } },
+            { name: 'context-cost.js', test: function () { return typeof QQQContextCost !== 'undefined'; } },
             { name: 'ai-gateway.js', test: function () { return typeof AiGateway !== 'undefined'; } },
             { name: 'tools-defs.js', test: function () { return typeof getTools === 'function'; } },
             { name: 'agent-loop.js (AgentLoop)', test: function () { return typeof AgentLoop !== 'undefined'; } },
