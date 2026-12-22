@@ -19,7 +19,7 @@
 >
 > **VS Code / Code-OSS / VSCodium 자매 프로젝트** — VS Code 제품군 안에서 모든 것을 붙여넣기와 리치 미디어를 구현하고 로드맵 논의도 진행 중 — 는 **[gh555com/qqq](https://github.com/gh555com/qqq)**에 있습니다. 같은 아이디어 기반의 서로 다른 두 제품: 이미 쓰고 있는 편집기를 위한 확장 기능, 그리고 독립형 IDE.
 
-## 핵심 기능
+## 핵심 역량
 
 상상해 보세요: 오늘은 Doubao, 내일은 GPT, 모레는 Qwen을 씁니다. 그 모든 기록에서 키워드 한두 개만 찾고 싶다면 어떻게 하시겠습니까? 할 수 없습니다 — 원료가 없기 때문입니다. **qqqide는 할 수 있습니다.**
 
@@ -36,7 +36,7 @@ qqqide의 AI 채팅 패널은 폭이 고정되어 있지만 편집기에서 확�
 ## 당신의 개인정보와 보안을 진정으로 지키는 IDE
 
 1. **소스 코드는 이 저장소에 공개되어 감사할 수 있습니다.**
-2. **100년 약속: 서버는 사용자의 채팅 내용을 결코 저장하지 않습니다.** <sup><a href="#user-content-fn2">[2]</a></sup>.
+2. **[개인정보 약관](https://www.gh555.com/legal): 감독을 받으며, 레이블 「的梦」(드림)은 개인이 아닌 회사이며, 원칙적으로 的梦은 사용자의 채팅 내용을 저장하지 않습니다** <sup><a href="#user-content-fn2">[2]</a></sup>.
 3. **중국 기업에 더 친화적입니다.** qqqide의 110 담당 책임자는 청두 피두구 공안국 사이버보안 대대의 「 셰랴오란(謝了然) 」입니다. 문제가 생기면 110으로 전화해 직접 담당 책임자로 연결해 달라고 요청하세요. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **qqqide만의 dsecret 체계**는 사용자의 개인정보 보안을 진지하게 고민하고 지켜 나가는 시스템입니다: [링크 1](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [링크 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 

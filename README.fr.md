@@ -19,7 +19,7 @@ Un seul outil remplace [ Codex (Workbuddy) **+** VS Code ] et ce genre de scéna
 >
 > Le **projet frère VS Code / Code-OSS / VSCodium** — collage universel et médias riches au sein de la famille VS Code, avec les discussions de feuille de route — se trouve sur **[gh555com/qqq](https://github.com/gh555com/qqq)**. Même base d'idées, deux produits différents : une extension pour les éditeurs que vous utilisez déjà, et un IDE autonome.
 
-## Fonctionnalités clés
+## Capacités clés
 
 Imaginez : aujourd'hui vous utilisez Doubao, demain GPT, après-demain Qwen. Si vous voulez simplement retrouver un ou deux mots-clés dans toute votre histoire, comment feriez-vous ? Vous ne pouvez pas — il n'y a pas de matière première. **qqqide le peut.**
 
@@ -36,7 +36,7 @@ Le panneau de chat IA de qqqide a une largeur fixe, mais il peut être étendu d
 ## Une IDE qui protège vraiment votre vie privée et votre sécurité
 
 1. **Le code source est public dans ce dépôt et peut être audité.**
-2. **Une promesse centenaire : le serveur ne conserve jamais vos messages de discussion.** <sup><a href="#user-content-fn2">[2]</a></sup>.
+2. **[Conditions de confidentialité](https://www.gh555.com/legal) : ouvertes à la supervision ; le label 的梦 (Dream) est une entreprise, pas une personne ; en règle générale, 的梦 ne conserve pas vos messages de discussion** <sup><a href="#user-content-fn2">[2]</a></sup>.
 3. **Plus accueillant pour les entreprises chinoises.** Le responsable 110 de qqqide est Xie Liaoran (谢了然), de la brigade cyber du bureau de la sécurité publique du district de Pidu (Chengdu). En cas de problème, appelez le 110 et demandez à être mis en relation avec le responsable direct. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **Le système dsecret, exclusif à qqqide,** est là où nous commençons vraiment à penser à votre vie privée et à votre sécurité, et à les protéger : [Lien 1](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [Lien 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 

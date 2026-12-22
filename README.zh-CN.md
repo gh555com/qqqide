@@ -19,7 +19,7 @@
 >
 > **VS Code / Code-OSS / VSCodium 姊妹项目**——在 VS Code 家族里粘贴一切与富媒体，附带路线图讨论——位于 **[gh555com/qqq](https://github.com/gh555com/qqq)**。同一理念底座，两个不同的产品：一个给你正在用的编辑器做扩展，一个独立 IDE。
 
-## 核心特色
+## 核心能力
 
 试想一种场景：你今天用豆包、明天用 GPT、后天用千问。如果只是想从全部历史中找出一两个关键字，你怎样才能做到？做不到——因为没有原料。**qqqide 能做到。**
 
@@ -36,7 +36,7 @@ qqqide 的 AI 聊天面板宽度虽固定，但可以在编辑器里展开。仔
 ## 真正保护你隐私安全的 IDE
 
 1. **源码在本仓公开可审计。**
-2. **百年承诺：服务器永不保存用户聊天信息** <sup><a href="#user-content-fn2">[2]</a></sup>。
+2. **[隐私条款](https://www.gh555.com/legal)：接受监督，厂牌「的梦」为公司而非个人，典型的，的梦不会保存用户聊天信息** <sup><a href="#user-content-fn2">[2]</a></sup>。
 3. **对中国企业更友好。** qqqide 对应的 110 责任人是：郫都区公安局网安大队「 谢了然 」，有任何问题可直接拨打 110 转直接责任人。[川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **qqqide 独有的 dsecret 体系**真正开始思考、保障用户的隐私安全：[链接一](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [链接二](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 

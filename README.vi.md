@@ -19,7 +19,7 @@ Một công cụ thay thế [ Codex (Workbuddy) **+** VS Code ] và những kị
 >
 > **Dự án anh em cho VS Code / Code-OSS / VSCodium** — dán mọi thứ và truyền thông đa phương tiện ngay trong họ VS Code, kèm thảo luận lộ trình — nằm tại **[gh555com/qqq](https://github.com/gh555com/qqq)**. Cùng một nền tảng ý tưởng, hai sản phẩm khác nhau: một tiện ích cho trình soạn thảo bạn đang dùng, và một IDE độc lập.
 
-## Tính năng cốt lõi
+## Năng lực cốt lõi
 
 Hãy hình dung: hôm nay bạn dùng Doubao, mai dùng GPT, ngày kia dùng Qwen. Nếu bạn chỉ muốn tìm một hai từ khóa trong toàn bộ lịch sử của mình, bạn sẽ làm thế nào? Không thể — vì không có nguyên liệu. **qqqide làm được.**
 
@@ -36,7 +36,7 @@ Bảng trò chuyện AI của qqqide có chiều rộng cố định, nhưng có
 ## Một IDE thực sự bảo vệ quyền riêng tư và an toàn của bạn
 
 1. **Mã nguồn được công khai trong kho chứa này và có thể kiểm toán.**
-2. **Lời hứa trăm năm: máy chủ không bao giờ lưu tin nhắn trò chuyện của bạn.** <sup><a href="#user-content-fn2">[2]</a></sup>.
+2. **[Điều khoản quyền riêng tư](https://www.gh555.com/legal): chịu sự giám sát; nhãn 的梦 (Dream) là công ty chứ không phải cá nhân; theo thông lệ, 的梦 không lưu tin nhắn trò chuyện của bạn** <sup><a href="#user-content-fn2">[2]</a></sup>.
 3. **Thân thiện hơn với doanh nghiệp Trung Quốc.** Người phụ trách 110 của qqqide là Xie Liaoran (谢了然), thuộc Đội An ninh mạng, Công an Quận Pidu (Thành Đô). Có bất kỳ vấn đề gì, hãy gọi 110 và đề nghị chuyển đến người phụ trách trực tiếp. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **Hệ thống dsecret độc quyền của qqqide** thực sự bắt đầu suy nghĩ và bảo vệ an toàn riêng tư của người dùng: [Liên kết 1](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [Liên kết 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
