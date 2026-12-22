@@ -1146,7 +1146,7 @@
         "retryExhausted": "Falha após 3 tentativas. Tente novamente mais tarde. Se persistir, verifique a conexão, conta ou configuração do provedor",
         "retryExhaustedDetail": "Falha após 3 tentativas — Último erro: {msg}",
         "pathIncompatible": "Caminho contém caracteres incompatíveis. Não é possível anexar",
-        "bulletTrunc": "\n\n... [Interrompido no meio, original {0}KB] ...\n\n",
+        "bulletTrunc": "\n\n... [Interrompido no meio, original {0} b] ...\n\n",
         "exhaustedMsg": "⚠ Atingido o número máximo de chamadas de ferramenta (200), mas a IA não gerou uma resposta final. O contexto da conversa foi preservado. Você pode continuar perguntando.",
         "floorAbortedMsg": "⚠️ Interrupção anormal do nível. Conversa salva.",
         "sseSkipNote": "[Sistema: Detectado que a resposta anterior escreveu a chamada de ferramenta como texto (formato de exibição [A → ...]) em vez de tool_calls nativos. As seguintes ferramentas não foram executadas porque os parâmetros não puderam ser reconstruídos com segurança: {0}. Execute novamente essas ferramentas usando tool_calls nativos ou forneça diretamente a resposta final.]",

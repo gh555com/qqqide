@@ -1145,8 +1145,10 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
     if (!_bulletBtn) return;
 
     // ★ 子弹音效 — 预掷骰子，qa必播 → 1/3 qx(0.4~0.8s后) → 1/2 qs(qa结束后0.4~1s)
+    var _BULLET_QA = ['../assets/bullet/scout_fire-1.wav', '../assets/bullet/g3sg1-fire-2.wav'];
+    var _BULLET_QX = ['../assets/bullet/ric_conc-1.wav', '../assets/bullet/ric_conc-2.wav', '../assets/bullet/ric_metal-1.wav'];
+    var _BULLET_QS = '../assets/bullet/p90_boltpull.wav';
     function _bulletPlaySound() {
-        var ASSET = '../assets/bullet/';
         // ★ 走主路音量
         var vol = 1.0;
         try { vol = parent.window.qqqAudio ? parent.window.qqqAudio.getMainVolume() : 1.0; } catch (_) { }
@@ -1154,12 +1156,8 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
         var rollQs = Math.random() < 0.5;
         var qxDelay = rollQx ? (400 + Math.random() * 400) : 0;
         var qsGap = rollQs ? (400 + Math.random() * 600) : 0;
-        var qxFile = '';
-        if (rollQx) {
-            var qxPool = ['ric_conc-1.wav', 'ric_conc-2.wav', 'ric_metal-1.wav'];
-            qxFile = ASSET + qxPool[Math.floor(Math.random() * 3)];
-        }
-        var qaFile = Math.random() < 0.5 ? ASSET + 'scout_fire-1.wav' : ASSET + 'g3sg1-fire-2.wav';
+        var qxFile = rollQx ? _BULLET_QX[Math.floor(Math.random() * _BULLET_QX.length)] : '';
+        var qaFile = _BULLET_QA[Math.random() < 0.5 ? 0 : 1];
         // ★ 统一音频机器（主进程 AudioEngine）— 无 ended 事件，qs 用固定延迟（qa 为短枪声，~700ms 足够播完）
         var _bridge = parent.window && parent.window.qqqideBridge;
         if (_bridge && _bridge.audio) {
@@ -1171,11 +1169,28 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
             }
             if (rollQs) {
                 setTimeout(function () {
-                    _bridge.audio.play(ASSET + 'p90_boltpull.wav', { volume: vol }).catch(function () { });
+                    _bridge.audio.play(_BULLET_QS, { volume: vol }).catch(function () { });
                 }, 700 + qsGap);
             }
         }
     }
+
+    // ★ 意图门控预热（实测冷启 ≈450ms：python 启动 60 + import miniaudio 200 + hub 16 + 解码 15 + 开设备 32）
+    //   指针到达 / 按下子弹钮 = 明确意图 → 立刻 prime 全部枪声（引擎拉起 + hub + 解码一次到位）。
+    //   启动不预热：零意图 = 零音频进程（懒启约定不变）。
+    var _bulletWarmed = false;
+    function _bulletWarm() {
+        if (_bulletWarmed) return;
+        _bulletWarmed = true;
+        try {
+            var _audio = parent.window && parent.window.qqqideBridge && parent.window.qqqideBridge.audio;
+            if (_audio && typeof _audio.prime === 'function') {
+                _audio.prime(_BULLET_QA.concat(_BULLET_QX, [_BULLET_QS])).catch(function () { });
+            }
+        } catch (_) { }
+    }
+    _bulletBtn.addEventListener('pointerenter', _bulletWarm);
+    _bulletBtn.addEventListener('pointerdown', _bulletWarm);
 
     // ★ 子弹动画 — 射出(50ms,3弹拖尾) → 装填滑入(350ms,塞贝尔变速)
     var _bulletAnimating = false;
@@ -1183,8 +1198,10 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
     var _bulletShootAnim = null;  // 射出 Web Animation
     var _bulletReloadTimer = null;// 装填 setTimeout id
     var _bulletReloadAnim = null; // 装填 Web Animation
+    var _bulletResizeTimer = null;// 取消后延迟重启的计时器
 
     function _cancelBulletAnimation() {
+        if (_bulletResizeTimer) { clearTimeout(_bulletResizeTimer); _bulletResizeTimer = null; }
         if (_bulletReloadTimer) { clearTimeout(_bulletReloadTimer); _bulletReloadTimer = null; }
         if (_bulletReloadAnim) { _bulletReloadAnim.cancel(); _bulletReloadAnim = null; }
         if (_bulletShootAnim) { _bulletShootAnim.cancel(); _bulletShootAnim = null; }
@@ -1202,7 +1219,7 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
     }
 
     function _bulletAnimate() {
-        if (_bulletAnimating) return;
+        if (_bulletAnimating) _cancelBulletAnimation();
         _bulletAnimating = true;
         var btn = _bulletBtn;
         var img = btn.querySelector('img');
@@ -1288,7 +1305,7 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
         if (_bulletAnimating) {
             _cancelBulletAnimation();
             // 等 DOM 稳定后重启动画（微小延迟防连续 resize 抖动）
-            setTimeout(function () { _bulletAnimate(); }, 30);
+            _bulletResizeTimer = setTimeout(function () { _bulletResizeTimer = null; _bulletAnimate(); }, 30);
         }
         // 非动画时：CSS top:60% 自动跟随，无需 JS 干预
     });
@@ -1300,109 +1317,195 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
         try { parent.postMessage({ type: 'qqqide-overlay', action: 'roam-reveal-path', text: p, ctx: '', line: 0 }, '*'); } catch (_) { }
     }
 
-    _bulletBtn.onclick = async function () {
-        if (!_hasMainProject() && !(await _ensureMainProject())) return;
+    // ★ qoast「qd」钮唯一出口：直接在右侧编辑器打开子弹文本（父窗标签机；不可直达 → 同源 postMessage 通道）
+    function _bulletOpenInEditor(p) {
+        try { if (parent && parent.qqqTabs && typeof parent.qqqTabs.openFileInRightGroup === 'function') { parent.qqqTabs.openFileInRightGroup(p); return; } } catch (_) { }
+        try { parent.postMessage({ type: 'qqq-file-open-right', path: p }, '*'); } catch (_) { }
+    }
 
-        // 1. 读粘贴板 — 走 IPC bridge（Electron 主进程 clipboard），绕过 iframe 权限限制
-        var clipText = '';
-        try {
-            var b = _getBridge();
-            if (b && b.clipboard && b.clipboard.readText) {
-                clipText = await b.clipboard.readText();
-            } else {
-                clipText = await navigator.clipboard.readText();
-            }
-        } catch (e) {
-            try { if (parent && parent.qqqideQoast) parent.qqqideQoast.show(_qq('ai.bullet.clipFail', '无法读取剪贴板，请授予权限后重试'), { type: 'warning', duration: 4000 }); } catch (_) { }
-            return;
+    function _bulletToast(msg, opts) {
+        try { if (parent && parent.qqqideQoast) parent.qqqideQoast.show(msg, opts); } catch (_) { }
+    }
+
+    function _bulletEsc(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // 字节数展示：唯一单位 b（不换算 KB/MB），千分位逗号
+    function _bulletFmtBytes(n) {
+        var v = Math.floor(Number(n));
+        if (!isFinite(v) || v < 0) v = 0;
+        return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    var _bulletEnc = null;
+    var _bulletDec = null;
+    function _bulletEncoder() {
+        if (!_bulletEnc && typeof TextEncoder === 'function') _bulletEnc = new TextEncoder();
+        return _bulletEnc;
+    }
+
+    // 硬帽 maxBytes（UTF-8 字节）：超则保留首尾各半 + 中间提示；切点对齐码点边界（不切坏多字节字符/代理对）
+    // 返回 { text, bytes }，bytes = 实际要落盘的 UTF-8 字节数（提示里显示同一口径）
+    function _bulletCapBytes(text, maxBytes) {
+        var enc = _bulletEncoder();
+        if (!_bulletDec && typeof TextDecoder === 'function') _bulletDec = new TextDecoder();
+        if (!enc || !_bulletDec) {
+            // 极端旧环境（无 TextEncoder/TextDecoder）：按最坏 3 字节/字保守截断
+            var chMax = Math.floor(maxBytes / 3);
+            if (text.length <= chMax) return { text: text, bytes: text.length };
+            var halfF = chMax >> 1;
+            var tipF = _qq('ai.bulletTrunc', '\n\n... [中间已截断, 原始 {0} b] ...\n\n', { 0: _bulletFmtBytes(text.length) });
+            var outF = text.slice(0, halfF) + tipF + text.slice(-halfF);
+            return { text: outF, bytes: outF.length };
         }
-        if (!clipText || !clipText.trim()) {
-            try { if (parent && parent.qqqideQoast) parent.qqqideQoast.show(_qq('ai.bullet.clipEmpty', '剪贴板为空，请先复制内容'), { type: 'info', duration: 3000 }); } catch (_) { }
-            return;
+        var u8 = enc.encode(text);
+        if (u8.length <= maxBytes) return { text: text, bytes: u8.length };
+        var tip = _qq('ai.bulletTrunc', '\n\n... [中间已截断, 原始 {0} b] ...\n\n', { 0: _bulletFmtBytes(u8.length) });
+        var tipBytes = enc.encode(tip).length;
+        var room = maxBytes - tipBytes;
+        if (room <= 0) return { text: tip, bytes: tipBytes };
+        var headBudget = room >> 1;
+        var tailBudget = room - headBudget;
+        var headEnd = headBudget;
+        while (headEnd > 0 && (u8[headEnd] & 0xC0) === 0x80) headEnd--;
+        var tailStart = u8.length - tailBudget;
+        while (tailStart < u8.length && (u8[tailStart] & 0xC0) === 0x80) tailStart++;
+        var head = _bulletDec.decode(u8.subarray(0, headEnd));
+        var tail = _bulletDec.decode(u8.subarray(tailStart));
+        return { text: head + tip + tail, bytes: headEnd + tipBytes + (u8.length - tailStart) };
+    }
+
+    // ★ 目录 20MB FIFO 轮转：fs.list 已带回 size/mtimeMs（旧实现逐文件 stat IPC + 读错字段 mtime → 慢且乱序）
+    //   skipName = 本次刚写的文件（清单可能含/不含它，统一跳过并按 newBytes 记一次，防止双算或误删新文件）
+    function _bulletRotate(entries, bulletDir, newBytes, skipName) {
+        var BULLET_CAP = 20 * 1024 * 1024;
+        var files = [];
+        var totalSize = 0;
+        for (var i = 0; i < entries.length; i++) {
+            var ent = entries[i];
+            if (!ent || ent.isDir) continue;
+            var name = String(ent.name || '');
+            if (name === skipName) continue;
+            if (!/^bullet_.*\.txt$/i.test(name)) continue;
+            var sz = ent.size || 0;
+            files.push({ path: bulletDir + '/' + name, size: sz, mtime: ent.mtimeMs || 0 });
+            totalSize += sz;
         }
-
-        // 2. 硬帽 3MB，超则取首尾各1.5MB
-        var MAX_BULLET = 3 * 1024 * 1024;
-        if (clipText.length > MAX_BULLET) {
-            var HALF = MAX_BULLET / 2;
-            var _truncTip = (typeof _qq === 'function') ? _qq('ai.bulletTrunc', '\n\n... [中间已截断, 原始 {0}KB] ...\n\n', { 0: Math.round(clipText.length / 1024) }) : ('\n\n... [中间已截断, 原始 ' + Math.round(clipText.length / 1024) + 'KB] ...\n\n');
-            clipText = clipText.slice(0, HALF) + _truncTip + clipText.slice(-HALF);
-        }
-
-        // 3. 项目路径
-        var root = '';
-        try { if (typeof questStore !== 'undefined' && questStore.getProjectRoot) root = questStore.getProjectRoot(); } catch (_) { }
-        if (!root && typeof _workspaceRoot !== 'undefined') root = _workspaceRoot;
-        if (!root) return;
-        root = root.replace(/\\/g, '/').replace(/\/$/, '');
-
-        // 4. 文件名：本地时区时间戳 + quest + floor
-        var now = new Date();
-        var _p2 = function (n) { return n < 10 ? '0' + n : '' + n; };
-        var ts = now.getFullYear() + _p2(now.getMonth() + 1) + _p2(now.getDate())
-            + '_' + _p2(now.getHours()) + _p2(now.getMinutes()) + _p2(now.getSeconds());
-        var qid = (typeof questActiveId !== 'undefined' && questActiveId) ? questActiveId : 'draft';
-        var floorNum = 0;
-        try { if (typeof _activeAgent !== 'undefined' && _activeAgent && _activeAgent._currentFloorNum) floorNum = _activeAgent._currentFloorNum; } catch (_) { }
-        var filename = 'bullet_' + ts + '_' + qid + '_f' + floorNum + '.txt';
-       var bulletDir = root + '/_qqq/bullet';;
-        var filePath = bulletDir + '/' + filename;
-
-        // 5. Bridge
+        if (totalSize + newBytes <= BULLET_CAP) return;
+        files.sort(function (a, b) { return a.mtime - b.mtime; });
         var bridge = _getBridge();
-        if (!bridge) return;
+        if (!bridge || !bridge.fs || !bridge.fs.remove) return;
+        var removes = [];
+        while (files.length > 0 && totalSize + newBytes > BULLET_CAP) {
+            var oldest = files.shift();
+            totalSize -= oldest.size;
+            removes.push(bridge.fs.remove(oldest.path).catch(function (e) {
+                try { console.warn('[bullet] rotate remove failed:', e && e.message); } catch (_) { }
+            }));
+        }
+        if (removes.length) Promise.all(removes).catch(function () { /* 单个 remove 已各自告警 */ });
+    }
 
+    // ★ 防抖 + 在途锁：按一下只射一颗（连点/双击不会写两次、不会把同一路径插两遍）
+    //   时钟用单调 performance.now()（系统时间回拨不会把按钮锁死）
+    var _bulletInFlight = false;
+    var _bulletLastFire = -1e9;
+    function _bulletClock() {
+        try { return performance.now(); } catch (_) { return Date.now(); }
+    }
+
+    _bulletBtn.onclick = async function () {
+        var nowTs = _bulletClock();
+        var dt = nowTs - _bulletLastFire;
+        if (_bulletInFlight || (dt >= 0 && dt < 350)) return;
+        _bulletLastFire = nowTs;
+        _bulletInFlight = true;
         try {
-            // 确保目录
-            var dirExists = false;
-            try { await bridge.fs.stat(bulletDir); dirExists = true; } catch (_) { }
-            if (!dirExists) await bridge.fs.mkdir(bulletDir);
+            if (!_hasMainProject() && !(await _ensureMainProject())) return;
+            var bridge = _getBridge();
+            if (!bridge) return;
 
-            // 轮转：20MB FIFO，mtime 升序删最老
-            var BULLET_CAP = 20 * 1024 * 1024;
+            var root = '';
+            try { if (typeof questStore !== 'undefined' && questStore.getProjectRoot) root = questStore.getProjectRoot(); } catch (_) { }
+            if (!root && typeof _workspaceRoot !== 'undefined') root = _workspaceRoot;
+            if (!root) return;
+            root = root.replace(/\\/g, '/').replace(/\/$/, '');
+            var bulletDir = root + '/_qqq/bullet';
+
+            // 读剪贴板 ∥ 目录清单（轮转后台做，不占主链路）
+            var clipP;
             try {
-                var entries = await bridge.fs.list(bulletDir);
-                var files = [];
-                var totalSize = 0;
-                for (var ei = 0; ei < entries.length; ei++) {
-                    var ent = entries[ei];
-                    if (ent.isDir) continue;
-                    var fp = bulletDir + '/' + ent.name;
-                    try {
-                        var st = await bridge.fs.stat(fp);
-                        files.push({ path: fp, size: st.size || 0, mtime: st.mtime || 0 });
-                        totalSize += st.size || 0;
-                    } catch (_) { }
-                }
-                files.sort(function (a, b) { return a.mtime - b.mtime; });
-                while (files.length > 0 && totalSize + clipText.length > BULLET_CAP) {
-                    var oldest = files.shift();
-                    try { await bridge.fs.remove(oldest.path); totalSize -= oldest.size; } catch (_) { }
-                }
-            } catch (_) { }
+                clipP = (bridge.clipboard && bridge.clipboard.readText) ? bridge.clipboard.readText() : navigator.clipboard.readText();
+            } catch (e) { clipP = Promise.reject(e); }
+            var listP = (bridge.fs && bridge.fs.list)
+                ? Promise.resolve(bridge.fs.list(bulletDir)).catch(function () { return []; })
+                : null;
 
-            // 6. 原子写
+            var clipText = '';
+            try {
+                clipText = await clipP;
+            } catch (e) {
+                _bulletToast(_qq('ai.bullet.clipFail', '无法读取剪贴板，请授予权限后重试'), { type: 'warning', duration: 4000 });
+                return;
+            }
+            if (!clipText || !/\S/.test(clipText)) {
+                _bulletToast(_qq('ai.bullet.clipEmpty', '剪贴板为空，请先复制内容'), { type: 'info', duration: 3000 });
+                return;
+            }
+
+            // 硬帽 3MB（UTF-8 字节），超则首尾各半 + 中间提示
+            var cap = _bulletCapBytes(clipText, 3 * 1024 * 1024);
+            clipText = cap.text;
+            var byteLen = cap.bytes;
+
+            // 文件名：本地时区时间戳（精确到毫秒，防同秒二发覆盖同名文件）+ quest + floor
+            var now = new Date();
+            var _p2 = function (n) { return n < 10 ? '0' + n : '' + n; };
+            var _ms = now.getMilliseconds();
+            var _p3 = function (n) { return n < 10 ? '00' + n : (n < 100 ? '0' + n : '' + n); };
+            var ts = now.getFullYear() + _p2(now.getMonth() + 1) + _p2(now.getDate())
+                + '_' + _p2(now.getHours()) + _p2(now.getMinutes()) + _p2(now.getSeconds()) + '_' + _p3(_ms);
+            var qid = (typeof questActiveId !== 'undefined' && questActiveId) ? questActiveId : 'draft';
+            qid = String(qid).replace(/[^A-Za-z0-9._-]/g, '_');
+            var floorNum = 0;
+            try { if (typeof _activeAgent !== 'undefined' && _activeAgent && _activeAgent._currentFloorNum) floorNum = _activeAgent._currentFloorNum; } catch (_) { }
+            var filename = 'bullet_' + ts + '_' + qid + '_f' + floorNum + '.txt';
+            var filePath = bulletDir + '/' + filename;
+
+            // 原子写（bridge.fs.write 自带 mkdir）
             await bridge.fs.write(filePath, clipText);
 
-            // 7. 注入编辑框 — 走已有 insertChipAtCursor → 📎"path" 格式
+            // 注入编辑框 → 音效 + 动画
             if (typeof insertChipAtCursor === 'function') insertChipAtCursor(filePath, false);
-
-            // 8. 音效 + 动画
             _bulletPlaySound();
             _bulletAnimate();
 
-            // 9. Qoast（附「Roam」钮 → 在 Roam 中定位刚射出的这颗子弹文件）
-            var sizeKB = Math.round(clipText.length / 1024);
-            var sizeStr = sizeKB >= 1024 ? (sizeKB / 1024).toFixed(1) + 'MB' : sizeKB + 'KB';
-            try {
-                if (parent && parent.qqqideQoast) parent.qqqideQoast.show(_qq('ai.bullet.fired', '子弹已射出 {0} → {1}', { 0: sizeStr, 1: filename }), {
-                    type: 'success', duration: 6000,
-                    actions: [{ label: _qq('ai.bullet.roam', 'Roam'), onClick: function () { _bulletRoamLocate(filePath); } }]
-                });
-            } catch (_) { }
+            // Qoast：字节数（红色加粗数字 + 唯一单位 b）+ Roam / qd 两钮
+            var sizeHtml = '<span class="qqoast-bytes">' + _bulletFmtBytes(byteLen) + '</span> b';
+            var msg = _qq('ai.bullet.fired', '子弹已射出 {0} → {1}', { 0: sizeHtml, 1: _bulletEsc(filename) });
+            _bulletToast(msg, {
+                type: 'success', duration: 6000, html: true,
+                actions: [
+                    { label: _qq('ai.bullet.roam', 'Roam'), onClick: function () { _bulletRoamLocate(filePath); } },
+                    { label: 'qd', primary: true, onClick: function () { _bulletOpenInEditor(filePath); } }
+                ]
+            });
 
+            // 目录 20MB FIFO 轮转（后台执行：不占在途锁、不阻塞上屏）
+            if (listP) {
+                listP.then(function (entries) {
+                    try {
+                        if (Array.isArray(entries) && entries.length) _bulletRotate(entries, bulletDir, byteLen, filename);
+                    } catch (e) {
+                        try { console.warn('[bullet] rotate failed:', e && e.message); } catch (_) { }
+                    }
+                });
+            }
         } catch (err) {
-            try { if (parent && parent.qqqideQoast) parent.qqqideQoast.show(_qq('ai.bullet.writeFail', '子弹写入失败: {0}', { 0: (err.message || err) }), { type: 'error', duration: 5000 }); } catch (_) { }
+            _bulletToast(_qq('ai.bullet.writeFail', '子弹写入失败: {0}', { 0: (err && err.message) || err }), { type: 'error', duration: 5000 });
+        } finally {
+            _bulletInFlight = false;
         }
     };
 })();

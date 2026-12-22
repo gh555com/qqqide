@@ -1146,7 +1146,7 @@
         "retryExhausted": "Retried 3 times without success. Please try again later. If failures persist, check your network, account, or service provider configuration.",
         "retryExhaustedDetail": "Retried 3 times without success — Latest error: {msg}",
         "pathIncompatible": "Path contains incompatible characters and cannot be attached.",
-        "bulletTrunc": "\n\n... [Middle truncated, original {0}KB] ...\n\n",
+        "bulletTrunc": "\n\n... [Middle truncated, original {0} b] ...\n\n",
         "exhaustedMsg": "⚠ Maximum tool call limit (200) reached, but AI failed to generate a final response. Conversation context is preserved; you may continue asking questions.",
         "floorAbortedMsg": "⚠️ Floor abnormally interrupted. Conversation saved.",
         "sseSkipNote": "[System: Detected that the previous response formatted tool calls as text ([A → …]) instead of native tool_calls. The following tools were not executed due to unsafe parameter reconstruction: {0}. Please re-execute these tools using native tool_calls or provide the final answer directly.]",

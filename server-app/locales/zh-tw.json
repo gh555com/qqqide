@@ -1146,7 +1146,7 @@
         "retryExhausted": "已重試 3 次仍未成功，請稍後再試；若持續失敗，請檢查網路、帳戶或服務商配置",
         "retryExhaustedDetail": "已重試 3 次仍未成功 — 最近錯誤：{msg}",
         "pathIncompatible": "路徑含不相容字元，無法附加",
-        "bulletTrunc": "\n\n... [中間已截斷, 原始 {0}KB] ...\n\n",
+        "bulletTrunc": "\n\n... [中間已截斷, 原始 {0} b] ...\n\n",
         "exhaustedMsg": "⚠ 已達到最大工具呼叫次數 (200)，但 AI 未能生成最終回答。對話上下文已保留，你可以繼續提問。",
         "floorAbortedMsg": "⚠️ 樓層異常中斷，對話已儲存。",
         "sseSkipNote": "[System: 檢測到上一條回覆把工具呼叫寫成了文字（[A → …] 顯示格式）而非原生 tool_calls。以下工具因參數無法安全重建而未執行: {0}。請用原生 tool_calls 重新執行這些工具，或直接給出最終答案。]",

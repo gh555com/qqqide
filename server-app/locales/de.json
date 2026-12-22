@@ -1146,7 +1146,7 @@
         "retryExhausted": "Nach 3 Wiederholungen immer noch kein Erfolg. Bitte versuchen Sie es später erneut. Bei anhaltenden Fehlern prüfen Sie bitte Netzwerk, Konto oder Dienstanbieter-Konfiguration.",
         "retryExhaustedDetail": "Nach 3 Wiederholungen immer noch kein Erfolg – Letzter Fehler: {msg}",
         "pathIncompatible": "Pfad enthält inkompatible Zeichen und kann nicht angehängt werden.",
-        "bulletTrunc": "\n\n... [Mitte abgeschnitten, Original {0}KB] ...\n\n",
+        "bulletTrunc": "\n\n... [Mitte abgeschnitten, Original {0} b] ...\n\n",
         "exhaustedMsg": "⚠ Maximale Anzahl an Tool-Aufrufen (200) erreicht, aber die KI konnte keine endgültige Antwort generieren. Der Dialogkontext bleibt erhalten, Sie können weitere Fragen stellen.",
         "floorAbortedMsg": "⚠️ Ebene abnormal unterbrochen, Dialog wurde gespeichert.",
         "sseSkipNote": "[System: Die letzte Antwort enthielt Tool-Aufrufe als Text ([A → …]-Format) statt als native tool_calls. Folgende Tools wurden aufgrund unsicherer Parameter-Rekonstruktion nicht ausgeführt: {0}. Bitte führen Sie diese Tools erneut mit nativen tool_calls aus oder geben Sie direkt die endgültige Antwort.]",

@@ -1146,7 +1146,7 @@
         "retryExhausted": "Trois tentatives ont échoué, veuillez réessayer plus tard ; si l'échec persiste, veuillez vérifier votre connexion réseau, votre compte ou la configuration du fournisseur de services",
         "retryExhaustedDetail": "Trois tentatives ont échoué — Dernière erreur : {msg}",
         "pathIncompatible": "Le chemin contient des caractères incompatibles, impossible de joindre",
-        "bulletTrunc": "\n\n... [Intermédiaire tronqué, original {0} Ko] ...\n\n",
+        "bulletTrunc": "\n\n... [Intermédiaire tronqué, original {0} b] ...\n\n",
         "exhaustedMsg": "⚠ Le nombre maximal d'appels d'outils (200) a été atteint, mais l'IA n'a pas pu générer de réponse finale. Le contexte de la conversation est conservé, vous pouvez continuer à poser des questions.",
         "floorAbortedMsg": "⚠️ Interruption anormale de l'étage, la conversation a été sauvegardée.",
         "sseSkipNote": "[Système : La dernière réponse a écrit l'appel d'outil sous forme de texte (format d'affichage [A → …]) plutôt que sous forme de tool_calls natifs. Les outils suivants n'ont pas été exécutés car leurs paramètres ne pouvaient pas être reconstruits en toute sécurité : {0}. Veuillez réexécuter ces outils avec des tool_calls natifs, ou fournir directement la réponse finale.]",

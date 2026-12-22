@@ -1146,7 +1146,7 @@
         "retryExhausted": "Se reintentó 3 veces sin éxito. Inténtalo más tarde. Si persiste el error, verifica la conexión, la cuenta o la configuración del proveedor.",
         "retryExhaustedDetail": "Se reintentó 3 veces sin éxito — Último error: {msg}",
         "pathIncompatible": "La ruta contiene caracteres incompatibles. No se puede adjuntar.",
-        "bulletTrunc": "\n\n... [Intermedio truncado, original {0}KB] ...\n\n",
+        "bulletTrunc": "\n\n... [Intermedio truncado, original {0} b] ...\n\n",
         "exhaustedMsg": "⚠ Se alcanzó el número máximo de llamadas a herramientas (200), pero la IA no generó una respuesta final. El contexto de la conversación se conserva. Puedes continuar preguntando.",
         "floorAbortedMsg": "⚠️ Interrupción anómala del nivel. La conversación se ha guardado.",
         "sseSkipNote": "[Sistema: Se detectó que la respuesta anterior escribió la llamada a la herramienta como texto (formato de visualización [A → …]) en lugar de tool_calls nativos. Las siguientes herramientas no se ejecutaron porque sus parámetros no pudieron reconstruirse de forma segura: {0}. Vuelve a ejecutar estas herramientas con tool_calls nativos o proporciona directamente la respuesta final.]",

@@ -58,7 +58,10 @@
       '  background:var(--card-bg); color:var(--text-primary); font-size:14px;',
       '}',
       '.qqoast-body .qqoast-action button:hover { background:var(--border-color); }',
-      '.qqoast-body .qqoast-action button + button { margin-left:8px; }',
+      '.qqoast-body .qqoast-action button + button { margin-left:10px; }',
+      '.qqoast-body .qqoast-action button.qqoast-action-primary { min-width:120px; padding:8px 32px; font-size:16px; font-weight:700; border-radius:6px; color:#1e1e1e; background:var(--yellow,#b58900); border-color:var(--yellow,#b58900); }',
+      '.qqoast-body .qqoast-action button.qqoast-action-primary:hover { color:#fff; background:var(--orange,#cb4b16); border-color:var(--orange,#cb4b16); }',
+      '.qqoast-bytes { color:var(--red,#dc322f); font-weight:700; font-variant-numeric:tabular-nums; }',
       '.qqoast-close { cursor:pointer; opacity:.4; font-size:20px; line-height:1; flex-shrink:0; padding:2px; user-select:none; }',
       '.qqoast-close:hover { opacity:1; }',
       '.qqoast-copy { cursor:pointer; opacity:.3; font-size:13px; line-height:1; flex-shrink:0; padding:2px 4px; user-select:none; }',
@@ -88,6 +91,7 @@
       var duration = typeof opts.duration === 'number' ? opts.duration : DEFAULT_DURATION;
       var type = opts.type || 'info';
       var action = opts.action;
+      var asHtml = opts.html === true;
 
       ensreContainer();
       injectStyle();
@@ -101,7 +105,8 @@
 
       var msgSpan = document.createElement('div');
       msgSpan.className = 'qqoast-msg';
-      msgSpan.textContent = message;
+      if (asHtml) msgSpan.innerHTML = message;
+      else msgSpan.textContent = message;
       body.appendChild(msgSpan);
 
       // ★ 2026-09-27：actions 数组（多按钮并排）；opts.action 单按钮为兼容保留
@@ -115,9 +120,9 @@
           if (!a || !a.label) return;
           var btn = document.createElement('button');
           btn.textContent = a.label;
+          if (a.primary) btn.className = 'qqoast-action-primary';
           btn.addEventListener('click', function () {
-            if (typeof a.onClick === 'function') a.onClick();
-            qoaster.dismiss();
+            try { if (typeof a.onClick === 'function') a.onClick(); } finally { qoaster.dismiss(); }
           });
           actionDiv.appendChild(btn);
         });
@@ -136,9 +141,10 @@
       copyBtn.title = window._i ? window._i('common.copy', '复制') : '复制';
       copyBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        navigator.clipboard.writeText(message)['catch'](function () {
+        var copyText = msgSpan.textContent || message;
+        navigator.clipboard.writeText(copyText)['catch'](function () {
           var ta = document.createElement('textarea');
-          ta.value = message;
+          ta.value = copyText;
           document.body.appendChild(ta);
           ta.select();
           document.execCommand('copy');
@@ -183,12 +189,16 @@
         };
         setTimer(duration);
 
-        // 悬停暂停
+        // 悬停暂停（暂停期不计入倒计时：mouseleave 时把 start 向后平移暂停时长）
+        var pausedAt = 0;
         el.addEventListener('mouseenter', function () {
+          if (!pausedAt) pausedAt = Date.now();
           clearTimeout(el._timer);
           clearInterval(el._ticker);
+          el._ticker = 0;
         });
         el.addEventListener('mouseleave', function () {
+          if (pausedAt) { start += Date.now() - pausedAt; pausedAt = 0; }
           remain = duration - (Date.now() - start);
           if (remain > 0) {
             setTimer(remain);

@@ -1146,7 +1146,7 @@
         "retryExhausted": "Đã thử lại 3 lần nhưng vẫn không thành công, vui lòng thử lại sau; nếu vẫn tiếp tục thất bại, hãy kiểm tra kết nối mạng, tài khoản hoặc cấu hình nhà cung cấp dịch vụ",
         "retryExhaustedDetail": "Đã thử lại 3 lần nhưng vẫn không thành công — Lỗi gần nhất: {msg}",
         "pathIncompatible": "Đường dẫn chứa ký tự không tương thích, không thể đính kèm",
-        "bulletTrunc": "\n\n... [Phần giữa đã bị cắt ngắn, gốc {0}KB] ...\n\n",
+        "bulletTrunc": "\n\n... [Phần giữa đã bị cắt ngắn, gốc {0} b] ...\n\n",
         "exhaustedMsg": "⚠ Đã đạt số lần gọi công cụ tối đa (200), nhưng AI không thể tạo ra câu trả lời cuối cùng. Ngữ cảnh hội thoại đã được giữ lại, bạn có thể tiếp tục đặt câu hỏi.",
         "floorAbortedMsg": "⚠️ Tầng bị gián đoạn bất thường, hội thoại đã được lưu.",
         "sseSkipNote": "[System: Phát hiện phản hồi trước đó viết lệnh gọi công cụ dưới dạng văn bản ([A → …] định dạng hiển thị) thay vì tool_calls gốc. Các công cụ sau không được thực thi do không thể xây dựng lại tham số một cách an toàn: {0}. Vui lòng thực thi lại các công cụ này bằng tool_calls gốc, hoặc đưa ra câu trả lời cuối cùng trực tiếp.]",
