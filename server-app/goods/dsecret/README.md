@@ -18,7 +18,7 @@ qqqide writes "raw-material context" to disk inside your project (full transcrip
 |---|---|
 | `dsecret.js` | goods registration (`qqqGaea.register`) + iframe relay (`dsecret:*` messages → `window.__qqqSecretGuard`) + event bridge |
 | `dsecret-ui.html` | Console UI (iframe): pending queue / audit log / whitelist / ignore & exposure |
-| `PROTOCOL.md` | Full message tables and lifecycle for iframe ↔ parent ↔ engine |
+| `PROTOCOL.md` · `PROTOCOL.zh-CN.md` | Full message tables and lifecycle for iframe ↔ parent ↔ engine (English · 简体中文) |
 | `README.md` · `README.zh-CN.md` | This document (English · 简体中文) |
 
 ## When it acts

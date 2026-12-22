@@ -38,7 +38,7 @@ Le panneau de chat IA de qqqide a une largeur fixe, mais il peut être étendu d
 1. **Le code source est public dans ce dépôt et peut être audité.**
 2. **[Conditions de confidentialité](https://www.gh555.com/legal) : ouvertes à la supervision ; le label 的梦 (Dream) est une entreprise, pas une personne ; en règle générale, 的梦 ne conserve pas vos messages de discussion** <sup><a href="#user-content-fn2">[2]</a></sup>.
 3. **Plus accueillant pour les entreprises chinoises.** Le responsable 110 de qqqide est Xie Liaoran (谢了然), de la brigade cyber du bureau de la sécurité publique du district de Pidu (Chengdu). En cas de problème, appelez le 110 et demandez à être mis en relation avec le responsable direct. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
-4. **Le système dsecret, exclusif à qqqide,** est là où nous commençons vraiment à penser à votre vie privée et à votre sécurité, et à les protéger : [Lien 1](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [Lien 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
+4. **Le système dsecret, exclusif à qqqide,** est là où nous commençons vraiment à penser à votre vie privée et à votre sécurité, et à les protéger : [Lien 1](server-app/goods/dsecret) · [Lien 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## Points forts
 

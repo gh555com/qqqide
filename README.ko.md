@@ -38,7 +38,7 @@ qqqide의 AI 채팅 패널은 폭이 고정되어 있지만 편집기에서 확�
 1. **소스 코드는 이 저장소에 공개되어 감사할 수 있습니다.**
 2. **[개인정보 약관](https://www.gh555.com/legal): 감독을 받으며, 레이블 「的梦」(드림)은 개인이 아닌 회사이며, 원칙적으로 的梦은 사용자의 채팅 내용을 저장하지 않습니다** <sup><a href="#user-content-fn2">[2]</a></sup>.
 3. **중국 기업에 더 친화적입니다.** qqqide의 110 담당 책임자는 청두 피두구 공안국 사이버보안 대대의 「 셰랴오란(謝了然) 」입니다. 문제가 생기면 110으로 전화해 직접 담당 책임자로 연결해 달라고 요청하세요. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
-4. **qqqide만의 dsecret 체계**는 사용자의 개인정보 보안을 진지하게 고민하고 지켜 나가는 시스템입니다: [링크 1](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [링크 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
+4. **qqqide만의 dsecret 체계**는 사용자의 개인정보 보안을 진지하게 고민하고 지켜 나가는 시스템입니다: [링크 1](server-app/goods/dsecret) · [링크 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## 하이라이트
 

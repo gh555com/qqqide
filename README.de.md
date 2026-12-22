@@ -38,7 +38,7 @@ Das KI-Chatpanel von qqqide hat eine feste Breite, lässt sich aber im Editor au
 1. **Der Quellcode ist in diesem Repository öffentlich und kann überprüft werden.**
 2. **[Datenschutzbestimmungen](https://www.gh555.com/legal): offen für Kontrolle; das Label 的梦 (Dream) ist ein Unternehmen, keine Einzelperson; in der Regel speichert 的梦 Ihre Chatnachrichten nicht** <sup><a href="#user-content-fn2">[2]</a></sup>.
 3. **Freundlicher für chinesische Unternehmen.** Der 110-Verantwortliche von qqqide ist Xie Liaoran (谢了然) von der Cyber-Sicherheitsbrigade des Bezirkspolizeiamts Pidu (Chengdu). Bei Fragen rufen Sie einfach die 110 an und lassen Sie sich an den direkt Verantwortlichen durchstellen. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
-4. **qqqides exklusives dsecret-System** ist der Ort, an dem wir wirklich über Ihre Privatsphäre und Sicherheit nachdenken und sie schützen: [Link 1](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [Link 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
+4. **qqqides exklusives dsecret-System** ist der Ort, an dem wir wirklich über Ihre Privatsphäre und Sicherheit nachdenken und sie schützen: [Link 1](server-app/goods/dsecret) · [Link 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## Highlights
 

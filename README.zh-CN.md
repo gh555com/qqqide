@@ -38,7 +38,7 @@ qqqide 的 AI 聊天面板宽度虽固定，但可以在编辑器里展开。仔
 1. **源码在本仓公开可审计。**
 2. **[隐私条款](https://www.gh555.com/legal)：接受监督，厂牌「的梦」为公司而非个人，典型的，的梦不会保存用户聊天信息** <sup><a href="#user-content-fn2">[2]</a></sup>。
 3. **对中国企业更友好。** qqqide 对应的 110 责任人是：郫都区公安局网安大队「 谢了然 」，有任何问题可直接拨打 110 转直接责任人。[川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
-4. **qqqide 独有的 dsecret 体系**真正开始思考、保障用户的隐私安全：[链接一](https://github.com/gh555com/qqqide/blob/qq/server-app/goods/dsecret) · [链接二](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
+4. **qqqide 独有的 dsecret 体系**真正开始思考、保障用户的隐私安全：[链接一](server-app/goods/dsecret) · [链接二](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
 ## 亮点
 

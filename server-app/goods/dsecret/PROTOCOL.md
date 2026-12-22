@@ -1,73 +1,75 @@
-# dsecret 消息协议
+# dsecret message protocol
 
-三跳：`dsecret-ui.html`（iframe） ⇄ `dsecret.js`（parent，goods 中转） ⇄ `core/secret-guard.js`（引擎，`window.__qqqSecretGuard`）。
+**English** ｜ [简体中文](PROTOCOL.zh-CN.md)
 
-iframe 与 parent 之间全部走 `postMessage`，消息类型统一 `dsecret:` 前缀。parent 只做转发与鉴源（`e.source === iframe.contentWindow`），不持有业务逻辑。
+Three hops: `dsecret-ui.html` (iframe) ⇄ `dsecret.js` (parent, the goods relay) ⇄ `core/secret-guard.js` (engine, `window.__qqqSecretGuard`).
+
+Everything between the iframe and the parent goes over `postMessage`, and every message type carries the `dsecret:` prefix. The parent only forwards and checks the source (`e.source === iframe.contentWindow`); it holds no business logic.
 
 ## iframe → parent
 
-| 消息 | 载荷 | 回应 | 说明 |
+| Message | Payload | Response | Notes |
 |---|---|---|---|
-| `dsecret:ready` | — | `dsecret:init` | iframe 首次加载完成 |
-| `dsecret:init` | — | `dsecret:init` | 主动重新拉取初始化数据 |
-| `dsecret:scan` | `{path, mode}` | `dsecret:scan-result` | mode = `dirty`（未提交）\| `full`（全量体检，只读） |
-| `dsecret:act` | `{path, action, item}` 或 `{path, action, paths}` | `dsecret:act-result` | action = `erase` `keep` `ignoreFile` `eraseAll` `keepAll`；`paths` 仅 ALL 视图批量（跨项目逐项回投） |
-| `dsecret:pending` | `{path, projects, seq}` | `dsecret:pending-result` | 待协同快照：`view = { table: { list, all }, items }` |
-| `dsecret:data` | `{path}` | `dsecret:data` | 日志 + 白名单 + 待协同 |
+| `dsecret:ready` | — | `dsecret:init` | The iframe finished loading for the first time |
+| `dsecret:init` | — | `dsecret:init` | Actively re-fetch the initialization data |
+| `dsecret:scan` | `{path, mode}` | `dsecret:scan-result` | mode = `dirty` (uncommitted) \| `full` (whole-project check, read-only) |
+| `dsecret:act` | `{path, action, item}` or `{path, action, paths}` | `dsecret:act-result` | action = `erase` `keep` `ignoreFile` `eraseAll` `keepAll`; `paths` is for the ALL-view batch only (one reply per project) |
+| `dsecret:pending` | `{path, projects, seq}` | `dsecret:pending-result` | Pending collaboration snapshot: `view = { table: { list, all }, items }` |
+| `dsecret:data` | `{path}` | `dsecret:data` | Log + whitelist + pending collaboration |
 | `dsecret:wl-remove` | `{path, kind, key}` | `dsecret:data-updated` | kind = `files` \| `values` |
-| `dsecret:git-log` | `{path, value}` | `dsecret:git-log-result` | `git log --all -S <value>` 历史暴露检查 |
-| `dsecret:gitignore` | `{path, relPath, rmCached}` | `dsecret:gitignore-result` | 追加 `.gitignore`（可选 `git rm --cached`） |
-| `dsecret:toggle` | `{on}` | — | 写 `secret.maskHelp`（与设置面板同键） |
-| `dsecret:open-file` | `{path, relPath, line}` | — | parent 侧在右侧编辑器开只读预览并跳行（不写盘） |
+| `dsecret:git-log` | `{path, value}` | `dsecret:git-log-result` | `git log --all -S <value>` history-exposure check |
+| `dsecret:gitignore` | `{path, relPath, rmCached}` | `dsecret:gitignore-result` | Append to `.gitignore` (optionally `git rm --cached`) |
+| `dsecret:toggle` | `{on}` | — | Write `secret.maskHelp` (the same key as the settings panel) |
+| `dsecret:open-file` | `{path, relPath, line}` | — | The parent opens a read-only preview in the right-hand editor and jumps to the line (nothing written to disk) |
 
 ## parent → iframe
 
-| 消息 | 载荷 | 触发 | 说明 |
+| Message | Payload | Trigger | Notes |
 |---|---|---|---|
-| `dsecret:init` | `{enabled, projects: [{path, name}], current, focus}` | ready / init | `focus` = 上次未送达的聚焦项目 |
-| `dsecret:focus` | `{path}` | 常驻提醒「去处理」命中已打开的控制台 | 落该项目并零 IO 铺队列 |
-| `dsecret:enabled` | `{on}` | 设置面板改 `secret.maskHelp` | 实时同步勾选框并重扫 |
-| `dsecret:pending-result` | `{view, path}` | pending | `view.table` = 各项目计数；`view.items` = 队列（每条带 `proj` / `projName`） |
-| `dsecret:scan-result` | `{path, mode, result}` 或 `{path, mode, error}` | scan | UI 缓存整条消息，语言切换时重渲染 |
-| `dsecret:act-result` | `{action, pending}` 或 `{action, error}` | act | `pending` = 该项目剩余待协同 |
+| `dsecret:init` | `{enabled, projects: [{path, name}], current, focus}` | ready / init | `focus` = the last project that was never delivered |
+| `dsecret:focus` | `{path}` | the persistent "go handle it" reminder hits an already-open console | Lands on that project and lays out the queue with zero I/O |
+| `dsecret:enabled` | `{on}` | the settings panel changes `secret.maskHelp` | Syncs the checkbox in real time and rescans |
+| `dsecret:pending-result` | `{view, path}` | pending | `view.table` = per-project counts; `view.items` = the queue (each entry carries `proj` / `projName`) |
+| `dsecret:scan-result` | `{path, mode, result}` or `{path, mode, error}` | scan | The UI caches the whole message and re-renders on language switch |
+| `dsecret:act-result` | `{action, pending}` or `{action, error}` | act | `pending` = how many entries are left in that project |
 | `dsecret:data` | `{data}` | data | `{state, wlFiles, wlValues, log, pendingT3}` |
-| `dsecret:data-updated` | `{}` | wl-remove | UI 收到后重取 data |
-| `dsecret:git-log-result` | `{result: {found, detail}}` | git-log | 结果区按 found 上色 |
-| `dsecret:gitignore-result` | `{relPath, result: {ok, msg}}` | gitignore | 状态行提示 |
-| `dsecret:git-dirty` | `{path, count}` | 引擎 `onDirty`（`qqq:git-dirty` 事件桥） | 下拉计数即时跟随（零 IO）；当前项目且 dirty 模式 → 500ms 防抖重扫 |
+| `dsecret:data-updated` | `{}` | wl-remove | The UI re-fetches data after receiving it |
+| `dsecret:git-log-result` | `{result: {found, detail}}` | git-log | The result area is coloured by `found` |
+| `dsecret:gitignore-result` | `{relPath, result: {ok, msg}}` | gitignore | Shown in the status line |
+| `dsecret:git-dirty` | `{path, count}` | the engine's `onDirty` (the `qqq:git-dirty` event bridge) | The dropdown count follows immediately (zero I/O); current project + dirty mode → 500 ms debounced rescan |
 
-宿主广播的 `qqqide-theme-change`（`{dark}`）由 `dsecret-ui.html` 自己监听，不经 `dsecret.js`。
+The host-broadcast `qqqide-theme-change` (`{dark}`) is listened to by `dsecret-ui.html` itself, not through `dsecret.js`.
 
-## 引擎 API（`window.__qqqSecretGuard`）
+## Engine API (`window.__qqqSecretGuard`)
 
-| 方法 | 返回 | 说明 |
+| Method | Returns | Notes |
 |---|---|---|
-| `scanProject(projPath, mode)` | dirty：`{mode, porcelain, fileCount, auto, t3, skip, disabled}`；full：`{mode, fileCount, t1, t2, t3}` | 扫描 |
-| `act(projPath, action, item)` | 剩余待协同数组 | 单项或项目内批量 |
-| `actMany(projectPaths, action)` | — | ALL 视图跨项目批量 |
-| `pendingView(projectList, path)` | `{table: {list: [{path, name, count, orphan}], all}, items}` | 纯内存零 IO；`all` 恒等于各行 `count` 之和 |
-| `getData(projPath)` | `{state, wlFiles, wlValues, log, pendingT3}` | 日志与白名单 |
-| `removeWl(projPath, kind, key)` | `true` | 移除白名单条目 |
-| `gitLogSearch(projPath, value)` | `{found, detail}` | 历史暴露检查 |
-| `gitIgnoreAdd(projPath, relPath, rmCached)` | `{ok, msg}` | `.gitignore` 工具 |
-| `setEnabled(on)` | — | 写 `secret.maskHelp` |
-| `onDirty(cb)` | 退订函数 | 订阅 `qqq:git-dirty` |
-| `isEnabled()` | boolean | 当前开关状态 |
-| `PENDING_ALL` | `'__all__'` | ALL 哨兵（引擎与 UI 同值，禁单侧改） |
+| `scanProject(projPath, mode)` | dirty: `{mode, porcelain, fileCount, auto, t3, skip, disabled}`; full: `{mode, fileCount, t1, t2, t3}` | Scan |
+| `act(projPath, action, item)` | remaining pending array | Single item, or a batch within one project |
+| `actMany(projectPaths, action)` | — | Cross-project batch from the ALL view |
+| `pendingView(projectList, path)` | `{table: {list: [{path, name, count, orphan}], all}, items}` | Pure in-memory, zero I/O; `all` is always the sum of each row's `count` |
+| `getData(projPath)` | `{state, wlFiles, wlValues, log, pendingT3}` | Log and whitelist |
+| `removeWl(projPath, kind, key)` | `true` | Remove a whitelist entry |
+| `gitLogSearch(projPath, value)` | `{found, detail}` | History-exposure check |
+| `gitIgnoreAdd(projPath, relPath, rmCached)` | `{ok, msg}` | `.gitignore` tool |
+| `setEnabled(on)` | — | Write `secret.maskHelp` |
+| `onDirty(cb)` | unsubscribe function | Subscribe to `qqq:git-dirty` |
+| `isEnabled()` | boolean | Current switch state |
+| `PENDING_ALL` | `'__all__'` | ALL sentinel (same value in engine and UI — never change one side only) |
 
-## 生命周期
+## Lifecycle
 
 ```
-常驻提醒「去处理」(项目 X)
+persistent "go handle it" reminder (project X)
   → qqqGaea.open('dsecret', { focusProject: X })
   → opener(ctx, opts) → openDsecretTab(X)
-  → addGaeaTab('dsecret') 建 iframe → dsecret-ui.html
-  → iframe 发 dsecret:ready
+  → addGaeaTab('dsecret') creates the iframe → dsecret-ui.html
+  → iframe sends dsecret:ready
   → parent postInit → dsecret:init { enabled, projects, current, focus: X }
-  → UI 落项目 X → dsecret:pending { projects }
-  → 引擎 pendingView → dsecret:pending-result → 铺队列（零 IO）
-  → 用户点「抹除」→ dsecret:act → sg.act → dsecret:act-result
-  → 重扫 → dsecret:scan-result
+  → UI lands on project X → dsecret:pending { projects }
+  → engine pendingView → dsecret:pending-result → lays out the queue (zero I/O)
+  → user clicks "Erase" → dsecret:act → sg.act → dsecret:act-result
+  → rescan → dsecret:scan-result
 ```
 
-关闭页签（pane 从 DOM 移除）→ 退订事件桥，`_iframe` / `_readyWin` 置空。
+Closing the tab (pane removed from the DOM) → unsubscribe the event bridge, `_iframe` / `_readyWin` set to null.

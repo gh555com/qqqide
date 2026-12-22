@@ -16,6 +16,7 @@ on:
       - 'shell/**'
       - 'shell-build/**'
       - 'ci/**'
+      - 'README*.md'
       - 'tsconfig.json'
       - '.eslintrc.js'
       - 'package.json'
@@ -27,6 +28,7 @@ on:
       - 'shell/**'
       - 'shell-build/**'
       - 'ci/**'
+      - 'README*.md'
       - 'tsconfig.json'
       - '.eslintrc.js'
       - 'package.json'
@@ -54,6 +56,9 @@ jobs:
 
       - name: node --check（server-app + shell-build 全量）
         run: node ci/check-syntax.js
+
+      - name: README i18n structure（13 份 README 结构一致性）
+        run: node ci/check-readme-i18n.js
 
   types:
     name: TypeScript + tests + lint

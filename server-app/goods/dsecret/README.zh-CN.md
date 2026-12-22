@@ -18,7 +18,7 @@ qqqide 会把「原料级上下文」落盘在项目里（对话全文、子弹�
 |---|---|
 | `dsecret.js` | goods 注册（`qqqGaea.register`）+ iframe 中转（`dsecret:*` 消息 → `window.__qqqSecretGuard`）+ 事件桥 |
 | `dsecret-ui.html` | 控制台 UI（iframe）：处理队列 / 审计日志 / 白名单 / 忽略与暴露 |
-| `PROTOCOL.md` | iframe ↔ parent ↔ 引擎 的完整消息表与生命周期 |
+| `PROTOCOL.md` · `PROTOCOL.zh-CN.md` | iframe ↔ parent ↔ 引擎 的完整消息表与生命周期（English · 简体中文） |
 | `README.md` · `README.zh-CN.md` | 本说明（English · 简体中文） |
 
 ## 什么时候出手
