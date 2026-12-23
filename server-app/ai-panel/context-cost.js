@@ -1,16 +1,18 @@
 // Copyright (C) 2025-2026 Sichuan Dream Technology Co., Ltd. All Rights Reserved.
 
 // ============================================================================
-// context-cost.js — 上下文成本台账（入账 → 判形 → 提醒 → 用户决策，唯一实现）
+// context-cost.js — 上下文成本台账（唯一实现）
 //
-//   挂点只有两处：ContentGateway.gateForAI 尾部（工具结果 + 附件）·
-//                 规则预加载（rule 预加载 / global.txt / project.txt）。
-//   只判形不判值：不改写、不截断、不拦任何一次读取、不改任何返回语义。
-//   · 账本：localStorage qqq-ctxcost-v1（按 questId 分桶）；丢了只少一次提醒。
-//   · 提醒行：尾部追加一行 [CTX-COST] 纯数字（每指纹每桶最多一次）。
-//   · 决策通知：命中时弹一张不自动关的 qoast —— 告知哪份内容贵、为什么不是一次性、
-//     之后每一楼还要重付多少；两个按钮 = ①有意为之，保持现状（按内容指纹记，内容一改自动失效）
-//     ②交给 AI 处理（发一条普通用户消息，请它独立审计 + 给解 + 做到底）。
+//   只对「磁盘上有真身、且会重复付费」的文件开口：
+//     · 没有文件路径 / 目录（run_command 输出、搜索、列目录）→ 完全不看（不入账、不提醒、不弹窗）
+//     · 数据文件（.json/.txt/… 认不出注释语法）→ 不判形状（不会因重复行 / 超长行误报）
+//   命中 = 体积 ≥ MIN_NOTE_TOKENS 且属于下列之一：
+//     ① 规则文件（scope='rules'：每轮请求都带着它）
+//     ② 同一内容在本任务里被注入 ≥2 次      ③ 单次 ≥ BIG_SINGLE_TOKENS
+//     ④ 代码文件且注释占比 ≥70%（搬去归档就能省）
+//   提醒行：正文尾部追加一行 [CTX-COST] 纯数字（每指纹每桶一次）。
+//   通知：一张 qoast —— 完整路径 / 一行数字 / 一行后果；同一内容指纹全局只弹一次；30 秒自动关。
+//   不改写、不截断、不拦任何一次读、不改任何返回语义。
 //   字符→token 系数唯一真理源 = ContentGateway.CHAR_PER_TOKEN。
 // ============================================================================
 
@@ -20,19 +22,15 @@
     var STORE_KEY = 'qqq-ctxcost-v1';
 
     var MIN_RECORD_TOKENS = 1000;   // 低于此量级不记账（防账本被碎片读挤爆）
-    var MIN_NOTE_TOKENS = 8000;     // 出提醒 / 出决策通知的绝对量门槛
+    var MIN_NOTE_TOKENS = 8000;     // 出提醒 / 出通知的绝对量门槛
     var BIG_SINGLE_TOKENS = 40000;  // 单次就有这么大 → 不看形状，直接命中
-
     var MIN_COMMENT_SHARE = 0.70;
-    var MIN_DUP_SHARE = 0.50;
-    var MIN_DUP_LINE_LEN = 8;       // 短行（} / }); / 空行）不算重复
-    var MIN_AVG_LINE = 400;
-    var MIN_LONGEST_LINE = 5000;
     var MAX_PER_SCOPE = 150;
-    var MAX_SCOPES = 20;
-    var MAX_DECISIONS = 300;        // 决策表上限（按内容指纹记；满了丢最老）
+    var MAX_SCOPES = 40;
+    var MAX_DECISIONS = 500;        // 已提示 / 已裁决的内容指纹上限（满了丢最老）
+    var NOTICE_DURATION_MS = 30000; // 通知自动关（不点 = 保持现状，不再打扰）
 
-    // ═══ 注释语法族（按扩展名判；不认识 = 不判注释占比） ═══
+    // ═══ 注释语法族（按扩展名判；认不出 = 不判注释，也不判任何形状） ═══
     var FAM_SLASH = { line: '//', block: ['/*', '*/'] };
     var FAM_HASH = { line: '#' };
     var FAM_HTML = { block: ['<!--', '-->'] };
@@ -82,7 +80,7 @@
         return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
     }
 
-    // ═══ 判形（一次线性扫描；只出比例，不判价值） ═══
+    // ═══ 判形（一次线性扫描；只判注释，不判价值） ═══
     function commentShare(lines, fam) {
         if (!fam) return 0;
         var lineTok = fam.line || '';
@@ -118,39 +116,17 @@
     function analyze(text, opts) {
         var norm = normalize(text);
         var lines = norm.split('\n');
-        var chars = norm.length;
-        var longest = 0, sum = 0;
-        var dupMap = {}, dupTotal = 0;
-        for (var i = 0; i < lines.length; i++) {
-            var ln = lines[i];
-            if (ln.length > longest) longest = ln.length;
-            sum += ln.length;
-            var t = ln.trim();
-            if (t.length >= MIN_DUP_LINE_LEN) {
-                dupMap[t] = (dupMap[t] || 0) + 1;
-                dupTotal += t.length;
-            }
-        }
-        var dupChars = 0;
-        for (var k in dupMap) if (dupMap[k] > 1) dupChars += (dupMap[k] - 1) * k.length;
-        var avg = lines.length ? sum / lines.length : 0;
         var cShare = commentShare(lines, familyOf(opts && opts.sourcePath));
-        var dShare = dupTotal > 0 ? Math.min(1, dupChars / dupTotal) : 0;
         return {
             norm: norm,
-            chars: chars,
-            tokens: Math.ceil(chars / charPerToken()),
+            chars: norm.length,
+            tokens: Math.ceil(norm.length / charPerToken()),
             commentShare: cShare,
-            dupShare: dShare,
-            avgLineLen: Math.round(avg),
-            longestLine: longest,
-            heavyComment: cShare >= MIN_COMMENT_SHARE,
-            heavyDup: dShare >= MIN_DUP_SHARE,
-            minified: longest >= MIN_LONGEST_LINE || (lines.length > 0 && avg >= MIN_AVG_LINE)
+            heavyComment: cShare >= MIN_COMMENT_SHARE
         };
     }
 
-    // ═══ 账本（localStorage；按 quest 分桶，桶内按内容指纹记次数；d = 用户已裁决的内容指纹） ═══
+    // ═══ 账本（localStorage；q = 每任务计数桶；d = 已提示 / 已裁决的内容指纹） ═══
     function emptyLedger() { return { v: 1, q: {}, d: {} }; }
 
     function readLedger() {
@@ -176,7 +152,7 @@
                 }
             }
             var b = led.q[scope];
-            if (b) {
+            if (b && b.m) {
                 var ks = Object.keys(b.m);
                 if (ks.length > MAX_PER_SCOPE) {
                     ks.sort(function (x, y) { return (b.m[x][3] || 0) - (b.m[y][3] || 0); });
@@ -211,7 +187,7 @@
         return '';
     }
 
-    // ═══ 用户裁决（按内容指纹；内容一改指纹变 → 旧裁决自动失效，无需清理任务） ═══
+    // 已提示 / 已裁决：按内容指纹（内容一改指纹变 → 自动重新可提示，无需清理任务）
     function isDecided(hash) {
         try {
             if (!hash) return false;
@@ -251,69 +227,54 @@
         return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     }
 
-    function shortPath(p) {
-        var s = String(p || '').replace(/\\/g, '/');
-        if (s.length <= 90) return s;
-        return '…' + s.slice(s.length - 89);
+    function shapeOf(f) {
+        if (!f.heavyComment) return '';
+        return tr('ai.pipeline.ctxCostShapeComment', '注释占 {0}%', { 0: Math.round(f.commentShare * 100) });
     }
 
-    // 提醒行（英文、给模型看的形状词，保持原样）
-    function shapeWords(f) {
-        var w = [];
-        if (f.heavyComment) w.push(Math.round(f.commentShare * 100) + '% comments');
-        if (f.heavyDup) w.push(Math.round(f.dupShare * 100) + '% duplicate lines');
-        if (f.minified) {
-            w.push(f.longestLine >= MIN_LONGEST_LINE
-                ? ('longest line ' + fmtInt(f.longestLine) + ' chars')
-                : ('avg line ' + fmtInt(f.avgLineLen) + ' chars'));
+    function impactOf(d) {
+        if (d.kind === 'rules') {
+            return tr('ai.pipeline.ctxCostImpactRules', '每轮都会重发 · 10 楼 ≈ {0} token', { 0: fmtTok(d.tokens * 10) });
         }
-        return w.join(', ');
-    }
-
-    // 决策通知里的形状词（本地化、给人看）
-    function shapeText(f) {
-        var w = [];
-        if (f.heavyComment) w.push(tr('ai.pipeline.ctxCostShapeComment', '注释占 {0}%', { 0: Math.round(f.commentShare * 100) }));
-        if (f.heavyDup) w.push(tr('ai.pipeline.ctxCostShapeDup', '重复行占 {0}%', { 0: Math.round(f.dupShare * 100) }));
-        if (f.minified) {
-            if (f.longestLine >= MIN_LONGEST_LINE) w.push(tr('ai.pipeline.ctxCostShapeLongest', '最长行 {0} 字符', { 0: fmtInt(f.longestLine) }));
-            else w.push(tr('ai.pipeline.ctxCostShapeAvg', '平均行 {0} 字符', { 0: fmtInt(f.avgLineLen) }));
+        if (d.kind === 'repeat') {
+            return tr('ai.pipeline.ctxCostRepeat', '已注入 {0} 次 · 累计 ≈{1} token', { 0: d.count, 1: fmtTok(d.total) });
         }
-        return w.join(' · ');
+        return tr('ai.pipeline.ctxCostImpactFloor', '本楼内每间 house 重发 · 楼末压缩后消失');
     }
 
-    function noteOf(f, info) {
-        var parts = ['~' + fmtTok(f.tokens) + ' tok', fmtInt(f.chars) + ' chars'];
-        var sw = shapeWords(f);
-        if (sw) parts.push(sw);
-        if (info.path) parts.push(shortPath(info.path));
-        parts.push(info.repeat
-            ? ('load #' + info.count + ' in this quest, cumulative ~' + fmtTok(info.total) + ' tok')
-            : 'first load in this quest');
+    // 提醒行（英文、给模型看的形状词）
+    function noteOf(d) {
+        var parts = ['~' + d.tokStr + ' tok', d.charStr + ' chars'];
+        if (d.shape) parts.push(Math.round(d.commentShare * 100) + '% comments');
+        parts.push(d.path);
+        if (d.kind === 'rules') parts.push('preloaded every round');
+        else if (d.count > 1) parts.push('load #' + d.count + ' in this quest, cumulative ~' + fmtTok(d.total) + ' tok');
+        else parts.push('first load in this quest');
         return '[CTX-COST] ' + parts.join(' · ');
     }
 
-    // ═══ 决策通知（不自动关的 qoast：哪份内容贵 / 为什么不是一次性 / 之后每楼还要重付多少） ═══
+    // ═══ 通知（完整路径 / 一行数字 / 一行后果；同一指纹全局只弹一张） ═══
     function buildNotice(d) {
-        var shape = d.shape ? (' · ' + d.shape) : '';
-        var lines = [];
-        lines.push(tr('ai.pipeline.ctxCostTitle', '上下文成本 · 一件高代价内容已进入本任务历史'));
-        if (d.path) lines.push(shortPath(d.path));
-        lines.push(tr('ai.pipeline.ctxCostSize', '≈{0} token（{1} 字符{2}）', { 0: d.tokStr, 1: d.charStr, 2: shape }));
-        if (d.count > 1) lines.push(tr('ai.pipeline.ctxCostRepeat', '本任务已注入 {0} 次，累计 ≈{1} token', { 0: d.count, 1: fmtTok(d.total) }));
-        lines.push(tr('ai.pipeline.ctxCostNotOnce', '它不是一次性的：之后每一楼都会整份重发（再做 10 楼 ≈ {0} token、30 楼 ≈ {1}；直到上下文压缩把它移出历史）', { 0: fmtTok(d.tokens * 10), 1: fmtTok(d.tokens * 30) }));
-        return lines.join('\n');
+        var size = tr('ai.pipeline.ctxCostSize', '≈{0} token · {1} 字符{2}', {
+            0: d.tokStr,
+            1: d.charStr,
+            2: d.shape ? (' · ' + d.shape) : ''
+        });
+        return [
+            tr('ai.pipeline.ctxCostTitle', '上下文成本'),
+            d.path,
+            size,
+            d.impact
+        ].join('\n');
     }
 
     function buildAiPrompt(d) {
         var shape = d.shape ? (' · ' + d.shape) : '';
         return tr('ai.pipeline.ctxCostAiPrompt',
-            '[上下文成本 · 交给 AI 处理]\n我选择让你独立审计并处理下面这件高代价内容（它已在本任务的对话历史里，之后每一楼都会被整份重发）：\n\n来源：{path}\n体积：≈{tok} token（{chars} 字符{shape}）\n注入：本任务第 {count} 次\n\n要求：\n1. 先自己读它，独立判断它为什么这么大、这个体积是否必要——不要只信我的描述。\n2. 给出冠军解：在不削减任何能力、不丢任何上下文的前提下，把它「每一楼都要重付」的成本降下来。能治本就别打补丁（例如把历史流水/日志搬去归档文件并留指针、拆掉冗余、必要时连生成它的流程一起改）。\n3. 直接动手做到底并验证（语法 / 测试 / 相关检查），如实报告改了什么、省了多少。\n4. 如果这个体积确实是有意为之、不能动，直接说明理由并停手——不要为了省 token 硬改。',
-            { path: d.path || '(unknown)', tok: d.tokStr, chars: d.charStr, shape: shape, count: d.count || 1 }
+            '[上下文成本 · 交给 AI 降低成本]\n这个文件让本任务反复付费，请独立审计并处理：\n\n文件：{path}\n体积：≈{tok} token · {chars} 字符{shape}\n情况：{impact}\n\n要求：\n1. 先自己读它，独立判断为什么这么大、是否必要——不要只信我的描述。\n2. 给出冠军解：不削减能力、不丢上下文，把反复付费的成本降下来；能治本就别打补丁。\n3. 直接动手做到底并验证（语法 / 测试 / 相关检查），如实报告改了什么、省了多少。\n4. 如果确实是有意为之、不能动，说明理由并停手。',
+            { path: d.path, tok: d.tokStr, chars: d.charStr, shape: shape, impact: d.impact }
         );
     }
-
-    var _openNotice = {};
 
     function qoastHost() {
         try {
@@ -332,7 +293,24 @@
         } catch (_) { }
     }
 
-    // 交给 AI 处理：发一条普通用户消息（与打字发送同一条管线；这一楼还没完时它默认排在链尾等收尾）
+    // 同一窗口只留一张上下文成本通知（别的面板 / 别的任务留下的先收掉）
+    function clearOtherNotices() {
+        try {
+            var docs = [];
+            if (typeof document !== 'undefined') docs.push(document);
+            try {
+                if (typeof window !== 'undefined' && window.parent && window.parent !== window && window.parent.document) docs.push(window.parent.document);
+            } catch (_) { }
+            for (var di = 0; di < docs.length; di++) {
+                var els = docs[di].querySelectorAll('.qqoast-ctxcost');
+                for (var i = 0; i < els.length; i++) {
+                    if (els[i].parentNode) els[i].parentNode.removeChild(els[i]);
+                }
+            }
+        } catch (_) { }
+    }
+
+    // 交给 AI 降低成本：发一条普通用户消息（与打字发送同一条管线）
     function handToAI(d) {
         var qid = d && d.questId ? String(d.questId) : '';
         if (!qid) {
@@ -355,24 +333,20 @@
     function showNotice(d) {
         if (!d || !d.hash) return false;
         if (isDecided(d.hash)) return false;
-        if (_openNotice[d.hash]) return false;
         var host = qoastHost();
         if (!host || !host.show) return false;
-        var settled = false;
+        markDecided(d.hash);   // 同一内容指纹全局只弹一次（内容一改指纹就变 → 自动重新可提示）
+        clearOtherNotices();
         try {
             var h = host.show(buildNotice(d), {
                 type: 'warning',
-                duration: 0,
-                onDismiss: function () {
-                    delete _openNotice[d.hash];
-                    if (!settled) markDecided(d.hash);   // 直接关掉 = 保持现状（同一内容不再打扰）
-                },
+                duration: NOTICE_DURATION_MS,
                 actions: [
-                    { label: tr('ai.pipeline.ctxCostKeep', '有意为之，保持现状'), onClick: function () { if (settled) return; settled = true; markDecided(d.hash); } },
-                    { label: tr('ai.pipeline.ctxCostHandAi', '交给 AI 降低成本'), onClick: function () { if (settled) return; settled = true; if (handToAI(d)) markDecided(d.hash); } }
+                    { label: tr('ai.pipeline.ctxCostKeep', '有意为之，保持现状'), onClick: function () { } },
+                    { label: tr('ai.pipeline.ctxCostHandAi', '交给 AI 降低成本'), onClick: function () { handToAI(d); } }
                 ]
             });
-            _openNotice[d.hash] = h || true;
+            try { if (h && h.el && h.el.classList) h.el.classList.add('qqoast-ctxcost'); } catch (_) { }
             return true;
         } catch (_) { return false; }
     }
@@ -380,10 +354,15 @@
     // ═══ 入账 + 判形 + 提醒（返回原文本或「原文本 + 一行提醒」） ═══
     function annotate(text, opts) {
         try {
-            if (typeof text !== 'string') return text;
+            if (typeof text !== 'string' || !opts) return text;
+            if (opts.sourceIsDir) return text;
+            var srcPath = opts.sourcePath ? String(opts.sourcePath) : '';
+            if (!srcPath) return text;                       // 没有文件（命令输出 / 搜索 / 列目录）→ 不看
             if (Math.ceil(text.length / charPerToken()) < MIN_RECORD_TOKENS) return text;
             var f = analyze(text, opts);
             if (f.tokens < MIN_RECORD_TOKENS) return text;
+
+            var isRules = opts.scope === 'rules';
             var led = readLedger();
             var scope = scopeOf(opts);
             var bucket = led.q[scope] || (led.q[scope] = { ts: 0, m: {} });
@@ -393,40 +372,37 @@
             var count = ent ? ((ent[0] | 0) + 1) : 1;
             var total = f.tokens * count;
             var emitted = ent ? !!ent[2] : false;
-            var hit = false;
-            if (!emitted && total >= MIN_NOTE_TOKENS) {
-                if (f.tokens >= BIG_SINGLE_TOKENS) hit = true;
-                else if (f.heavyComment || f.heavyDup || f.minified) hit = true;
-                else if (count >= 2) hit = true;
+            var kind = '';
+            if (!emitted) {
+                if (isRules) kind = 'rules';
+                else if (count >= 2) kind = 'repeat';
+                else if (f.tokens >= BIG_SINGLE_TOKENS) kind = 'huge';
+                else if (f.heavyComment) kind = 'comment';
             }
-            bucket.m[hash] = [count, f.tokens, (emitted || hit) ? 1 : 0, Date.now()];
+            bucket.m[hash] = [count, f.tokens, (emitted || kind) ? 1 : 0, Date.now()];
             bucket.ts = Date.now();
             writeLedger(led, scope);
-            if (!hit) return text;
-            var qid = questIdOf(opts);
-            var note = noteOf(f, {
-                path: (opts && opts.sourcePath) || '',
+            if (!kind) return text;
+
+            var d = {
+                hash: hash,
+                path: srcPath,
+                tokens: f.tokens,
+                chars: f.chars,
+                tokStr: fmtTok(f.tokens),
+                charStr: fmtInt(f.chars),
+                shape: shapeOf(f),
+                commentShare: f.commentShare,
                 count: count,
                 total: total,
-                repeat: count > 1
-            });
-            // 决策通知：只在命中那一刻弹（同一内容指纹只弹一次；用户裁决后永不再弹）
-            try {
-                showNotice({
-                    hash: hash,
-                    path: (opts && opts.sourcePath) || '',
-                    tokens: f.tokens,
-                    chars: f.chars,
-                    tokStr: fmtTok(f.tokens),
-                    charStr: fmtInt(f.chars),
-                    shape: shapeText(f),
-                    count: count,
-                    total: total,
-                    questId: qid
-                });
-            } catch (_) { /* 通知自身任何异常都不许影响内容放行 */ }
-            // ★ noteOut：调用方要把内容包进代码栏（附件）时，提醒行不能落在栏内（否则它会被当成文件正文）。
-            if (opts && opts.noteOut) { opts.noteOut.note = note; return text; }
+                questId: questIdOf(opts),
+                kind: kind
+            };
+            d.impact = impactOf(d);
+            var note = noteOf(d);
+            try { showNotice(d); } catch (_) { /* 通知自身任何异常都不许影响内容放行 */ }
+            // ★ noteOut：附件被包进代码栏时，提醒行落在栏外（否则会被当成文件正文）
+            if (opts.noteOut) { opts.noteOut.note = note; return text; }
             return text + '\n\n' + note;
         } catch (_) {
             return text;   // 台账自身任何异常都不许影响内容放行
@@ -440,7 +416,7 @@
         buildAiPrompt: buildAiPrompt,
         showNotice: showNotice,
         handToAI: handToAI,
-        shapeText: shapeText,
+        impactOf: impactOf,
         isDecided: isDecided,
         markDecided: markDecided,
         hashText: hashText,
@@ -448,7 +424,8 @@
         STORE_KEY: STORE_KEY,
         MIN_RECORD_TOKENS: MIN_RECORD_TOKENS,
         MIN_NOTE_TOKENS: MIN_NOTE_TOKENS,
-        BIG_SINGLE_TOKENS: BIG_SINGLE_TOKENS
+        BIG_SINGLE_TOKENS: BIG_SINGLE_TOKENS,
+        NOTICE_DURATION_MS: NOTICE_DURATION_MS
     };
     if (typeof window !== 'undefined') window.QQQContextCost = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
