@@ -807,6 +807,7 @@
             "cacheHit": "缓存命中率",
             "promptTokens": "prompt_tokens",
             "completionTokens": "completion_tokens",
+            "reasoning": "思考",
             "totalTokens": "total_tokens",
             "receipt": "查账凭据（10000wge = 1ge）",
             "byokNote": "🔑 本层对话走自带密钥（你自付服务商；ge 仅计平台通道）",

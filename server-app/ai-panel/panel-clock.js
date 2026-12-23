@@ -266,6 +266,7 @@ function _buildBillingTable(houses, passby) {
         var cacheHit = isEffect ? '-' : (h.cacheHitRate >= 0 ? h.cacheHitRate.toFixed(1) + '%' : '-');
         var usage = h.usage;
         var promptTokens, completionTokens, totalTokens;
+        var _complCell = '-';
         if (isEffect || !usage) {
             // effect 无 LLM 概念；BYOK 上游未回传 usage → 统一 '-'（区分「无数据」与「真 0」）
             promptTokens = '-';
@@ -275,6 +276,12 @@ function _buildBillingTable(houses, passby) {
             promptTokens = usage.prompt_tokens || 0;
             completionTokens = usage.completion_tokens || 0;
             totalTokens = promptTokens + completionTokens;
+            // ★ 思考 token：completion 内含思考（上游 completion_tokens_details.reasoning_tokens）
+            //   → compl 格显示「N（思考 M）」；旧楼层 / 不回传的供应商无该字段 → 只显 N，不编造
+            var _rt = (typeof usage.reasoning_tokens === 'number' && usage.reasoning_tokens >= 0) ? usage.reasoning_tokens : -1;
+            _complCell = (_rt >= 0)
+                ? String(completionTokens) + '<span style="font-size:11px;color:var(--text-secondary,#888)">（' + _i2('ai.billing.reasoning', '思考') + ' ' + _rt + '）</span>'
+                : String(completionTokens);
         }
         var _cacheStyle = 'text-align:right';
         if (!isEffect && h.cacheHitRate >= 0 && h.cacheHitRate < 90) _cacheStyle += ';background:rgba(203,75,22,0.10)';
@@ -288,7 +295,7 @@ function _buildBillingTable(houses, passby) {
             + '<td style="text-align:right;background:rgba(133,153,0,0.08)">' + wgeShow + '</td>'
             + '<td style="' + _cacheStyle + '">' + cacheHit + '</td>'
             + '<td style="text-align:right">' + promptTokens + '</td>'
-            + '<td style="text-align:right">' + completionTokens + '</td>'
+            + '<td style="text-align:right">' + _complCell + '</td>'
             + '<td style="text-align:right">' + totalTokens + '</td>'
             + '<td style="text-align:left">' + receipt + '</td>'
             + '</tr>';

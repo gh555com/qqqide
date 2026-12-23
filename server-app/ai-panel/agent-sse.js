@@ -6,6 +6,17 @@
 // 依赖：AgentLoop（由 agent-loop.js 定义），EnvelopeStripper（由 agent-envelope.js 定义）
 // ============================================================================
 
+// ═══ reasoning_tokens 提取（展示口径，不进计费）═══
+//   Chat Completions：completion_tokens_details.reasoning_tokens（DeepSeek / OpenAI 同形）
+//   无该字段 → -1（区分「无数据」与「真 0」）——详单据此显示 '-' 或「（思考 M）」
+function _qqqReasoningTokensOf(u) {
+    if (!u) return -1;
+    var d = u.completion_tokens_details;
+    if (d && typeof d.reasoning_tokens === 'number') return d.reasoning_tokens;
+    if (typeof u.reasoning_tokens === 'number') return u.reasoning_tokens;
+    return -1;
+}
+
 // ═══ 计费事件处理 — 唯一真理源（_parseSSE 和 _callCompactAPI 共用） ═══
 // ★ 同一 house 内多次 billing 事件 → 累加 wgeCost，保留最新元数据
 //   正常路径：每 house 仅一次 billing → _lastBilling 为 null → 新建对象
@@ -56,6 +67,15 @@ AgentLoop.prototype._processBillingEvent = function (parsed) {
     }
 };
 
+// ═══ reasoning_tokens 合流 — 平台 billing 事件只带 4 个 token 字段；上游原始 usage 块携带
+//   completion_tokens_details.reasoning_tokens → 补进 _lastBilling.usage（展示口径，不动计费）
+AgentLoop.prototype._mergeReasoningTokens = function (rawUsage) {
+    if (!this._lastBilling || !this._lastBilling.usage) return;
+    if (typeof this._lastBilling.usage.reasoning_tokens === 'number') return;
+    var rt = _qqqReasoningTokensOf(rawUsage);
+    if (rt >= 0) this._lastBilling.usage.reasoning_tokens = rt;
+};
+
 // ═══ BYOK 记账合成 — 平台无 billing 事件（直连/代理）时从上游 usage 提取「展示口径」 ═══
 //   BYOK 对话零平台计费（wge 恒 0，ge 只算平台通道：识图/代理等）；
 //   tokens / 缓存命中率以上游回传为准（OpenAI 兼容 stream_options.include_usage）：
@@ -78,10 +98,13 @@ AgentLoop.prototype._synthByokBilling = function (response) {
         cached_tokens: cached || 0,
         non_cached_tokens: (typeof u.prompt_cache_miss_tokens === 'number') ? u.prompt_cache_miss_tokens : (cached !== null ? Math.max(0, (u.prompt_tokens || 0) - cached) : 0)
     } : null;
+    var _rtByok = _qqqReasoningTokensOf(u);
+    if (_usageObj && _rtByok >= 0) _usageObj.reasoning_tokens = _rtByok;
     var _hitRate = (cached !== null && u && u.prompt_tokens > 0) ? (Math.round(cached * 1000 / u.prompt_tokens) / 10) : -1;
     if (this._lastBilling) {
         // 平台事件已在（权威）：只补缺位
         if (_usageObj && !this._lastBilling.usage) this._lastBilling.usage = _usageObj;
+        if (_usageObj && this._lastBilling.usage && _rtByok >= 0 && typeof this._lastBilling.usage.reasoning_tokens !== 'number') this._lastBilling.usage.reasoning_tokens = _rtByok;
         if (_hitRate >= 0 && !(this._lastBilling.cacheHitRate >= 0)) this._lastBilling.cacheHitRate = _hitRate;
         return;
     }
@@ -205,9 +228,10 @@ AgentLoop.prototype._parseSSE = async function (body, onToken, onReasoning) {
             }
 
             // 流尾 usage（include_usage:true）— 精确上下文 token 数
+            //   ★ 部分供应商把 usage 挂在最后一帧（同时带 choices/delta）→ 有 choices 时继续走正文处理，不吞尾帧
             if (chunk.usage && chunk.usage.prompt_tokens) {
                 _usage = chunk.usage;
-                continue;
+                if (!chunk.choices || !chunk.choices.length) continue;
             }
 
             var choice0 = chunk.choices && chunk.choices[0];
@@ -250,6 +274,9 @@ AgentLoop.prototype._parseSSE = async function (body, onToken, onReasoning) {
         }
         if (_sseError) break;  // ★ 跳出 while 循环
     }
+
+    // ★ reasoning_tokens 合流（展示口径，不动计费）— 平台 billing 事件与原始 usage 块在此汇合
+    self._mergeReasoningTokens(_usage);
 
     // ★ 捕获 SSE 错误标记（在 _sseError 可能被清空前保存，供后续返回标记用）
     var _hadSseError = !!_sseError;
