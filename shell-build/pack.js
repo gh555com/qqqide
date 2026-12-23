@@ -211,7 +211,9 @@ function fixMacBundle(unpacked) {
       console.log('[pack] mac: CFBundleDocumentTypes already present');
     } else {
       const mediaExts = ['mp4', 'm4v', 'webm', 'mkv', 'mov', 'ogv', 'avi', 'wmv', 'flv', 'rmvb', 'rm', 'mpg', 'mpeg', 'm2ts', 'mts', '3gp', 'vob', 'asf', 'f4v', 'ogm', 'mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'weba', 'wma', 'aiff', 'aif', 'ape', 'ac3', 'mka', 'amr', 'au'];
-      const textExts = ['md', 'markdown', 'mdx', 'txt', 'text', 'rst', 'org', 'tex', 'adoc', 'log', 'json', 'jsonc', 'json5', 'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'properties', 'csv', 'tsv', 'xml', 'html', 'htm', 'css', 'scss', 'sass', 'less', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'vue', 'svelte', 'astro', 'php', 'py', 'pyw', 'go', 'rs', 'c', 'h', 'cpp', 'cc', 'cxx', 'hpp', 'hxx', 'cs', 'java', 'kt', 'kts', 'swift', 'm', 'dart', 'lua', 'rb', 'pl', 'r', 'jl', 'scala', 'sh', 'bash', 'zsh', 'ps1', 'psm1', 'sql', 'graphql', 'gql', 'proto', 'tf', 'svg'];
+      // 67 类 = shell/fa-editor.EDITOR_ASSOC_EXTS 逐项一致（不含 html/htm：浏览器归属；
+      // 不含 py/pyw/js/mjs/cjs：系统解释器域——见 ci/tests/fa-editor-prefs.test.js 的断言）。
+      const textExts = ['md', 'markdown', 'mdx', 'txt', 'text', 'rst', 'org', 'tex', 'adoc', 'log', 'json', 'jsonc', 'json5', 'yaml', 'yml', 'toml', 'ini', 'cfg', 'conf', 'properties', 'csv', 'tsv', 'xml', 'css', 'scss', 'sass', 'less', 'jsx', 'ts', 'tsx', 'vue', 'svelte', 'astro', 'php', 'go', 'rs', 'c', 'h', 'cpp', 'cc', 'cxx', 'hpp', 'hxx', 'cs', 'java', 'kt', 'kts', 'swift', 'm', 'dart', 'lua', 'rb', 'pl', 'r', 'jl', 'scala', 'sh', 'bash', 'zsh', 'ps1', 'psm1', 'sql', 'graphql', 'gql', 'proto', 'tf', 'svg'];
       const extXml = (arr) => arr.map((e) => '<string>' + e + '</string>').join('');
       const docTypes =
         '<key>CFBundleDocumentTypes</key><array>' +

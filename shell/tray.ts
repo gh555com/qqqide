@@ -66,6 +66,7 @@ let _popupReady = false;               // 浮层页面已加载完（此后只�
 let _wantShow = false;                 // 当前这次悬停仍想亮（异步换 DOM 回来时校验）
 let _filling = false;                  // 正在异步换 DOM（防重入：换完自行熄灭）
 let _hoverPoll: NodeJS.Timeout | null = null;
+let _absorbPoll: NodeJS.Timeout | null = null;  // 外部还原巡检（1s；与 50ms 光标采样分家）
 let _hoverDwell: NodeJS.Timeout | null = null;
 let _hoverLeave: NodeJS.Timeout | null = null;
 let _menuOpen = false;                 // 原生右键菜单在场 → 悬停不抢戏
@@ -504,6 +505,7 @@ const POPUP_GAP = 2;          // 浮层与图标之间的空气（贴紧 = 视�
 const RECT_TTL_MS = 800;      // 图标矩形缓存（移动任务栏/换分辨率 → 最多 0.8s 自愈）
 const PRESENCE_LINGER_MS = 1200;  // 最后一个托盘窗被唤回后，图标再驻留这么久才撤（防抖动/防「刚点完就没」）
 const HOVER_POLL_MS = 50;     // 光标采样
+const ABSORB_POLL_MS = 1000;  // 事件兜底巡检（show/restore 事件之外的保险，1s 足够）
 const HOVER_DWELL_MS = 60;    // 驻留判定（防路过误弹，同时不许拖沓）
 const HOVER_LEAVE_MS = 300;   // 离开宽限（够从图标走到浮层）
 
@@ -522,10 +524,12 @@ function _cacheRect(b: any): void {
 }
 
 /** 图标原始矩形。Windows 的 Shell_NotifyIconGetRect 在 Win11 溢出区可能返空，
- *  此时退回最近一次点击事件回填的矩形；两者皆无 = 悬停通道不可用（菜单兜底）。 */
+ *  此时退回最近一次点击事件回填的矩形；两者皆无 = 悬停通道不可用（菜单兜底）。
+ *  ★ 空结果同样受 TTL 约束（负缓存）：否则每拍 50ms 都要发一次 Shell_NotifyIconGetRect —— 取不到矩形的
+ *    机器上就是 20 次/秒的系统调用。 */
 function _trayRaw(): Electron.Rectangle | null {
     const now = Date.now();
-    if (_rectCache && now - _rectAt < RECT_TTL_MS) { return _rectCache; }
+    if (now - _rectAt < RECT_TTL_MS) { return _rectCache || _lastRect; }
     let b: Electron.Rectangle | null = null;
     try { if (_tray && !_tray.isDestroyed()) { b = _tray.getBounds(); } } catch { b = null; }
     _rectAt = now;
@@ -791,12 +795,15 @@ function _armHide(): void {
 }
 
 /** 巡检吸收（事件兜底）：托盘窗若已经不在最小化/不可见态，说明它被外部还原回屏幕了。
- *  等 1.2s 让最小化落定再判（避免刚 minimize 的瞬态误清）。 */
+ *  等 1.2s 让最小化落定再判（避免刚 minimize 的瞬态误清）。
+ *  ★ 独立 1s 定时器（原先挂在 50ms 光标采样里）：它只兜 show/restore 事件漏网，不需要 20Hz；
+ *    一轮只取一次窗口表，不再每个托盘窗各调一次 BrowserWindow.getAllWindows()。 */
 function _absorbRestored(): void {
     if (!_hidden.size) { return; }
     const now = Date.now();
+    const wins = _mainWindows();
     for (const id of Array.from(_hidden)) {
-        const w = _mainWindows().find((x) => x.id === id) || null;
+        const w = wins.find((x) => x.id === id) || null;
         if (!w) { _hidden.delete(id); _syncPresence(); continue; }
         const hidAt = Number((w as any).__qqqTrayHidAt || 0);
         if (hidAt && now - hidAt < 1200) { continue; }
@@ -807,7 +814,6 @@ function _absorbRestored(): void {
 
 function _hoverTick(): void {
     try {
-        _absorbRestored();
         const tr = _trayRect();
         if (!tr) { _hidePopup(); return; }             // 矩形未知 = 悬停通道不可用（菜单兜底补列表）
         const cur = screen.getCursorScreenPoint();
@@ -828,10 +834,13 @@ function _startHoverWatch(): void {
     if (process.platform !== 'win32') { return; }
     _hoverPoll = setInterval(_hoverTick, HOVER_POLL_MS);
     try { (_hoverPoll as any).unref?.(); } catch { /* ignore */ }
+    _absorbPoll = setInterval(_absorbRestored, ABSORB_POLL_MS);
+    try { (_absorbPoll as any).unref?.(); } catch { /* ignore */ }
 }
 
 function _stopHoverWatch(): void {
     if (_hoverPoll) { clearInterval(_hoverPoll); _hoverPoll = null; }
+    if (_absorbPoll) { clearInterval(_absorbPoll); _absorbPoll = null; }
     _cancelShow();
     _cancelHide();
 }

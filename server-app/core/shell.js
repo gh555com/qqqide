@@ -337,7 +337,8 @@ function showCloseConfirm(payload) {
     });
   }
   if ($cancel) {
-    $cancel.addEventListener('click', hideCloseConfirm);
+    // ★ 必须包一层：直接挂 hideCloseConfirm 会把 MouseEvent 当 force（真值）传入
+    $cancel.addEventListener('click', function () { hideCloseConfirm(); });
   }
 
   // 1s 后解封取消按钮样式
@@ -354,21 +355,23 @@ function showCloseConfirm(payload) {
 }
 
 function hideCloseConfirm(force) {
+  // ★ force 只认真正的 true：click 事件对象也是真值——曾把「取消」钮的 MouseEvent
+  //   当 force → 不 disarm → 主进程键盘武装残留 → 之后任意回车（如改名回车）直接关窗
+  var _force = force === true;
   // ★ 1s 防抖：刚弹出时不能取消（取消/Esc/遮罩点击），只能点确认
-  //   force=true → 确认退出，绕过防抖，直接关闭
-  if (!force && Date.now() < _closeConfirmUnblockAt) return;
+  //   _force → 确认退出，绕过防抖，直接关闭
+  if (!_force && Date.now() < _closeConfirmUnblockAt) return;
   _closeConfirmActive = false;
   if (_closeConfirmOverlay) {
     _closeConfirmOverlay.remove();
     _closeConfirmOverlay = null;
   }
   document.removeEventListener('keydown', _onCloseConfirmKey);
-  // ★ 通知主进程解除键盘武装（Enter 不再等于关闭）— 仅非 force 路径（force 后窗口即将关闭）
-  if (!force) {
-    var _bw = _shBridge;
-    if (_bw && _bw.window && _bw.window.closeConfirmDismissed) {
-      try { _bw.window.closeConfirmDismissed(); } catch (_) { }
-    }
+  // ★ 弹框没了就解除主进程键盘武装（Enter 不再等于关闭）——一切路径（取消 / Esc / 遮罩 / force）同此：
+  //   force 路径若漏掉，武装残留 → 返回窗口后第一次回车 = 凭空关窗（q572 实锤）
+  var _bw = _shBridge;
+  if (_bw && _bw.window && _bw.window.closeConfirmDismissed) {
+    try { _bw.window.closeConfirmDismissed(); } catch (_) { }
   }
 }
 

@@ -240,10 +240,39 @@ test('⑬ 标题栏三钮定稿：□ 直角 12×9 / ● 5×5 / ✕ 10×9 像素
         '● 禁再叠 transform：实测 margin-top:2px 与 margin-top:1px+translateY(1px) 逐像素完全相同，多一层是无意义复杂度');
 });
 
+test('⑭ 性能：50ms 光标采样不跑窗口巡检；图标矩形空结果也走 TTL 缓存', () => {
+    const tray = read('shell/tray.ts');
+    const tick = /function _hoverTick\(\)[\s\S]*?\n\}/.exec(tray);
+    assert.ok(tick, '必须保留 _hoverTick');
+    assert.ok(!/_absorbRestored\(\)/.test(tick[0]), '50ms 采样里不得再塞 _absorbRestored（降频到独立 1s 定时器）');
+    assert.ok(/setInterval\(_absorbRestored, ABSORB_POLL_MS\)/.test(tray), '外部还原巡检必须有独立 1s 节拍（show/restore 之外的兜底）');
+    const raw = /function _trayRaw\(\)[\s\S]*?\n\}/.exec(tray);
+    assert.ok(raw, '必须保留 _trayRaw');
+    assert.ok(/if \(now - _rectAt < RECT_TTL_MS\) \{ return _rectCache \|\| _lastRect; \}/.test(raw[0]),
+        'getBounds 空结果必须进负缓存（否则取不到矩形时每 50ms 一次 Shell_NotifyIconGetRect）');
+});
+
 test('⑩ 渲染进程真卡死时才强拆（活着就继续等用户点）', () => {
     const wm = read('shell/window-manager.ts');
     assert.ok(/function _armCloseHeal\(/.test(wm), '必须有关闭确认失联兜底');
     assert.ok(/function _rendererAlive\(/.test(wm), '强拆前必须探活（活着 = 用户还没点，绝不自作主张关窗）');
     const fn = /function _armCloseHeal\(win: BrowserWindow\): void \{[\s\S]*?\n\}/.exec(wm);
     assert.ok(fn && /if \(alive\) \{/.test(fn[0]), '探活成功必须保留弹框继续等');
+});
+
+test('⑮ 弹框一消失就 disarm：取消钮不得把 MouseEvent 当 force（q572 回车关窗事故）', () => {
+    const shell = read('server-app/core/shell.js');
+    // 取消钮直接挂 hideCloseConfirm = 把 click 的事件对象当 force 传（真值）→ 跳过 closeConfirmDismissed
+    // → 主进程 __qqqConfirmArmed 残留 → 之后任意回车（改名输入框）直接关窗
+    assert.ok(!/addEventListener\('click',\s*hideCloseConfirm\)/.test(shell),
+        '取消钮必须包一层函数：直接挂 hideCloseConfirm 会把 MouseEvent 当 force');
+    const fn = /function hideCloseConfirm\(force\) \{[\s\S]*?\n\}/.exec(shell);
+    assert.ok(fn, '必须保留 hideCloseConfirm');
+    assert.ok(/force === true/.test(fn[0]), 'force 只认真正的 true（事件对象/truthy 一律不算）');
+    assert.ok(/closeConfirmDismissed/.test(fn[0]), 'hideCloseConfirm 必须通知主进程解除键盘武装');
+    assert.ok(!/if \(!force\) \{[\s\S]*closeConfirmDismissed/.test(fn[0]),
+        'disarm 不得藏在 if (!force) 里（force 路径（托盘收起）同样必须解除武装）');
+    const wm = read('shell/window-manager.ts');
+    assert.ok(/did-start-navigation'[\s\S]*__qqqConfirmArmed = false/.test(wm),
+        '外壳文档整页换页（硬刷新/崩溃重载）必须同步解除键盘武装');
 });

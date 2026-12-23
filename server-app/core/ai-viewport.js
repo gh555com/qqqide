@@ -25,6 +25,7 @@
   let projects = []; // [{path, name}]
   let container = null;
   let activeDropdown = null; // currently visible dropdown element
+  let _ddFocusLast = true;   // 下拉在场期间的窗口焦点快照（打开瞬间种子，列表关闭即停采样）
   let activeSubmenus = [];   // all open submenu elements
 
   // ── git 未提交计数 badge ──
@@ -1615,6 +1616,7 @@
     _stampDepth(dd, 1);
     document.body.appendChild(dd);
     activeDropdown = dd;
+    _ddFocusLast = document.hasFocus();
     _ddContourWatch();  // ★ 集合描边：新列加入 → 重算外轮廓
     // ★ 遮罩 + 冻结 iframe（点击外部关闭）
     _aivEnsureBackdrop();
@@ -2270,6 +2272,7 @@
 
     document.body.appendChild(dd);
     activeDropdown = dd;
+    _ddFocusLast = document.hasFocus();
     _ddContourWatch();  // ★ 集合描边：新列加入 → 重算外轮廓
     // ★ 遮罩 + 冻结 iframe（点击外部关闭）
     _aivEnsureBackdrop();
@@ -2611,10 +2614,11 @@
     });
     // 窗口失焦轮询兜底（100ms 间隔）：只认「焦点 → 失焦」落差收口（关掉失焦前已打开的列表）；
     // 无焦点 hover 打开的列表保留可见（展开手势与焦点无关——未激活窗口里列表恒可看）
-    var _ddFocusLast = document.hasFocus();
+    // ★ 只在下拉在场期间采样（打开瞬间已种子 _ddFocusLast）：没有列表 = 无物可收，不再 10Hz 常驻整个窗口寿命
     setInterval(function () {
+      if (!activeDropdown) return;
       var f = document.hasFocus();
-      if (activeDropdown && _ddFocusLast && !f) _dismissDropdown();
+      if (_ddFocusLast && !f) _dismissDropdown();
       _ddFocusLast = f;
     }, 100);
 

@@ -514,11 +514,16 @@
 		var scope = 'iframe:roam';
 		document.addEventListener('keydown', function(e) {
 			// ★ 悬浮预览层打开期间（主窗口广播 qqqide-overlay-state）：Roam 一切快捷键整体让路——
-			//   唯一例外 q/w 反向转发给预览层翻页（与层内键帽同源）；Ctrl/Meta 标准剪贴板组合不吞。
+			//   例外：q/w 反向转发给预览层翻页（与层内键帽同源）；纯 Ctrl+C 反向转发（图片模式 = mem）；其余 Ctrl/Meta 标准剪贴板组合不吞。
 			if (window.__qqqOvOpen) {
 				var _ovk = (e.key || '').toLowerCase();
 				if ((_ovk === 'q' || _ovk === 'w') && !e.ctrlKey && !e.metaKey && !e.altKey) {
 					try { parent.postMessage({ type: 'qqqide-overlay-nav', dir: _ovk === 'q' ? -1 : 1 }, '*'); } catch (_) { }
+				}
+				// 层打开期间（被层遮住）：Ctrl+C 反向转发——图片模式 = mem（层内按 q/w 可翻页的同一态）
+				if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (_ovk === 'c' || e.code === 'KeyC')) {
+					e.preventDefault();
+					try { parent.postMessage({ type: 'qqqide-overlay-copy' }, '*'); } catch (_) { }
 				}
 				if (!e.ctrlKey && !e.metaKey) { e.preventDefault(); }
 				return;

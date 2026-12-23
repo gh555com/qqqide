@@ -729,7 +729,10 @@ var CardPool = (function () {
         var _nodes = mutations[_mi].addedNodes;
         for (var _ni = 0; _ni < _nodes.length; _ni++) {
           var _node = _nodes[_ni];
-          if (_node.nodeType === 1) _populateImgInfos(_node);
+          // ★ 叶子元素（无子元素且本体不是 .table-wrap）不可能含可挂载对象 → 免去一趟全子树扫描
+          if (_node.nodeType === 1 && (_node.firstElementChild || (_node.classList && _node.classList.contains('table-wrap')))) {
+            _populateImgInfos(_node);
+          }
         }
       }
     });

@@ -979,10 +979,12 @@
   if ($clk) {
     // 首次校准
     calibrateFromPublicTime();
-    // 每 1 分钟重新校准
-    setInterval(calibrateFromPublicTime, 60000);
+    // 每 1 分钟重新校准（隐藏期不敲：屏上无钟，回前台后下一拍自然对准）
+    setInterval(function () { if (!document.hidden) calibrateFromPublicTime(); }, 60000);
 
     var tick = function () {
+      // ★ 隐藏期不写 DOM：托盘驻留窗关了后台节流，秒针会每秒刷一次 textContent（不可见却照刷）
+      if (document.hidden) return;
       pollSseAnchor(); // 每秒检查是否有新的 SSE 时间（最高优先级）
       var utcMs = getCalibratedUtcMs();
       var d = new Date(utcMs);
@@ -993,6 +995,7 @@
     };
     tick();
     setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
   }
 
   // ═══ 窄窗口退避（实测级联 v2 · 2026-10-02：4 级 → 8 级 + 增量重算，稳态零 DOM 写）═══════════

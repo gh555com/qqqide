@@ -163,7 +163,8 @@
         var addedNodes = mutations[i].addedNodes;
         for (var j = 0; j < addedNodes.length; j++) {
           var node = addedNodes[j];
-          if (node.nodeType === 1) {
+          // ★ 叶子元素（且本体不是输入框）不可能包含输入框 → 直接放过（流式渲染每帧几十个 span/div）
+          if (node.nodeType === 1 && (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA' || node.firstElementChild)) {
             autoAttach(node);
           }
         }
@@ -606,6 +607,9 @@
   }
 
   // ── 自动扫描挂载 ──
+  // ★ 一个合并选择器一趟扫完（原先两次 querySelectorAll = 两遍全子树遍历，且挂在 body 级
+  //   MutationObserver 上——流式渲染的每个新增元素都要付两遍）
+  var _SCAN_SEL = 'input[type="text"], input:not([type]), input[type="search"], input[type="email"], input[type="url"], input[type="number"], textarea';
   function autoAttach(root) {
     if (!root) root = document;
     // 扫描 root 本身
@@ -614,19 +618,11 @@
     }
     // 扫描子树
     if (root.querySelectorAll) {
-      var inputs = root.querySelectorAll('input[type="text"], input:not([type]), textarea');
+      var inputs = root.querySelectorAll(_SCAN_SEL);
       for (var i = 0; i < inputs.length; i++) {
         var el = inputs[i];
         if (!_isInsideMonaco(el) && !_hasState(el)) {
           attach(el);
-        }
-      }
-      // 也扫描 search/email/url/number 等 input 类型
-      var otherInputs = root.querySelectorAll('input[type="search"], input[type="email"], input[type="url"], input[type="number"]');
-      for (var j = 0; j < otherInputs.length; j++) {
-        var el2 = otherInputs[j];
-        if (!_isInsideMonaco(el2) && !_hasState(el2)) {
-          attach(el2);
         }
       }
     }

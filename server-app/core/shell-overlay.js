@@ -95,6 +95,31 @@ function bootAiOverlay() {
     return b;
   }
 
+  // ★ 自定义高对比度瞬间弹出 tooltip（跟随光标）——唯一节点：关闭钮 '= Right Click' 与
+  //   mem 钮 '= Ctrl+C' 共用同一枚（同款黑底金框金字；只换字，禁第二套样式）。
+  var _ovTip = document.createElement('div');
+  _ovTip.style.cssText = 'display:none;position:fixed;z-index:100001;pointer-events:none;' +
+    'background:#000;color:#ffd301;padding:4px 10px;font-size:12px;font-weight:700;' +
+    'font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;border:2px solid #ffd301;border-radius:4px;white-space:nowrap;' +
+    'line-height:1.4;' +
+    'box-shadow:0 2px 8px rgba(0,0,0,0.8);';
+  document.body.appendChild(_ovTip);
+  function _ovBindTip(el, text) {
+    el.addEventListener('mouseenter', function (e) {
+      _ovTip.textContent = text;
+      _ovTip.style.display = '';
+      _ovTip.style.left = (e.clientX + 16) + 'px';
+      _ovTip.style.top = (e.clientY - 36) + 'px';
+    });
+    el.addEventListener('mousemove', function (e) {
+      _ovTip.style.left = (e.clientX + 16) + 'px';
+      _ovTip.style.top = (e.clientY - 36) + 'px';
+    });
+    el.addEventListener('mouseleave', function () {
+      _ovTip.style.display = 'none';
+    });
+  }
+
   var zoomScale = 1.0;
   // ★ 缩放域 1%~6400%（滚轮/±钮/指示钮共用边界，唯一常量）；放大超 1:1 一律 pixelated 原始像素
   var _OV_ZOOM_MAX = 64, _OV_ZOOM_MIN = 0.01;
@@ -386,7 +411,9 @@ function bootAiOverlay() {
   });
 
   // ★ 图片专用三按钮——标签恒英文小写 mem/file/path（用户定案：全语言百分百统一、免 i18n）；仅图片预览显示，表格/代码块隐藏
-  var memBtn = tbBtn('mem', window._i('shell.overlay.memTitle', '图片进入内存（剪贴板图像），可直接粘贴到聊天或画布'));
+  //   mem 钮悬停 = 与关闭钮同款 tooltip（唯一 _ovBindTip 机器），只换字 '= Ctrl+C'（提示键盘同源快捷键）
+  var memBtn = tbBtn('mem', '');
+  _ovBindTip(memBtn, '= Ctrl+C');
   var fileBtn = tbBtn('file', window._i('shell.overlay.fileTitle', '复制图片文件，可粘贴到聊天/Roam/资源管理器'));
   var pathBtn = tbBtn('path', window._i('shell.overlay.pathTitle', '复制图片路径'));
 
@@ -450,7 +477,8 @@ function bootAiOverlay() {
 
 
   // 内存 — 图片进剪贴板（图像数据），可直接粘贴到聊天/画布
-  memBtn.addEventListener('click', function () {
+  // ★ 唯一实现：mem 钮 与 图片模式 Ctrl+C（含被遮 iframe 转发的 Ctrl+C）共用这一处（禁第二套复制）
+  function _ovMemCopy() {
     var src = _currentOverlayImgSrc();
     if (!src) { _ovQoast(window._i('shell.overlay.copyFailed', '复制失败'), 'error'); return; }
     var p = _ovLocalPath || _localPathFromSrc(src);
@@ -461,7 +489,8 @@ function bootAiOverlay() {
     bridge.clipboard.writeImage(payload).then(function (ok) {
       _ovQoast(ok ? window._i('shell.overlay.memOk', '图片已进入内存，可直接粘贴') : window._i('shell.overlay.copyFailed', '复制失败'), ok ? 'success' : 'error');
     }).catch(function () { _ovQoast(window._i('shell.overlay.copyFailed', '复制失败'), 'error'); });
-  });
+  }
+  memBtn.addEventListener('click', _ovMemCopy);
 
   // 文件 — 复制图片文件本体（CF_HDROP），可粘贴到聊天/Roam/资源管理器
   fileBtn.addEventListener('click', function () {
@@ -529,27 +558,8 @@ function bootAiOverlay() {
     'background:rgba(220,50,47,0.5); border-color:rgba(220,50,47,0.7);');
   closeBtnEl.addEventListener('click', close);
 
-  // ★ 自定义高对比度瞬间弹出 tooltip，跟随光标
-  var _closeTt = document.createElement('div');
-  _closeTt.textContent = '= Right Click';
-  _closeTt.style.cssText = 'display:none;position:fixed;z-index:100001;pointer-events:none;' +
-    'background:#000;color:#ffd301;padding:4px 10px;font-size:12px;font-weight:700;' +
-    'font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;border:2px solid #ffd301;border-radius:4px;white-space:nowrap;' +
-    'line-height:1.4;' +
-    'box-shadow:0 2px 8px rgba(0,0,0,0.8);';
-  document.body.appendChild(_closeTt);
-  closeBtnEl.addEventListener('mouseenter', function (e) {
-    _closeTt.style.display = '';
-    _closeTt.style.left = (e.clientX + 16) + 'px';
-    _closeTt.style.top = (e.clientY - 36) + 'px';
-  });
-  closeBtnEl.addEventListener('mousemove', function (e) {
-    _closeTt.style.left = (e.clientX + 16) + 'px';
-    _closeTt.style.top = (e.clientY - 36) + 'px';
-  });
-  closeBtnEl.addEventListener('mouseleave', function () {
-    _closeTt.style.display = 'none';
-  });
+  // 关闭钮悬停 = 自定义高对比度 tooltip（'= Right Click'；节点/样式见 _ovBindTip 唯一机器）
+  _ovBindTip(closeBtnEl, '= Right Click');
 
   // 右键关闭
   overlay.addEventListener('contextmenu', function (e) {
@@ -1134,7 +1144,7 @@ function bootAiOverlay() {
     try { _ovTxAbort(); } catch (_) { }
     try { _ovClearHighlights(); } catch (_) { }
     try { _ovRotHintHide(); } catch (_) { }
-    _closeTt.style.display = 'none';
+    _ovTip.style.display = 'none';
     overlay.style.display = 'none';
     dpad.style.display = 'none';
     contentEl.innerHTML = '';
@@ -1154,14 +1164,25 @@ function bootAiOverlay() {
     if (e.target === overlay) close();
   });
 
-  // ★ Ctrl+C：让浏览器原生处理（tabIndex=-1 防焦点窃取已确保原生复制通路畅通）
-  //    不设自定义拦截 — preventDefault 会阻断浏览器维持选区，导致黄色高亮消失
+  // ★ Ctrl+C：表格/代码块模式让浏览器原生处理（不拦不 preventDefault — 否则会阻断浏览器维持选区，
+  //    黄色高亮会消失）；图片模式 = mem（同一下 Ctrl+C 即「图片进内存」——详下方分支）。
   //    Escape 仍然手动处理
   document.addEventListener('keydown', function (e) {
     if (overlay.style.display === 'none') return;
     if (e.key === 'Escape') { close(); return; }
     var _et = e.target;
     if (_et && (_et.tagName === 'INPUT' || _et.tagName === 'TEXTAREA' || _et.isContentEditable)) return;
+    // ★ Ctrl+C = mem（2026-12-23 用户定案）：悬浮层持焦点（= q/w 可翻页的同一态）且是图片模式才接管；
+    //    表格/代码块（_ovTablePanMode）一律不拦 → 让路给浏览器原生文本复制（选区/高亮照旧）。
+    //    与底部 mem 钮同一台机器（_ovMemCopy）；按住连发只成交一次（e.repeat 只吞不重做）。
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+      var _ekc = String(e.key || '').toLowerCase();
+      if ((_ekc === 'c' || e.code === 'KeyC') && !_ovTablePanMode) {
+        e.preventDefault();
+        if (!e.repeat) _ovMemCopy();
+        return;
+      }
+    }
     // ★ 喂面板快捷键 a / Shift+A / Alt+A = 中 / 左 / 右 面板（与顶行三颗钮同一台机器：手不离开键盘）
     //    只在顶行真在场（图片模式 + 有本地文件）时接管；表格/代码块/内存图按 a 一律不管
     //    （Ctrl+A 是原生全选，绝不得拦——故先排 ctrl/meta）
@@ -1525,6 +1546,13 @@ function bootAiOverlay() {
       if (overlay.style.display === 'none') return;
       var _nd = Number(e.data.dir);
       if (_nd === 1 || _nd === -1) _ovNavStep(_nd);
+      return;
+    }
+    // ★ 被遮 iframe 反向转发 Ctrl+C（2026-12-23）：层打开期间（= q/w 可翻页的同一态）图片模式 Ctrl+C 同样 = mem；
+    //    表格/代码块不接管（原生复制照旧）
+    if (e.data && e.data.type === 'qqqide-overlay-copy') {
+      if (overlay.style.display === 'none' || _ovTablePanMode) return;
+      _ovMemCopy();
       return;
     }
     if (!e.data || e.data.type !== 'qqqide-overlay') return;

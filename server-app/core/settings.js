@@ -606,8 +606,7 @@
 
   function _onInterpClick(t) {
     var st = _interpState[t];
-    // ★ 跨域互斥（2026-10-10）：文件关联〔设为默认〕进行中禁点——防两域并发写同一默认槽位
-    if (!st || st.busy || _faBusy) return;
+    if (!st || st.busy) return;
     var pfx = (t === 'node') ? 'settings.nodeInterp.' : 'settings.pyInterp.';
     var bridge = null;
     try { bridge = window.qqqideBridge && window.qqqideBridge.sysPy; } catch (e) { /* ignore */ }
@@ -904,14 +903,9 @@
   // ── ★ 文件关联（文本/代码 · 编辑器域，2026-10-07）──
   //   语义与系统解释器行同哲学：单向可反复——不打勾/无状态角标/无解除；按钮恒 = 「设为默认」，
   //   可一遍又一遍重夺。结果消息恒走 qoast（面板零行内文字）；partial 带〔打开系统设置〕兜底。
-  //   ★ 解释器族跳过（2026-10-10 用户定案）：点击时逐族实时查真值（sysPy.check，与解释器行同源）——
-  //   .py/.pyw 已由系统 Python 接管 / .js/.mjs/.cjs 已由系统 Node 接管 → 该整族剔除不夺
-  //   （确认框与结果如实报跳过数）；真值无法确认 → 如实取消（禁静默误夺）；反向点解释器恒可夺回。
-  var _FA_INTERP_FAMILIES = [
-    { target: 'python', exts: ['.py', '.pyw'] },
-    { target: 'node', exts: ['.js', '.mjs', '.cjs'] }
-  ];
-  var _FA_TOTAL = 72;   // 目录未就绪时的回退基数（真值恒以壳层目录为准）
+  //   ★ 解释器族（.py/.pyw/.js/.mjs/.cjs）已退族（2026-12-23）：静态归「系统解释器」域，不在本族目录里——
+  //   两域零交集，点〔设为默认〕无需探测/跳过（与「系统解释器」按钮互不干扰）。
+  var _FA_TOTAL = 67;   // 目录未就绪时的回退基数（真值恒以壳层目录为准）
   // 组名中文回退（短标签；真值仍以 zh.json 为准，其余语言部署链自动翻译）
   var _FA_GROUP_LABEL = { text: '文本 / 标记', config: '配置 / 数据', web: 'Web', lang: '编程语言', misc: '查询 / 构建 / 其他' };
 
@@ -1114,7 +1108,7 @@
     h += '<span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:8px; height:8px; background:' + green + ';"></span>' + _i('settings.faEditor.legendTaken', '当前真的是 qd 打开') + '</span>';
     h += '<span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:8px; height:8px; border:2px solid ' + green + '; box-sizing:border-box;"></span>' + _i('settings.faEditor.legendCand', '仅在「打开方式」列表') + '</span>';
     h += '</div>';
-    h += '<div style="font-size:10px; color:' + textDim + '; line-height:1.45; margin-top:4px; white-space:normal;">' + _i('settings.faEditor.interpNote', '.py/.pyw 与 .js/.mjs/.cjs 若已由系统解释器接管，点〔设为默认〕时自动跳过（不夺）') + '</div>';
+
     return h;
   }
   function _faRenderCard() {
@@ -1149,105 +1143,54 @@
     if (n2) n2.addEventListener('click', function (e) { if (e) e.preventDefault(); _faSetAll(false); });
   }
 
-  function _faTryCheck(sysB, target, tries) {
-    var p = null;
-    try { p = sysB.check(target); } catch (e) { return Promise.resolve(null); }
-    return Promise.resolve(p).then(function (res) {
-      if (res && res.ok !== true && res.code === 'busy' && tries > 0) {
-        return new Promise(function (r) { setTimeout(r, 700); }).then(function () { return _faTryCheck(sysB, target, tries - 1); });
-      }
-      return res;
-    }, function () { return null; });
-  }
-
   function _onFaClick() {
-    // ★ 跨域互斥（2026-10-10）：任一解释器目标操作/引导中禁点——防并发写同槽位（含引导期中途完成）
-    if (_faBusy || _interpState.python.busy || _interpState.node.busy) return;
+    if (_faBusy) return;
     var bridge = null;
     try { bridge = window.qqqideBridge && window.qqqideBridge.fileAssoc; } catch (e) { /* ignore */ }
     if (!bridge || !bridge.applyEditor) {
       _pyQoast(_i('settings.faEditor.needRestart', '需重启本窗口后可用'), 'error');
       return;
     }
-    var sysB = null;
-    try { sysB = window.qqqideBridge && window.qqqideBridge.sysPy; } catch (e) { /* ignore */ }
-    var canCheck = !!(sysB && typeof sysB.check === 'function');
+    // ★ 参与族计数以壳层目录为准（1 by 1 不参与的已在壳层剔除；解释器族已退族，无需再探测）
+    var activeN = _faActiveCount();
+    if (activeN <= 0) {
+      _pyQoast(_i('settings.faEditor.noneSelected', '没有勾选任何类型——可在 1 by 1 里勾回来'), 'error');
+      return;
+    }
     _faBusy = true;
     _renderPanel();
-    var _probe = canCheck
-      ? _faTryCheck(sysB, 'python', 3).then(function (rp) {
-          return _faTryCheck(sysB, 'node', 3).then(function (rn) { return [rp, rn]; });
-        })
-      : Promise.resolve(null);
-    _probe.then(function (rs) {
-      var skip = [];
-      if (canCheck) {
-        var unknown = false;
-        for (var i = 0; i < rs.length; i++) { if (!rs[i] || rs[i].ok !== true) unknown = true; }
-        if (unknown) {
-          _faBusy = false;
-          _renderPanel();
-          _pyQoast(_i('settings.faEditor.checkFail', '无法确认系统解释器状态，请稍后重试'), 'error');
+    _interpConfirm(
+      _i('settings.faEditor.confirmTitle', '你选择了「将 qd 设为默认打开方式」'),
+      _i('settings.faEditor.confirmBody', '将接管 {n} 类文本/代码的默认打开方式：双击直接用 qd 打开。', { n: activeN })
+    ).then(function (go) {
+      if (!go) { _faBusy = false; _renderPanel(); return; }
+      Promise.resolve(bridge.applyEditor()).then(function (r) {
+        _faBusy = false;
+        _renderPanel();
+        if (!r || !r.ok) {
+          if (r && r.code === 'unsupported') { _pyQoast(_i('settings.faEditor.unsupported', '当前系统暂不支持此功能'), 'error'); }
+          else { _pyQoast(_i('settings.faEditor.fail', '操作失败：{e}', { e: (r && (r.code || r.reason)) || '?' }), 'error'); }
           return;
         }
-        for (var j = 0; j < _FA_INTERP_FAMILIES.length; j++) {
-          if (rs[j].mode === 'ours') { skip = skip.concat(_FA_INTERP_FAMILIES[j].exts); }
+        var taken = r.taken || 0, total = r.total || 0;
+        if (total > 0 && taken >= total) {
+          _pyQoast(_i('settings.faEditor.okAll', '已接管 {n} 类文本/代码格式 ✓', { n: total }), 'success');
+        } else {
+          try {
+            window.qqqideQoast.show(_i('settings.faEditor.okPartial', '已接管 {n}/{m} 类；其余被系统保护拦截', { n: taken, m: total }), {
+              type: 'warning', duration: 6000,
+              actions: [{
+                label: _i('settings.faEditor.openSettings', '打开系统设置'),
+                onClick: function () { try { bridge.settings(); } catch (e2) { /* ignore */ } }
+              }]
+            });
+          } catch (e2) { /* ignore */ }
         }
-      }
-      // ★ 参与族计数以壳层目录为准（1 by 1 不参与的已在壳层剔除；此处只管解释器跳过数）
-      var activeN = _faActiveCount();
-      if (activeN <= 0) {
+        _faRefreshStates();   // 明细角标随真值刷新（谁刚被接管一目了然）
+      }, function () {
         _faBusy = false;
         _renderPanel();
-        _pyQoast(_i('settings.faEditor.noneSelected', '没有勾选任何类型——可在 1 by 1 里勾回来'), 'error');
-        return;
-      }
-      var take = Math.max(0, activeN - skip.length);
-      if (take <= 0) {
-        _faBusy = false;
-        _renderPanel();
-        _pyQoast(_i('settings.faEditor.allSkipped', '勾选的类型都已由系统解释器接管，无需设置'), 'info');
-        return;
-      }
-      var body = skip.length
-        ? _i('settings.faEditor.confirmBodySkip', '将接管 {n} 类文本/代码的默认打开方式：双击直接用 qd 打开。（{k} 类已由系统解释器接管，保持双击运行）', { n: take, k: skip.length })
-        : _i('settings.faEditor.confirmBody', '将接管 {n} 类文本/代码的默认打开方式：双击直接用 qd 打开。', { n: take });
-      _interpConfirm(_i('settings.faEditor.confirmTitle', '你选择了「将 qd 设为默认打开方式」'), body).then(function (go) {
-        if (!go) { _faBusy = false; _renderPanel(); return; }
-        Promise.resolve(bridge.applyEditor(skip)).then(function (r) {
-          _faBusy = false;
-          _renderPanel();
-          if (!r || !r.ok) {
-            if (r && r.code === 'unsupported') { _pyQoast(_i('settings.faEditor.unsupported', '当前系统暂不支持此功能'), 'error'); }
-            else { _pyQoast(_i('settings.faEditor.fail', '操作失败：{e}', { e: (r && (r.code || r.reason)) || '?' }), 'error'); }
-            return;
-          }
-          var taken = r.taken || 0, total = r.total || 0;
-          var skippedN = (r.skipped && r.skipped.length) || 0;
-          if (total > 0 && taken >= total) {
-            _pyQoast(skippedN
-              ? _i('settings.faEditor.okAllSkip', '已接管 {n} 类文本/代码格式 ✓；{k} 类保持双击运行（系统解释器）', { n: total, k: skippedN })
-              : _i('settings.faEditor.okAll', '已接管 {n} 类文本/代码格式 ✓', { n: total }), 'success');
-          } else {
-            try {
-              window.qqqideQoast.show(skippedN
-                ? _i('settings.faEditor.okPartialSkip', '已接管 {n}/{m} 类；{k} 类保持双击运行（系统解释器）；其余被系统保护拦截', { n: taken, m: total, k: skippedN })
-                : _i('settings.faEditor.okPartial', '已接管 {n}/{m} 类；其余被系统保护拦截', { n: taken, m: total }), {
-                type: 'warning', duration: 6000,
-                actions: [{
-                  label: _i('settings.faEditor.openSettings', '打开系统设置'),
-                  onClick: function () { try { bridge.settings(); } catch (e2) { /* ignore */ } }
-                }]
-              });
-            } catch (e2) { /* ignore */ }
-          }
-          _interpSilentProbe();   // 真值复查（双保险：解释器行徽章随真值收敛）
-          _faRefreshStates();   // 明细角标随真值刷新（谁刚被接管一目了然）
-        }, function () {
-          _faBusy = false;
-          _renderPanel();
-          _pyQoast(_i('settings.faEditor.fail', '操作失败：{e}', { e: 'bridge' }), 'error');
-        });
+        _pyQoast(_i('settings.faEditor.fail', '操作失败：{e}', { e: 'bridge' }), 'error');
       });
     });
   }
@@ -1963,7 +1906,7 @@
             ? _i(_pfx + _busyKey, _busyFb)
             : _i(_pfx + 'btn', _t === 'node' ? '做系统 Node 解释器' : '做系统 Python 解释器');
           html += '<div style="flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:6px;">';
-          var _interpOff = (_st.busy || _faBusy);   // ★ 跨域互斥（2026-10-10）：文件关联进行中禁点
+          var _interpOff = _st.busy;
           html += '<button id="' + _interpCols[_ic][1] + '" ' + (_interpOff ? 'disabled ' : '') + 'style="width:100%; box-sizing:border-box; min-height:58px; padding:10px 12px; position:relative; display:flex; align-items:center; justify-content:center; border:1px solid ' + _skin.c + '; border-radius:3px; background:transparent; color:' + _skin.c + '; font-size:13px; font-weight:bold; line-height:1.35; white-space:normal; word-break:break-word; text-align:center;"' + (_interpOff ? '' : ' onmouseover="this.style.background=&quot;' + _skin.hov + '&quot;" onmouseout="this.style.background=&quot;transparent&quot;"') + '>';
           html += _btnText;
           // ★ 选中态徽章（用户定案）：内置解释器接管中 → 右下角圆+大勾
@@ -2013,11 +1956,10 @@
         }
       } else if (def.type === 'fileassoc') {
         // ★ 文件关联行：头行 = 标题 + 说明（自动维护）+ 右侧 1 by 1；此处按钮区 = 〔设为默认〕；
-        //   参与族夺默认（72 类文本/代码 − 1 by 1 不参与 − 系统解释器族）；
+        //   参与族夺默认（67 类文本/代码 − 1 by 1 不参与；解释器族 5 类已退族，与本行无交集）；
         //   1 by 1 明细（同音量卡片）= 逐扩展勾选 / 组半选态 / 真值角标（绿点 = 当前真是 qd 打开）
-        //   ★ 跨域互斥：任一解释器目标操作/引导中禁点（防并发写同槽位）
         html += '<div style="display:flex; align-items:center; gap:12px;">';
-        html += '<button id="qqq-fa-editor-btn" ' + ((_faBusy || _interpState.python.busy || _interpState.node.busy) ? 'disabled ' : '') + 'style="flex:1 1 0; box-sizing:border-box; min-height:38px; padding:8px 12px; display:flex; align-items:center; justify-content:center; border:1px solid ' + accent + '; border-radius:3px; background:transparent; color:' + accent + '; font-size:13px; font-weight:bold; line-height:1.35; white-space:normal; word-break:break-word; text-align:center;">';
+        html += '<button id="qqq-fa-editor-btn" ' + (_faBusy ? 'disabled ' : '') + 'style="flex:1 1 0; box-sizing:border-box; min-height:38px; padding:8px 12px; display:flex; align-items:center; justify-content:center; border:1px solid ' + accent + '; border-radius:3px; background:transparent; color:' + accent + '; font-size:13px; font-weight:bold; line-height:1.35; white-space:normal; word-break:break-word; text-align:center;">';
         html += _faBusy ? _i('settings.faEditor.btnBusy', '正在设置…') : _i('settings.faEditor.btn', '设为默认');
         html += '</button>';
         html += '</div>';
@@ -2330,6 +2272,18 @@
       if (_$overlay && _$overlay.style.display !== 'none') _renderPanel();
       if (_tierOverlay && _tierOverlay.style.display !== 'none') _renderTierPopup();
     });
+    // ★ 退族归还轻提示（一次性）：首启自愈把 .py/.pyw/.js/.mjs/.cjs 交还系统 → 壳层经 sync 频道喊一声
+    try {
+      var _faSB = window.qqqideBridge && window.qqqideBridge.sync;
+      if (_faSB && _faSB.onMessage) {
+        _faSB.onMessage(function (ch, data) {
+          if (ch !== 'fa-editor:released') return;
+          var exts = (data && data.exts) || [];
+          if (!exts.length) return;
+          _pyQoast(_i('settings.faEditor.releasedBoot', '文件关联调整：{list} 不再由 qd 接管（双击回到系统默认程序）', { list: exts.join(' ') }), 'info');
+        });
+      }
+    } catch (_) { /* ignore */ }
   }
 
   // 自动初始化（DOM 就绪后）

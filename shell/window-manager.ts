@@ -650,6 +650,12 @@ export function openDevToolsTracked(win: BrowserWindow): void {
         }
     });
 
+    // ★ 外壳文档整页换页（硬刷新 / 崩溃重载）→ 确认框随页面一起没了：键盘武装同步解除
+    //   （残留 = 换页后第一次回车凭空关窗；子帧导航不算）
+    win.webContents.on('did-start-navigation', (_e: any, _url: string, _inFrame: boolean, isMain: boolean) => {
+        if (isMain) { try { (win as any).__qqqConfirmArmed = false; } catch { /* ignore */ } }
+    });
+
     // ★ 渲染进程崩溃监控 + 自动恢复 (2026-08-08 F13):
     //   崩溃(含 V8 OOM) → 记录 reason + exitCode 到 Data/alphal/render-crash.log → 防抖 3s 自动 reload
     //   窗口不消失; 下次崩溃即可凭 reason 实锤根因 ('oom' = V8 堆耗尽)

@@ -2,21 +2,23 @@
 
 // ============================================================================
 // fa-editor.ts — 文本/代码文件关联（编辑器域）机器（2026-10-07 q422 定案）
-//   ① 候选注册（A+ 恒开）：把 ~72 类文本/代码格式填进系统「打开方式」候选面——
+//   ① 候选注册（A+ 恒开）：把 67 类文本/代码格式填进系统「打开方式」候选面——
 //      Windows：ProgID(qqqide.editor) + 每扩展 OpenWithProgids + Capabilities/RegisteredApplications
 //      + Applications\<exe>\SupportedTypes（应用级命令 = --qqqide-open，按扩展分流编辑器/播放器）；
 //      mac：打包期 Info.plist CFBundleDocumentTypes 声明（LSHandlerRank=Alternate）+ 运行期 LSRegisterURL；
 //      Linux：~/.local/share/applications/qqqide-editor.desktop（MimeType 全量声明）+ update-desktop-database。
 //   ② 设为默认：设置面板行〔设为默认〕→ 参与族夺默认（Win UserChoice hash 强写 /
 //      mac LSSetDefaultRoleHandlerForContentType / Linux xdg-mime default）。
-//   ★ `1 by 1` 明细（设置行右上角同音量）：五组 72 类逐扩展勾选 = 参与 / 不参与本族。
+//   ★ `1 by 1` 明细（设置行右上角同音量）：五组 67 类逐扩展勾选 = 参与 / 不参与本族。
 //      不参与清单唯一持有者 = 本模块（OS 级共享目录 fa-editor-prefs.json）；变更 → faEditorReconcile
 //      立即归还掉队者 + 按参与族重注册（禁「关掉了又被启动自愈注册回来」）。
 //   ★ 族内退出（归还）：状态清单比对 → 掉队者一律 faEditorRelease（撤候选面 + 把默认槽位改回原主——
 //      html 族找回已装浏览器，其余删 UserChoice 交系统）；app 级 ProgId（Applications\<exe>）也算我方。
-//      ★ 解释器族跳过（2026-10-10 用户定案）：.py/.pyw（Python 族）与 .js/.mjs/.cjs（Node 族）已被
-//      系统解释器接管时整族跳过不夺——skip 由渲染层实时 sysPy.check 逐族判定后传入 apply；
-//      register（A+ 自愈）恒全量（只碰候选面不碰默认）。冲突槽位契约详 arch/编辑器与粘贴 §11。
+//   ★ 解释器族永不入族（2026-12-23 退族）：.py/.pyw（Python）与 .js/.mjs/.cjs（Node）静态归
+//      系统解释器域（shell/ipc-syspy 的 SYSPY_PY_EXTS / SYSPY_NODE_EXTS）——一扩展名只属一个域，
+//      本族与它零交集（加载期断言）。不再有「点击那一刻探测谁接管 → skip 剔除」的概率仲裁。
+//      旧版写进 UserChoice 的这 5 类由首启自愈归还（并在渲染层轻提示一次）。
+//      冲突槽位契约详 arch/编辑器与粘贴 §11。
 //   ③ 启动自愈：每次启动后台静默重注册（状态键内容未变 → 纯读快路径零写入）——
 //      绿色包搬家/换盘/换 exe 后路径失效自动修复；与 `1 by 1` 变更共用 faEditorReconcile 一条链。
 //   ★ 双击链另一端 = main.ts 的 --qqqide-open 入口：冷启 argv → 就绪后投编辑器窗；
@@ -24,10 +26,10 @@
 //   ★ 媒体族 59 类归播放器域（ipc-fileassoc.ts ★ 钮）——两域各自独立 ProgID / 桌面条目，互不接手。
 //     （可播全谱更大：视频 20 + 音频 81；故不夺系统默认的 tracker/模块音乐只归可播表，不进本域对账）
 // ============================================================================
-import { app, ipcMain } from 'electron';
+import { app, ipcMain, BrowserWindow } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
-import { runPs, b64d } from './ipc-syspy';
+import { runPs, b64d, SYSPY_ALL_EXTS } from './ipc-syspy';
 import { FA_PS } from './fa-ps';
 import { faMacApply, faMacRegister, faMacEditorState } from './fa-mac';
 import { faLinuxApply, faLinuxState } from './fa-linux';
@@ -35,24 +37,33 @@ import { MEDIA_ASSOC_EXTS, faSerial } from './ipc-fileassoc';
 import { getDataDir, getOsBaseDir } from './portable-paths';
 import { EDITOR_PROGID, EDITOR_DESKTOP_ID, EDITOR_OPEN_MARK } from './fa-ids';
 
-// 「文本/代码」族（72 类；五组）。排除：可执行（.exe/.bat/.cmd/.lnk）、二进制文档
+// 「文本/代码」族（67 类；五组）。排除：可执行（.exe/.bat/.cmd/.lnk）、二进制文档
 // （.docx/.pdf——打开=乱码）、媒体族 59 类（归播放器域）、浏览器族网页（.html/.htm——系统默认归属
-// 是浏览器，夺来 = 用户上不了网；曾经入族，已整族退出并由启动自愈归还）。.ts 归此（TypeScript；播放器域已刻意排除）。
+// 是浏览器，夺来 = 用户上不了网；曾经入族，已整族退出并由启动自愈归还）、
+// 解释器族（.py/.pyw/.js/.mjs/.cjs——归「系统解释器」按钮，2026-12-23 退族）。
+// .ts 归此（TypeScript；播放器域已刻意排除）。
 // ★ 分组唯一真理源：`1 by 1` 明细面板按此五组渲染；平铺清单由它派生（禁两处各写一份）。
 export const EDITOR_ASSOC_GROUPS: { id: string; exts: string[] }[] = [
     // 文本 / 标记
     { id: 'text', exts: ['.md', '.markdown', '.mdx', '.txt', '.text', '.rst', '.org', '.tex', '.adoc', '.log'] },
     // 配置 / 数据
     { id: 'config', exts: ['.json', '.jsonc', '.json5', '.yaml', '.yml', '.toml', '.ini', '.cfg', '.conf', '.properties', '.csv', '.tsv', '.xml'] },
-    // Web（.html/.htm 不在此族——浏览器归属，详文件头）
-    { id: 'web', exts: ['.css', '.scss', '.sass', '.less', '.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.vue', '.svelte', '.astro', '.php'] },
-    // 编程语言
-    { id: 'lang', exts: ['.py', '.pyw', '.go', '.rs', '.c', '.h', '.cpp', '.cc', '.cxx', '.hpp', '.hxx', '.cs', '.java', '.kt', '.kts', '.swift', '.m', '.dart', '.lua', '.rb', '.pl', '.r', '.jl', '.scala', '.sh', '.bash', '.zsh', '.ps1', '.psm1'] },
+    // Web（.html/.htm 不在此族——浏览器归属；.js/.mjs/.cjs 不在此族——解释器归属，详文件头）
+    { id: 'web', exts: ['.css', '.scss', '.sass', '.less', '.jsx', '.ts', '.tsx', '.vue', '.svelte', '.astro', '.php'] },
+    // 编程语言（.py/.pyw 不在此族——解释器归属，详文件头）
+    { id: 'lang', exts: ['.go', '.rs', '.c', '.h', '.cpp', '.cc', '.cxx', '.hpp', '.hxx', '.cs', '.java', '.kt', '.kts', '.swift', '.m', '.dart', '.lua', '.rb', '.pl', '.r', '.jl', '.scala', '.sh', '.bash', '.zsh', '.ps1', '.psm1'] },
     // 查询 / 构建 / 其他
     { id: 'misc', exts: ['.sql', '.graphql', '.gql', '.proto', '.tf', '.svg'] },
 ];
 /** 全族平铺清单（= 五组派生，顺序恒 = 组序）——注册 / 夺默认 / 自愈 / 目录四处唯一消费面 */
 export const EDITOR_ASSOC_EXTS: string[] = EDITOR_ASSOC_GROUPS.reduce((a: string[], g) => a.concat(g.exts), [] as string[]);
+// ★ 静态不变量（加载期跑一次，零运行时开销）：编辑器族 ∩ 解释器族 = ∅。
+//   交集非空 = 两域会写同一 UserChoice 槽位（skip 探测链已删，没有仲裁者）→ 立刻大声报错。
+(() => {
+    const interp = new Set(SYSPY_ALL_EXTS.map((e) => e.toLowerCase()));
+    const hit = EDITOR_ASSOC_EXTS.filter((e) => interp.has(e.toLowerCase()));
+    if (hit.length) { console.error('[fa-editor] INVARIANT BROKEN: editor family overlaps interpreter family: ' + hit.join(',')); }
+})();
 
 // 域标识（ProgID / 桌面条目 ID / 打开标记）= shell/fa-ids.ts 唯一真理源
 // Capabilities 子键名：与播放器域分开持有（两域共用一个块 = ApplicationName 互相覆盖，
@@ -168,7 +179,7 @@ export function classifyExternalFiles(files: string[]): { text: string[]; media:
 }
 
 /** 结果形状（win / mac / linux 同形——UI 零分叉） */
-export interface FaEditorResult { ok: boolean; code?: string; total: number; taken: number; fails: string[]; skipped?: string[]; err?: string; detail?: string[] }
+export interface FaEditorResult { ok: boolean; code?: string; total: number; taken: number; fails: string[]; err?: string; detail?: string[] }
 
 /** 打开命令 = 当前进程 exe（绿色包 = gh555.com\joker.exe；dev = electron.exe + 项目根）。 */
 function _exeInfo(): { cmd: string; icon: string; appExe: string } {
@@ -181,29 +192,16 @@ function _exeInfo(): { cmd: string; icon: string; appExe: string } {
     };
 }
 
-/** A+ 注册 / B 夺默认 唯一入口（mode: register = 仅候选面；apply = 候选面 + 夺默认）。
- *  opts.skip = 解释器族剔除清单（apply 专用；渲染层实时判定；仅收本族合法扩展——其余一律忽略）。 */
-export async function faEditorApply(mode: 'register' | 'apply', opts?: { skip?: string[] }): Promise<FaEditorResult> {
+/** A+ 注册 / B 夺默认 唯一入口（mode: register = 仅候选面；apply = 候选面 + 夺默认）。 */
+export async function faEditorApply(mode: 'register' | 'apply'): Promise<FaEditorResult> {
     const active = _activeExts();
-    let exts = active;
-    let skipped: string[] = [];
-    if (mode === 'apply' && opts && Array.isArray(opts.skip) && opts.skip.length > 0) {
-        const set = new Set<string>();
-        for (const s of opts.skip) {
-            const e = String(s || '').trim().toLowerCase();
-            if (_EDITOR_SET.has(e)) { set.add(e); }
-        }
-        if (set.size > 0) {
-            skipped = active.filter((e) => set.has(e.toLowerCase()));
-            exts = active.filter((e) => !set.has(e.toLowerCase()));
-        }
-    }
+    const exts = active;
     // 参与族为空（`1 by 1` 全不选）= 合法的「全归还」终态：零扩展可注册/可夺，如实报空成功
     //   （禁把它当失败——否则用户取消全部勾选时面板会报「保存失败」而实际已归还完毕）
-    if (exts.length === 0) { return { ok: true, code: 'empty', total: 0, taken: 0, fails: [], skipped }; }
+    if (exts.length === 0) { return { ok: true, code: 'empty', total: 0, taken: 0, fails: [] }; }
     if (process.platform === 'darwin') {
         const r = (mode === 'apply') ? await faMacApply(exts) : await faMacRegister();
-        return { ok: !!r.ok, code: r.ok ? undefined : (r.code || 'apply-failed'), total: r.total || 0, taken: r.taken || 0, fails: r.fails || [], skipped, err: r.err };
+        return { ok: !!r.ok, code: r.ok ? undefined : (r.code || 'apply-failed'), total: r.total || 0, taken: r.taken || 0, fails: r.fails || [], err: r.err };
     }
     if (process.platform === 'linux') {
         const r = await faLinuxApply(exts, {
@@ -216,9 +214,9 @@ export async function faEditorApply(mode: 'register' | 'apply', opts?: { skip?: 
             neverTake: ['application/octet-stream', 'application/x-zerosize'],
             categories: 'Utility;TextEditor;Development;',
         });
-        return { ok: !!r.ok, code: r.ok ? undefined : (r.code || 'apply-failed'), total: r.total || 0, taken: r.taken || 0, fails: r.fails || [], skipped, err: r.err };
+        return { ok: !!r.ok, code: r.ok ? undefined : (r.code || 'apply-failed'), total: r.total || 0, taken: r.taken || 0, fails: r.fails || [], err: r.err };
     }
-    if (process.platform !== 'win32') { return { ok: false, code: 'unsupported', total: 0, taken: 0, fails: [], skipped }; }
+    if (process.platform !== 'win32') { return { ok: false, code: 'unsupported', total: 0, taken: 0, fails: [] }; }
     try {
         const x = _exeInfo();
         const r = await runPs(FA_PS, {
@@ -242,14 +240,13 @@ export async function faEditorApply(mode: 'register' | 'apply', opts?: { skip?: 
             total: parseInt(r.fields.TOTAL || '0', 10) || 0,
             taken: parseInt(r.fields.TAKEN || '0', 10) || 0,
             fails: b64d(r.fields.FAILS).split(';').filter((s) => s),
-            skipped,
             err: (b64d(r.fields.PSERR) || '').slice(0, 300),
         };
         if (!out.ok) { console.warn('[fa-editor] ' + mode + ' fail: ' + out.code + ' ' + (out.err || '')); }
         return out;
     } catch (e: any) {
         console.warn('[fa-editor] ' + mode + ' err: ' + ((e && e.message) || e));
-        return { ok: false, code: 'apply-failed', total: 0, taken: 0, fails: [], skipped };
+        return { ok: false, code: 'apply-failed', total: 0, taken: 0, fails: [] };
     }
 }
 
@@ -393,7 +390,18 @@ function _stateExts(cur: any): string[] {
     return [];
 }
 async function _heal(): Promise<void> {
-    await faEditorReconcile();
+    const r = await faEditorReconcile();
+    if (!r.ok || !r.released || !r.released.length) { return; }
+    // 退族的那 5 类（解释器域）被归还 → 轻提示一次（状态键已落盘，下次启动即 unchanged，天然只提一次）
+    const interp = new Set(SYSPY_ALL_EXTS.map((e) => e.toLowerCase()));
+    const hit = r.released.filter((e) => interp.has(String(e).toLowerCase()));
+    if (!hit.length) { return; }
+    try {
+        for (const w of BrowserWindow.getAllWindows()) {
+            if (w.isDestroyed() || w.webContents.isDestroyed()) { continue; }
+            try { w.webContents.send('qqqide:sync:message', 'fa-editor:released', { exts: hit }); } catch { /* ignore */ }
+        }
+    } catch { /* ignore */ }
 }
 
 // ── 逐扩展真实归属（只读；`1 by 1` 明细的角标真相） ──
@@ -450,7 +458,7 @@ export async function faEditorState(): Promise<FaEditorStateResult> {
 //   editor-catalog = 五组明细 + 参与清单（纯读，不拉进程）
 //   editor-state   = 逐扩展真实归属（Windows PS 只读）
 //   set-editor-off = `1 by 1` 勾选变更唯一写入口：落盘偏好 → 立即归还掉队者 + 重注册参与族
-//   apply-editor   = 〔设为默认〕整族夺默认（skip = 解释器族剔除清单，渲染层实时判定传入）
+//   apply-editor   = 〔设为默认〕整族夺默认（参与族 = 全族 − 不参与清单）
 export function registerEditorFileAssocIpc(): void {
     // 目录 = 纯内存快照（不拉进程、不写盘）→ 禁进 faSerial 队列：注册进行中时也必须秒回，
     //   否则设置面板展开明细会卡在「加载中…」直到整链跑完。
@@ -468,15 +476,14 @@ export function registerEditorFileAssocIpc(): void {
         const r = await faEditorReconcile();
         return { ok: r.ok, code: r.code, off: next, released: r.released, releasedOk: r.releasedOk, total: r.total, taken: r.taken, fails: (r.fails || []).slice(0, 20) };
     }));
-    ipcMain.handle('qqqide:fileassoc:apply-editor', (_e: any, skip?: string[]) => faSerial(async () => {
-        const r = await faEditorApply('apply', { skip });
+    ipcMain.handle('qqqide:fileassoc:apply-editor', () => faSerial(async () => {
+        const r = await faEditorApply('apply');
         return {
             ok: !!r.ok,
             code: r.ok ? undefined : (r.code || 'apply-failed'),
             total: r.total,
             taken: r.taken,
             fails: (r.fails || []).slice(0, 20),
-            skipped: r.skipped || [],
             err: r.err,
         };
     }));

@@ -401,13 +401,9 @@ async function _ensureQuestDir(root, qName) {
         if (actualName) qName = actualName;
     }
     var qDir = root + '/_qqq/quests/' + qName;
-    // ★ 2026-08-14: fName 可空（草稿晋升只建 q 目录，不预建楼层目录——gaea q145 f1 空壳根治）
-    var parts = qDir.replace(/\\/g, '/').split('/').filter(function (p) { return p; });
-    var accum = '';
-    for (var pi = 0; pi < parts.length; pi++) {
-        accum += (accum ? '/' : '') + parts[pi];
-        try { await bridge.fs.mkdir(accum); } catch (_) { }
-    }
+    // ★ 一次递归建全路径（ipc fs:mkdir 本就是 recursive）——旧实现逐段拼：`E:` → mkdir('E:') 落到盘符根
+    //   → EPERM（每次新建 quest 必报一条），还白烧 N 次 IPC
+    try { await bridge.fs.mkdir(qDir); } catch (_) { }
     return { qDir: qDir };
 }
 

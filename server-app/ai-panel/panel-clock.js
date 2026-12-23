@@ -505,6 +505,7 @@ function _blackenFloorClockEls(ag) {
 // 与一切正常收官路径幂等；未完结楼层永不触碰（活楼由秒针驱动）。
 var _clockHealAt = 0;
 function _healFinishedFloorClocks() {
+    if (document.hidden) return;            // ★ 隐藏期不扫（托盘驻留窗关了后台节流）：屏上看不见的钟不值得巡检，回到可见后一个节拍内自愈
     var now = Date.now();
     if (now - _clockHealAt < 2000) return;   // 节流（多入口调用共用）
     _clockHealAt = now;

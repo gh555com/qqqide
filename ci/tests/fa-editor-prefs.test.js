@@ -1,7 +1,8 @@
 // ci/tests/fa-editor-prefs.test.js — 编辑器域文件关联族 + 偏好存储位置（源级契约测试）
 // 对象: shell/fa-editor.ts（族定义唯一真理源 / 偏好目录）· shell/ipc-fileassoc.ts（媒体族）· locales/zh.json
 // 语义锚:
-//   ① 族 = 72 类文本/代码，五组；网页族（.html/.htm 及其族亲）永不入族（归属=浏览器，夺来 = 用户上不了网）
+//   ① 族 = 67 类文本/代码，五组；网页族（.html/.htm 及其族亲）永不入族（归属=浏览器，夺来 = 用户上不了网）；
+//      解释器族（.py/.pyw/.js/.mjs/.cjs）永不入族（静态归系统解释器域；两域零交集——旧 skip 探测链已删）
 //   ② 与媒体族零交集（两域同写 PlayerCapabilities\FileAssociations，交集会让一域归还另一域）
 //   ③ 偏好/状态存 OS 级共享目录（getOsBaseDir()/qqqide）——放实例 Data 会分裂成两份真值
 //      （dev 实例读不到绿色包的「不参与」勾选 → 把用户关掉的类型重新注册回候选面）
@@ -16,6 +17,9 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const FA_EDITOR = path.join(ROOT, 'shell', 'fa-editor.ts');
 const FA_MEDIA = path.join(ROOT, 'shell', 'ipc-fileassoc.ts');
+const SYSPY = path.join(ROOT, 'shell', 'ipc-syspy.ts');
+const SETTINGS = path.join(ROOT, 'server-app', 'core', 'settings.js');
+const PACK = path.join(ROOT, 'shell-build', 'pack.js');
 const ZH = path.join(ROOT, 'server-app', 'locales', 'zh.json');
 
 function readSrc(p) {
@@ -42,7 +46,7 @@ function mediaOf(src) {
   return (m[1].match(/'[^']+'/g) || []).map((s) => s.slice(1, -1).toLowerCase());
 }
 
-test('fa-editor 族: 五组 72 类 · 无重复 · 全小写点号', () => {
+test('fa-editor 族: 五组 67 类 · 无重复 · 全小写点号', () => {
   const groups = groupsOf(readSrc(FA_EDITOR));
   assert.deepEqual(groups.map((g) => g.id), ['text', 'config', 'web', 'lang', 'misc'], '分组 id/顺序是 UI 契约（1 by 1 面板按此渲染）');
   const all = [];
@@ -53,7 +57,7 @@ test('fa-editor 族: 五组 72 类 · 无重复 · 全小写点号', () => {
       all.push(e);
     }
   }
-  assert.equal(all.length, 72, '族总数变了 → 同步 locales 的 72 文案与 arch/doc');
+  assert.equal(all.length, 67, '族总数变了 → 同步 pack.js textExts / settings.js _FA_TOTAL / arch 文档');
   const dup = all.filter((e, i) => all.indexOf(e) !== i);
   assert.deepEqual(dup, [], '重复扩展名（会重复计数/重复注册）: ' + dup.join(','));
 });
@@ -63,6 +67,38 @@ test('fa-editor 族: 网页族永不入族（夺来 = 用户上不了网）', ()
   for (const web of ['.html', '.htm', '.xhtml', '.shtml', '.mht', '.mhtml']) {
     assert.equal(all.indexOf(web), -1, web + ' 不该在编辑器族（浏览器归属）');
   }
+});
+
+test('fa-editor 族: 解释器族 5 类永不入族（两域零交集 = 静态不变量，不再靠 skip 探测）', () => {
+  const all = groupsOf(readSrc(FA_EDITOR)).reduce((a, g) => a.concat(g.exts), []);
+  for (const e of ['.py', '.pyw', '.js', '.mjs', '.cjs']) {
+    assert.equal(all.indexOf(e), -1, e + ' 不该在编辑器族（归系统解释器域）');
+  }
+  // 唯一源 = shell/ipc-syspy 的 SYSPY_* 常量；fa-editor 加载期断言交集为空
+  const sp = readSrc(SYSPY);
+  assert.match(sp, /export const SYSPY_PY_EXTS: string\[\] = \['\.py', '\.pyw'\];/, 'SYSPY_PY_EXTS 常量丢失');
+  assert.match(sp, /export const SYSPY_NODE_EXTS: string\[\] = \['\.js', '\.mjs', '\.cjs'\];/, 'SYSPY_NODE_EXTS 常量丢失');
+  const ed = readSrc(FA_EDITOR);
+  assert.match(ed, /from '\.\/ipc-syspy'/, 'fa-editor 必须从 ipc-syspy 取解释器族常量');
+  assert.match(ed, /INVARIANT BROKEN/, '加载期不变量断言丢失（交集非空必须大声报错）');
+});
+
+test('fa-editor 族与 mac 打包 textExts 逐项一致（禁一方改了另一方忘改）', () => {
+  const all = groupsOf(readSrc(FA_EDITOR)).reduce((a, g) => a.concat(g.exts), []).map((e) => e.slice(1));
+  const m = /const textExts = \[([^\]]*)\];/.exec(readSrc(PACK));
+  assert.ok(m, 'pack.js textExts not found');
+  const packed = (m[1].match(/'[^']+'/g) || []).map((s) => s.slice(1, -1));
+  assert.deepEqual(packed, all, 'pack.js textExts 与 EDITOR_ASSOC_EXTS 漂移 → mac Info.plist 会多/少声明扩展');
+});
+
+test('旧 skip 链与跨域互斥已拆（零探测 · 零跨域 disable）', () => {
+  const set = readSrc(SETTINGS);
+  assert.equal(set.indexOf('_FA_INTERP_FAMILIES'), -1, 'settings.js 仍残留 _FA_INTERP_FAMILIES（skip 链应已删除）');
+  assert.equal(set.indexOf('_faTryCheck'), -1, 'settings.js 仍残留 _faTryCheck（skip 链应已删除）');
+  assert.equal(readSrc(FA_EDITOR).indexOf('opts.skip'), -1, 'fa-editor 仍残留 opts.skip');
+  assert.equal(readSrc(FA_EDITOR).indexOf('skipped'), -1, 'fa-editor 仍残留 skipped 字段');
+  assert.equal(/_interpState\.(python|node)\.busy/.test(set), false, 'settings.js 仍用解释器 busy 做跨域互斥（两域槽位零交集，互斥是死耦合）');
+  assert.equal(set.indexOf('_faBusy ||') >= 0, false, 'settings.js 仍把 _faBusy 当跨域互斥用');
 });
 
 test('fa-editor 族 与 媒体族 零交集（两域共写同一 Capabilities 表）', () => {

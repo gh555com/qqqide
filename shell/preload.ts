@@ -963,14 +963,14 @@ interrupt: (id: string) => ipcRenderer.invoke('qqqide:qmd:interrupt', id),
 
     // ---- fileAssoc（文件关联；2026-10-03 播放器定案 + 2026-10-07 编辑器域）----
     //   apply         = 媒体全量夺默认（播放器窗头部 ★ 钮；win=HKCU 注册表机 / mac=LaunchServices / linux xdg-mime）
-    //   applyEditor   = 参与族夺默认（设置行〔设为默认〕；skip = 已被系统解释器接管的扩展清单）
+    //   applyEditor   = 参与族夺默认（设置行〔设为默认〕）
     //   editorCatalog = 五组明细 + 参与清单（`1 by 1` 子卡片渲染源；壳层唯一真理源）
     //   editorState   = 逐扩展真实归属 { ext: 'taken'|'cand'|'free' }（Windows 只读快照；其余平台 unsupported）
     //   setEditorOff  = `1 by 1` 勾选变更唯一写入口（落盘 + 立即归还 + 重注册，返回 released 清单）
     //   settings      = 系统「默认应用」设置页（被拦截场景的手动兜底通道）
     fileAssoc: {
         apply: () => ipcRenderer.invoke('qqqide:fileassoc:apply'),
-        applyEditor: (skip?: string[]) => ipcRenderer.invoke('qqqide:fileassoc:apply-editor', skip),
+        applyEditor: () => ipcRenderer.invoke('qqqide:fileassoc:apply-editor'),
         editorCatalog: () => ipcRenderer.invoke('qqqide:fileassoc:editor-catalog'),
         editorState: () => ipcRenderer.invoke('qqqide:fileassoc:editor-state'),
         setEditorOff: (off?: string[]) => ipcRenderer.invoke('qqqide:fileassoc:set-editor-off', off),

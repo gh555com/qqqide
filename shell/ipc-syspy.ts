@@ -46,6 +46,12 @@ import { PS_HEAD, PS_BODY } from './syspy-ps';
 
 // PS 脚本体（PS_HEAD/PS_BODY）→ ./syspy-ps.ts（纯常量；PS2/CLR2 兼容铁律见其文件头，改脚本必须复核）
 
+// ★ 解释器域扩展名单（唯一真理源）：这 5 类归「系统解释器」按钮，永不进编辑器关联族。
+//   fa-editor.ts 加载期断言两族零交集（交集非空 = 两域会写同一 UserChoice 槽位）。
+export const SYSPY_PY_EXTS: string[] = ['.py', '.pyw'];
+export const SYSPY_NODE_EXTS: string[] = ['.js', '.mjs', '.cjs'];
+export const SYSPY_ALL_EXTS: string[] = SYSPY_PY_EXTS.concat(SYSPY_NODE_EXTS);
+
 // ── PS 执行（异步，行协议解析） ──
 interface PsResult {
     ok: boolean;
@@ -149,7 +155,7 @@ function nodeEnv(facade: string, ext: string): Record<string, string> {
         QQQIDE_SYSPY_MATCH: 'node',
         QQQIDE_SYSPY_WRAP: 'pause',
         QQQIDE_SYSPY_APPNAME: 'Node (qd)',
-        QQQIDE_SYSPY_ALLEXT: '.js;.mjs;.cjs',
+        QQQIDE_SYSPY_ALLEXT: SYSPY_NODE_EXTS.join(';'),
     };
 }
 
@@ -520,7 +526,7 @@ function pyEnv(exe: string | null, ext: string, progId: string, flags: string): 
         QQQIDE_SYSPY_PROGID: progId,
         QQQIDE_SYSPY_FLAGS: flags,
         QQQIDE_SYSPY_APPNAME: 'Python (qd)',
-        QQQIDE_SYSPY_ALLEXT: '.py;.pyw',
+        QQQIDE_SYSPY_ALLEXT: SYSPY_PY_EXTS.join(';'),
     };
 }
 

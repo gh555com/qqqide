@@ -829,6 +829,7 @@ document.addEventListener('qqq-ai-attach', function (e) {
 //      （无连发机器永不武装，保住自驱节拍原样）。
 //   ④ 意图救援：焦点落入任何编辑控件 / 面板内任意按下 → 立即硬停。
 // ★ 悬浮预览层（主窗口）打开期间：被层遮住的面板快捷键让路——q/w 反向转发给预览层翻页，1/2 吞（2026-10-05 用户定案）；
+//   纯 Ctrl+C 同样反向转发（2026-12-23：图片模式 = mem，表格/代码块由层里不接管）；
 //   ★ 盾按几何分派（2026-11-03 用户实锤「层里按 1/2/q/w 全死」）——层覆盖域 = #qqq-main，翼板面板不被遮 →
 //   消息带 shield:false → 1/2 滚动 + q/w 跳楼照旧作用于本面板（开层 + 暴露焦点面板并行可用）；
 //   缺 field=旧层（按旧行为全盾）。层状态由主窗口广播 qqqide-overlay-state（详 core/shell-overlay.js _ovClaimFocus/_ovBroadcastState）。
@@ -994,6 +995,11 @@ document.addEventListener('keydown', function (e) {
         var _sk = (e.key || '').toLowerCase();
         if ((_sk === 'q' || _sk === 'w') && !e.ctrlKey && !e.metaKey && !e.altKey) {
             try { parent.postMessage({ type: 'qqqide-overlay-nav', dir: _sk === 'q' ? -1 : 1 }, '*'); } catch (_) { }
+        }
+        // 层打开期间（被层遮住）：Ctrl+C 反向转发——图片模式 = mem（层内按 q/w 可翻页的同一态）
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (_sk === 'c' || e.code === 'KeyC')) {
+            e.preventDefault();
+            try { parent.postMessage({ type: 'qqqide-overlay-copy' }, '*'); } catch (_) { }
         }
         return;
     }
