@@ -141,8 +141,8 @@
       '--dusk-line-h': 'linear-gradient(90deg, transparent, var(--dusk-rose), transparent)',
       '--dusk-veil': dark ? 'rgba(26,18,32,0.62)' : 'rgba(253,243,236,0.84)',
       '--dusk-scrim': dark ? 'rgba(26,18,32,0.34)' : 'rgba(253,243,236,0.30)',
-      '--dusk-hero-op': dark ? '0.62' : '0.5',
       '--dusk-hero-fade': dark ? '0.82' : '0.70',
+      '--dusk-hero-op': dark ? '0.62' : '0.5',
       '--dusk-added-bg': dark ? 'rgba(166,212,110,0.10)' : 'rgba(111,143,37,0.08)',
       '--dusk-deleted-bg': dark ? 'rgba(255,95,112,0.10)' : 'rgba(201,59,78,0.08)',
       '--dusk-user-bg': dark ? '#3c2433' : '#f7dcd4',
@@ -343,8 +343,8 @@
 
   function _withLiveryAssets(v) {
     v['--livery-hero'] = _liveryUrl('AI 面板空白区底图.png');
-
     v['--livery-eyes'] = _liveryUrl('双眼辉光层.png');
+    v['--livery-eyes-flow'] = _liveryUrl('双眼流光层.png');
     v['--livery-banner'] = _liveryUrl('AI 面板顶栏横幅.png');
     v['--livery-horizon'] = _liveryUrl('状态栏地平线.png');
     return v;

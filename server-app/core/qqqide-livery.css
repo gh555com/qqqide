@@ -85,20 +85,16 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
 #quest-bar .quest-tofu-edit { position: relative; z-index: 1; }
 
 /* ── AI 面板 · 空白面板（任务卡层）：原画做底，向下融入输入区 ────────────
-   三层：::before = 原画（-5，唯一受 --dusk-hero-fade 影响的层）、::after = 暮色薄纱（-4）、
-   .tp-eyes = 眼睛辉光（-2，screen，单层，禁再拆多层）。
+   三层：::before = 原画（-3）、::after = 暮色薄纱（-2）、.tp-eyes = 双眼辉光+流光（-1）。
    ★ 辉光故意压在薄纱之上：底图靠 --dusk-hero-fade 无限变淡，眼睛一点都不淡。
-   三层共用同一组 background-size/position ⇒ 像素级重合，原画怎么缩放平移光都钉在同一像素。
-   ★ 禁再加任何压暗层（multiply / 近黑圆片）：底图暗虹膜 (97,68,70) 在 screen 下直接吃色，
-   压暗层只会把它压成一块实心墨绿圆（2026-12-25 21:35 用户判死的那一版）。底图禁再手绘瞳孔。
-   ★ 禁把整颗虹膜点亮：虹膜半径在面板尺度只有 ~7px，点亮就是一块实心绿圆（用户两次判死）。
-   眼睛只闪不变淡：闪烁走 tp-eye-pulse，最低 0.62，禁归零。
+   辉光与底图同 background-size/position ⇒ 像素级重合，原画怎么缩放平移光都钉在瞳孔上
+   （底图禁再手绘瞳孔：改色只走辉光层，流光只走流光层）。screen 只加光不减光，
+   瞳孔黑核与高光不被吃掉；流光层虹膜区留空（光束从虹膜外沿才起），墨绿不被冲亮。
    取景 = max(基准%, 56cqh) auto（cqh 项 = 820×1440 底图按高恰好铺满的 56.94 档，
    取 56 留 1.6% 余量）：面板拉高 → cqh 项接管，人物跟着放大；面板压扁 → 锁在基准%，
    只裁下半身、人不缩。图高恒 ≈ 98.4% 面板高，底边永远落在蒙版已全透明的那一段，
-   底部不存在可看的硬切线。基准 左右 127%（60% -8px）/ 中栏 139%（62% -9px）。
-   ★ 横向基准 56%→60%：background-position 百分比越大图越左走（overflow 108.8px 时
-   1% ≈ 1.1px），60% 比 56% 往左 4.3px。
+   底部不存在可看的硬切线。基准 左右 127%（60% -8px）/ 中栏 139%（62% -9px）
+   （2026-12-25 22:14 定档：人物位置/大小/浓淡 = 32楼基准，眼睛 = 24楼原样）。
    cqh 需要 .tp-wrap 声明 size 容器；低版本吃掉这条时回落到基准百分比。
    蒙版 76% 起渐隐：人物上移后下段不必再显，越快融进输入区底色越干净。
    ::after 收尾色必须 = --card-bg（下方 #input-area 的背景色）；用 --background-color
@@ -112,7 +108,7 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
   pointer-events: none;
 }
 .tp-wrap::before {
-  z-index: -5;
+  z-index: -3;
   background-image: var(--livery-hero);
   background-position: 60% -8px;
   background-size: max(127%, 56cqh) auto;
@@ -122,64 +118,64 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
   mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.4) 88%, rgba(0, 0, 0, 0) 96%);
 }
 .tp-wrap::after {
-  z-index: -4;
-  background-image: linear-gradient(180deg, var(--dusk-scrim) 0%, var(--dusk-scrim) 50%, var(--card-bg) 100%);
+  z-index: -2;
+  background: linear-gradient(180deg, var(--dusk-scrim) 0%, var(--dusk-scrim) 50%, var(--card-bg) 100%);
 }
 html[data-ai-panel="1"] .tp-wrap::before {
   background-position: 62% -9px;
   background-size: max(139%, 57.9cqh) auto;
 }
 
-
-/* ── AI 面板 · 眼睛辉光（单层，2026-12-25 22:05 定版） ──────────────────
-   .tp-eyes 压薄纱之上（z-index:-2）⇒ 底图再淡眼睛恒亮；只有这一层，禁再拆。
-   素材 = 820×1440 RGBA：观者左眼（橙红）= 21:35 那版原字节，一个像素都不许动；
-   观者右眼（绿）= 不规则粒子场（雾底 × 角度团块噪声 + 34 颗粒子 + 3 条不对称星芒
-   + 2 处暗洞 + 一颗偏心热点）。**禁规则圆环 / 圆盘 / 同心环 / 近黑圆片**/
-   （四种都判死过：贴片感、实心墨绿圆、彩色圆环）。
-   ★ 硬上限：原画里这只虹膜只有 22×20 母图像素，到面板仅 ~13×12 px ——
-   颗粒只能读成「明暗不均匀的火花」，画不出清晰星芒；真要粒子只能放大取景。
-   动画只动 opacity（合成器层，不重排、不重绘底图），最低 0.62，永不熄灭。 */
+/* ── AI 面板 · 双眼辉光 + 向外射出的流光 ──────────────────────────────────
+   .tp-eyes 压薄纱之上（z-index:-1）⇒ 底图再淡眼睛恒亮。
+   辉光层 = 常亮核心（.tp-eyes::before，呼吸）；流光层 = 虹膜外沿起射的锥形
+   光束 + 冲击光环（.tp-eyes i，两枚错相位）⇒ 光一波一波往外推。
+   动画只动 opacity：合成器一层，不重排、不重绘底图。 */
 .tp-eyes {
   position: absolute;
   inset: 0;
-  z-index: -2;
+  z-index: -1;
   pointer-events: none;
   mix-blend-mode: screen;
 }
-.tp-eyes::before {
+.tp-eyes::before,
+.tp-eyes i {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: var(--livery-eyes);
   background-position: 60% -8px;
   background-size: max(127%, 56cqh) auto;
   background-repeat: no-repeat;
-  opacity: 1;                 /* 基值：底图淡它不淡；闪烁只动 opacity，最低 0.62 */
-  will-change: opacity;
-  animation: tp-eye-pulse 5.2s ease-in-out infinite;
 }
-html[data-ai-panel="1"] .tp-eyes::before {
+.tp-eyes::before {
+  background-image: var(--livery-eyes);
+  animation: tp-eye-core 4.2s ease-in-out infinite;
+}
+.tp-eyes i {
+  background-image: var(--livery-eyes-flow);
+  opacity: 0;
+  will-change: opacity;
+  animation: tp-eye-flare 3.8s linear infinite;
+}
+.tp-eyes i:nth-child(2) { animation-delay: -1.9s; }
+html[data-ai-panel="1"] .tp-eyes::before,
+html[data-ai-panel="1"] .tp-eyes i {
   background-position: 62% -9px;
   background-size: max(139%, 57.9cqh) auto;
 }
-
-
-/* 环绕呼吸：常态微呼吸 + 中段两次急降（像反光扫过眼眶），最低 0.62，永不熄灭 */
-@keyframes tp-eye-pulse {
-  0%, 100% { opacity: 1; }
-  16% { opacity: 0.86; }
-  28% { opacity: 1; }
-  46% { opacity: 0.95; }
-  49% { opacity: 0.68; }
-  52% { opacity: 0.95; }
-  55% { opacity: 0.70; }
-  60% { opacity: 1; }
-  78% { opacity: 0.88; }
+@keyframes tp-eye-core {
+  0%, 100% { opacity: 0.84; }
+  50% { opacity: 1; }
 }
-
+@keyframes tp-eye-flare {
+  0% { opacity: 0; }
+  9% { opacity: 0.95; }
+  34% { opacity: 0.28; }
+  60%, 100% { opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .tp-eyes::before { animation: none; opacity: 1; }
+  .tp-eyes::before { animation: none; opacity: 0.92; }
+  .tp-eyes i { animation: none; opacity: 0; }
 }
 
 /* ── AI 面板 · 输入区上沿金线 + 主发送钮 ────────────────────────────────── */
