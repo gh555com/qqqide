@@ -85,14 +85,13 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
 #quest-bar .quest-tofu-edit { position: relative; z-index: 1; }
 
 /* ── AI 面板 · 空白面板（任务卡层）：原画做底，向下融入输入区 ────────────
-   四层：::before = 原画（-5，唯一受 --dusk-hero-fade 影响的层）、::after = 暮色薄纱（-4）、
-   .tp-iris = 墨绿层（-3，multiply，只压这一只眼：screen 只能加光，压暗必须 multiply）、
-   .tp-eyes = 双眼辉光+流光（-2，screen）。
-   ★ 后两层故意压在薄纱之上：底图靠 --dusk-hero-fade 无限变淡，眼睛一点都不淡。
-   四层共用同一组 background-size/position ⇒ 像素级重合，原画怎么缩放平移光都钉在同一像素
-   （底图禁再手绘瞳孔：压暗只走 .tp-iris，发光只走 .tp-eyes，光束只走流光层）。
-   screen 只加光不减光（瞳孔黑核与高光不被吃掉），压暗只能靠 multiply ⇒ 两者必须分层；
-   流光层虹膜区留空（光束从虹膜外沿才起），墨绿不被冲亮。
+   三层：::before = 原画（-5，唯一受 --dusk-hero-fade 影响的层）、::after = 暮色薄纱（-4）、
+   .tp-eyes = 双眼辉光（-2，screen）+ 流光（.tp-eyes i，screen）。
+   ★ 辉光/流光故意压在薄纱之上：底图靠 --dusk-hero-fade 无限变淡，眼睛一点都不淡。
+   三层共用同一组 background-size/position ⇒ 像素级重合，原画怎么缩放平移光都钉在同一像素。
+   ★ 禁再加任何压暗层（multiply / 近黑圆片）：底图暗虹膜 (97,68,70) 在 screen 下直接吃色，
+   压暗层只会把它压成一块实心墨绿圆（2026-12-25 21:35 用户判死的那一版）。底图禁再手绘瞳孔。
+   辉光只闪不变淡：闪烁走 tp-eye-pulse，最低 0.55，禁归零。
    取景 = max(基准%, 56cqh) auto（cqh 项 = 820×1440 底图按高恰好铺满的 56.94 档，
    取 56 留 1.6% 余量）：面板拉高 → cqh 项接管，人物跟着放大；面板压扁 → 锁在基准%，
    只裁下半身、人不缩。图高恒 ≈ 98.4% 面板高，底边永远落在蒙版已全透明的那一段，
@@ -130,29 +129,12 @@ html[data-ai-panel="1"] .tp-wrap::before {
   background-size: max(139%, 57.9cqh) auto;
 }
 
-/* 墨绿层：multiply 按比例压暗（不改结构：瞳孔照样黑、高光变成亮绿点、睫毛阴影不动）。
-   与辉光/流光/原画共用同一组 background-position / size ⇒ 缩放平移永远钉在同一像素。 */
-.tp-iris {
-  position: absolute;
-  inset: 0;
-  z-index: -3;
-  pointer-events: none;
-  mix-blend-mode: multiply;
-  background-image: var(--livery-tint);
-  background-position: 60% -8px;
-  background-size: max(127%, 56cqh) auto;
-  background-repeat: no-repeat;
-}
-html[data-ai-panel="1"] .tp-iris {
-  background-position: 62% -9px;
-  background-size: max(139%, 57.9cqh) auto;
-}
 
 /* ── AI 面板 · 双眼辉光 + 向外射出的流光 ──────────────────────────────────
-   .tp-eyes 压薄纱与墨绿层之上（z-index:-2）⇒ 底图再淡眼睛恒亮。
-   辉光层 = 常亮核心（.tp-eyes::before，恒定 opacity:1，禁再加呼吸/淡化）；
-   流光层 = 虹膜外沿起射的锥形光束 + 冲击光环（.tp-eyes i，两枚错相位）。
-   动画只动流光层 opacity：合成器一层，不重排、不重绘底图，核心亮度不受影响。 */
+   .tp-eyes 压薄纱之上（z-index:-2）⇒ 底图再淡眼睛恒亮。
+   辉光层 = 虹膜荧光 + 外沿亮环 + 脸部漫反射（.tp-eyes::before，闪由 tp-eye-pulse）；
+   流光层 = 虹膜外沿起射的锥形光束（.tp-eyes i，两枚错相位）。
+   动画只动 opacity（合成器层，不重排、不重绘底图）：辉光在闪、流光在外推。 */
 .tp-eyes {
   position: absolute;
   inset: 0;
@@ -171,15 +153,17 @@ html[data-ai-panel="1"] .tp-iris {
 }
 .tp-eyes::before {
   background-image: var(--livery-eyes);
-  opacity: 1;                 /* 恒亮：这一层永不变淡（底图淡、它不淡） */
+  opacity: 1;                 /* 基值：底图淡它不淡；闪烁只动 opacity，最低 0.55 */
+  will-change: opacity;
+  animation: tp-eye-pulse 5.2s ease-in-out infinite;
 }
 .tp-eyes i {
   background-image: var(--livery-eyes-flow);
   opacity: 0;
   will-change: opacity;
-  animation: tp-eye-flare 3.8s linear infinite;
+  animation: tp-eye-flare 2.9s linear infinite;
 }
-.tp-eyes i:nth-child(2) { animation-delay: -1.9s; }
+.tp-eyes i:nth-child(2) { animation-delay: -0.97s; }
 html[data-ai-panel="1"] .tp-eyes::before,
 html[data-ai-panel="1"] .tp-eyes i {
   background-position: 62% -9px;
@@ -188,12 +172,25 @@ html[data-ai-panel="1"] .tp-eyes i {
 
 @keyframes tp-eye-flare {
   0% { opacity: 0; }
-  9% { opacity: 0.95; }
-  34% { opacity: 0.28; }
-  60%, 100% { opacity: 0; }
+  7% { opacity: 0.9; }
+  22% { opacity: 0.34; }
+  34% { opacity: 0.62; }
+  58%, 100% { opacity: 0; }
+}
+/* 闪烁：常态微呼吸 + 中段两次急降（像反光扫过眼眶），最低 0.55，永不熄灭 */
+@keyframes tp-eye-pulse {
+  0%, 100% { opacity: 1; }
+  16% { opacity: 0.86; }
+  28% { opacity: 1; }
+  46% { opacity: 0.95; }
+  49% { opacity: 0.62; }
+  52% { opacity: 0.95; }
+  55% { opacity: 0.66; }
+  60% { opacity: 1; }
+  78% { opacity: 0.88; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tp-eyes::before { opacity: 1; }
+  .tp-eyes::before { animation: none; opacity: 1; }
   .tp-eyes i { animation: none; opacity: 0; }
 }
 
