@@ -85,13 +85,14 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
 #quest-bar .quest-tofu-edit { position: relative; z-index: 1; }
 
 /* ── AI 面板 · 空白面板（任务卡层）：原画做底，向下融入输入区 ────────────
-   四层：::before = 原画（-3）、::after 第 1 层 = 双眼墨核（-2，normal 混合，
-   = 唯一能把虹膜压黑的手段：screen 只能加光）、::after 第 2 层 = 暮色薄纱（-2）、
-   .tp-eyes = 双眼辉光+流光（-1，screen）。
-   ★ 辉光故意压在薄纱与墨核之上：底图靠 --dusk-hero-fade 无限变淡，眼睛一点都不淡。
-   四层共用同一组 background-size/position ⇒ 像素级重合，原画怎么缩放平移光都钉在瞳孔上
-   （底图禁再手绘瞳孔：改色只走辉光层，墨核只走墨核层，流光只走流光层）。screen 只加光
-   不减光，瞳孔黑核与高光不被吃掉；流光层虹膜区留空（光束从虹膜外沿才起），墨绿不被冲亮。
+   四层：::before = 原画（-5，唯一受 --dusk-hero-fade 影响的层）、::after = 暮色薄纱（-4）、
+   .tp-iris = 墨绿层（-3，multiply，只压这一只眼：screen 只能加光，压暗必须 multiply）、
+   .tp-eyes = 双眼辉光+流光（-2，screen）。
+   ★ 后两层故意压在薄纱之上：底图靠 --dusk-hero-fade 无限变淡，眼睛一点都不淡。
+   四层共用同一组 background-size/position ⇒ 像素级重合，原画怎么缩放平移光都钉在同一像素
+   （底图禁再手绘瞳孔：压暗只走 .tp-iris，发光只走 .tp-eyes，光束只走流光层）。
+   screen 只加光不减光（瞳孔黑核与高光不被吃掉），压暗只能靠 multiply ⇒ 两者必须分层；
+   流光层虹膜区留空（光束从虹膜外沿才起），墨绿不被冲亮。
    取景 = max(基准%, 56cqh) auto（cqh 项 = 820×1440 底图按高恰好铺满的 56.94 档，
    取 56 留 1.6% 余量）：面板拉高 → cqh 项接管，人物跟着放大；面板压扁 → 锁在基准%，
    只裁下半身、人不缩。图高恒 ≈ 98.4% 面板高，底边永远落在蒙版已全透明的那一段，
@@ -111,7 +112,7 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
   pointer-events: none;
 }
 .tp-wrap::before {
-  z-index: -3;
+  z-index: -5;
   background-image: var(--livery-hero);
   background-position: 60% -8px;
   background-size: max(127%, 56cqh) auto;
@@ -121,31 +122,41 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
   mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.4) 88%, rgba(0, 0, 0, 0) 96%);
 }
 .tp-wrap::after {
-  z-index: -2;
-  background-image: var(--livery-iris),
-    linear-gradient(180deg, var(--dusk-scrim) 0%, var(--dusk-scrim) 50%, var(--card-bg) 100%);
-  background-position: 60% -8px, 0 0;
-  background-size: max(127%, 56cqh) auto, auto;
-  background-repeat: no-repeat, no-repeat;
+  z-index: -4;
+  background-image: linear-gradient(180deg, var(--dusk-scrim) 0%, var(--dusk-scrim) 50%, var(--card-bg) 100%);
 }
 html[data-ai-panel="1"] .tp-wrap::before {
   background-position: 62% -9px;
   background-size: max(139%, 57.9cqh) auto;
 }
-html[data-ai-panel="1"] .tp-wrap::after {
-  background-position: 62% -9px, 0 0;
-  background-size: max(139%, 57.9cqh) auto, auto;
+
+/* 墨绿层：multiply 按比例压暗（不改结构：瞳孔照样黑、高光变成亮绿点、睫毛阴影不动）。
+   与辉光/流光/原画共用同一组 background-position / size ⇒ 缩放平移永远钉在同一像素。 */
+.tp-iris {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  background-image: var(--livery-tint);
+  background-position: 60% -8px;
+  background-size: max(127%, 56cqh) auto;
+  background-repeat: no-repeat;
+}
+html[data-ai-panel="1"] .tp-iris {
+  background-position: 62% -9px;
+  background-size: max(139%, 57.9cqh) auto;
 }
 
 /* ── AI 面板 · 双眼辉光 + 向外射出的流光 ──────────────────────────────────
-   .tp-eyes 压薄纱之上（z-index:-1）⇒ 底图再淡眼睛恒亮。
-   辉光层 = 常亮核心（.tp-eyes::before，呼吸）；流光层 = 虹膜外沿起射的锥形
-   光束 + 冲击光环（.tp-eyes i，两枚错相位）⇒ 光一波一波往外推。
-   动画只动 opacity：合成器一层，不重排、不重绘底图。 */
+   .tp-eyes 压薄纱与墨绿层之上（z-index:-2）⇒ 底图再淡眼睛恒亮。
+   辉光层 = 常亮核心（.tp-eyes::before，恒定 opacity:1，禁再加呼吸/淡化）；
+   流光层 = 虹膜外沿起射的锥形光束 + 冲击光环（.tp-eyes i，两枚错相位）。
+   动画只动流光层 opacity：合成器一层，不重排、不重绘底图，核心亮度不受影响。 */
 .tp-eyes {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
   mix-blend-mode: screen;
 }
@@ -160,7 +171,7 @@ html[data-ai-panel="1"] .tp-wrap::after {
 }
 .tp-eyes::before {
   background-image: var(--livery-eyes);
-  animation: tp-eye-core 4.2s ease-in-out infinite;
+  opacity: 1;                 /* 恒亮：这一层永不变淡（底图淡、它不淡） */
 }
 .tp-eyes i {
   background-image: var(--livery-eyes-flow);
@@ -174,10 +185,7 @@ html[data-ai-panel="1"] .tp-eyes i {
   background-position: 62% -9px;
   background-size: max(139%, 57.9cqh) auto;
 }
-@keyframes tp-eye-core {
-  0%, 100% { opacity: 0.84; }
-  50% { opacity: 1; }
-}
+
 @keyframes tp-eye-flare {
   0% { opacity: 0; }
   9% { opacity: 0.95; }
@@ -185,7 +193,7 @@ html[data-ai-panel="1"] .tp-eyes i {
   60%, 100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tp-eyes::before { animation: none; opacity: 0.92; }
+  .tp-eyes::before { opacity: 1; }
   .tp-eyes i { animation: none; opacity: 0; }
 }
 

@@ -515,6 +515,7 @@
         el.className = 'tp-wrap';
         el.style.display = 'none';
         el.innerHTML =
+            '<div class="tp-iris" aria-hidden="true"></div>' +
             '<div class="tp-eyes" aria-hidden="true"><i></i><i></i></div>' +
             '<div class="tp-inner">' +
             '  <div class="tp-head"><span class="tp-title"></span></div>' +
