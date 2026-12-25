@@ -1,0 +1,118 @@
+/* ============================================================================
+   qqqide-livery.css — 涂装「暮雅」　(唯一素材目录 = goods/皮肤/暮雅/assets)
+   只读 core/qqqide-theme.js 注入的语义变量 / --dusk-* / --livery-* 资产地址；
+   主窗口 <link> 直载，同源 iframe 由 qqqide-theme.js injectTo() 自动挂载。
+   ============================================================================ */
+
+/* ── 主窗口 · 顶栏：暮色天光 + 金玫细线 ─────────────────────────────────── */
+.qqq-menu-area { position: relative; border-bottom-color: transparent; }
+.qqq-menu-row-1 {
+  background:
+    linear-gradient(90deg, var(--dusk-glow-a) 0%, rgba(0, 0, 0, 0) 36%, rgba(0, 0, 0, 0) 64%, var(--dusk-glow-b) 100%),
+    var(--card-bg);
+}
+.qqq-menu-area::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--dusk-line);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ── 主窗口 · 状态栏：地平线反光 + 顶部金线 ─────────────────────────────── */
+.qqq-status-row {
+  position: relative;
+  border-top-color: transparent;
+  background:
+    linear-gradient(180deg, var(--dusk-veil), var(--dusk-veil)),
+    var(--livery-horizon) center 78% / cover no-repeat,
+    var(--card-bg);
+}
+.qqq-status-row::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 1px;
+  background: var(--dusk-line);
+  pointer-events: none;
+}
+
+/* ── 主窗口 · 标签页：激活金线 + Roam 金标 ──────────────────────────────── */
+.qqq-tab-btn.qqq-tab-active,
+html[data-theme="dark"] .qqq-tab-btn.qqq-tab-active { border-bottom-color: var(--dusk-gold); }
+.qqq-tab-btn.qqq-tab-roam,
+html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam { color: var(--dusk-gold); }
+.qqq-tab-btn.qqq-tab-roam::after,
+html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--border-strong); }
+
+/* ── 主窗口 · 分隔条 hover 光晕 ─────────────────────────────────────────── */
+.qqq-sash-v:hover, .qqq-sash-h:hover { box-shadow: 0 0 12px var(--dusk-glow-a), 0 0 3px var(--dusk-glow-b); }
+.qqq-sash-v.qqq-sash-dragging, .qqq-sash-h.qqq-sash-dragging { box-shadow: 0 0 16px var(--dusk-glow-a); }
+
+/* ── 主窗口 · Monaco 右键菜单 hover：暮金底 + 深梅字 ──────────────────── */
+.context-view .monaco-menu .action-item.focused { background: var(--dusk-gold) !important; color: var(--dusk-on-accent) !important; }
+.context-view .monaco-menu .action-item.focused .action-label { color: var(--dusk-on-accent) !important; }
+.context-view .monaco-menu .action-item.focused .keybinding { color: var(--dusk-on-accent) !important; opacity: 0.7; }
+
+/* ── 主窗口 · 工具按钮 hover：金边微光 ──────────────────────────────────── */
+.qqq-goods-btn:hover, .qqq-inbox-btn:hover, .qqq-help-btn:hover, .qqq-tools-btn:hover {
+  border-color: var(--dusk-gold) !important;
+  box-shadow: 0 0 10px var(--dusk-glow-b);
+}
+
+/* ── AI 面板 · 顶栏：原画横幅衔接（右侧露出、向左渐隐） ─────────────────── */
+#quest-bar .quest-tofu { overflow: hidden; }
+#quest-bar .quest-tofu::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: var(--livery-banner);
+  background-position: center 43%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.4) 40%, #000 72%);
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.4) 40%, #000 72%);
+  opacity: var(--dusk-hero-op);
+}
+#quest-bar .quest-tofu-edit { position: relative; z-index: 1; }
+
+/* ── AI 面板 · 空白面板（任务卡层）：原画做底，向下融入页面 ────────────── */
+.tp-wrap {
+  background:
+    linear-gradient(180deg, var(--dusk-scrim) 0%, var(--dusk-scrim) 28%, var(--background-color) 94%),
+    var(--livery-hero) center top / cover no-repeat;
+}
+
+/* ── AI 面板 · 输入区上沿金线 + 主发送钮 ────────────────────────────────── */
+#input-area { border-top-color: transparent; }
+#input-area::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 1px;
+  background: var(--dusk-line);
+  opacity: 0.7;
+  pointer-events: none;
+}
+#send-btn:not(.inert):not(.stop) {
+  background: linear-gradient(135deg, var(--dusk-rose), var(--dusk-amber) 52%, var(--dusk-gold));
+  border-color: transparent;
+  color: var(--dusk-on-accent);
+  font-weight: 700;
+}
+#send-btn:not(.inert):not(.stop):hover { filter: brightness(1.08); }
+
+/* ── 占位符可读性：dim 色上提一档 ─────────────────────────────────────── */
+#input::placeholder { color: var(--text-secondary); opacity: 0.72; }
+.filter-input::placeholder,
+.qq-filter-input::placeholder { color: var(--text-secondary); opacity: 0.9; }

@@ -140,7 +140,7 @@
       '--dusk-ring': 'linear-gradient(135deg, var(--dusk-rose), transparent 38%, var(--dusk-gold))',
       '--dusk-line-h': 'linear-gradient(90deg, transparent, var(--dusk-rose), transparent)',
       '--dusk-veil': dark ? 'rgba(26,18,32,0.62)' : 'rgba(253,243,236,0.84)',
-      '--dusk-scrim': dark ? 'rgba(26,18,32,0.34)' : 'rgba(253,243,236,0.86)',
+      '--dusk-scrim': dark ? 'rgba(26,18,32,0.34)' : 'rgba(253,243,236,0.30)',
       '--dusk-hero-op': dark ? '0.62' : '0.5',
       '--dusk-added-bg': dark ? 'rgba(166,212,110,0.10)' : 'rgba(111,143,37,0.08)',
       '--dusk-deleted-bg': dark ? 'rgba(255,95,112,0.10)' : 'rgba(201,59,78,0.08)',

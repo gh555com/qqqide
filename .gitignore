@@ -31,7 +31,8 @@ shell-build/*.zip
 *.gif
 
 # 涂装素材是产品资产：必须能逐字节回滚，禁止被上面的 *.png 挡在版本库外
-!server-app/goods/皮肤/**/*.png
+# 只放行「对外服务的那一份」（assets/）；旧版归档永不入 git（住项目根 goods/，/goods/ 整目录已忽略）
+!server-app/goods/皮肤/**/assets/*.png
 
 # temp dispatch / CI log files
 tmp_dispatch.json
