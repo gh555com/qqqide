@@ -86,12 +86,14 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
 
 /* ── AI 面板 · 空白面板（任务卡层）：原画做底，向下融入输入区 ────────────
    三层：::before = 原画（-5，唯一受 --dusk-hero-fade 影响的层）、::after = 暮色薄纱（-4）、
-   .tp-eyes = 双眼辉光（-2，screen）+ 流光（.tp-eyes i，screen）。
-   ★ 辉光/流光故意压在薄纱之上：底图靠 --dusk-hero-fade 无限变淡，眼睛一点都不淡。
-   三层共用同一组 background-size/position ⇒ 像素级重合，原画怎么缩放平移光都钉在同一像素。
+   .tp-eyes = 辉光（-2，screen）::before + 瞳芯（::after）+ 流光（i），三者同 screen。
+   ★ 辉光/瞳芯/流光故意压在薄纱之上：底图靠 --dusk-hero-fade 无限变淡，眼睛一点都不淡。
+   四层共用同一组 background-size/position ⇒ 像素级重合，原画怎么缩放平移光都钉在同一像素。
    ★ 禁再加任何压暗层（multiply / 近黑圆片）：底图暗虹膜 (97,68,70) 在 screen 下直接吃色，
    压暗层只会把它压成一块实心墨绿圆（2026-12-25 21:35 用户判死的那一版）。底图禁再手绘瞳孔。
-   辉光只闪不变淡：闪烁走 tp-eye-pulse，最低 0.55，禁归零。
+   ★ 禁把整颗虹膜点亮：虹膜半径在面板尺度只有 ~7px，点亮就是一块实心绿圆（用户两次判死）。
+   亮度只能来自「瞳孔里那一点光」+ 细外沿环 + 外弥散雾。
+   眼睛只闪不变淡：闪烁走 tp-eye-pulse / tp-eye-core，最低 0.62 / 0.28，禁归零。
    取景 = max(基准%, 56cqh) auto（cqh 项 = 820×1440 底图按高恰好铺满的 56.94 档，
    取 56 留 1.6% 余量）：面板拉高 → cqh 项接管，人物跟着放大；面板压扁 → 锁在基准%，
    只裁下半身、人不缩。图高恒 ≈ 98.4% 面板高，底边永远落在蒙版已全透明的那一段，
@@ -130,11 +132,13 @@ html[data-ai-panel="1"] .tp-wrap::before {
 }
 
 
-/* ── AI 面板 · 双眼辉光 + 向外射出的流光 ──────────────────────────────────
+/* ── AI 面板 · 瞳孔透光 + 向外流走的光束 ──────────────────────────────────
    .tp-eyes 压薄纱之上（z-index:-2）⇒ 底图再淡眼睛恒亮。
-   辉光层 = 虹膜荧光 + 外沿亮环 + 脸部漫反射（.tp-eyes::before，闪由 tp-eye-pulse）；
-   流光层 = 虹膜外沿起射的锥形光束（.tp-eyes i，两枚错相位）。
-   动画只动 opacity（合成器层，不重排、不重绘底图）：辉光在闪、流光在外推。 */
+   稳态不点亮整颗虹膜：虹膜只留很淡的绿意，亮度全靠「瞳孔里那一点光」+ 外沿细环 + 外雾。
+   ::before = 辉光层（淡虹膜 + 细环 + 外晕，瞳芯区 ≤0.06 ⇒ 瞳孔是黑的）
+   ::after  = 瞳芯层（只在瞳孔里的绿光点，σ0.21 r₀；tp-eye-core 大幅度呼吸 = 「光在活动」）
+   i        = 流光层（从 0.50 r₀ 起射的锥形光束，两枚错相位向内→外流）
+   动画只动 opacity（合成器层，不重排、不重绘底图）。 */
 .tp-eyes {
   position: absolute;
   inset: 0;
@@ -143,6 +147,7 @@ html[data-ai-panel="1"] .tp-wrap::before {
   mix-blend-mode: screen;
 }
 .tp-eyes::before,
+.tp-eyes::after,
 .tp-eyes i {
   content: '';
   position: absolute;
@@ -153,9 +158,15 @@ html[data-ai-panel="1"] .tp-wrap::before {
 }
 .tp-eyes::before {
   background-image: var(--livery-eyes);
-  opacity: 1;                 /* 基值：底图淡它不淡；闪烁只动 opacity，最低 0.55 */
+  opacity: 1;                 /* 基值：底图淡它不淡；闪烁只动 opacity，最低 0.62 */
   will-change: opacity;
   animation: tp-eye-pulse 5.2s ease-in-out infinite;
+}
+.tp-eyes::after {
+  background-image: var(--livery-eyes-core);
+  opacity: 1;
+  will-change: opacity;
+  animation: tp-eye-core 2.4s ease-in-out infinite;
 }
 .tp-eyes i {
   background-image: var(--livery-eyes-flow);
@@ -165,6 +176,7 @@ html[data-ai-panel="1"] .tp-wrap::before {
 }
 .tp-eyes i:nth-child(2) { animation-delay: -0.97s; }
 html[data-ai-panel="1"] .tp-eyes::before,
+html[data-ai-panel="1"] .tp-eyes::after,
 html[data-ai-panel="1"] .tp-eyes i {
   background-position: 62% -9px;
   background-size: max(139%, 57.9cqh) auto;
@@ -177,20 +189,32 @@ html[data-ai-panel="1"] .tp-eyes i {
   34% { opacity: 0.62; }
   58%, 100% { opacity: 0; }
 }
-/* 闪烁：常态微呼吸 + 中段两次急降（像反光扫过眼眶），最低 0.55，永不熄灭 */
+/* 环绕呼吸：常态微呼吸 + 中段两次急降（像反光扫过眼眶），最低 0.62，永不熄灭 */
 @keyframes tp-eye-pulse {
   0%, 100% { opacity: 1; }
   16% { opacity: 0.86; }
   28% { opacity: 1; }
   46% { opacity: 0.95; }
-  49% { opacity: 0.62; }
+  49% { opacity: 0.68; }
   52% { opacity: 0.95; }
-  55% { opacity: 0.66; }
+  55% { opacity: 0.70; }
   60% { opacity: 1; }
   78% { opacity: 0.88; }
 }
+/* 瞳芯：大幅度明灭（0.28↔1），像瞳孔里烧着的一粒火 —— 这是「光线在活动」的主来源 */
+@keyframes tp-eye-core {
+  0%, 100% { opacity: 1; }
+  11% { opacity: 0.46; }
+  19% { opacity: 0.94; }
+  32% { opacity: 0.28; }
+  45% { opacity: 1; }
+  60% { opacity: 0.58; }
+  71% { opacity: 0.96; }
+  84% { opacity: 0.36; }
+}
 @media (prefers-reduced-motion: reduce) {
   .tp-eyes::before { animation: none; opacity: 1; }
+  .tp-eyes::after { animation: none; opacity: 0.82; }
   .tp-eyes i { animation: none; opacity: 0; }
 }
 
