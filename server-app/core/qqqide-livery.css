@@ -85,15 +85,19 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
 #quest-bar .quest-tofu-edit { position: relative; z-index: 1; }
 
 /* ── AI 面板 · 空白面板（任务卡层）：原画做底，向下融入输入区 ────────────
-   三层：::before = 原画（-3）、::after = 暮色薄纱（-2）、.tp-eyes = 双眼辉光+流光（-1）。
-   ★ 辉光故意压在薄纱之上：底图靠 --dusk-hero-fade 无限变淡，眼睛一点都不淡。
-   辉光与底图同 background-size/position ⇒ 像素级重合，原画怎么缩放平移光都钉在瞳孔上
-   （底图禁再手绘瞳孔：改色只走辉光层，流光只走流光层）。screen 只加光不减光，
-   瞳孔黑核与高光不被吃掉；流光层虹膜区留空（光束从虹膜外沿才起），墨绿不被冲亮。
+   四层：::before = 原画（-3）、::after 第 1 层 = 双眼墨核（-2，normal 混合，
+   = 唯一能把虹膜压黑的手段：screen 只能加光）、::after 第 2 层 = 暮色薄纱（-2）、
+   .tp-eyes = 双眼辉光+流光（-1，screen）。
+   ★ 辉光故意压在薄纱与墨核之上：底图靠 --dusk-hero-fade 无限变淡，眼睛一点都不淡。
+   四层共用同一组 background-size/position ⇒ 像素级重合，原画怎么缩放平移光都钉在瞳孔上
+   （底图禁再手绘瞳孔：改色只走辉光层，墨核只走墨核层，流光只走流光层）。screen 只加光
+   不减光，瞳孔黑核与高光不被吃掉；流光层虹膜区留空（光束从虹膜外沿才起），墨绿不被冲亮。
    取景 = max(基准%, 56cqh) auto（cqh 项 = 820×1440 底图按高恰好铺满的 56.94 档，
    取 56 留 1.6% 余量）：面板拉高 → cqh 项接管，人物跟着放大；面板压扁 → 锁在基准%，
    只裁下半身、人不缩。图高恒 ≈ 98.4% 面板高，底边永远落在蒙版已全透明的那一段，
-   底部不存在可看的硬切线。基准 左右 127%（56% -8px）/ 中栏 139%（58% -9px）。
+   底部不存在可看的硬切线。基准 左右 127%（60% -8px）/ 中栏 139%（62% -9px）。
+   ★ 横向基准 56%→60%：background-position 百分比越大图越左走（overflow 108.8px 时
+   1% ≈ 1.1px），60% 比 56% 往左 4.3px。
    cqh 需要 .tp-wrap 声明 size 容器；低版本吃掉这条时回落到基准百分比。
    蒙版 76% 起渐隐：人物上移后下段不必再显，越快融进输入区底色越干净。
    ::after 收尾色必须 = --card-bg（下方 #input-area 的背景色）；用 --background-color
@@ -109,7 +113,7 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
 .tp-wrap::before {
   z-index: -3;
   background-image: var(--livery-hero);
-  background-position: 56% -8px;
+  background-position: 60% -8px;
   background-size: max(127%, 56cqh) auto;
   background-repeat: no-repeat;
   opacity: var(--dusk-hero-fade, 1);
@@ -118,11 +122,19 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
 }
 .tp-wrap::after {
   z-index: -2;
-  background: linear-gradient(180deg, var(--dusk-scrim) 0%, var(--dusk-scrim) 50%, var(--card-bg) 100%);
+  background-image: var(--livery-iris),
+    linear-gradient(180deg, var(--dusk-scrim) 0%, var(--dusk-scrim) 50%, var(--card-bg) 100%);
+  background-position: 60% -8px, 0 0;
+  background-size: max(127%, 56cqh) auto, auto;
+  background-repeat: no-repeat, no-repeat;
 }
 html[data-ai-panel="1"] .tp-wrap::before {
-  background-position: 58% -9px;
+  background-position: 62% -9px;
   background-size: max(139%, 57.9cqh) auto;
+}
+html[data-ai-panel="1"] .tp-wrap::after {
+  background-position: 62% -9px, 0 0;
+  background-size: max(139%, 57.9cqh) auto, auto;
 }
 
 /* ── AI 面板 · 双眼辉光 + 向外射出的流光 ──────────────────────────────────
@@ -142,7 +154,7 @@ html[data-ai-panel="1"] .tp-wrap::before {
   content: '';
   position: absolute;
   inset: 0;
-  background-position: 56% -8px;
+  background-position: 60% -8px;
   background-size: max(127%, 56cqh) auto;
   background-repeat: no-repeat;
 }
@@ -159,7 +171,7 @@ html[data-ai-panel="1"] .tp-wrap::before {
 .tp-eyes i:nth-child(2) { animation-delay: -1.9s; }
 html[data-ai-panel="1"] .tp-eyes::before,
 html[data-ai-panel="1"] .tp-eyes i {
-  background-position: 58% -9px;
+  background-position: 62% -9px;
   background-size: max(139%, 57.9cqh) auto;
 }
 @keyframes tp-eye-core {
