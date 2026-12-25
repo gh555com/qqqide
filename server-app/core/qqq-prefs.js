@@ -135,7 +135,10 @@
   var ORDER = Object.keys(REGISTRY);
 
   // ═══ 云端（官网同库；激活用户自动同步）═══
+  // GET/DELETE 走 /api/profile；单键回传走 /api/profile/item（POST）——
+  // 阿里云 CDN 边缘对 PATCH 直接返 400（不进回源），全客户端都经 CDN，PATCH 会永久同步不上。
   var CLOUD_API = 'https://www.gh555.com/api/profile';
+  var CLOUD_ITEM_API = CLOUD_API + '/item';
   var CLOUD_GOOD = 'qqqide';
 
   // ═══ 状态 ═══
@@ -429,8 +432,8 @@
         if (!REGISTRY[k]) { delete _dirty[k]; return; }
         var v = (_has(_local, k)) ? _local[k] : get(k);
         try {
-          fetch(CLOUD_API, {
-            method: 'PATCH',
+          fetch(CLOUD_ITEM_API, {
+            method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               'Authorization': 'Bearer ' + token,

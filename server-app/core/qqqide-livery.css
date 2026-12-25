@@ -85,10 +85,11 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
 #quest-bar .quest-tofu-edit { position: relative; z-index: 1; }
 
 /* ── AI 面板 · 空白面板（任务卡层）：原画做底，向下融入输入区 ────────────
-   两层伪元素：::before = 原画 + 双眼辉光层，::after = 暮色薄纱。
-   辉光层与底图同尺寸、同 background-size/position ⇒ 像素级重合，原画怎么缩放平移，
-   光都钉在瞳孔上（底图禁再手绘瞳孔，改色一律走辉光层）。background-blend-mode
-   screen 让辉光只加光不减光；所以瞳孔黑核与高光不被吃掉。
+   三层：::before = 原画（-3）、::after = 暮色薄纱（-2）、.tp-eyes = 双眼辉光+流光（-1）。
+   ★ 辉光故意压在薄纱之上：底图靠 --dusk-hero-fade 无限变淡，眼睛一点都不淡。
+   辉光与底图同 background-size/position ⇒ 像素级重合，原画怎么缩放平移光都钉在瞳孔上
+   （底图禁再手绘瞳孔：改色只走辉光层，流光只走流光层）。screen 只加光不减光，
+   瞳孔黑核与高光不被吃掉；流光层虹膜区留空（光束从虹膜外沿才起），墨绿不被冲亮。
    取景 = max(基准%, 56cqh) auto（cqh 项 = 820×1440 底图按高恰好铺满的 56.94 档，
    取 56 留 1.6% 余量）：面板拉高 → cqh 项接管，人物跟着放大；面板压扁 → 锁在基准%，
    只裁下半身、人不缩。图高恒 ≈ 98.4% 面板高，底边永远落在蒙版已全透明的那一段，
@@ -106,22 +107,74 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
   pointer-events: none;
 }
 .tp-wrap::before {
-  z-index: -2;
-  background-image: var(--livery-eyes), var(--livery-hero);
+  z-index: -3;
+  background-image: var(--livery-hero);
   background-position: 56% -8px;
   background-size: max(127%, 56cqh) auto;
   background-repeat: no-repeat;
-  background-blend-mode: screen, normal;
+  opacity: var(--dusk-hero-fade, 1);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.4) 88%, rgba(0, 0, 0, 0) 96%);
   mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.4) 88%, rgba(0, 0, 0, 0) 96%);
 }
 .tp-wrap::after {
-  z-index: -1;
+  z-index: -2;
   background: linear-gradient(180deg, var(--dusk-scrim) 0%, var(--dusk-scrim) 50%, var(--card-bg) 100%);
 }
 html[data-ai-panel="1"] .tp-wrap::before {
   background-position: 58% -9px;
   background-size: max(139%, 57.9cqh) auto;
+}
+
+/* ── AI 面板 · 双眼辉光 + 向外射出的流光 ──────────────────────────────────
+   .tp-eyes 压薄纱之上（z-index:-1）⇒ 底图再淡眼睛恒亮。
+   辉光层 = 常亮核心（.tp-eyes::before，呼吸）；流光层 = 虹膜外沿起射的锥形
+   光束 + 冲击光环（.tp-eyes i，两枚错相位）⇒ 光一波一波往外推。
+   动画只动 opacity：合成器一层，不重排、不重绘底图。 */
+.tp-eyes {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.tp-eyes::before,
+.tp-eyes i {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-position: 56% -8px;
+  background-size: max(127%, 56cqh) auto;
+  background-repeat: no-repeat;
+}
+.tp-eyes::before {
+  background-image: var(--livery-eyes);
+  animation: tp-eye-core 4.2s ease-in-out infinite;
+}
+.tp-eyes i {
+  background-image: var(--livery-eyes-flow);
+  opacity: 0;
+  will-change: opacity;
+  animation: tp-eye-flare 3.8s linear infinite;
+}
+.tp-eyes i:nth-child(2) { animation-delay: -1.9s; }
+html[data-ai-panel="1"] .tp-eyes::before,
+html[data-ai-panel="1"] .tp-eyes i {
+  background-position: 58% -9px;
+  background-size: max(139%, 57.9cqh) auto;
+}
+@keyframes tp-eye-core {
+  0%, 100% { opacity: 0.84; }
+  50% { opacity: 1; }
+}
+@keyframes tp-eye-flare {
+  0% { opacity: 0; }
+  9% { opacity: 0.95; }
+  34% { opacity: 0.28; }
+  60%, 100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-eyes::before { animation: none; opacity: 0.92; }
+  .tp-eyes i { animation: none; opacity: 0; }
 }
 
 /* ── AI 面板 · 输入区上沿金线 + 主发送钮 ────────────────────────────────── */
