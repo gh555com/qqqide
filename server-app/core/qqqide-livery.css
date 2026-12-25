@@ -125,6 +125,10 @@ html[data-ai-panel="1"] .tp-wrap::before {
   background-position: 62% -9px;
   background-size: max(139%, 57.9cqh) auto;
 }
+/* 左栏 =「剑与玫瑰」底图（无人物 ⇒ 无眼部辉光层）。画幅比与人物底图完全相同
+   （1230×2160 = 820×1440），所以取景、蒙版、淡化参数一个都不用改。 */
+html[data-ai-panel="0"] .tp-wrap::before { background-image: var(--livery-hero-sword); }
+html[data-ai-panel="0"] .tp-eyes { display: none; }
 
 /* ── AI 面板 · 双眼辉光 + 向外射出的流光 ──────────────────────────────────
    .tp-eyes 压薄纱之上（z-index:-1）⇒ 底图再淡眼睛恒亮。
