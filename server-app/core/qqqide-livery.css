@@ -84,11 +84,44 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
 }
 #quest-bar .quest-tofu-edit { position: relative; z-index: 1; }
 
-/* ── AI 面板 · 空白面板（任务卡层）：原画做底，向下融入页面 ────────────── */
-.tp-wrap {
-  background:
-    linear-gradient(180deg, var(--dusk-scrim) 0%, var(--dusk-scrim) 28%, var(--background-color) 94%),
-    var(--livery-hero) center top / cover no-repeat;
+/* ── AI 面板 · 空白面板（任务卡层）：原画做底，向下融入输入区 ────────────
+   两层伪元素：::before = 原画 + 双眼辉光层，::after = 暮色薄纱。
+   辉光层与底图同尺寸、同 background-size/position ⇒ 像素级重合，原画怎么缩放平移，
+   光都钉在瞳孔上（底图禁再手绘瞳孔，改色一律走辉光层）。background-blend-mode
+   screen 让辉光只加光不减光；所以瞳孔黑核与高光不被吃掉。
+   取景 = max(基准%, 56cqh) auto（cqh 项 = 820×1440 底图按高恰好铺满的 56.94 档，
+   取 56 留 1.6% 余量）：面板拉高 → cqh 项接管，人物跟着放大；面板压扁 → 锁在基准%，
+   只裁下半身、人不缩。图高恒 ≈ 98.4% 面板高，底边永远落在蒙版已全透明的那一段，
+   底部不存在可看的硬切线。基准 左右 127%（56% -8px）/ 中栏 139%（58% -9px）。
+   cqh 需要 .tp-wrap 声明 size 容器；低版本吃掉这条时回落到基准百分比。
+   蒙版 76% 起渐隐：人物上移后下段不必再显，越快融进输入区底色越干净。
+   ::after 收尾色必须 = --card-bg（下方 #input-area 的背景色）；用 --background-color
+   会在两者交界处留一条色差直线。 */
+.tp-wrap { container-type: size; }
+.tp-wrap::before,
+.tp-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tp-wrap::before {
+  z-index: -2;
+  background-image: var(--livery-eyes), var(--livery-hero);
+  background-position: 56% -8px;
+  background-size: max(127%, 56cqh) auto;
+  background-repeat: no-repeat;
+  background-blend-mode: screen, normal;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.4) 88%, rgba(0, 0, 0, 0) 96%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.4) 88%, rgba(0, 0, 0, 0) 96%);
+}
+.tp-wrap::after {
+  z-index: -1;
+  background: linear-gradient(180deg, var(--dusk-scrim) 0%, var(--dusk-scrim) 50%, var(--card-bg) 100%);
+}
+html[data-ai-panel="1"] .tp-wrap::before {
+  background-position: 58% -9px;
+  background-size: max(139%, 57.9cqh) auto;
 }
 
 /* ── AI 面板 · 输入区上沿金线 + 主发送钮 ────────────────────────────────── */
