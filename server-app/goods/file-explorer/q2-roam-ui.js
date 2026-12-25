@@ -69,24 +69,72 @@ document.getElementById('filesOnTopBtn').addEventListener('click', function() {
 });
 
 // ---- Filter ----
-var filterInput = document.getElementById('fileFilterInput');
 // 匹配机器唯一源 = q2-roam.js 的 qqqFilterTerms / qqqFilterHit / qqqApplyFileListFilter
 //   （空格分词 = AND：旧实现把整串「m p4」当一个词去做 includes → 恒搜不出 .mp4）
-filterInput.addEventListener('input', function() { qqqApplyFileListFilter(); });
+// 记忆二层：Enter → _cmdHistory.fileFilter（下拉）；框内文本 → roam.fileFilterText（跨会话）。
+//   ★ 恢复筛选后列表只显匹配项——必须留可见痕迹（金底活动态 + 恢复时一次上屏提示），
+//     否则用户只看到「文件变少了」，误判成文件丢失。Esc 一键清空。
+var filterInput = document.getElementById('fileFilterInput');
+var _filterSaveTimer = 0;
+var _filterSaved = '';   // 上次落盘值：聚焦/失焦不应触发磁盘写（值没变就不写）
+
+function _filterPersistNow() {
+	if (_filterSaveTimer) { clearTimeout(_filterSaveTimer); _filterSaveTimer = 0; }
+	var v = filterInput.value.trim();
+	if (v === _filterSaved) return;
+	_filterSaved = v;
+	_roamSet('roam.fileFilterText', v);
+}
+
+// 唯一重绘入口：分类置状态灯 + 列表过滤 + 防抖落盘
+function _filterPaint(remember) {
+	filterInput.classList.toggle('is-filtering', !!filterInput.value.trim());
+	qqqApplyFileListFilter();
+	if (remember === false) return;
+	if (_filterSaveTimer) clearTimeout(_filterSaveTimer);
+	_filterSaveTimer = setTimeout(function() { _filterSaveTimer = 0; _filterPersistNow(); }, 400);
+}
+
+filterInput.addEventListener('input', function() {
+	if (filterInput.value === '') showHistory('fileFilter'); else hideAllDropdowns();
+	_filterPaint();
+});
+filterInput.addEventListener('focus', function() {
+	if (filterInput.value === '') showHistory('fileFilter');
+});
+filterInput.addEventListener('blur', function() {
+	hideAllDropdowns();   // 点下拉项不会先失焦（mousedown 已阻止默认）→ 无需延时躲避
+	_filterPersistNow();
+});
 filterInput.addEventListener('keydown', function(e) {
 	if (e.key === 'Enter') {
-		var v = filterInput.value.trim();
-		if (v) {
-			if (!_cmdHistory.fileFilter) _cmdHistory.fileFilter = [];
-			var arr = _cmdHistory.fileFilter.filter(function(x) { return x !== v; });
-			arr.unshift(v);
-			if (arr.length > 20) arr.length = 20;
-			_cmdHistory.fileFilter = arr;
-			_cmdHistorySave();
-		}
+		_cmdHistoryPush('fileFilter', filterInput.value);
+		_filterPersistNow();
+		filterInput.blur();
+	} else if (e.key === 'Escape') {
+		filterInput.value = '';
+		hideAllDropdowns();
+		_filterPaint(false);
+		_filterPersistNow();
 		filterInput.blur();
 	}
 });
+_bindHistoryPick('fileFilter', function(v) {
+	filterInput.value = v;
+	_filterPaint(false);
+	_filterPersistNow();
+	filterInput.focus();
+});
+
+// 跨会话恢复入口（boot 调）：只回填文本 + 活动态；列表过滤由 loadFileList 内置重放
+function qqqRoamRestoreFilter(text) {
+	var v = String(text || '').trim();
+	if (!v) return false;
+	filterInput.value = v;
+	filterInput.classList.add('is-filtering');
+	_filterSaved = v;   // 磁盘上的值就是它 → 首次失焦不重写
+	return true;
+}
 
 // ---- Sidebar drives ----
 // ★ POSIX 适配（2026-09-23 mac 初版 / 2026-10-05 Linux 并入）：根盘（'/'）标签 / Desktop

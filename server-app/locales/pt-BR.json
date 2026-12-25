@@ -760,6 +760,7 @@
         "draftImagesDropped": "{0} imagem(ns) não foram restauradas com o rascunho devido ao tamanho excessivo",
         "inputSendBusy": "A IA está processando, aguarde...",
         "inputPasteBusy": "Processando colagem, aguarde antes de enviar",
+        "inputGuideBusy": "O guia anterior está sendo preparado, aguarde...",
         "embedImage": "Incorporar",
         "floor": "Andar",
         "house": "Casa",
@@ -807,6 +808,7 @@
             "cacheHit": "Taxa de acerto do cache",
             "promptTokens": "prompt_tokens",
             "completionTokens": "completion_tokens",
+            "reasoning": "Raciocínio",
             "totalTokens": "total_tokens",
             "receipt": "Comprovante de cobrança (10000 wge = 1 ge)",
             "byokNote": "🔑 Esta camada de conversa usa sua própria chave (você paga diretamente ao provedor; ge conta apenas o canal da plataforma)",
@@ -846,6 +848,7 @@
             "clipFail": "Não foi possível ler a área de transferência, conceda permissão e tente novamente",
             "clipEmpty": "Área de transferência vazia, copie o conteúdo primeiro",
             "fired": "Bala disparada {0} → {1}",
+            "reuse": "Mesmo conteúdo, reutilizando a bala existente {0} → {1}",
             "roam": "Roam",
             "writeFail": "Falha ao escrever bala: {0}"
         },

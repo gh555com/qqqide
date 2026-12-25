@@ -60,6 +60,7 @@ var _orig={};
 <link rel="stylesheet" href="core/shell-main.css">
 
 <link rel="stylesheet" href="core/shell-widgets.css">
+<link rel="stylesheet" href="core/qqqide-livery.css">
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <script src="core/qqqide-theme.js"></script>
 <!-- 手绘 SVG 图标唯一真源（跨系统 100% 一致；emoji 图标已废除，2026-10-02 q359） -->
@@ -177,26 +178,12 @@ var _orig={};
         <!-- ★ 总在线时间（累计陪伴 736h）：服务器 wq.doer_state.companion_seconds 权威值——2026-10-02 用户定案：字号 12px、与时钟直接相邻（无分割线；客户端零记录直接打印） -->
         <span class="qqq-status-item" id="qqq-status-total" style="font-family:Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:12px;">--</span>
         <span class="qqq-status-item" id="qqq-status-clock"></span>
-        <!-- ★ 三活动豆腐块（清爽从2026 + 原料与基本权利 + 2026,vibe coding）→ core/shell-activities.js -->
-        <span class="qqq-act-widget qqq-act-cool" id="qqq-act-cool" title="">
-          <span class="qqq-act-head"><span class="qqq-act-icon"><span class="qqi qqi-snow" style="font-size:12px"></span></span><span class="qqq-act-name" data-i18n="act.cool.name">清爽从2026</span></span>
-          <span class="qqq-act-track"><span class="qqq-act-fill" id="qqq-act-cool-fill"></span></span>
-          <span class="qqq-act-num" id="qqq-act-cool-num">0/10</span>
-        </span>
-        <span class="qqq-act-widget qqq-act-ge50" id="qqq-act-ge50">
-          <span class="qqq-act-head"><span class="qqq-act-icon"><span class="qqi qqi-gift" style="font-size:12px"></span></span><span class="qqq-act-name" data-i18n="act.ge50.name">原料与基本权利</span></span>
-          <span class="qqq-act-track"><span class="qqq-act-fill" id="qqq-act-ge50-fill"></span></span>
-        </span>
-        <!-- ★ 美丽滴眼睛：清爽达标（总消费≥10 ge）才显示，位置由 shell-activities.js 动态插到已完成豆腐块最右一个右边 -->
-        <!-- 美丽滴眼睛：状态区无图标，只有活动名（2026-08-24 定案）；弹窗内保留睫毛眼睛 SVG -->
-        <span class="qqq-act-widget qqq-act-eye" id="qqq-act-eye" style="display:none">
-          <span class="qqq-act-head"><span class="qqq-act-name" data-i18n="act.eye.name">美丽滴眼睛</span></span>
-        </span>
-        <span class="qqq-act-widget qqq-act-vibe" id="qqq-act-vibe">
-          <span class="qqq-act-head"><span class="qqq-act-icon"><span class="qqi qqi-gem" style="font-size:12px"></span></span><span class="qqq-act-name" data-i18n="act.vibe.name">2026, vibe coding</span></span>
-          <span class="qqq-act-track"><span class="qqq-act-fill" id="qqq-act-vibe-fill"></span></span>
-          <span class="qqq-act-num" id="qqq-act-vibe-num">--:--:--</span>
-        </span>
+        <!-- ★ 活动条（时钟右端整片区域）：槽位、文案、颜色、顺序、卡片、卡片尺寸、
+             卡片内每一步交互，全部由服务端下发（GET /api/qqqide/activity 的 ui 字段），
+             客户端一个业务字都没有 → 活动新增/下架/改档不需要客户端升级。
+             没登录 / 没联网 / 服务端没下发 → 这里宽度自然归零，右边直接就是时钟。
+             → core/activity-strip.js -->
+        <span class="qqq-act-strip" id="qqq-act-strip"></span>
       </div>
     </div>
 
@@ -330,7 +317,7 @@ var _orig={};
 <!-- MEM 24H 曲线 hover 面板（数据源 mem-meter 主进程真理机器广播；须在 statusbar 后加载） -->
 <script src="core/shell-mem-hover.js"></script>
 
-<script src="core/shell-activities.js"></script>
+<script src="core/activity-strip.js"></script>
 <script src="core/shell-rpc.js"></script>
 <!-- 页面发布唯一机器（主窗口模态）：Roam 右键「发布页面…」→ 扫目录/选范围/上传/撤销 -->
 <script src="core/page-deploy.js"></script>

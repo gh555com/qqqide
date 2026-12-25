@@ -258,8 +258,7 @@ const QQQ = {    // ---- app info ----
         stop: (scope?: string) => ipcRenderer.invoke('qqqide:audio:stop', scope),
         invoke: (action: string, params?: any) => ipcRenderer.invoke('qqqide:audio:invoke', action, params),
         isAlive: () => ipcRenderer.invoke('qqqide:audio:isAlive'),
-        // ★ 意图门控预热（子弹钮悬停/按下 → prime 枪声 wav：拉起引擎 + hub + 解码）
-        prime: (files: string[]) => ipcRenderer.invoke('qqqide:audio:prime', files),
+
         // ★ 引擎主动事件（audio_state_changed / audio_finished，Savor 统计与 UI 同步）
         onEvent: (cb: (evt: any) => void) => {
             const handler = (_e: any, evt: any) => { try { cb(evt); } catch { /* ignore */ } };

@@ -856,13 +856,20 @@ var AgentLoop = (function () {
                         continue;
                     }
 
-                    // 确认回合被再次引导中断 → 本次副本直接丢弃（会话零改动），让新引导接管
+                    // 确认回合被再次引导中断 → 本次副本丢弃（会话零改动），让新引导接管
                     if (_ackResp && _ackResp._abortedForGuide) {
                         self._log('⚠ guide ack: aborted by newer guide');
-                        // ★ 在飞原文不得丢：本回合被 abort（没送达），但楼层还在跑、用户也没叫停 →
-                        //   按「已送达入会话」收口（下一条请求自然带上它），UI 侧不重复回填。
-                        if (self._guideInFlight && self._guideInFlight.text) {
-                            self.conversation.push({ role: 'user', content: '[GUIDE] ' + self._guideInFlight.text, _injected: true, _floor: self._ctx.totalFloors });
+                        // ★ 被 abort 的原文回灌待确认槽（置前，保持用户先后），和新引导并成一条：
+                        //   一条 [GUIDE] + 一次确认。旧实现直接推入会话 = 先那条永远拿不到绿条
+                        //   （它的确认回合已被 abort，之后没人再补）——原文在上下文里、确认却脱钩，
+                        //   落盘视图上一块引导永远没有确认（q577 f3 实锤：引导块「确认中」被吃掉）。
+                        var _sup = (self._guideInFlight && self._guideInFlight.text) || '';
+                        if (_sup && self._guidePending && self._guideMessage) {
+                            self._guideMessage = _sup + '\n\n' + self._guideMessage;
+                            self._log('\u21a9 superseded guide requeued for one merged ack');
+                        } else if (_sup) {
+                            // 无人在等（pending 已被消费）→ 仍是「已送达入会话」，语义不丢
+                            self.conversation.push({ role: 'user', content: '[GUIDE] ' + _sup, _injected: true, _floor: self._ctx.totalFloors });
                             self._log('\u21a9 superseded guide kept in conversation (floor still live)');
                         }
                         self._guideInFlight = null;
@@ -1594,7 +1601,11 @@ var AgentLoop = (function () {
             return false;
         }
         this._log('⚡ injectGuide: ' + message.slice(0, 60));
-        this._guideMessage = message;
+        // ★ 待确认期间连发：后一条并入同一条（禁单槽覆盖）。工具执行 / 识别等待期间 pending 会停留
+        //   数十秒，这段窗口里再发一条 = 前一条原文直接消失：既不在会话里、也不进 _guideUndelivered，
+        //   楼层里那条「确认中...」永远等不到结果。并入后仍是一条 [GUIDE]：确认回合一次覆盖两条，
+        //   原文一字不丢、先后顺序保持（确认回合开始时 _guideMessage 已清空，不会并入在飞的那条）。
+        this._guideMessage = this._guideMessage ? (this._guideMessage + '\n\n' + message) : message;
         this._guidePending = true;
         this._guideFloor = this._currentFloorNum;   // ★ 归属楼层戳（确认回合消费前必校验）
         // 立即 abort 当前流（如果有），触发 _abortedByGuide 分支

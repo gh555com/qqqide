@@ -447,12 +447,19 @@
 		_playSfx('copy');
 	}
 
-	// ★ 读取持久化数据（OS 级 roam.sq3, 跨窗口唯一真理）
-	var f = await _roamGet('roam.fineScm'); if (f && typeof f === 'object') _fineScm = f;
-	var q = await _roamGet('roam.qqiq'); if (Array.isArray(q)) _qqiq = q;
-	var p = await _roamGet('roam.pinnedDirs'); if (Array.isArray(p)) _pinnedDirs = p;
-	var h = await _roamGet('roam.cmdHistory'); if (h && typeof h === 'object') _cmdHistory = h;
-	var prefs = await _roamGet('roam.prefs');
+	// ★ 读取持久化数据（OS 级 roam.sq3, 跨窗口唯一真理）：一次 _roamAll 取全量
+	//   （旧实现 8 次串行 get = 8 次 IPC，且壳层每次 get 都重查一遍库文件签名）；取不到才回落到逐键
+	var _all = (await _roamAll()) || {};
+	var _kv = function(k) { return (k in _all) ? _all[k] : _roamGet(k); };
+	var f = await _kv('roam.fineScm'); if (f && typeof f === 'object') _fineScm = f;
+	var q = await _kv('roam.qqiq'); if (Array.isArray(q)) _qqiq = q;
+	var p = await _kv('roam.pinnedDirs'); if (Array.isArray(p)) _pinnedDirs = p;
+	var h = await _kv('roam.cmdHistory'); if (h && typeof h === 'object') _cmdHistory = _cmdHistoryNorm(h);
+	// ★ 筛选词跨会话记忆（roam.fileFilterText）：先回填文本，loadFileList 自己会重放筛选；
+	//   恢复后列表只显匹配项 → 必须留可见痕迹（金底活动态 + 一次上屏提示），否则误判成文件丢失。
+	var _ffText = await _kv('roam.fileFilterText');
+	var _ffRestored = (typeof _ffText === 'string') ? qqqRoamRestoreFilter(_ffText) : false;
+	var prefs = await _kv('roam.prefs');
 	if (prefs && typeof prefs === 'object') {
 		if (typeof prefs.lineSpacing === 'number') _lineSpacing = Math.round(prefs.lineSpacing * 0.85 * 2) / 2;   // ★ 旧 0.85 坐标系存量迁移（0.5 网格；默认 -2 → -1.5，2026-10-03 zoom 根治 v2）
 	}
@@ -468,7 +475,7 @@
 		}
 	} catch (e) { }
 	try {
-		var sw = _swNorm(await _roamGet('roam.sidebarWidth'));
+		var sw = _swNorm(await _kv('roam.sidebarWidth'));
 		if (typeof sw === 'number' && sw > 42 && sw < 425) { sidebarW = sw; applySidebarWidth(); }
 	} catch(e) {}
 
@@ -479,7 +486,7 @@
 	}
 	// Determine start directory
 	var root = bootInfo.cwd || bootInfo.workingDir || '.';
-	var lastDir = await _roamGet('roam.lastVisitedDir');
+	var lastDir = await _kv('roam.lastVisitedDir');
 	if (lastDir && typeof lastDir === 'string') {
 		try { await bridge.fs.list(lastDir); root = lastDir; } catch(e) {}   // silent-ok: 上次目录不可达 → 回落 cwd（合法降级）
 	}
@@ -501,6 +508,7 @@
 	}
 	navigateTo(root);
 	updateSCMButtons();
+	if (_ffRestored) _roamQoast(_kk('goods.roam.filterRestored', '正在筛选「{0}」· 按 Esc 清空', String(_ffText).trim()), 'info');
 
 	// ---- Initial responsive check ----
 	checkAndApplyResponsive();

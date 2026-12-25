@@ -198,6 +198,18 @@ async function _roamMigrateIfNeeded() {
 		console.log('[roam] migrated from per-green-pack → OS-level roam.sq3');
 	} catch(e) { console.warn('[roam] migration skipped:', e); }
 }
+// 全量读取（boot 一次拿全）：旧实现 8 次串行 get = 8 次 IPC 往返，且每次 get 都重查一遍库文件签名
+async function _roamAll() {
+	var os = _roamOs();
+	if (os && os.getAll) {
+		try { var all = await os.getAll(); if (all && typeof all === 'object') return all; } catch (e) { console.warn('[roam] OS getAll failed:', e); }
+	}
+	var old = _roamOld();
+	if (old && old.getAll) {
+		try { var o = await old.getAll(); if (o && typeof o === 'object') return o; } catch (e) { console.warn('[roam] old getAll failed:', e); }
+	}
+	try { return (await bridge.roam.getAll()) || null; } catch (e) { return null; }
+}
 async function _roamGet(key) {
 	// OS 级优先
 	var os = _roamOs();
@@ -376,6 +388,12 @@ function _qqiqSave() { _roamSet('roam.qqiq', _qqiq); }
 function _pinnedSave() { _roamSet('roam.pinnedDirs', _pinnedDirs); }
 function _historySave() { _roamSet('roam.lastVisitedDir', currentPath); }
 function _cmdHistorySave() { _roamSet('roam.cmdHistory', _cmdHistory); }
+// 历史对象归一：老数据只有 address/qqFilter 两个键（fileFilter 是新键）→ 三键恒为数组，写入/读取不必各判一次
+function _cmdHistoryNorm(h) {
+	var out = (h && typeof h === 'object') ? h : {};
+	for (var k in _HISTORY_BOXES) { if (!Array.isArray(out[k])) out[k] = []; }
+	return out;
+}
 // ★ zoom 0.85→1 迁移（2026-10-03 根治）：旧存量 sidebarWidth 为 0.85 坐标系逻辑值 → ×0.85 换算；
 //   新格式 { v, ver:2 } 直接取用。两读取点（boot 启动 / 跨窗口同步）+ 保存共用。
 function _swNorm(v) {
@@ -391,7 +409,7 @@ function _onRoamChanged(key, value) {
 		case 'roam.fineScm': if (typeof value === 'object') _fineScm = value; break;
 		case 'roam.qqiq': if (Array.isArray(value)) { _qqiq = value; renderQqiqSection(); } break;
 		case 'roam.pinnedDirs': if (Array.isArray(value)) { _pinnedDirs = value; renderPinnedDirs(); } break;   // 跨窗写入（主窗口落座 → 基地入置顶区）必须即时上屏
-		case 'roam.cmdHistory': if (value && typeof value === 'object') _cmdHistory = value; break;
+		case 'roam.cmdHistory': if (value && typeof value === 'object') _cmdHistory = _cmdHistoryNorm(value); break;
 		case 'roam.prefs':
 			// 全局 sz/排序 已迁设置中心（qqq-prefs）——roam.prefs 仅剩 lineSpacing
 			if (value && typeof value === 'object') {
@@ -575,6 +593,69 @@ function getSzContent(entry) {
 	return '';
 }
 
+// ---- 历史下拉：地址 / 文件筛选 / find 三框唯一机器 ----
+//   ★ 一个节点表 + 写入 + 渲染 + 拾取。旧实现是三套复制（去重截断 ×3、closest('.history-dropdown-item') ×3、
+//     显示包装 ×2）——文件筛选框那次只写不读（节点压根不在 HTML 里，Enter 记下的词永远回显不出来）。
+//   ★ 本块必须在第一个框的监听器之前求值：函数声明会提升，但这张表是 var 赋值。
+var HISTORY_MAX = 20;
+var _HISTORY_BOXES = {
+	address:    { input: 'addressInput',    dd: 'addressHistoryDropdown' },
+	fileFilter: { input: 'fileFilterInput', dd: 'fileFilterHistoryDropdown' },
+	qqFilter:   { input: 'qqFilterInput',   dd: 'qqFilterHistoryDropdown' }
+};
+function _histEl(key, part) { var box = _HISTORY_BOXES[key]; return box ? document.getElementById(box[part]) : null; }
+
+function hideAllDropdowns() {
+	var dds = document.querySelectorAll('.history-dropdown');
+	for (var i = 0; i < dds.length; i++) dds[i].style.display = 'none';
+}
+
+// 渲染：前置 = 输入框真持有焦点（否则弹层抢焦点）；无历史 → 只收面板，不弹空壳
+function _showHistoryDropdown(inputEl, ddEl, list) {
+	hideAllDropdowns();
+	if (!inputEl || !ddEl || document.activeElement !== inputEl || !list || !list.length) return;
+	var frag = document.createDocumentFragment();
+	for (var i = 0; i < list.length; i++) {
+		var div = document.createElement('div');
+		div.className = 'history-dropdown-item';
+		div.textContent = list[i];
+		div.setAttribute('data-value', list[i]);
+		frag.appendChild(div);
+	}
+	ddEl.innerHTML = '';
+	ddEl.appendChild(frag);
+	ddEl.style.display = 'block';
+}
+
+function showHistory(key) {
+	_showHistoryDropdown(_histEl(key, 'input'), _histEl(key, 'dd'), _cmdHistory[key] || []);
+}
+
+// 写入（去重 → 最近在前 → 上限）：Enter 唯一入口；持久化随 _cmdHistorySave 落 roam.cmdHistory
+function _cmdHistoryPush(key, val) {
+	var v = String(val == null ? '' : val).trim();
+	if (!v || !_HISTORY_BOXES[key]) return;
+	var arr = Array.isArray(_cmdHistory[key]) ? _cmdHistory[key] : [];
+	arr = arr.filter(function(x) { return x !== v; });
+	arr.unshift(v);
+	if (arr.length > HISTORY_MAX) arr.length = HISTORY_MAX;
+	_cmdHistory[key] = arr;
+	_cmdHistorySave();
+}
+
+// 拾取接线（唯一）：mousedown 阻止默认 = 「面板先关、click 永远落空」的唯一防线
+function _bindHistoryPick(key, onPick) {
+	var dd = _histEl(key, 'dd');
+	if (!dd) return;
+	dd.addEventListener('mousedown', function(e) { e.preventDefault(); });
+	dd.addEventListener('click', function(e) {
+		var it = e.target && e.target.closest ? e.target.closest('.history-dropdown-item') : null;
+		if (!it) return;
+		hideAllDropdowns();
+		onPick(it.getAttribute('data-value') || it.textContent);
+	});
+}
+
 // ---- Address bar ----
 var addressInput = document.getElementById('addressInput');
 var addressDisplay = document.getElementById('addressDisplay');
@@ -584,25 +665,33 @@ function updateAddressDisplay(p) {
 	var parts = p.split(/[\\/]/).filter(Boolean);
 	addressDisplay.innerHTML = parts.map(function(s) { return '<span>' + escHtml(s) + '</span>'; }).join('<span class="path-sep">›</span>');
 }
-function escHtml(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+// 文本转义：旧实现每次调用都 createElement('div') + 读回 innerHTML（建节点 + 触发解析）
+function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>]/g, function(c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); }
 
 addressInput.addEventListener('keydown', function(e) {
 	if (e.key === 'Enter') {
 		e.preventDefault();
 		var p = addressInput.value.trim();
-		if (p) {
-			// Save to history (dedup, cap 20)
-			if (!_cmdHistory.address) _cmdHistory.address = [];
-			var arr = _cmdHistory.address.filter(function(x) { return x !== p; });
-			arr.unshift(p);
-			if (arr.length > 20) arr.length = 20;
-			_cmdHistory.address = arr;
-			_cmdHistorySave();
-			navigateTo(p);
-		}
+		if (p) { _cmdHistoryPush('address', p); navigateTo(p); }
+		addressInput.blur();
+	} else if (e.key === 'ArrowDown') {
+		e.preventDefault();
+		showHistory('address');   // 走过/输入过的路径按需展开（不自动弹：避免每次点地址栏都盖住列表）
+	} else if (e.key === 'Escape') {
+		hideAllDropdowns();
+		addressInput.value = currentPath;   // 放弃本次编辑，回到真实当前目录
 		addressInput.blur();
 	}
 });
+// 框清空 = 想看走过的路径（与 find / 筛选框同语义：空框弹历史）
+addressInput.addEventListener('input', function() {
+	if (addressInput.value === '') showHistory('address'); else hideAllDropdowns();
+});
+addressInput.addEventListener('blur', function() {
+	hideAllDropdowns();
+	if (addressInput.value !== currentPath) addressInput.value = currentPath;   // 半截输入不留存
+});
+_bindHistoryPick('address', function(v) { addressInput.value = v; navigateTo(v); addressInput.blur(); });
 
 // ---- Copy path button ----
 document.getElementById('addressCopyBtn').addEventListener('click', function() {
@@ -1072,7 +1161,7 @@ function initQqPanes() {
 	_qqApplyVisible('files');
 }
 
-function _escAttr(s) { return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function _escAttr(s) { return escHtml(s).replace(/"/g, '&quot;'); }
 
 function buildQqiqItem(item) {
 	var el = document.createElement('div');
@@ -1129,86 +1218,31 @@ function applyqqiqFilter(keyword) {
 	_qqApplyVisible('files');
 }
 
-// ---- 下拉框工具函数 ----
-function hideAllDropdowns() {
-	var dds = document.querySelectorAll('.history-dropdown');
-	for (var i = 0; i < dds.length; i++) dds[i].style.display = 'none';
-}
 
-function showFilterHistory(inputEl, key) {
-	hideAllDropdowns();
-	if (document.activeElement !== inputEl) return;
-	var hist = _cmdHistory[key] || [];
-	if (!hist.length) return;
-	var dd = document.getElementById(key === 'qqFilter' ? 'qqFilterHistoryDropdown' : 'fileFilterHistoryDropdown');
-	if (!dd) return;
-	dd.innerHTML = '';
-	for (var i = 0; i < hist.length; i++) {
-		var div = document.createElement('div');
-		div.className = 'history-dropdown-item';
-		div.textContent = hist[i];
-		dd.appendChild(div);
-	}
-	dd.style.display = 'block';
-}
-
-// ★ 初始化 qq 筛选框事件
+// ★ qq find 框事件：直接挂在输入框上。旧实现在 .sidebar 上挂 6 个委托、每次判 id ——
+//   侧栏任何一次按键/点击/焦点变化都要先过这几层监听器，纯白跑。
 function initQqFilter() {
-	var sidebar = document.querySelector('.sidebar');
-	if (!sidebar) return;
-
-	// input → 筛选 + 隐藏下拉
-	sidebar.addEventListener('input', function(e) {
-		var t = e.target;
-		if (!t || t.id !== 'qqFilterInput') return;
-		hideAllDropdowns();
-		applyqqiqFilter(t.value);
-		if (t.value === '') showFilterHistory(t, 'qqFilter');
+	var input = document.getElementById('qqFilterInput');
+	if (!input) return;
+	input.addEventListener('input', function() {
+		applyqqiqFilter(input.value);
+		if (input.value === '') showHistory('qqFilter'); else hideAllDropdowns();
 	});
-
-	// focus → 空时显示历史
-	sidebar.addEventListener('focusin', function(e) {
-		var t = e.target;
-		if (!t || t.id !== 'qqFilterInput') return;
-		if (t.value === '') showFilterHistory(t, 'qqFilter');
-	});
-
-	// blur → 隐藏下拉
-	sidebar.addEventListener('focusout', function(e) {
-		var t = e.target;
-		if (!t || t.id !== 'qqFilterInput') return;
-		setTimeout(function() { hideAllDropdowns(); }, 120);
-	});
-
-	// mousedown on dropdown → 防失焦
-	sidebar.addEventListener('mousedown', function(e) {
-		if (e.target && e.target.closest && e.target.closest('#qqFilterHistoryDropdown')) e.preventDefault();
-	});
-
-	// keydown → Enter/Escape
-	sidebar.addEventListener('keydown', function(e) {
-		var t = e.target;
-		if (!t || t.id !== 'qqFilterInput') return;
+	input.addEventListener('focus', function() { if (input.value === '') showHistory('qqFilter'); });
+	input.addEventListener('blur', function() { hideAllDropdowns(); });   // 点下拉不失焦（mousedown 已阻止默认）
+	input.addEventListener('keydown', function(e) {
 		if (e.key === 'Enter') {
-			var val = t.value.trim();
-			if (val) {
-				var arr = _cmdHistory.qqFilter.filter(function(x) { return x !== val; });
-				arr.unshift(val); if (arr.length > 20) arr.length = 20;
-				_cmdHistory.qqFilter = arr; _cmdHistorySave();
-			}
-			hideAllDropdowns(); t.blur();
+			_cmdHistoryPush('qqFilter', input.value);
+			hideAllDropdowns();
+			input.blur();
 		} else if (e.key === 'Escape') {
-			t.value = ''; applyqqiqFilter(''); hideAllDropdowns(); t.blur();
+			input.value = '';
+			applyqqiqFilter('');
+			hideAllDropdowns();
+			input.blur();
 		}
 	});
-
-	// click on dropdown item
-	sidebar.addEventListener('click', function(e) {
-		var item = e.target && e.target.closest && e.target.closest('.history-dropdown-item');
-		if (!item) return;
-		var input = document.getElementById('qqFilterInput');
-		if (input) { input.value = item.textContent; applyqqiqFilter(item.textContent); hideAllDropdowns(); input.focus(); }
-	});
+	_bindHistoryPick('qqFilter', function(v) { input.value = v; applyqqiqFilter(v); input.focus(); });
 }
 
 function renderPinnedDirs() {

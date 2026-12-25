@@ -815,9 +815,9 @@
 
 
 /* ── 窄窗口退避：状态区恒一行，宽度变窄逐级隐藏非核心区块（shell-statusbar.js 加类；2026-10-02 = 8 级 + 增量重算） ──
-   L1 赞助商 → L2 活动名 → L3 wq+陪伴+内存 → L4 在线 → L5 vibe → L6 原料 → L7 眼睛 → L8 清爽
+   L1 赞助商 → L2 活动名 → L3 wq+陪伴+内存 → L4 在线 → L5~L8 活动条槽位（按槽位 data-imp，服务器决定谁先隐）
    ★ 驻留集（永不退避）：版本号+通知点（通知中心永远可达）/ 时钟 / 缩放徽章（唯一可见入口）；再窄 = 应用物理下限（≈640 CSS px，兜底裁切）
-   ★ 豆腐块级恒 !important 收编（#qqq-act-eye 的 display 由 shell-activities.js 内联自管，普通类规则盖不动） ── */
+   ★ 槽位级隐藏恒 !important（display 由 activity-strip.js 管；禁在本文件写死某个活动 id） ── */
 .qqq-status-area.qqq-dense-1 .qqq-status-sponsor { display: none; }
 .qqq-status-area.qqq-dense-2 .qqq-act-name { display: none; }
 .qqq-status-area.qqq-dense-3 #qqq-status-wq,
@@ -825,10 +825,17 @@
 .qqq-status-area.qqq-dense-3 #qqq-status-mem,
 .qqq-status-area.qqq-dense-3 .qqq-mem-icon { display: none; } /* 2026-08-30: a 区域容器隐藏整体（含 CPU 文字），cpu 图标已移除 */
 .qqq-status-area.qqq-dense-4 #qqq-status-online { display: none; }
-.qqq-status-area.qqq-dense-5 #qqq-act-vibe { display: none !important; }
-.qqq-status-area.qqq-dense-6 #qqq-act-ge50 { display: none !important; }
-.qqq-status-area.qqq-dense-7 #qqq-act-eye { display: none !important; }
-.qqq-status-area.qqq-dense-8 #qqq-act-cool { display: none !important; }
+/* 活动条退避：槽位自带 data-imp（服务器决定它在第几级开始隐藏）——禁写死某个活动 id */
+.qqq-status-area.qqq-dense-5 .qqq-act-widget[data-imp="5"] { display: none !important; }
+.qqq-status-area.qqq-dense-6 .qqq-act-widget[data-imp="5"],
+.qqq-status-area.qqq-dense-6 .qqq-act-widget[data-imp="6"] { display: none !important; }
+.qqq-status-area.qqq-dense-7 .qqq-act-widget[data-imp="5"],
+.qqq-status-area.qqq-dense-7 .qqq-act-widget[data-imp="6"],
+.qqq-status-area.qqq-dense-7 .qqq-act-widget[data-imp="7"] { display: none !important; }
+.qqq-status-area.qqq-dense-8 .qqq-act-widget[data-imp="5"],
+.qqq-status-area.qqq-dense-8 .qqq-act-widget[data-imp="6"],
+.qqq-status-area.qqq-dense-8 .qqq-act-widget[data-imp="7"],
+.qqq-status-area.qqq-dense-8 .qqq-act-widget[data-imp="8"] { display: none !important; }
 
 /* ── 活动豆腐块（清爽从2026 + 原料与基本权利 + 2026,我,vibe coding） ── */
 .qqq-act-widget {
@@ -851,29 +858,29 @@
 
 /*/* 三豆腐块外边框统一：同宽度 1px · 同圆角 6px · 同强度发光（常态微光 + hover 增强，仅颜色微差）
    清爽绿 #859900 / 原料暗金 #b58900 / vibe 蓝 #3f96d8（2026-08-09 清爽↔vibe 互换；2026-08-24 原料淡红→暗金全链路定案） */
-.qqq-act-widget.qqq-act-vibe {
+.qqq-act-widget[data-tint="blue"] {
   border-color: #3f96d8;
   box-shadow: 0 0 6px rgba(63, 150, 216, .28);
 }
 
 /* 原料与基本权利 — 暗金全链路 #b58900（2026-08-24 定案：外框/进度条/打勾/弹窗全部暗金） */
-.qqq-act-widget.qqq-act-ge50 {
+.qqq-act-widget[data-tint="gold"] {
   border-color: #b58900;
   box-shadow: 0 0 6px rgba(181, 137, 0, .28);
 }
 
 /* 美丽滴眼睛 — 淡玫瑰边框 #e8829e（2026-08-24 回退：介于樱花粉与深玫瑰之间；眼睛 SVG 保持淡粉），同规范 1px/6px/发光 */
-.qqq-act-widget.qqq-act-eye {
+.qqq-act-widget[data-tint="rose"] {
   border-color: #e8829e;
   box-shadow: 0 0 6px rgba(232, 130, 158, .28);
 }
 
-.qqq-act-widget.qqq-act-eye:hover {
+.qqq-act-widget[data-tint="rose"]:hover {
   border-color: #e8829e;
   box-shadow: 0 0 8px rgba(232, 130, 158, .45);
 }
 
-.qqq-act-widget.qqq-act-ge50:hover {
+.qqq-act-widget[data-tint="gold"]:hover {
   border-color: #b58900;
   box-shadow: 0 0 8px rgba(181, 137, 0, .45);
 }
@@ -905,16 +912,13 @@
   font-weight: 900;
 }
 
-.qqq-act-widget.qqq-act-cool.qqq-act-done .qqq-act-head::after {
-  color: #859900;
-}
-
-.qqq-act-widget.qqq-act-ge50.qqq-act-done .qqq-act-head::after {
-  color: #b58900;
-}
+.qqq-act-widget[data-tint="green"].qqq-act-done .qqq-act-head::after { color: #859900; }
+.qqq-act-widget[data-tint="gold"].qqq-act-done .qqq-act-head::after { color: #b58900; }
+.qqq-act-widget[data-tint="blue"].qqq-act-done .qqq-act-head::after { color: #3f96d8; }
+.qqq-act-widget[data-tint="rose"].qqq-act-done .qqq-act-head::after { color: #e8829e; }
 
 
-.qqq-act-widget.qqq-act-vibe:hover {
+.qqq-act-widget[data-tint="blue"]:hover {
   border-color: #3f96d8;
   box-shadow: 0 0 8px rgba(63, 150, 216, .45);
 }
@@ -961,37 +965,14 @@
    清爽 绿边框 → 绿黄渐变 #2aa198→#859900
    vibe 蓝边框 → 蓝渐变 #268bd2→#2aa198
    原料 淡红边框 → 纯色淡红 #d98a86（无渐变） */
-.qqq-act-widget.qqq-act-cool .qqq-act-fill {
-  background: linear-gradient(90deg, #2aa198, #859900);
-}
-
-.qqq-act-widget.qqq-act-ge50 .qqq-act-fill {
-  /* 2026-08-24 全链路暗金：进度条统一 #b58900 */
-  background: #b58900;
-}
-
-.qqq-act-widget.qqq-act-vibe .qqq-act-fill {
-  background: linear-gradient(90deg, #268bd2, #2aa198);
-}
+.qqq-act-widget[data-tint="gold"] .qqq-act-fill { background: #b58900; }
+.qqq-act-widget[data-tint="blue"] .qqq-act-fill { background: linear-gradient(90deg, #268bd2, #2aa198); }
+.qqq-act-widget[data-tint="rose"] .qqq-act-fill { background: #e8829e; }
 
 /* 进度条充满 → 满格高亮（外边框颜色保持各活动专属色，仅增强发光，2026-08-09 随互换各归其色） */
-.qqq-act-widget.qqq-act-done {
-  box-shadow: 0 0 8px rgba(133, 153, 0, .5);
-}
-
-.qqq-act-widget.qqq-act-vibe.qqq-act-done {
-  box-shadow: 0 0 8px rgba(63, 150, 216, .5);
-}
-
-.qqq-act-widget.qqq-act-ge50.qqq-act-done {
-  box-shadow: 0 0 8px rgba(181, 137, 0, .5);
-}
-
-/* 满格渐变归清爽（绿黄高亮），vibe 满格保持蓝渐变（同正常态，靠发光+✓区分）
-   注：达标即精简（进度条隐藏），故 ge50 不再需要满格填充色规则 */
-.qqq-act-widget.qqq-act-cool.qqq-act-done .qqq-act-fill {
-  background: linear-gradient(90deg, #859900, #b58900);
-}
+.qqq-act-widget.qqq-act-done { box-shadow: 0 0 8px rgba(133, 153, 0, .5); }
+.qqq-act-widget[data-tint="blue"].qqq-act-done { box-shadow: 0 0 8px rgba(63, 150, 216, .5); }
+.qqq-act-widget[data-tint="gold"].qqq-act-done { box-shadow: 0 0 8px rgba(181, 137, 0, .5); }
 
 
 
@@ -1010,9 +991,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* vibe 前缀继承 body 默认 UI 字体（不落等宽），与赞助商文字同外观 */
-.qqq-act-vibe .qqq-act-txt {
-  font-family: inherit;
+/* 活动条容器（宽度由内容决定；无槽位 = 宽度 0，右侧直接接时钟） */
+.qqq-act-strip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
 }
 
 /* 自定义即时 hover 文字框（零延迟，跟随豆腐块） */
@@ -1033,7 +1016,221 @@
   forced-color-adjust: none;
 }
 
+/* ============================================================================
+   活动卡片（服务器下发 schema 的唯一渲染样式）
+   客户端只按 block.t 生成对应 class；全部颜色走 --act-c / --act-c2（tint 决定）
+   ============================================================================ */
+.qqq-act-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .55);
+}
 
+.qqq-act-modal {
+  --act-c: #2aa198;
+  --act-c2: #859900;
+  position: relative;
+  max-width: 94vw;
+  max-height: 86vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 22px 24px 20px;
+  border-radius: 14px;
+  background: var(--bg-secondary, #11131a);
+  color: var(--text-primary, #e6e6e6);
+  border: 1px solid var(--act-c);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .5), 0 0 20px rgba(0, 0, 0, .35);
+  font-size: 13px;
+  line-height: 1.75;
+  user-select: text;
+  -webkit-user-select: text;
+  forced-color-adjust: none;
+}
+
+.qqq-act-modal[data-tint="green"] { --act-c: #859900; --act-c2: #2aa198; }
+.qqq-act-modal[data-tint="gold"]  { --act-c: #b58900; --act-c2: #d79921; }
+.qqq-act-modal[data-tint="blue"]  { --act-c: #3f96d8; --act-c2: #2aa198; }
+.qqq-act-modal[data-tint="rose"]  { --act-c: #e8829e; --act-c2: #f2a6ba; }
+
+.qqq-act-card-icon { text-align: center; color: var(--act-c); margin-bottom: 2px; }
+.qqq-act-card-title { font-size: 19px; font-weight: 800; text-align: center; color: var(--act-c); }
+.qqq-act-card-sub { font-size: 12px; text-align: center; color: var(--text-secondary, #9aa0b5); margin: 2px 0 10px; }
+
+.qqq-act-bar {
+  height: 14px;
+  border-radius: 8px;
+  background: var(--bg-tertiary, rgba(128, 128, 128, .25));
+  overflow: hidden;
+  margin: 12px 0 6px;
+  forced-color-adjust: none;
+}
+
+.qqq-act-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--act-c);
+  transition: width .5s;
+  forced-color-adjust: none;
+}
+
+.qqq-act-bar-full .qqq-act-bar-fill { background: linear-gradient(90deg, var(--act-c), var(--act-c2)); }
+
+.qqq-act-line {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary, #9aa0b5);
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 8px;
+}
+
+.qqq-act-big {
+  text-align: center;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--act-c);
+  margin: 10px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.qqq-act-big-unit { font-size: 14px; font-weight: 700; }
+
+.qqq-act-p {
+  margin: 10px 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.85;
+  color: var(--text-primary, #d8d8e4);
+}
+
+.qqq-act-link { color: var(--act-c2); text-decoration: underline; cursor: pointer; }
+.qqq-act-link:hover { filter: brightness(1.2); }
+
+.qqq-act-note {
+  font-size: 12px;
+  text-align: center;
+  color: var(--text-secondary, #9aa0b5);
+  margin: 6px 0;
+}
+
+.qqq-act-hr { height: 1px; background: var(--bg-tertiary, rgba(128, 128, 128, .25)); margin: 12px 0; }
+
+.qqq-act-cells { display: flex; gap: 4px; justify-content: center; margin: 8px 0; }
+
+.qqq-act-cell {
+  flex: 0 0 54px;
+  width: 54px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--act-c);
+  background: linear-gradient(to right, transparent var(--pct, 0%), rgba(0, 0, 0, .55) var(--pct, 0%)),
+    linear-gradient(90deg, var(--act-c2), var(--act-c));
+  forced-color-adjust: none;
+}
+
+.qqq-act-cell-num {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.qqq-act-rows { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+
+.qqq-act-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(128, 128, 128, .12);
+  border: 1px solid rgba(128, 128, 128, .18);
+  font-size: 13px;
+}
+
+.qqq-act-row-l { min-width: 56px; font-weight: 800; color: var(--act-c2); }
+.qqq-act-row-m { flex: 1; font-size: 12px; color: var(--text-secondary, #9aa0b5); }
+.qqq-act-row-r { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+.qqq-act-tasks { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+
+.qqq-act-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(128, 128, 128, .12);
+  border: 1px solid rgba(128, 128, 128, .18);
+  font-size: 13px;
+  color: var(--text-primary, #d8d8e4);
+}
+
+.qqq-act-task-on { border-color: var(--act-c); }
+
+.qqq-act-check {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  color: transparent;
+  border: 1.5px solid rgba(128, 128, 128, .55);
+}
+
+.qqq-act-task-on .qqq-act-check { border-color: var(--act-c); background: var(--act-c); color: #0d0d0d; }
+
+.qqq-act-task-tx { flex: 1; }
+.qqq-act-task-go { font-size: 12px; font-weight: 800; color: var(--act-c2); white-space: nowrap; }
+.qqq-act-task-link { cursor: pointer; }
+.qqq-act-task-link:hover { background: rgba(128, 128, 128, .2); }
+
+.qqq-act-cta {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 11px 0;
+  border: none;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 800;
+  cursor: pointer;
+  background: var(--act-c);
+  color: #0b0b0b;
+  forced-color-adjust: none;
+}
+
+.qqq-act-cta:hover { filter: brightness(1.12); }
+.qqq-act-cta:disabled { filter: grayscale(.5); opacity: .75; cursor: default; }
+.qqq-act-cta-dim { background: rgba(128, 128, 128, .18); color: var(--text-secondary, #9aa0b5); }
+.qqq-act-cta-ghost { background: transparent; color: var(--act-c); border: 1px solid var(--act-c); }
+
+.qqq-act-mini {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  background: var(--act-c);
+  color: #0b0b0b;
+  forced-color-adjust: none;
+}
+
+.qqq-act-mini:disabled { filter: grayscale(.5); opacity: .7; cursor: default; }
 
 /* ============================================================================
    Resize Grip (bottom-right) — q.py ResizeGrip 移植 (2026-08-25)
@@ -1355,7 +1552,7 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   inset: 0;
   border-radius: 10px;
   padding: 1px;
-  background: linear-gradient(135deg, var(--cyan), transparent 38%, var(--green));
+  background: var(--dusk-ring);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -1368,7 +1565,7 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   left: 12px;
   right: 12px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  background: var(--dusk-line-h);
   opacity: 0.5;
   pointer-events: none;
 }
@@ -1379,8 +1576,8 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   pointer-events: auto;
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.38), 0 0 18px rgba(181, 137, 0, 0.4);
 }
-.qqq-wq-hover-pinned::before { background: linear-gradient(135deg, var(--cyan), transparent 38%, #b58900); }
-.qqq-wq-hover-pinned::after { background: linear-gradient(90deg, transparent, #b58900, transparent); opacity: 0.8; }
+.qqq-wq-hover-pinned::before { background: var(--dusk-ring); }
+.qqq-wq-hover-pinned::after { background: var(--dusk-line-h); opacity: 0.8; }
 
 .qqq-wq-hover-head {
   display: flex;
@@ -1591,7 +1788,7 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   inset: 0;
   border-radius: 10px;
   padding: 1px;
-  background: linear-gradient(135deg, var(--cyan), transparent 38%, var(--green));
+  background: var(--dusk-ring);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -1605,7 +1802,7 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   left: 12px;
   right: 12px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  background: var(--dusk-line-h);
   opacity: 0.5;
   pointer-events: none;
 }
@@ -1621,10 +1818,10 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.38), 0 0 18px rgba(181, 137, 0, 0.4);
 }
 .qqq-mem-hover-pinned::before {
-  background: linear-gradient(135deg, var(--cyan), transparent 38%, #b58900);
+  background: var(--dusk-ring);
 }
 .qqq-mem-hover-pinned::after {
-  background: linear-gradient(90deg, transparent, #b58900, transparent);
+  background: var(--dusk-line-h);
   opacity: 0.8;
 }
 

@@ -294,6 +294,8 @@ function _limitQoast(reason, args) {
         msg = _i18nQ('ai.inputSendBusy', 'AI 正在处理中，请稍候…');
     } else if (reason === 'paste-busy') {
         msg = _i18nQ('ai.inputPasteBusy', '粘贴处理中，请稍候再发送');
+    } else if (reason === 'guide-busy') {
+        msg = _i18nQ('ai.inputGuideBusy', '上一条引导正在准备中，请稍候…');
     } else {
         msg = _i18nQ('ai.inputLimitQoastCap', '已达编辑框字符上限（约 {0}K 字符，非文件字节）');
         msg = msg.replace('{0}', (INPUT_CAP_CHARS / 1000).toFixed(1));

@@ -760,6 +760,7 @@
         "draftImagesDropped": "{0} image(s) n'ont pas été restaurées avec le brouillon en raison de leur taille excessive",
         "inputSendBusy": "L'IA est en cours de traitement, veuillez patienter…",
         "inputPasteBusy": "Traitement du collage en cours, veuillez patienter avant d'envoyer",
+        "inputGuideBusy": "Le guide précédent est en cours de préparation, veuillez patienter…",
         "embedImage": "Intégrer",
         "floor": "Étage",
         "house": "Maison",
@@ -807,6 +808,7 @@
             "cacheHit": "Taux de succès du cache",
             "promptTokens": "prompt_tokens",
             "completionTokens": "completion_tokens",
+            "reasoning": "Raisonnement",
             "totalTokens": "total_tokens",
             "receipt": "Reçu de facturation (10000 wge = 1 ge)",
             "byokNote": "🔑 Les échanges de ce niveau utilisent votre propre clé API (vous payez directement le fournisseur ; les ge ne comptabilisent que le canal de la plateforme)",
@@ -846,6 +848,7 @@
             "clipFail": "Impossible de lire le presse-papiers, veuillez accorder les permissions et réessayer",
             "clipEmpty": "Le presse-papiers est vide, veuillez d'abord copier du contenu",
             "fired": "Balle envoyée {0} → {1}",
+            "reuse": "Contenu identique, balle existante réutilisée {0} → {1}",
             "roam": "Roam",
             "writeFail": "Échec de l'écriture de la balle : {0}"
         },

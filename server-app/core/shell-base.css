@@ -1094,7 +1094,7 @@ html[data-theme="dark"] .qqq-phone-dropdown,
 html[data-theme="dark"] .qqq-zoom-pop {
   border: 1px solid transparent !important;
   background: linear-gradient(var(--background-color), var(--background-color)) padding-box,
-              linear-gradient(135deg, var(--cyan), transparent 38%, var(--green)) border-box !important;
+              var(--dusk-ring) border-box !important;
 }
 /* 基准边框（原内联迁入——浅主题观感不变；暗主题由上方「鎏金渐变环」块覆盖） */
 .qqq-diag-panel {
@@ -1114,7 +1114,7 @@ html[data-theme="dark"] .qqq-tools-vurl-drop,
 html[data-theme="dark"] .qc-pop {
   border: 1px solid transparent !important;
   background: linear-gradient(var(--card-bg), var(--card-bg)) padding-box,
-              linear-gradient(135deg, var(--cyan), transparent 38%, var(--green)) border-box !important;
+              var(--dusk-ring) border-box !important;
 }
 
 /* ── 在线用户弹窗（shell-statusbar.js 动态创建，2026-09-03 暗色配色修复）──

@@ -760,6 +760,7 @@
         "draftImagesDropped": "{0} images were too large to restore with the draft",
         "inputSendBusy": "AI is processing, please wait...",
         "inputPasteBusy": "Processing paste, please wait before sending",
+        "inputGuideBusy": "The previous guide is still being prepared, please wait...",
         "embedImage": "Embed",
         "floor": "Floor",
         "house": "House",
@@ -807,6 +808,7 @@
             "cacheHit": "Cache Hit Rate",
             "promptTokens": "prompt_tokens",
             "completionTokens": "completion_tokens",
+            "reasoning": "Reasoning",
             "totalTokens": "total_tokens",
             "receipt": "Billing Receipt (10,000 wge = 1 ge)",
             "byokNote": "🔑 This layer uses your own API key (you pay the provider directly; ge only covers the platform channel).",
@@ -846,6 +848,7 @@
             "clipFail": "Cannot read clipboard. Please grant permissions and try again.",
             "clipEmpty": "Clipboard is empty. Please copy content first.",
             "fired": "Bullet fired {0} → {1}",
+            "reuse": "Same content, reusing the existing bullet {0} → {1}",
             "roam": "Roam",
             "writeFail": "Bullet write failed: {0}"
         },

@@ -2,7 +2,7 @@
 
 // 变更日志已归档：do/change-log/sw-changelog.md（v333 … v1415）。改 server-app 任意 js/css 时把下一行版本号 +1。
 
-const CACHE_NAME = 'qqq-shell-v1429';
+const CACHE_NAME = 'qqq-shell-v1436';
 
 const PRECACHE_URLS = [
 
@@ -40,7 +40,7 @@ const PRECACHE_URLS = [
 
   './core/shell-mem-hover.js',
 
-  './core/shell-activities.js',
+	'./core/activity-strip.js',
 
   './core/shell-rpc.js',
 

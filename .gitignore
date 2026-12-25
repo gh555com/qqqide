@@ -24,11 +24,14 @@ ghrun/.cargo/
 shell-build/_cache/
 shell-build/*.zip
 
-# 截图与临时文件
+# 截图与临时文件（产品资产除外，见下）
 *.png
 *.jpg
 *.jpeg
 *.gif
+
+# 涂装素材是产品资产：必须能逐字节回滚，禁止被上面的 *.png 挡在版本库外
+!server-app/goods/皮肤/**/*.png
 
 # temp dispatch / CI log files
 tmp_dispatch.json

@@ -760,6 +760,7 @@
         "draftImagesDropped": "有 {0} 張圖片因體積過大未隨草稿恢復",
         "inputSendBusy": "AI 正在處理中，請稍候…",
         "inputPasteBusy": "貼上處理中，請稍後再發送",
+        "inputGuideBusy": "上一條引導正在準備中，請稍候…",
         "embedImage": "嵌入",
         "floor": "樓層",
         "house": "房子",
@@ -807,6 +808,7 @@
             "cacheHit": "快取命中率",
             "promptTokens": "prompt_tokens",
             "completionTokens": "completion_tokens",
+            "reasoning": "思考",
             "totalTokens": "total_tokens",
             "receipt": "查帳憑據（10000wge = 1ge）",
             "byokNote": "🔑 本層對話使用自帶金鑰（服務商費用由您自行承擔；ge 僅計算平台通道費用）",
@@ -846,6 +848,7 @@
             "clipFail": "無法讀取剪貼簿，請授予權限後重試",
             "clipEmpty": "剪貼簿為空，請先複製內容",
             "fired": "子彈已射出 {0} → {1}",
+            "reuse": "同一內容，複用既有子彈 {0} → {1}",
             "roam": "Roam",
             "writeFail": "子彈寫入失敗: {0}"
         },

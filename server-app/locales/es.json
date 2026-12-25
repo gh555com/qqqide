@@ -760,6 +760,7 @@
         "draftImagesDropped": "{0} imágenes no se restauraron con el borrador debido a su gran tamaño",
         "inputSendBusy": "La IA está procesando, por favor espere…",
         "inputPasteBusy": "Procesando pegado, por favor espere antes de enviar",
+        "inputGuideBusy": "La guía anterior se está preparando, por favor espere…",
         "embedImage": "Incrustar",
         "floor": "Piso",
         "house": "Casa",
@@ -807,6 +808,7 @@
             "cacheHit": "Tasa de aciertos de caché",
             "promptTokens": "prompt_tokens",
             "completionTokens": "completion_tokens",
+            "reasoning": "Razonamiento",
             "totalTokens": "total_tokens",
             "receipt": "Comprobante de facturación (10000 wge = 1 ge)",
             "byokNote": "🔑 Esta capa de conversación utiliza tu propia clave API (tú pagas al proveedor; ge solo cuenta el canal de la plataforma)",
@@ -846,6 +848,7 @@
             "clipFail": "No se puede leer el portapapeles, por favor concede permisos e inténtalo de nuevo",
             "clipEmpty": "El portapapeles está vacío, por favor copia contenido primero",
             "fired": "Bala disparada {0} → {1}",
+            "reuse": "Mismo contenido, reutilizando la bala existente {0} → {1}",
             "roam": "Roam",
             "writeFail": "Error al escribir bala: {0}"
         },

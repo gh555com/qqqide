@@ -136,6 +136,11 @@ html.rm-sash-drag .sidebar, html.rm-sash-drag .sidebar-resizer, html.rm-sash-dra
 .filter-input-wrapper { position: relative; width: var(--rm-filter-w, 60.5px); flex-shrink: 0; }
 .filter-input { width: 100%; height: 100%; min-height: 22px; padding: 3.5px 5px; border: 1px solid var(--border-strong); border-left: none; border-right: none; background-color: var(--bg-color); color: var(--text-primary); font-size: 10px; box-sizing: border-box; }
 .filter-input::placeholder { color: var(--text-dim); font-style: italic; }
+/* 筛选生效中（框里有字、列表只显匹配项）：金底常亮 = 状态灯。跨会话恢复后尤其重要——
+   否则用户看到的是「文件变少了」，会误判成文件丢失 */
+.filter-input.is-filtering { background-color: var(--gold-accent-bg); border-color: var(--gold-accent); color: var(--text-primary); }
+/* 筛选历史下拉：框本身只有 60.5px 宽，左缘对齐会撑出窗口右边界 → 改为向左展开（零横向溢出） */
+#fileFilterHistoryDropdown { left: auto; right: 0; width: 169px; }
 .file-list-wrapper { flex: 1; position: relative; overflow: hidden; min-height: 0; display: flex; flex-direction: column; }
 .file-list-container { flex: 1; overflow: auto; overflow-x: hidden; padding: 0 0 20.5px 0; margin: 0; min-height: 0; }
 .custom-scrollbar-outer { position: absolute; right: 0; top: 0; bottom: 0; width: 10px; z-index: 1000; pointer-events: none; background: var(--base2); }
@@ -235,6 +240,7 @@ html.rm-sash-drag .sidebar, html.rm-sash-drag .sidebar-resizer, html.rm-sash-dra
 				</div>
 				<div class="filter-input-wrapper">
 					<input type="text" id="fileFilterInput" class="filter-input" placeholder="">
+					<div id="fileFilterHistoryDropdown" class="history-dropdown"></div>
 				</div>
 				<button class="open-btn" id="openFolderBtn" data-tooltip="在资源管理器中打开当前文件夹" data-i18n-tooltip="goods.roam.openFolderTip">open</button>
 				<div class="scm-btn-group" id="sortByGroup">

@@ -760,6 +760,7 @@
         "draftImagesDropped": "{0} Bilder wurden aufgrund ihrer Größe nicht mit dem Entwurf wiederhergestellt",
         "inputSendBusy": "AI wird gerade verarbeitet, bitte warten…",
         "inputPasteBusy": "Einfügen wird verarbeitet, bitte warten Sie vor dem Senden",
+        "inputGuideBusy": "Die vorherige Anweisung wird noch vorbereitet, bitte warten…",
         "embedImage": "Einbetten",
         "floor": "Etage",
         "house": "Haus",
@@ -807,6 +808,7 @@
             "cacheHit": "Cache-Trefferquote",
             "promptTokens": "prompt_tokens",
             "completionTokens": "completion_tokens",
+            "reasoning": "Denken",
             "totalTokens": "total_tokens",
             "receipt": "Abrechnungsbeleg (10.000 wge = 1 ge)",
             "byokNote": "🔑 Diese Ebene nutzt Ihren eigenen API-Schlüssel (Sie zahlen direkt an den Anbieter; ge wird nur für die Plattform-Weiterleitung berechnet)",
@@ -846,6 +848,7 @@
             "clipFail": "Zwischenablage kann nicht gelesen werden, bitte Berechtigung erteilen und erneut versuchen",
             "clipEmpty": "Zwischenablage ist leer, bitte kopieren Sie zuerst den Inhalt",
             "fired": "Bullet abgeschossen {0} → {1}",
+            "reuse": "Gleicher Inhalt, vorhandenes Bullet wiederverwendet {0} → {1}",
             "roam": "Roam",
             "writeFail": "Fehler beim Schreiben des Bullets: {0}"
         },

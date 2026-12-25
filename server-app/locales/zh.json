@@ -760,6 +760,7 @@
         "draftImagesDropped": "有 {0} 张图片因体积过大未随草稿恢复",
         "inputSendBusy": "AI 正在处理中，请稍候…",
         "inputPasteBusy": "粘贴处理中，请稍候再发送",
+        "inputGuideBusy": "上一条引导正在准备中，请稍候…",
         "embedImage": "嵌入",
         "floor": "楼层",
         "house": "房子",
@@ -847,6 +848,7 @@
             "clipFail": "无法读取剪贴板，请授予权限后重试",
             "clipEmpty": "剪贴板为空，请先复制内容",
             "fired": "子弹已射出 {0} → {1}",
+            "reuse": "同一内容，复用已有子弹 {0} → {1}",
             "roam": "Roam",
             "writeFail": "子弹写入失败: {0}"
         },

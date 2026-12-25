@@ -1181,22 +1181,8 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
         }
     }
 
-    // ★ 意图门控预热（实测冷启 ≈450ms：python 启动 60 + import miniaudio 200 + hub 16 + 解码 15 + 开设备 32）
-    //   指针到达 / 按下子弹钮 = 明确意图 → 立刻 prime 全部枪声（引擎拉起 + hub + 解码一次到位）。
-    //   启动不预热：零意图 = 零音频进程（懒启约定不变）。
-    var _bulletWarmed = false;
-    function _bulletWarm() {
-        if (_bulletWarmed) return;
-        _bulletWarmed = true;
-        try {
-            var _audio = parent.window && parent.window.qqqideBridge && parent.window.qqqideBridge.audio;
-            if (_audio && typeof _audio.prime === 'function') {
-                _audio.prime(_BULLET_QA.concat(_BULLET_QX, [_BULLET_QS])).catch(function () { });
-            }
-        } catch (_) { }
-    }
-    _bulletBtn.addEventListener('pointerenter', _bulletWarm);
-    _bulletBtn.addEventListener('pointerdown', _bulletWarm);
+    // ★ 预热不在面板做（2026-12-24 定案）：主进程 ready 后 8s 一次性铺开全部常用音效
+    //   （shell/ipc-audio.ts _warmSfx）——第一枪与任何第一声都是热的，悬停/按下意图门控已删。
 
     // ★ 子弹动画 — 射出(50ms,3弹拖尾) → 装填滑入(350ms,塞贝尔变速)
     var _bulletAnimating = false;
@@ -1351,26 +1337,50 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
         return _bulletEnc;
     }
 
+    // ★ 内容指纹（48 位 = 两条 24 位累加器同一遍循环）——去重键，直接写进文件名：
+    //   同内容恒同指纹 → 目录清单本身就是索引，不需要第二份内存/磁盘状态（刷新窗口、重启都不失效）。
+    //   喂 UTF-16 码元（字符串与落盘 UTF-8 一一对应，同串必同字节），CJK 下比遍历字节更省。
+    function _bulletHashNew() { return { h1: 0x811c9dc5 | 0, h2: 0x1505 }; }
+    function _bulletHashFeed(st, s, from, to) {
+        var h1 = st.h1, h2 = st.h2;
+        for (var i = from; i < to; i++) {
+            var c = s.charCodeAt(i);
+            h1 = (h1 ^ c) * 16777619 | 0;
+            h2 = ((h2 << 5) + h2 ^ c) | 0;
+        }
+        st.h1 = h1; st.h2 = h2;
+    }
+    function _bulletHashHex(st) {
+        var a = (st.h1 >>> 8 & 0xFFFFFF).toString(16);
+        var b = (st.h2 >>> 8 & 0xFFFFFF).toString(16);
+        return '000000'.slice(a.length) + a + '000000'.slice(b.length) + b;
+    }
+    function _bulletHashStr(s) {
+        var st = _bulletHashNew();
+        _bulletHashFeed(st, s, 0, s.length);
+        return _bulletHashHex(st);
+    }
+
     // 硬帽 maxBytes（UTF-8 字节）：超则保留首尾各半 + 中间提示；切点对齐码点边界（不切坏多字节字符/代理对）
-    // 返回 { text, bytes }，bytes = 实际要落盘的 UTF-8 字节数（提示里显示同一口径）
+    // 返回 { text, bytes, hash }：bytes = 实际要落盘的 UTF-8 字节数（提示里显示同一口径），hash = 该内容的指纹
     function _bulletCapBytes(text, maxBytes) {
         var enc = _bulletEncoder();
         if (!_bulletDec && typeof TextDecoder === 'function') _bulletDec = new TextDecoder();
         if (!enc || !_bulletDec) {
             // 极端旧环境（无 TextEncoder/TextDecoder）：按最坏 3 字节/字保守截断
             var chMax = Math.floor(maxBytes / 3);
-            if (text.length <= chMax) return { text: text, bytes: text.length };
+            if (text.length <= chMax) return { text: text, bytes: text.length, hash: _bulletHashStr(text) };
             var halfF = chMax >> 1;
             var tipF = _qq('ai.bulletTrunc', '\n\n... [中间已截断, 原始 {0} b] ...\n\n', { 0: _bulletFmtBytes(text.length) });
             var outF = text.slice(0, halfF) + tipF + text.slice(-halfF);
-            return { text: outF, bytes: outF.length };
+            return { text: outF, bytes: outF.length, hash: _bulletHashStr(outF) };
         }
         var u8 = enc.encode(text);
-        if (u8.length <= maxBytes) return { text: text, bytes: u8.length };
+        if (u8.length <= maxBytes) return { text: text, bytes: u8.length, hash: _bulletHashStr(text) };
         var tip = _qq('ai.bulletTrunc', '\n\n... [中间已截断, 原始 {0} b] ...\n\n', { 0: _bulletFmtBytes(u8.length) });
         var tipBytes = enc.encode(tip).length;
         var room = maxBytes - tipBytes;
-        if (room <= 0) return { text: tip, bytes: tipBytes };
+        if (room <= 0) return { text: tip, bytes: tipBytes, hash: _bulletHashStr(tip) };
         var headBudget = room >> 1;
         var tailBudget = room - headBudget;
         var headEnd = headBudget;
@@ -1379,7 +1389,23 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
         while (tailStart < u8.length && (u8[tailStart] & 0xC0) === 0x80) tailStart++;
         var head = _bulletDec.decode(u8.subarray(0, headEnd));
         var tail = _bulletDec.decode(u8.subarray(tailStart));
-        return { text: head + tip + tail, bytes: headEnd + tipBytes + (u8.length - tailStart) };
+        var out = head + tip + tail;
+        return { text: out, bytes: headEnd + tipBytes + (u8.length - tailStart), hash: _bulletHashStr(out) };
+    }
+
+    // ★ 指纹查重：清单里找同指纹的子弹文件（清单 = 射出前与剪贴板并行取到的那份 fs.list，零额外 IPC）
+    function _bulletFindByHash(entries, hash) {
+        if (!Array.isArray(entries) || !hash) return '';
+        var needle = '_' + hash + '_';
+        for (var i = 0; i < entries.length; i++) {
+            var ent = entries[i];
+            if (!ent || ent.isDir) continue;
+            var name = String(ent.name || '');
+            if (name.indexOf(needle) === -1) continue;
+            if (!/^bullet_.+\.txt$/i.test(name)) continue;
+            return name;
+        }
+        return '';
     }
 
     // ★ 目录 20MB FIFO 轮转：fs.list 已带回 size/mtimeMs（旧实现逐文件 stat IPC + 读错字段 mtime → 慢且乱序）
@@ -1444,8 +1470,9 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
             try {
                 clipP = (bridge.clipboard && bridge.clipboard.readText) ? bridge.clipboard.readText() : navigator.clipboard.readText();
             } catch (e) { clipP = Promise.reject(e); }
+            // ★ 失败返回 null（区别于「空目录」的 []）：拿不到清单就不去重，绝不错杀一次正常射出
             var listP = (bridge.fs && bridge.fs.list)
-                ? Promise.resolve(bridge.fs.list(bulletDir)).catch(function () { return []; })
+                ? Promise.resolve().then(function () { return bridge.fs.list(bulletDir); }).catch(function () { return null; })
                 : null;
 
             var clipText = '';
@@ -1464,32 +1491,41 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
             var cap = _bulletCapBytes(clipText, 3 * 1024 * 1024);
             clipText = cap.text;
             var byteLen = cap.bytes;
+            var hash = cap.hash;
 
-            // 文件名：本地时区时间戳（精确到毫秒，防同秒二发覆盖同名文件）+ quest + floor
-            var now = new Date();
-            var _p2 = function (n) { return n < 10 ? '0' + n : '' + n; };
-            var _ms = now.getMilliseconds();
-            var _p3 = function (n) { return n < 10 ? '00' + n : (n < 100 ? '0' + n : '' + n); };
-            var ts = now.getFullYear() + _p2(now.getMonth() + 1) + _p2(now.getDate())
-                + '_' + _p2(now.getHours()) + _p2(now.getMinutes()) + _p2(now.getSeconds()) + '_' + _p3(_ms);
-            var qid = (typeof questActiveId !== 'undefined' && questActiveId) ? questActiveId : 'draft';
-            qid = String(qid).replace(/[^A-Za-z0-9._-]/g, '_');
-            var floorNum = 0;
-            try { if (typeof _activeAgent !== 'undefined' && _activeAgent && _activeAgent._currentFloorNum) floorNum = _activeAgent._currentFloorNum; } catch (_) { }
-            var filename = 'bullet_' + ts + '_' + qid + '_f' + floorNum + '.txt';
-            var filePath = bulletDir + '/' + filename;
-
-            // 原子写（bridge.fs.write 自带 mkdir）
-            await bridge.fs.write(filePath, clipText);
+            // ★ 同一内容绝不出第二个文件：指纹已内嵌文件名 → 清单里命中即复用那份（不写盘、不轮转）
+            var entries = null;
+            if (listP) { try { entries = await listP; } catch (_) { entries = null; } }
+            var existName = _bulletFindByHash(entries, hash);
+            var filename, filePath;
+            if (existName) {
+                filename = existName;
+                filePath = bulletDir + '/' + filename;
+            } else {
+                // 文件名：本地时间戳 + 内容指纹 + quest + floor（指纹已保证同秒不同内容不撞名，毫秒后缀多余，删）
+                var now = new Date();
+                var _p2 = function (n) { return n < 10 ? '0' + n : '' + n; };
+                var ts = now.getFullYear() + _p2(now.getMonth() + 1) + _p2(now.getDate())
+                    + '_' + _p2(now.getHours()) + _p2(now.getMinutes()) + _p2(now.getSeconds());
+                var qid = (typeof questActiveId !== 'undefined' && questActiveId) ? questActiveId : 'draft';
+                qid = String(qid).replace(/[^A-Za-z0-9._-]/g, '_');
+                var floorNum = 0;
+                try { if (typeof _activeAgent !== 'undefined' && _activeAgent && _activeAgent._currentFloorNum) floorNum = _activeAgent._currentFloorNum; } catch (_) { }
+                filename = 'bullet_' + ts + '_' + hash + '_' + qid + '_f' + floorNum + '.txt';
+                filePath = bulletDir + '/' + filename;
+                await bridge.fs.write(filePath, clipText);   // 原子写（bridge.fs.write 自带 mkdir）
+            }
 
             // 注入编辑框 → 音效 + 动画
             if (typeof insertChipAtCursor === 'function') insertChipAtCursor(filePath, false);
             _bulletPlaySound();
             _bulletAnimate();
 
-            // Qoast：字节数（红色加粗数字 + 唯一单位 b）+ Roam / qd 两钮
+            // Qoast：字节数（红色加粗数字 + 唯一单位 b）+ Roam / qd 两钮；复用绝不冒充「新写」
             var sizeHtml = '<span class="qqoast-bytes">' + _bulletFmtBytes(byteLen) + '</span> b';
-            var msg = _qq('ai.bullet.fired', '子弹已射出 {0} → {1}', { 0: sizeHtml, 1: _bulletEsc(filename) });
+            var msg = existName
+                ? _qq('ai.bullet.reuse', '同一内容，复用已有子弹 {0} → {1}', { 0: sizeHtml, 1: _bulletEsc(filename) })
+                : _qq('ai.bullet.fired', '子弹已射出 {0} → {1}', { 0: sizeHtml, 1: _bulletEsc(filename) });
             _bulletToast(msg, {
                 type: 'success', duration: 6000, html: true,
                 actions: [
@@ -1498,15 +1534,11 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
                 ]
             });
 
-            // 目录 20MB FIFO 轮转（后台执行：不占在途锁、不阻塞上屏）
-            if (listP) {
-                listP.then(function (entries) {
-                    try {
-                        if (Array.isArray(entries) && entries.length) _bulletRotate(entries, bulletDir, byteLen, filename);
-                    } catch (e) {
-                        try { console.warn('[bullet] rotate failed:', e && e.message); } catch (_) { }
-                    }
-                });
+            // 目录 20MB FIFO 轮转：只有新写才需要（复用不增体积）；清单已在手，remove 全异步不阻塞上屏
+            if (!existName && entries) {
+                try { _bulletRotate(entries, bulletDir, byteLen, filename); } catch (e) {
+                    try { console.warn('[bullet] rotate failed:', e && e.message); } catch (_) { }
+                }
             }
         } catch (err) {
             _bulletToast(_qq('ai.bullet.writeFail', '子弹写入失败: {0}', { 0: (err && err.message) || err }), { type: 'error', duration: 5000 });

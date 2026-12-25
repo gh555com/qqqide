@@ -760,6 +760,7 @@
         "draftImagesDropped": "크기가 너무 큰 {0}장의 이미지는 초안 복구 시 포함되지 않았습니다",
         "inputSendBusy": "AI가 처리 중입니다. 잠시만 기다려주세요…",
         "inputPasteBusy": "붙여넣기 처리 중입니다. 처리 완료 후 다시 전송해주세요",
+        "inputGuideBusy": "이전 가이드를 준비 중입니다. 잠시만 기다려주세요…",
         "embedImage": "삽입",
         "floor": "층",
         "house": "하우스",
@@ -807,6 +808,7 @@
             "cacheHit": "캐시 히트율",
             "promptTokens": "prompt_tokens",
             "completionTokens": "completion_tokens",
+            "reasoning": "추론",
             "totalTokens": "total_tokens",
             "receipt": "청구 내역 증빙 (10000wge = 1ge)",
             "byokNote": "🔑 이 계층의 대화는 자체 키를 사용합니다 (서비스 제공자 비용은 사용자 부담; ge는 플랫폼 채널 비용만 포함).",
@@ -846,6 +848,7 @@
             "clipFail": "클립보드를 읽을 수 없습니다. 권한을 부여한 후 다시 시도하세요.",
             "clipEmpty": "클립보드가 비어 있습니다. 먼저 내용을 복사하세요.",
             "fired": "총알 발사됨 {0} → {1}",
+            "reuse": "동일한 내용이라 기존 총알 재사용 {0} → {1}",
             "roam": "Roam",
             "writeFail": "총알 쓰기 실패: {0}"
         },

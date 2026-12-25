@@ -19,12 +19,16 @@ const ZH = JSON.parse(fs.readFileSync(path.join(R, 'server-app', 'locales', 'zh.
 
 const START = UI.indexOf('$guideBtn.onclick = async function () {');
 const END = UI.indexOf('\n};\n', START);
+const RUN = UI.indexOf('async function _runGuideClick() {');
+const RUN_END = UI.indexOf('\n}\n\n// ', RUN);
 
 test('guide: 处理函数可定位（形态未变）', () => {
   assert.ok(START > 0 && END > START, '$guideBtn.onclick 缺失或被改写');
+  assert.ok(RUN > 0 && RUN_END > RUN, '引导主体 _runGuideClick 缺失（闸门必须与主体分离）');
 });
 
-const BODY = START > 0 && END > START ? UI.slice(START, END) : '';
+// 主体 = _runGuideClick（闸门包装层在 onchange 里，不含上屏/识别/注入逻辑）
+const BODY = RUN > 0 && RUN_END > RUN ? UI.slice(RUN, RUN_END) : '';
 
 test('guide: 块 + 状态行先于视觉识别上屏（空窗根治）', () => {
   const paint = BODY.indexOf('_aiDiv._contentWrap.appendChild(_gBlock);');

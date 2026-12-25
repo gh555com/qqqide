@@ -58,24 +58,40 @@ function resolveSfxPath(appRoot: string, file: string): string {
 }
 
 export function registerAudioIpc(engine: AudioEngine, appRoot: string): void {
-    // ★ 懒启配套预热（2026-10-02）：yz 音效解码缓存预热——禁为「预热」主动拉起引擎
-    //   （旧实现 = 3s 定时 invoke → 隐式 spawn → 整会话常驻）；仅引擎已存活时预热 + 首次真实播放后补一次。
-    let _yzPrimed = false;
     // ★ 懒启配套（2026-10-02）：引擎未存活时收到的电台状态缓存（引擎拉起的首个真实播放前重放）
     let _pendingRadio: any = null;
-    const _primeYzSfx = (): void => {
-        if (_yzPrimed) { return; }
+
+    // ═══ 统一预热（2026-12-24 定案，取代 10-02「禁为预热拉起引擎」与 q565 意图门控）═══
+    //   实测冷启 ≈450ms，每进程只付一次（pythonw 60 + import miniaudio 200（其中 numpy 106）+ hub 16
+    //   + 解码 15；开设备 32 仍留给首播）。每次真实会话几乎必然要用到音效（楼层落定 / 木鱼 / Roam /
+    //   子弹 / LV 任一），所以 ready 后 8s 一次性把常用音效铺进解码缓存（≈5MB PCM）→ 此后任何第一声
+    //   零前摇（含开局第一枪，pointerenter 那点提前量不再需要）。音效开关全关（黑名单盖住全部候选）
+    //   → 一个文件都不发 = 引擎不拉起（「整会话零声音 = 零音频进程」仍然成立）。
+    const WARM_DELAY_MS = 8000;
+    function _warmSfx(): void {
         try {
             const wd = resolveWebappDir(appRoot);
             if (!wd) { return; }
-            const yzDir = path.join(wd, 'assets', 'yz');
-            if (!fs.existsSync(yzDir)) { return; }
-            const files = fs.readdirSync(yzDir).filter(f => /\.mp3$/i.test(f));
-            if (files.length === 0) { return; }
-            _yzPrimed = true;
-            engine.invoke('prime_sfx', { paths: files.map(f => path.join(yzDir, f)) }, 10000).catch(() => { /* ignore */ });
-        } catch { /* ignore */ }
-    };
+            const _files = (dir: string): string[] => { try { return fs.readdirSync(dir); } catch { return []; } };
+            const args: string[] = [];
+            const _collect = (dir: string, prefix: string, re: RegExp): void => {
+                for (const n of _files(dir)) {
+                    if (re.test(n) && !_sfxSkipped(prefix + n)) { args.push(prefix + n); }
+                }
+            };
+            _collect(path.join(wd, 'assets', 'bullet'), '../assets/bullet/', /\.wav$/i);
+            _collect(path.join(wd, 'assets', 'yz'), 'yz:', /\.mp3$/i);
+            _collect(path.join(wd, 'assets'), '../assets/', /^lv-up(-milestone)?\.mp3$/i);   // AI 面板 LV 音走同一引擎
+            if (args.length === 0) { return; }
+            const abs = args.map(a => resolveSfxPath(appRoot, a)).filter(Boolean);
+            if (abs.length === 0) { return; }
+            engine.invoke('prime_sfx', { paths: abs }, 10000).catch((e: any) => {
+                console.warn('[audio] warm failed:', String((e && e.message) || e));
+            });
+        } catch (e: any) {
+            console.warn('[audio] warm error:', String((e && e.message) || e));
+        }
+    }
 
     // ★ 引擎主动事件广播（Savor 2026-09-19）: audio_state_changed / audio_finished → 全窗口
     engine.onEvent((evt: any) => {
@@ -95,9 +111,7 @@ export function registerAudioIpc(engine: AudioEngine, appRoot: string): void {
             const abs = resolveSfxPath(appRoot, f);
             if (!abs) { return { ok: false, error: 'empty_path' }; }
             const vol = opts && typeof opts.volume === 'number' ? opts.volume : 1.0;
-            const _r = await engine.invoke('play_sfx', { path: abs, volume: vol }, 5000);
-            _primeYzSfx();   // 首次真实播放后补预热（懒启配套；否则永不预热）
-            return _r;
+            return await engine.invoke('play_sfx', { path: abs, volume: vol }, 5000);
         } catch (err: any) {
             return { ok: false, error: String((err && err.message) || err) };
         }
@@ -139,9 +153,7 @@ export function registerAudioIpc(engine: AudioEngine, appRoot: string): void {
                 const p: any = { ...(params || {}) };
                 if (p.path) { p.path = resolveSfxPath(appRoot, String(p.path)); }
                 if (p.intro) { p.intro = resolveSfxPath(appRoot, String(p.intro)); }
-                const _r2 = await engine.invoke('play_music', p, 15000);
-                _primeYzSfx();   // 懒启配套
-                return _r2;
+                return await engine.invoke('play_music', p, 15000);
             } catch (err: any) {
                 return { ok: false, error: String((err && err.message) || err) };
             }
@@ -155,21 +167,9 @@ export function registerAudioIpc(engine: AudioEngine, appRoot: string): void {
 
     ipcMain.handle('qqqide:audio:isAlive', () => engine.isAlive());
 
-    ipcMain.handle('qqqide:audio:prime', async (_e, files: any) => {
-        try {
-            const list = Array.isArray(files) ? files : [];
-            const abs = list.map((f: any) => resolveSfxPath(appRoot, String(f || ''))).filter(Boolean);
-            if (abs.length === 0) { return { ok: false, error: 'empty_paths' }; }
-            return await engine.invoke('prime_sfx', { paths: abs }, 10000);
-        } catch (err: any) {
-            return { ok: false, error: String((err && err.message) || err) };
-        }
-    });
-
-    // ★ 旧「启动 3s 预热」已废（懒启配套）——仅在引擎已存活时预热；否则等首个真实播放后补。
-    setTimeout(() => {
-        try { if (engine.isAlive()) { _primeYzSfx(); } } catch { /* ignore */ }
-    }, 3000);
+    // ★ 统一预热到点执行（唯一预热入口，不走 IPC）。unref：绝不拖住应用退出。
+    const _warmTimer = setTimeout(_warmSfx, WARM_DELAY_MS);
+    if (typeof (_warmTimer as any).unref === 'function') { (_warmTimer as any).unref(); }
 }
 
 /** 主进程直呼音效（编队召唤成功反馈等）— 与 qqqide:audio:play 同一路径解析 */

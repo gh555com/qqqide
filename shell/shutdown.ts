@@ -134,6 +134,16 @@ export function saveAllOpenWindows(stateStore: StateStore, winProjectMap: Map<nu
 // 权限白名单唯一源：仅「用户手势驱动 + 自有 UI 必需」三项（改这里必须同步铁律 §12.1 + 重新矩阵实测）
 const _PERM_ALLOW = new Set<string>(['clipboard-read', 'clipboard-sanitized-write', 'fullscreen']);
 
+// ★ 2026-12-25 修：Electron 的 responseHeaders 键保留服务端原始大小写，直接写小写键会与
+//   已有的 Access-Control-Allow-Origin 并存 → 响应带两条 ACAO（'*, *'）→ 浏览器按 CORS
+//   失败拒收（cdn.gh555.com 的 tasks.json 等就死在这）。统一「大小写无关先删干净，再写一份」。
+function _setCorsHeader(headers: Record<string, string[]>, name: string, value: string[]): void {
+    for (const k of Object.keys(headers)) {
+        if (k.toLowerCase() === name) delete headers[k];
+    }
+    headers[name] = value;
+}
+
 function _isOwnGh555Url(u: string): boolean {
     try {
         const h = new URL(u).hostname.toLowerCase();
@@ -162,9 +172,9 @@ export function hardenSession(): void {
         delete headers['x-frame-options'];
         delete headers['X-Frame-Options'];
         if (_isOwnGh555Url(details.url)) {
-            headers['access-control-allow-origin'] = ['*'];
-            headers['access-control-allow-headers'] = ['Content-Type, Authorization'];
-            headers['access-control-allow-methods'] = ['GET, POST, PUT, DELETE, OPTIONS'];
+            _setCorsHeader(headers, 'access-control-allow-origin', ['*']);
+            _setCorsHeader(headers, 'access-control-allow-headers', ['Content-Type, Authorization']);
+            _setCorsHeader(headers, 'access-control-allow-methods', ['GET, POST, PUT, DELETE, OPTIONS']);
             if (details.method === 'OPTIONS') {
                 cb({ responseHeaders: headers, statusLine: 'HTTP/1.1 200 OK' });
                 return;

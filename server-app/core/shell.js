@@ -842,8 +842,8 @@ async function main() {
   catch (e) { boot = { version: '?', platform: 'browser', arch: 'na' }; }
   // Expose boot info for iframes (q2-roam, etc.)
   window.qqqBootInfo = boot;
-  bootStatusbar(boot);
-  bootActivities(boot);
+ 	bootStatusbar(boot);
+	bootActivityStrip(boot);
   fillBootInfo(boot);
 
   // Resize grip

@@ -1695,13 +1695,30 @@ window.addEventListener('message', async function (e) {
 });
 
 // \u2500\u2500 \u5f15\u5bfc\u6309\u94ae\uff1a\u6700\u5feb\u901f\u5ea6\u5c06\u7d27\u6025\u4fe1\u606f\u786c\u585e\u7ed9\u6b63\u5728\u5de5\u4f5c\u7684 AI\uff0c\u4e0d\u4e2d\u65ad\u697c\u5c42 \u2500\u2500
+// ★ 引导准备期互斥（唯一在飞票）：视觉识别等待可达数分钟（轮询上限 120s × 2），这段窗口里
+//   再点一次就是两份并发处理——后点的那条反而先注入 agent（_guideMessage 追加 → 用户原话
+//   顺序反转；后点是修正意见时语义正好反了），两份还会互相改写 _aiDiv._guideMarker。
+//   拒收时编辑条零消费（一个字都不清），用户自行再点。文本引导无 await，互斥不会误伤。
+var _guidePreparing = false;
+
 $guideBtn.onclick = async function () {
     // ═══ 铁律：仅建楼中可用（_sending||streaming），闲置时按钮灰色禁用由 updateGuideBtn 控制 ═══
     if (_switching) return;
     if (!(_sending || streaming)) return;
     // ★ 2026-09-30：粘贴/拖放处理中拦下（图尚未入条，此刻引导会漏图——与发送入口同规）
     if (_pasteInFlight > 0) { _limitQoast('paste-busy'); return; }
+    if (_guidePreparing) { _limitQoast('guide-busy'); return; }
+    _guidePreparing = true;
+    try {
+        await _runGuideClick();
+    } catch (_gce) {
+        console.warn('[guide]', _gce);
+    } finally {
+        _guidePreparing = false;
+    }
+};
 
+async function _runGuideClick() {
     // ★ 目标 agent = 面板正在显示的那个任务（_activeAgent 只由 switchQuest / 草稿晋升改写，
     //   链任务运行期绝不劫持）→ 引导恒落在用户此刻眼睛看到的楼层上。
     var _gAg = (typeof _activeAgent !== 'undefined' && _activeAgent) ? _activeAgent
@@ -1762,12 +1779,31 @@ $guideBtn.onclick = async function () {
         return _m;
     };
     var _aiDiv = _gAg._activeAiDiv;
+    // ★ 连发引导共用一块一行（运行期形状 = 终稿形状）：agent 侧把连发并成一条 [GUIDE]、只走一次
+    //   确认，屏幕却各占一块 → 前一块永远「确认中…」而终稿重绘又合成一块（q577 f3 实况）。
+    //   判据 = 上一条的 marker 还活着（未确认）；带图（行内小字按块记）或 marker 已释放 → 另起一块。
+    var _prevMk = (_aiDiv && _aiDiv._guideMarker && _aiDiv._guideMarker.isConnected) ? _aiDiv._guideMarker : null;
+    var _prevBlk = null, _prevBody = null;
+    if (_prevMk && !hasImages) {
+        var _pvb = _prevMk.previousElementSibling;
+        if (_pvb && _pvb.classList && _pvb.classList.contains('msg-flow-guide-inject')) {
+            _prevBody = _pvb.querySelector('.msg-flow-guide-body');
+            if (_prevBody) _prevBlk = _pvb;
+        }
+    }
     if (_aiDiv && _aiDiv._contentWrap) {
-        _gBlock = _mkGuideBlock(hasImages ? _qq('ai.guideImagesAnalyzing', '\ud83d\udcf7 {0} 张图片（识别中…）', { 0: capturedImages.length }) : '');
-        _aiDiv._contentWrap.appendChild(_gBlock);
-        _gMarker = _mkGuideMarker();
+        if (_prevBlk) {
+            _prevBody.appendChild(document.createTextNode('\n\n' + text));
+            _gBlock = _prevBlk;
+            _gMarker = _prevMk;
+            _gNote = null;   // 行内小字仍属上一条（真值未变）→ 本条不得改写它
+        } else {
+            _gBlock = _mkGuideBlock(hasImages ? _qq('ai.guideImagesAnalyzing', '\ud83d\udcf7 {0} 张图片（识别中…）', { 0: capturedImages.length }) : '');
+            _aiDiv._contentWrap.appendChild(_gBlock);
+            _gMarker = _mkGuideMarker();
+            _aiDiv._contentWrap.appendChild(_gMarker);
+        }
         _gMarker.innerHTML = '<span class="msg-flow-icon">\u23f3</span> ' + (hasImages ? _qq('ai.guideVisionBusy', '识别图片中…') : _qq('ai.guideConfirming', '确认中...'));
-        _aiDiv._contentWrap.appendChild(_gMarker);
         _aiDiv._guideMarker = _gMarker;
         scrollToBottom(true);
     }
@@ -1881,7 +1917,7 @@ $guideBtn.onclick = async function () {
 
     saveQuestData(_gAg, _gFloorNum).catch(function () { });
     updateQueueBtn();
-};
+}
 
 // \u2500\u2500 \u6392\u961f\u7cfb\u7edf \u2500\u2500
 // ★ _queueFallback / _queuePaused 等已在 panel-state.js 中前向声明

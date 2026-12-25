@@ -74,6 +74,15 @@ test('引导：未送达内容交还用户（agent 挂账 → 面板回填 + 显
   assert.ok(fin.indexOf('qqqideQoast') > -1, '未送达必须有显式提示（禁静默）');
 });
 
+test('引导：待确认期间连发必须并入（禁单槽覆盖 = 前一条原文静默丢失）', () => {
+  // 工具执行 / 图片识别等待期间 pending 会停留数十秒，这段窗口里再发一条引导：
+  // 旧实现 `this._guideMessage = message` 直接覆盖 → 前一条既没进会话、也没进 _guideUndelivered，
+  // 楼层里那条「确认中...」永远等不到结果（无丢失提示、无回填）= 静默丢用户原话。
+  const fn = seg(LOOP, 'AgentLoop.prototype.injectGuide = function', '// ★ 兜底：若 agent-context.js 未加载', 'injectGuide');
+  assert.ok(/this\._guideMessage = this\._guideMessage \?/.test(fn), '注入必须并入已有待确认引导（两条进同一条确认）');
+  assert.ok(!/^\s*this\._guideMessage = message;/m.test(fn), '禁再出现裸覆盖赋值');
+});
+
 test('引导：UI 必须检查 injectGuide 返回值（拒收走未送达，不假装成功）', () => {
   const tail = seg(UI, '// ★ 闸门兜底：agent 层拒收', 'saveQuestData(_gAg, _gFloorNum)', 'guide 注入尾段');
   assert.ok(tail.indexOf('injectGuide(guideText)') > -1, '保持唯一注入入口');
@@ -117,6 +126,32 @@ test('引导：确认失败的原因按来源分流（网关错误 / 真超时 �
       assert.ok(typeof ai[k] === 'string' && ai[k].trim(), l + ' 缺 ai.' + k + '（禁中文回退）');
     }
   }
+});
+
+test('引导：被新引导打断的确认回合 → 原文回灌待确认槽（两条合一次确认，禁各成一条）', () => {
+  // 旧实现把被 abort 的原文直接推入会话：上下文里有它、确认却永远没有（确认回合已死，之后无人补）——
+  // 落盘视图上就是「一块引导永远没有绿条」（q577 f3 实锤）。正确口径 = 回灌置前，与新引导并成
+  // 一条 [GUIDE]，下一轮一次确认覆盖两条（每条引导 = 一块 = 一次确认）。
+  const ackTail = seg(LOOP, 'var _ackResp = await self._callGateway(', 'var _guideMsg = { role:', '确认回合 await 之后');
+  assert.ok(/_sup \+ '\\n\\n' \+ self\._guideMessage/.test(ackTail), '被打断的原文必须回灌 _guideMessage 并置前（保持用户先后）');
+  assert.ok(/if \(_sup && self\._guidePending && self\._guideMessage\)/.test(ackTail), '回灌必须设闸门（无人在等 → 才退回入会话）');
+  assert.ok(ackTail.indexOf('superseded guide kept in conversation') > -1, '无人在等的兜底必须保留（语义不丢）');
+});
+
+test('引导：连发共用一块一行 + 准备期互斥（运行期形状 = 终稿形状）', () => {
+  const CSS = fs.readFileSync(path.join(R, 'server-app', 'ai-panel', 'index.html'), 'utf8');
+  assert.ok(/\.msg-flow-guide-body\{[^}]*white-space:pre-wrap/.test(CSS), '引导正文必须保留换行（并块的唯一分隔手段）');
+
+  // 准备期（视觉识别可达数分钟）互斥：并发两份 → 后点反而先注入（原文顺序反转），互改 marker
+  const head = seg(UI, '$guideBtn.onclick = async function', 'async function _runGuideClick', 'guide 按钮闸门');
+  assert.ok(head.indexOf('_guidePreparing') > -1, '准备期必须互斥（唯一在飞票）');
+  assert.ok(head.indexOf("_limitQoast('guide-busy')") > -1, '拒收必须可见提示（禁静默吞点击）');
+  assert.ok(head.indexOf('getInputText') === -1, '互斥必须在消费编辑条之前（零消费）');
+
+  const body = seg(UI, 'async function _runGuideClick', 'function _debounceSaveQueue', 'guide 主体');
+  assert.ok(body.indexOf('_guideMarker.isConnected') > -1, '并块判据 = 上一条 marker 还活着（未确认）');
+  assert.ok(body.indexOf("createTextNode('\\n\\n' + text)") > -1, '本条正文必须以文本节点追加（禁 innerHTML 拼接）');
+  assert.ok(/if \(_prevBlk\) \{[\s\S]*?_gNote = null;/.test(body), '并块时不得改写上一条的行内小字（真值属上一条）');
 });
 
 test('引导：未送达回填不覆盖用户已有草稿（禁静默丢原话）', () => {

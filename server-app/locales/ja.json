@@ -760,6 +760,7 @@
         "draftImagesDropped": "{0} 枚の画像は容量が大きいため、ドラフトの復元時に含まれませんでした",
         "inputSendBusy": "AI が処理中です。お待ちください…",
         "inputPasteBusy": "貼り付けを処理中です。処理完了後にもう一度送信してください",
+        "inputGuideBusy": "前のガイドを準備中です。しばらくお待ちください…",
         "embedImage": "埋め込み",
         "floor": "フロア",
         "house": "ハウス",
@@ -807,6 +808,7 @@
             "cacheHit": "キャッシュヒット率",
             "promptTokens": "prompt_tokens",
             "completionTokens": "completion_tokens",
+            "reasoning": "推論",
             "totalTokens": "total_tokens",
             "receipt": "課金明細（10000wge = 1ge）",
             "byokNote": "🔑 このレイヤーの対話は独自のAPIキーを使用します（サービスプロバイダーへの料金はお客様負担；geはプラットフォームチャネルのみ計上）",
@@ -846,6 +848,7 @@
             "clipFail": "クリップボードを読み取れません。権限を付与してから再試行してください",
             "clipEmpty": "クリップボードが空です。先にコンテンツをコピーしてください",
             "fired": "バレットを発射しました {0} → {1}",
+            "reuse": "同一内容のため既存のバレットを再利用 {0} → {1}",
             "roam": "Roam",
             "writeFail": "バレット書き込み失敗: {0}"
         },

@@ -760,6 +760,7 @@
         "draftImagesDropped": "Có {0} hình ảnh không được khôi phục cùng bản nháp do kích thước quá lớn",
         "inputSendBusy": "AI đang xử lý, vui lòng đợi…",
         "inputPasteBusy": "Đang xử lý dán, vui lòng đợi trước khi gửi",
+        "inputGuideBusy": "Hướng dẫn trước đang được chuẩn bị, vui lòng đợi…",
         "embedImage": "Nhúng",
         "floor": "Tầng",
         "house": "Nhà",
@@ -807,6 +808,7 @@
             "cacheHit": "Tỷ lệ truy cập bộ nhớ đệm",
             "promptTokens": "prompt_tokens",
             "completionTokens": "completion_tokens",
+            "reasoning": "Suy luận",
             "totalTokens": "total_tokens",
             "receipt": "Biên lai thanh toán (10000 wge = 1 ge)",
             "byokNote": "🔑 Cuộc hội thoại tầng này sử dụng khóa API tích hợp sẵn (bạn tự trả phí cho nhà cung cấp dịch vụ; ge chỉ tính phí kênh nền tảng)",
@@ -846,6 +848,7 @@
             "clipFail": "Không thể đọc clipboard, vui lòng cấp quyền và thử lại",
             "clipEmpty": "Clipboard trống, vui lòng sao chép nội dung trước",
             "fired": "Đạn đã bắn {0} → {1}",
+            "reuse": "Cùng nội dung, dùng lại đạn đã có {0} → {1}",
             "roam": "Roam",
             "writeFail": "Ghi đạn thất bại: {0}"
         },

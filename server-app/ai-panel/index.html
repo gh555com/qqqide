@@ -74,12 +74,12 @@ html{forced-color-adjust:none!important;width:100%}
 body{font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:14px;color:var(--text-primary);background:var(--background-color);width:100%;height:100vh;display:grid;grid-template-columns:100%;grid-template-rows:auto 1fr auto;overflow-x:hidden}
 /* q2 quest 豆腐块 — 无边框贴合 q1 */
 #quest-bar{position:relative;margin:0;padding:0;border:none}
-.quest-tofu{display:flex;align-items:center;padding:8px 0 8px 14px;border:2px solid transparent;border-radius:0;font-size:22px;font-weight:700;white-space:nowrap;user-select:none;background:#ebe3ca;width:100%;cursor:default;box-sizing:border-box;position:relative}
-[data-theme="dark"] .quest-tofu{background:#211f1c}
+.quest-tofu{display:flex;align-items:center;padding:8px 0 8px 14px;border:2px solid transparent;border-radius:0;font-size:22px;font-weight:700;white-space:nowrap;user-select:none;background:var(--quest-tofu-bg);width:100%;cursor:default;box-sizing:border-box;position:relative}
+[data-theme="dark"] .quest-tofu{background:var(--quest-tofu-bg)}
 .quest-tofu:hover{background:var(--background-color)}
-[data-theme="dark"] .quest-tofu:hover{background:#3f3830}
-.quest-tofu-text{overflow:hidden;flex:1;color:var(--text-primary);-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 30px),transparent 100%);mask-image:linear-gradient(to right,#000 calc(100% - 30px),transparent 100%)}
-.quest-tofu-prefix{flex:none;color:#e8a030;position:relative;white-space:pre}
+[data-theme="dark"] .quest-tofu:hover{background:var(--quest-tofu-hover)}
+.quest-tofu-text{overflow:hidden;flex:1;color:var(--text-primary);-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 30px),transparent 100%);mask-image:linear-gradient(to right,#000 calc(100% - 30px),transparent 100%);position:relative;z-index:1}
+.quest-tofu-prefix{flex:none;color:var(--dusk-gold);position:relative;white-space:pre;z-index:1}
 /* 彗星电子钟：prefix 右下角黑底白字，无模糊实边，只显示秒数 */
 .comet-clock{position:absolute;bottom:-5px;right:0;background:#000;color:#fff;font-family:Arial,sans-serif,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:11px;font-weight:700;line-height:1;padding:1px 3px;letter-spacing:0;font-smooth:never;-webkit-font-smoothing:none;-moz-osx-font-smoothing:unset;text-rendering:optimizeSpeed;z-index:3;pointer-events:none}
 /* 白纸面板第一行 "~ New quest ~" 样式 */
@@ -89,19 +89,19 @@ body{font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color E
 .quest-tofu-pen{position:absolute;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:16px;opacity:0;cursor:pointer;padding:0 14px;z-index:2;background:transparent;transition:opacity .15s,background .15s;line-height:1}
 [data-theme="dark"] .quest-tofu-pen{background:transparent}
 .quest-tofu-pen:hover{opacity:1!important;background:var(--background-color)!important}
-[data-theme="dark"] .quest-tofu-pen:hover{background:#3f3830!important}
+[data-theme="dark"] .quest-tofu-pen:hover{background:var(--quest-tofu-hover)!important}
 .quest-tofu:hover .quest-tofu-pen{opacity:1}
 /* q2x 行已删除（统一走 dropdown hover，单一真理源）*/
 /* ── q2 展开：虚线框 + 渐变背景 ── */
 #quest-bar.quest-expanded .quest-tofu{
   border-color:var(--yellow);border-style:dashed;
   border-bottom-color:transparent!important;
-  background:linear-gradient(90deg,rgba(255,211,2,.14) 0%,rgba(255,211,2,.05) 35%,transparent 70%),#ebe3ca!important;
+  background:linear-gradient(90deg,rgba(255,211,2,.14) 0%,rgba(255,211,2,.05) 35%,transparent 70%),var(--quest-tofu-bg)!important;
   position:relative;z-index:99991;
 }
 @keyframes q2-shimmer{0%{left:-100%}100%{left:100%}}
 [data-theme="dark"] #quest-bar.quest-expanded .quest-tofu{
-  background:linear-gradient(90deg,rgba(255,211,2,.16) 0%,rgba(255,211,2,.06) 35%,transparent 70%),#211f1c!important;
+  background:linear-gradient(90deg,rgba(255,211,2,.16) 0%,rgba(255,211,2,.06) 35%,transparent 70%),var(--quest-tofu-bg)!important;
 }
 /* 悬浮层流光：加宽光束（3倍），消除边缘断崖 */
 .q2-shimmer-overlay{
@@ -126,46 +126,46 @@ body{font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color E
   top:100%;
   border:2px dashed var(--yellow);
   border-top:none;
-  background:linear-gradient(90deg,rgba(255,211,2,.14) 0%,rgba(255,211,2,.05) 35%,transparent 70%),#ebe3ca!important;
+  background:linear-gradient(90deg,rgba(255,211,2,.14) 0%,rgba(255,211,2,.05) 35%,transparent 70%),var(--quest-tofu-bg)!important;
   box-shadow:0 0 14px rgba(255,211,2,.22);
 }
 [data-theme="dark"] #quest-bar.quest-expanded .quest-drop{
   border-color:var(--yellow);
-  background:linear-gradient(90deg,rgba(255,211,2,.16) 0%,rgba(255,211,2,.06) 35%,transparent 70%),#211f1c!important;
+  background:linear-gradient(90deg,rgba(255,211,2,.16) 0%,rgba(255,211,2,.06) 35%,transparent 70%),var(--quest-tofu-bg)!important;
   box-shadow:0 0 18px rgba(255,211,2,.30);
 }
 /* 头部展开时保持不透明白底，防下拉行透出；渐变与父容器一致，q2x 行也覆盖渐变 */
-#quest-bar.quest-expanded .quest-drop-head{background:linear-gradient(90deg,rgba(255,211,2,.14) 0%,rgba(255,211,2,.05) 35%,transparent 70%),#ebe3ca}
+#quest-bar.quest-expanded .quest-drop-head{background:linear-gradient(90deg,rgba(255,211,2,.14) 0%,rgba(255,211,2,.05) 35%,transparent 70%),var(--quest-tofu-bg)}
 #quest-bar.quest-expanded .quest-drop-search{background:transparent}
 #quest-bar.quest-expanded .quest-drop-search:focus{background:var(--background-color)}
-[data-theme="dark"] #quest-bar.quest-expanded .quest-drop-head{background:linear-gradient(90deg,rgba(255,211,2,.16) 0%,rgba(255,211,2,.06) 35%,transparent 70%),#211f1c}
+[data-theme="dark"] #quest-bar.quest-expanded .quest-drop-head{background:linear-gradient(90deg,rgba(255,211,2,.16) 0%,rgba(255,211,2,.06) 35%,transparent 70%),var(--quest-tofu-bg)}
 [data-theme="dark"] #quest-bar.quest-expanded .quest-drop-search{background:transparent}
-[data-theme="dark"] #quest-bar.quest-expanded .quest-drop-search:focus{background:#3f3830}
-/* quest 下拉 — 与豆腐块齐宽、无缝隙，最大高度=AI面板2/3，层级仅次于qoast */.quest-drop{position:absolute;top:calc(100% + 5px);left:0;width:100%;z-index:99990;max-height:66.67vh;overflow-y:auto;overflow-x:hidden;background:#ebe3ca;border:none;border-radius:0;box-shadow:0 4px 12px rgba(0,0,0,0.22);display:none}
-[data-theme="dark"] .quest-drop{background:#211f1c;box-shadow:0 4px 12px rgba(0,0,0,0.55)}
+[data-theme="dark"] #quest-bar.quest-expanded .quest-drop-search:focus{background:var(--quest-tofu-hover)}
+/* quest 下拉 — 与豆腐块齐宽、无缝隙，最大高度=AI面板2/3，层级仅次于qoast */.quest-drop{position:absolute;top:calc(100% + 5px);left:0;width:100%;z-index:99990;max-height:66.67vh;overflow-y:auto;overflow-x:hidden;background:var(--quest-tofu-bg);border:none;border-radius:0;box-shadow:0 4px 12px rgba(0,0,0,0.22);display:none}
+[data-theme="dark"] .quest-drop{background:var(--quest-tofu-bg);box-shadow:0 4px 12px rgba(0,0,0,0.55)}
 .quest-drop.show{display:block}
 /* 下拉首行：1/3 + 加号 | 2/3 搜索框 */
-.quest-drop-head{display:flex;align-items:stretch;border-bottom:1px solid var(--border-color);position:sticky;top:0;background:#ebe3ca;z-index:100}
-[data-theme="dark"] .quest-drop-head{background:#211f1c;border-bottom-color:#3d3832}
+.quest-drop-head{display:flex;align-items:stretch;border-bottom:1px solid var(--border-color);position:sticky;top:0;background:var(--quest-tofu-bg);z-index:100}
+[data-theme="dark"] .quest-drop-head{background:var(--quest-tofu-bg);border-bottom-color:var(--border-color)}
 .quest-drop-add{flex:0 0 33.333%;display:flex;align-items:center;justify-content:center;padding:8px 0;font-size:24px;font-weight:700;color:var(--primary-color);cursor:default;border-right:1px solid var(--border-color);user-select:none}
 .quest-drop-add:hover{background:var(--background-color)}
-[data-theme="dark"] .quest-drop-add{border-right-color:#3d3832}
-[data-theme="dark"] .quest-drop-add:hover{background:#3f3830}
-.quest-drop-search{flex:1;padding:8px 12px;border:none;background:#ebe3ca;color:var(--text-primary);font-size:18px;outline:none}
-[data-theme="dark"] .quest-drop-search{background:#211f1c;color:#c8c4b8}
+[data-theme="dark"] .quest-drop-add{border-right-color:var(--border-color)}
+[data-theme="dark"] .quest-drop-add:hover{background:var(--quest-tofu-hover)}
+.quest-drop-search{flex:1;padding:8px 12px;border:none;background:var(--quest-tofu-bg);color:var(--text-primary);font-size:18px;outline:none}
+[data-theme="dark"] .quest-drop-search{background:var(--quest-tofu-bg);color:var(--text-primary)}
 .quest-drop-search:focus{background:var(--background-color)}
-[data-theme="dark"] .quest-drop-search:focus{background:#3f3830}
+[data-theme="dark"] .quest-drop-search:focus{background:var(--quest-tofu-hover)}
 .quest-drop-search::placeholder{color:var(--base01);opacity:.6}
-[data-theme="dark"] .quest-drop-search::placeholder{color:#7a7670}
+[data-theme="dark"] .quest-drop-search::placeholder{color:var(--text-dim)}
 /* ── 筛选框记忆：历史筛选词浮层（2026-12-12）——与 goods search 填空框同款记忆的面板版
    贴筛选框下沿、右半宽（左边界 = 加号列右缘 = 输入框起点）；绝对定位盖住列表体，不改布局；
    高度由 panel-clock 按 .quest-drop 可视余量内联收敛（_q2HistShow），内部走本面板统一 5px 滚动条 ── */
-.quest-drop-hist{display:none;position:absolute;top:100%;left:33.333%;right:0;z-index:130;background:#f3ecd8;border:1px solid var(--border-color);border-top:none;box-shadow:0 5px 12px rgba(0,0,0,.16);overflow-y:auto;overflow-x:hidden}
-[data-theme="dark"] .quest-drop-hist{background:#26231f;border-color:#3d3832;box-shadow:0 5px 14px rgba(0,0,0,.55)}
+.quest-drop-hist{display:none;position:absolute;top:100%;left:33.333%;right:0;z-index:130;background:var(--card-bg);border:1px solid var(--border-color);border-top:none;box-shadow:0 5px 12px rgba(0,0,0,.16);overflow-y:auto;overflow-x:hidden}
+[data-theme="dark"] .quest-drop-hist{background:var(--card-bg);border-color:var(--border-color);box-shadow:0 5px 14px rgba(0,0,0,.55)}
 .quest-drop-hist.show{display:block}
 .quest-drop-hist-item{display:flex;align-items:center;gap:6px;padding:6px 12px 6px 4px;font-size:16px;line-height:1.45;color:var(--text-primary);cursor:default}
 .quest-drop-hist-item:hover,.quest-drop-hist-item.sel{background:var(--background-color)}
-[data-theme="dark"] .quest-drop-hist-item:hover,[data-theme="dark"] .quest-drop-hist-item.sel{background:#3f3830}
+[data-theme="dark"] .quest-drop-hist-item:hover,[data-theme="dark"] .quest-drop-hist-item.sel{background:var(--quest-tofu-hover)}
 .quest-drop-hist-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* × 命中矩形撑满行高（光标进矩形即变红，不必精确点在 12px 图标上）；负 margin 吃掉行内上下 padding */
 .quest-drop-hist-x{width:18px;flex:none;align-self:stretch;display:flex;align-items:center;justify-content:center;margin:-6px 0;color:var(--base01);opacity:.55}
@@ -177,11 +177,11 @@ body{font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color E
 .quest-drop-item:last-child{margin-bottom:0}
 .quest-drop-line{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;max-width:100%}
 .quest-drop-item:hover{background:var(--background-color)}
-[data-theme="dark"] .quest-drop-item:hover{background:#3f3830}
+[data-theme="dark"] .quest-drop-item:hover{background:var(--quest-tofu-hover)}
 .quest-drop-item.active{font-weight:700;color:var(--primary-color)}
 /* 下拉前缀 qN. — 加大两号 + 显著色 */
-.quest-drop-prefix{font-size:20px;color:#e8a030;position:relative}
-[data-theme="dark"] .quest-drop-prefix{color:#e8a030}
+.quest-drop-prefix{font-size:20px;color:var(--dusk-gold);position:relative}
+[data-theme="dark"] .quest-drop-prefix{color:var(--dusk-gold)}
 .quest-drop-title{font-size:16px}
 /* 彗星钟在下拉里挂 item 上，用 left 定位到 prefix 区域，不被 line-clamp 裁切 */
 .quest-drop-item .comet-clock{left:12px;right:auto;top:22px;bottom:auto}
@@ -195,8 +195,8 @@ body{font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color E
 #messages::-webkit-scrollbar{display:none;width:0;height:0}
 .msg{margin-bottom:10px;line-height:1.5}
 /* 用户消息气泡 */
-.msg-user{position:relative;background:#f8e0e0;border-radius:8px;padding:8px 12px;overflow-wrap:break-word;word-break:break-word}
-[data-theme="dark"] .msg-user{background:#4a2d30;color:#e8d0d0}
+.msg-user{position:relative;background:var(--dusk-user-bg);border-radius:8px;padding:8px 12px;overflow-wrap:break-word;word-break:break-word}
+[data-theme="dark"] .msg-user{background:var(--dusk-user-bg);color:var(--dusk-user-text)}
 .msg-user-copy{position:sticky;top:50%;transform:translateY(-50%);float:right;width:22px;height:22px;font-size:14px;display:flex;align-items:center;justify-content:center;border-radius:3px;cursor:pointer;opacity:0;transition:opacity .15s;color:#a08080;z-index:2}
 .msg-user:hover .msg-user-copy,.msg-user-copy.copied{opacity:1}
 .msg-user-copy:hover{background:rgba(0,0,0,0.06);color:#705050}
@@ -314,8 +314,8 @@ body{font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color E
 .msg-tier-indicator{font-size:11px;color:var(--base01);padding:2px 0 4px 0;margin-bottom:4px;font-family:ui-monospace,Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;letter-spacing:.02em}
 [data-theme="dark"] .msg-tier-indicator{color:var(--base1)}
 /* 引导消息（guide 注入） */
-.msg-guide{background:#f0d0d0}
-[data-theme="dark"] .msg-guide{background:#3a2428;color:#d4c0c0}
+.msg-guide{background:var(--dusk-user-bg)}
+[data-theme="dark"] .msg-guide{background:var(--dusk-user-bg);color:var(--dusk-user-text)}
 .msg-ai{padding:8px 0;word-break:break-word;overflow-x:hidden}
 .msg-ai h1,.msg-ai h2,.msg-ai h3{margin:8px 0 4px;line-height:1.3}
 .msg-ai h1{font-size:1.25em}.msg-ai h2{font-size:1.12em}.msg-ai h3{font-size:1.05em}

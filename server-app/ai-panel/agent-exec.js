@@ -208,20 +208,28 @@ AgentLoop.prototype._repairReasoninglessAssistants = function () {
     for (var i = conv.length - 1; i >= 0; i--) {
         if (conv[i] && conv[i].role === 'user') { start = i + 1; break; }
     }
-    var removed = 0;
+    var removed = 0, patched = 0;
     for (var j = conv.length - 1; j >= start; j--) {
         var m = conv[j];
         if (!m || typeof m !== 'object') continue;
-        if (m.role === 'assistant' && !m.tool_calls && !m.reasoning_content) {
-            conv.splice(j, 1);
-            removed++;
+        if (m.role !== 'assistant' || m.reasoning_content) continue;
+        if (m.tool_calls && m.tool_calls.length) {
+            // ★ 2026-12-24：带 tool_calls 的 assistant 不能删（删了 tool 结果成孤儿）。
+            //   中转在工具续跑时不回思考链 → 官方 400「reasoning_content must be passed back」。
+            //   补空串 = 这一段没有思考（官方实测 200；服务端 sanitizeMessages 同款兜底）。
+            m.reasoning_content = '';
+            patched++;
+            continue;
         }
+        conv.splice(j, 1);
+        removed++;
     }
-    if (removed > 0) {
-        this._log('🧹 reasoning-less repair: removed ' + removed + ' assistant message(s) without reasoning_content');
-        if (typeof this._writeFileLog === 'function') this._writeFileLog('🧹 reasoning-less repair: removed ' + removed + ' assistant msg(s) floor=' + (this._ctx ? this._ctx.totalFloors : '?'));
+    if (removed > 0 || patched > 0) {
+        var _rsMsg = '🧹 reasoning-less repair: removed ' + removed + ' / patched ' + patched;
+        this._log(_rsMsg + ' assistant message(s)');
+        if (typeof this._writeFileLog === 'function') this._writeFileLog(_rsMsg + ' floor=' + (this._ctx ? this._ctx.totalFloors : '?'));
     }
-    return removed;
+    return removed + patched;
 };
 
 AgentLoop.prototype._repairOrphanedToolCalls = function () {
