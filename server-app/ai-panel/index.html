@@ -192,7 +192,7 @@ body{font-family:system-ui,-apple-system,sans-serif,Segoe UI Emoji,Apple Color E
 .quest-drop-body{/* max-height/overflow 已移至父 .quest-drop */}
 /* q3 floor 导航行已删除（card-pool 架构）*/
 #messages-wrap{position:relative;min-height:0;overflow:visible;display:flex;flex-direction:column}
-#messages{overflow-y:scroll;overflow-x:hidden;padding:12px 13px 12px 8px;min-height:0;position:relative;flex:1;scrollbar-width:none}
+#messages{overflow-y:scroll;overflow-x:hidden;padding:12px 13px 12px 8px;min-height:0;position:relative;z-index:1;flex:1;scrollbar-width:none}
 #messages::-webkit-scrollbar{display:none;width:0;height:0}
 .msg{margin-bottom:10px;line-height:1.5}
 /* 用户消息气泡 */
@@ -773,8 +773,14 @@ a.msg-err-recovery-light{display:inline-block;font-size:18px;color:#fff;animatio
 .tp-wrap{position:absolute;inset:0;z-index:4;overflow-y:auto;padding:16px 18px;display:flex;justify-content:center}
 /* 垂直居中：margin:auto 0 是唯一安全写法（内容超高时自动退化为顶部对齐，不会被裁顶） */
 .tp-inner{width:100%;max-width:700px;margin:auto 0}
-.tp-head{display:flex;align-items:baseline;gap:9px;margin:2px 0 13px;padding-left:1px}
-.tp-title{font-size:14.5px;font-weight:600;letter-spacing:.2px;color:var(--text-primary)}
+/* 头部 = 折叠开关本体：整条宽钮（点哪儿都能收）；收起后标题一个字都不显示，只剩一枚图形 */
+.tp-head{margin:2px 0 13px}
+.tp-fold{display:flex;align-items:center;gap:10px;width:100%;padding:6px 9px;border:1px solid var(--border-color);border-radius:6px;background:var(--card-bg);color:var(--text-primary);font-family:inherit;text-align:left;cursor:pointer;transition:border-color .12s,background .12s,opacity .12s}
+.tp-fold:hover{border-color:var(--base1)}
+.tp-fold:active{background:var(--background-color)}
+.tp-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;font-weight:600;letter-spacing:.2px;line-height:1.5}
+.tp-chev{flex:none;width:14px;height:14px;font-size:14px;opacity:.55;transition:opacity .12s,transform .16s}
+.tp-fold:hover .tp-chev{opacity:1}
 .tp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(206px,1fr));gap:9px}
 .tp-card{position:relative;display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:12px 13px;border:1px solid var(--border-color);border-radius:6px;background:var(--card-bg);color:var(--text-primary);font-family:inherit;font-size:13px;line-height:1.45;cursor:pointer;transition:border-color .12s,background .12s}
 .tp-card:hover{border-color:var(--blue)}
@@ -783,6 +789,15 @@ a.msg-err-recovery-light{display:inline-block;font-size:18px;color:#fff;animatio
 .tp-ico{flex:none;width:15px;height:15px;font-size:15px;color:var(--blue);opacity:.85}
 .tp-txt{display:block;min-width:0;overflow:hidden}
 .tp-t{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 收起态（.tp-folded 由 panel-tasks.js 挂）：整块塌成一枚小钮停在面板底部 ——
+   上方的空白画布全还给人物；图形本身即开关，点一下原样展开 */
+.tp-wrap.tp-folded .tp-inner{margin:auto 0 0}
+.tp-wrap.tp-folded .tp-head{margin:0;display:flex;justify-content:center}
+.tp-wrap.tp-folded .tp-fold{width:auto;padding:5px 9px;border-radius:999px;opacity:.7}
+.tp-wrap.tp-folded .tp-fold:hover{opacity:1}
+.tp-wrap.tp-folded .tp-title{display:none}
+.tp-wrap.tp-folded .tp-chev{width:16px;height:16px;font-size:16px;transform:rotate(180deg)}
+.tp-wrap.tp-folded .tp-grid{display:none}
 .ef-status.ef-st-warn .ef-st-num{color:#b58900}
 .ef-status.ef-st-bad .ef-st-lab{color:#cb4b16}
 .ef-acts{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
@@ -935,6 +950,8 @@ var _orig={};
 </div>
 <!-- q3 floor 导航行已删除 -->
 <div id="messages-wrap">
+<!-- 涂装底图的常驻层（样式唯一真源 core/qqqide-livery.css）——空白态与聊天态共用同一取景 -->
+<div id="livery-bg" aria-hidden="true"></div>
 <div id="scroll-mark-layer"></div>
 <div id="messages">
 <div id="search-bar">

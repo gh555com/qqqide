@@ -498,6 +498,29 @@
         } catch (_) { return false; }
     }
 
+    // ── 折叠开关：头部整条 = 一枚宽钮（收起后只剩图形，标题不再显示）───────
+    //   状态只存一处（同 origin 的 localStorage）→ 三栏共享；storage 事件让另外两栏即时跟随。
+    //   悬停文案恒取面板标题本身（唯一文案真理源，不新增 i18n 键）。
+    var FOLD_KEY = 'qqq.tasks.folded';
+    var _folded = false;
+    function _foldRead() {
+        try { return window.localStorage.getItem(FOLD_KEY) === '1'; } catch (_) { return false; }
+    }
+    function _foldWrite(v) {
+        try { window.localStorage.setItem(FOLD_KEY, v ? '1' : '0'); } catch (_) { }
+    }
+    function _foldApply() {
+        if (!_pane) return;
+        if (_folded) _pane.classList.add('tp-folded');
+        else _pane.classList.remove('tp-folded');
+        var btn = _pane.querySelector('.tp-fold');
+        if (btn) {
+            btn.setAttribute('aria-expanded', _folded ? 'false' : 'true');
+            var tt = (_data && _data.title) || '';
+            if (tt) btn.title = tt; else btn.removeAttribute('title');
+        }
+    }
+
     // ── 渲染 ─────────────────────────────────────────────────────────────
     function _iconEl(name) {
         var sp = document.createElement('span');
@@ -517,12 +540,24 @@
         el.innerHTML =
             '<div class="tp-eyes" aria-hidden="true"><i></i><i></i></div>' +
             '<div class="tp-inner">' +
-            '  <div class="tp-head"><span class="tp-title"></span></div>' +
+            '  <div class="tp-head">' +
+            '    <button type="button" class="tp-fold" aria-expanded="true">' +
+            '      <span class="tp-title"></span>' +
+            '      <span class="qqi qqi-chevron-down tp-chev" aria-hidden="true"></span>' +
+            '    </button>' +
+            '  </div>' +
             '  <div class="tp-grid"></div>' +
             '</div>';
         // 点击委托（卡片全部动态重绘，恒在容器上监听一次）
         el.addEventListener('click', function (e) {
-            var btn = e.target && e.target.closest ? e.target.closest('.tp-card') : null;
+            var hit = e.target && e.target.closest ? e.target : null;
+            if (hit && hit.closest('.tp-fold')) {          // 开关：只切显示/隐藏，不发送、不碰编辑框
+                _folded = !_folded;
+                _foldWrite(_folded);
+                _foldApply();
+                return;
+            }
+            var btn = hit ? hit.closest('.tp-card') : null;
             if (!btn) return;
             var id = btn.getAttribute('data-id');
             var list = (_data && _data.tasks) || [];
@@ -539,6 +574,7 @@
         var data = _data || _fallback();
         var q = _pane.querySelector('.tp-title');
         if (q) q.textContent = data.title || '';
+        _foldApply();
         var grid = _pane.querySelector('.tp-grid');
         if (!grid) return;
         grid.innerHTML = '';
@@ -566,6 +602,9 @@
     }
     function _refresh() {
         var show = _isBlankDraft();
+        // 涂装底图两档（唯一切换点）：空白草稿 = 卡层在场 = 默认档；有楼层 = html.qqq-chat。
+        // 两档只是 --dusk-hero-fade-chat / --dusk-veil-chat 两个值，样式全在 qqqide-livery.css。
+        try { document.documentElement.classList.toggle('qqq-chat', !show); } catch (_) { }
         if (show && !_pane) { _pane = _build(); }
         var was = _pane ? (_pane.style.display !== 'none') : false;
         if (_pane) _pane.style.display = show ? '' : 'none';
@@ -609,6 +648,7 @@
     }
 
     function _boot2() {
+        _folded = _foldRead();
         _loadCache(function (cached) {
             var wrap = _unwrapCache(cached);
             var c = wrap ? _sanitize(wrap.raw) : null;
@@ -625,6 +665,16 @@
             else _timer = setTimeout(loop, Math.max(5000, REFRESH_MS - age));
         });
         _watch();
+        // 三栏（同 origin）共享折叠状态：任一栏切换，其余两栏即时跟随
+        try {
+            window.addEventListener('storage', function (e) {
+                if (!e || e.key !== FOLD_KEY) return;
+                var v = e.newValue === '1';
+                if (v === _folded) return;
+                _folded = v;
+                _foldApply();
+            });
+        } catch (_) { }
         try {
             window.addEventListener('qqq-lang-change', function () { _paint(); });
         } catch (_) { }
