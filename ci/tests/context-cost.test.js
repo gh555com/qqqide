@@ -98,6 +98,27 @@ test('数据文件（.json/.txt）：重复行 / 超长行不误报', () => {
   assert.strictEqual(qoastCalls.length, 0);
 });
 
+test('非文件本体不挂账；#N 编号行不算注释（timeline_versions 版本表误报）', () => {
+  // 版本表：列头 # / 每行以 #N 开头 —— 不是注释（q297 f88 实锤事故：谎报 97% 注释）
+  const rows = ['Timeline versions for: E:/x/a.pyw', 'Project root: E:/x', '', '#\ttime\t+/-\tquality'];
+  for (let i = 1; i <= 300; i++) rows.push('#' + i + '\t2026-12-26 06:56:0' + (i % 9) + '\t+11/-8\t⚠️ mid-edit\tq\ttrace=q1/f1/h1/r' + i + '\tsha=' + 'a'.repeat(12));
+  const table = rows.join('\n');
+  const f = CC.analyze(table, { sourcePath: 'E:/x/a.pyw' });
+  assert.ok(f.tokens >= CC.MIN_NOTE_TOKENS, 'tokens=' + f.tokens);
+  assert.ok(f.commentShare < 0.05, '版本表不是注释：' + f.commentShare);
+  assert.strictEqual(f.heavyComment, false);
+  assert.strictEqual(CC.annotate(table, { sourcePath: 'E:/x/a.pyw', questId: 'q1' }), table, '无形状命中 → 不提醒');
+
+  // fileContent=false（非 read_file 的工具输出）→ 即使形状命中也不看
+  const commented = repeatLines((i) => '// v' + i + ': ' + 'x'.repeat(60), 400);
+  assert.strictEqual(CC.annotate(commented, { sourcePath: 'E:/x/a.js', fileContent: false, questId: 'q1' }), commented, 'fileContent=false 放行原文');
+  assert.strictEqual(qoastCalls.length, 0, '不得弹通知');
+
+  // 真 # 注释（.py）仍要判
+  const py = repeatLines((i) => '# note ' + i + ': ' + 'z'.repeat(60), 400);
+  assert.ok(CC.analyze(py, { sourcePath: 'E:/x/a.py' }).heavyComment, 'py # 注释仍判重');
+});
+
 test('重注释代码文件 → 一行提醒 + 一张通知（完整路径 / 数字 / 后果）', () => {
   const text = repeatLines((i) => '// v' + i + ': ' + 'x'.repeat(60), 400);
   const p = 'E:/s/wol/py/qqq-shell-v2/server-app/service-worker.js';
@@ -247,6 +268,7 @@ test('接线：挂点 + 载入页 + 语言键', () => {
   assert.ok(/<script src="context-cost\.js"><\/script>/.test(html), 'ai-panel/index.html 未载入 context-cost.js');
   const ae = fs.readFileSync(path.join(ROOT, 'server-app', 'ai-panel', 'agent-exec.js'), 'utf8');
   assert.ok(ae.includes('questId') && ae.includes('sourceIsDir'), '工具结果应带 questId / sourceIsDir 过 gateForAI');
+  assert.ok(ae.includes("item.name === 'read_file'") && ae.includes('fileContent'), '只有 read_file 算文件本体（其余工具带 path 也不得挂账）');
   const zh = JSON.parse(fs.readFileSync(path.join(ROOT, 'server-app', 'locales', 'zh.json'), 'utf8'));
   const en = JSON.parse(fs.readFileSync(path.join(ROOT, 'server-app', 'locales', 'en.json'), 'utf8'));
   for (const k of ['ctxCostTitle', 'ctxCostSize', 'ctxCostShapeComment', 'ctxCostImpactRules', 'ctxCostImpactFloor', 'ctxCostRepeat', 'ctxCostKeep', 'ctxCostHandAi', 'ctxCostAiPrompt']) {

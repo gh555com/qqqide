@@ -135,9 +135,13 @@ AgentLoop.prototype._executeToolCallsParallel = async function (toolCalls, assis
                     }
                 } catch (_) { /* 参数不规则 → 不传源路径 */ }
                 if (_srcPath && typeof _resolveProjectPath === 'function') { _srcPath = _resolveProjectPath(_srcPath); }
+                // ★ fileContent：只有 read_file 的结果是「文件本体」——其余工具（timeline_versions 版本表 /
+                //   diff / 诊断 …）虽然带 path 参数，结果却不是文件内容，不得挂账 / 判注释（q297 f88 事故：
+                //   版本表每行 "#N" 被当成 # 注释 → 谎报 97% 注释）。
+                var _fileContent = item.name === 'read_file';
                 var gated;
                 if (typeof ContentGateway !== 'undefined' && ContentGateway.gateForAI) {
-                    gated = await ContentGateway.gateForAI(resultStr, { bypassCap: _bypass, sourcePath: _srcPath, sourceIsDir: _srcIsDir, questId: self._questId || '' });
+                    gated = await ContentGateway.gateForAI(resultStr, { bypassCap: _bypass, sourcePath: _srcPath, sourceIsDir: _srcIsDir, fileContent: _fileContent, questId: self._questId || '' });
                 } else if (typeof ContentGateway !== 'undefined' && ContentGateway.gate) {
                     gated = ContentGateway.gate(resultStr, { bypassCap: _bypass });
                 } else {

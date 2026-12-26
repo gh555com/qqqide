@@ -4,7 +4,8 @@
 // context-cost.js — 上下文成本台账（唯一实现）
 //
 //   只对「磁盘上有真身、且会重复付费」的文件开口：
-//     · 没有文件路径 / 目录（run_command 输出、搜索、列目录）→ 完全不看（不入账、不提醒、不弹窗）
+//     · 没有文件路径 / 目录（run_command 输出、搜索、列目录）/ 非文件本体（fileContent=false：
+//       timeline_versions 版本表、diff、诊断 …）→ 完全不看（不入账、不提醒、不弹窗）
 //     · 数据文件（.json/.txt/… 认不出注释语法）→ 不判形状（不会因重复行 / 超长行误报）
 //   命中 = 体积 ≥ MIN_NOTE_TOKENS 且属于下列之一：
 //     ① 规则文件（scope='rules'：每轮请求都带着它）
@@ -32,7 +33,7 @@
 
     // ═══ 注释语法族（按扩展名判；认不出 = 不判注释，也不判任何形状） ═══
     var FAM_SLASH = { line: '//', block: ['/*', '*/'] };
-    var FAM_HASH = { line: '#' };
+    var FAM_HASH = { line: '#', noNum: true };   // "#1"「#2」编号行（表格 / 列表）不是注释
     var FAM_HTML = { block: ['<!--', '-->'] };
     var FAM_DASH = { line: '--' };
 
@@ -103,7 +104,11 @@
             }
             var t = line.trim();
             if (!t) continue;
-            if (lineTok && t.indexOf(lineTok) === 0) { comment += len; continue; }
+            if (lineTok && t.indexOf(lineTok) === 0) {
+                var nc = t.charCodeAt(lineTok.length);
+                if (fam.noNum && nc >= 48 && nc <= 57) continue;   // 编号行不是注释
+                comment += len; continue;
+            }
             if (bStart && t.indexOf(bStart) === 0) {
                 var endIdx = line.indexOf(bEnd, line.indexOf(bStart) + bStart.length);
                 if (endIdx === -1) { inBlock = true; comment += len; }
@@ -356,6 +361,7 @@
         try {
             if (typeof text !== 'string' || !opts) return text;
             if (opts.sourceIsDir) return text;
+            if (opts.fileContent === false) return text;      // 非文件本体（版本表 / diff / 诊断 / 命令输出）→ 不挂账不判形
             var srcPath = opts.sourcePath ? String(opts.sourcePath) : '';
             if (!srcPath) return text;                       // 没有文件（命令输出 / 搜索 / 列目录）→ 不看
             if (Math.ceil(text.length / charPerToken()) < MIN_RECORD_TOKENS) return text;
