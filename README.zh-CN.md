@@ -19,28 +19,28 @@
 >
 > **VS Code / Code-OSS / VSCodium 姊妹项目**——在 VS Code 家族里粘贴一切与富媒体，附带路线图讨论——位于 **[gh555com/qqq](https://github.com/gh555com/qqq)**。同一理念底座，两个不同的产品：一个给你正在用的编辑器做扩展，一个独立 IDE。
 
-## 核心能力
+<h2 align="center">核心能力</h2>
 
 试想一种场景：你今天用豆包、明天用 GPT、后天用千问。如果只是想从全部历史中找出一两个关键字，你怎样才能做到？做不到——因为没有原料。**qqqide 能做到。**
 
 [qqqide 从设计之初就是为了解决这个问题。](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) 它能接任意大模型，并依据已申请专利的 **project → quest → floor → house → room** 五级可寻址结构，为你留存一切历史原料：从 AI 的推理、你们的问答，到 AI 执行的每一条命令。你甚至能凭一两条命令参数，从海量历史中找回那个任务。
 
-**真正终极的全文检索。**
+**真正终极的全历史检索。**
 
 qqqide 的 AI 聊天面板宽度虽固定，但可以在编辑器里展开。仔细观察一切设计，你会发现：qqqide 的一切皆为检索。
 
-**真正终极的全历史检索。**
+**真正快速地找回一个任务！**
 
 **「与 AI 协作的历史」就是当前时代的资产。**
 
-## 真正保护你隐私安全的 IDE
+<h2 align="center">真正保护你隐私安全的 IDE</h2>
 
 1. **源码在本仓公开可审计。**
 2. **[隐私条款](https://www.gh555.com/legal)：接受监督，厂牌「的梦」为公司而非个人，典型的，的梦不会保存用户聊天信息** <sup><a href="#user-content-fn2">[2]</a></sup>。
 3. **对中国企业更友好。** qqqide 对应的 110 责任人是：郫都区公安局网安大队「 谢了然 」，有任何问题可直接拨打 110 转直接责任人。[川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **qqqide 独有的 dsecret 体系**真正开始思考、保障用户的隐私安全：[链接一](server-app/goods/dsecret) · [链接二](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
-## 亮点
+<h2 align="center">亮点</h2>
 
 - **生而便携，官方只做便携版。** 不占 C 盘空间：解压即安装，删除即卸载。
 
@@ -66,7 +66,7 @@ qqqide 的 AI 聊天面板宽度虽固定，但可以在编辑器里展开。仔
 
 - **极致性价比。** 从资源的消耗、开发者时间的消耗、金钱的消耗。我们给你足够的免费期，让你来评估、和回答：[如何我能走得更远？](https://www.gh555.com/qd)
 
-## 对比
+<h2 align="center">对比</h2>
 
 | 对比维度 | 主流方案 | qd (qqqide) |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ qqqide 的 AI 聊天面板宽度虽固定，但可以在编辑器里展开。仔
 | 形态 | 绑死原宿主，越来越重 | 独立应用 · 约 1/10 资源占用 · 便携 |
 | 归属 | 数据跟账号走 | 资产跟人走，可离线 |
 
-## 架构
+<h2 align="center">架构</h2>
 
 qqqide 是四层桌面系统：
 
@@ -90,7 +90,7 @@ qqqide 是四层桌面系统：
 
 Electron 特意锁定在 **22.3.27**——这是能在 Windows 7 SP1 上运行的最后一个版本线。由此带来的取舍与补偿性防线记录在 `SECURITY.md`。
 
-## 仓库布局
+<h2 align="center">仓库布局</h2>
 
 ```
 shell/            Electron 主进程源码（TypeScript）
@@ -104,7 +104,7 @@ docs/             术语表与对外说明
 .github/          CI 工作流
 ```
 
-## 构建与测试
+<h2 align="center">构建与测试</h2>
 
 要求：**Node.js ≥ 16**（CI 使用 Node 20）、npm。产品面向 Windows；构建脚本可在 Windows、Linux 与 macOS 上运行。
 
@@ -120,7 +120,7 @@ npm run dev         # 开发循环：esbuild watch + 开发服务器 + Electron
 
 `npm test` 覆盖的是那些一旦出错就会损坏数据（而不只是行为异常）的部分：文本编码机器（BOM / 严格 UTF-8 / GBK）、Windows 命令分词器（引号拆分 / 数组形式 spawn 路由）、语义化版本比较、`.gitignore` 探测解析器，以及多实例窗口编队的合并规则。CI（`.github/workflows/static-checks.yml`）在每次推送时运行语法闸门、`tsc --noEmit`、测试套件与仅警告的 lint。`npm run smoke` 会以隔离的临时数据目录启动真实壳层连到随包 webapp，等待渲染端就绪信号，经 IPC 探测 preload 桥，然后带状态码退出——CI（`.github/workflows/smoke.yml`）同样在每次推送时运行它。
 
-## 有意不在此仓库中的部分
+<h2 align="center">有意不在此仓库中的部分</h2>
 
 为了保持公开树可审阅，这些部分留在仓库之外：
 
@@ -133,7 +133,7 @@ npm run dev         # 开发循环：esbuild watch + 开发服务器 + Electron
 
 因此，本仓库不是一条命令即可复现发行产品的完整配方——它是可读、可审计的核心：壳层 + 载荷 + 运行器 + 构建脚本，更新完整性路径一览无余。
 
-## 安全与隐私
+<h2 align="center">安全与隐私</h2>
 
 - `SECURITY.md` —— 威胁模型、已部署的防线（签名更新、导航加固、原子写）以及已知取舍（为何对本地内容放宽 `webSecurity`/`sandbox`；为何是 Electron 22）。
 - `PRIVACY.md` —— 遥测字段的精确类别（仅聚合计数与环境信息；绝不包含文件内容、提示词或按键），以及项目数据与剪贴板数据的纯本地性质。
@@ -141,7 +141,7 @@ npm run dev         # 开发循环：esbuild watch + 开发服务器 + Electron
 
 安全报告非常欢迎：私密渠道见 `SECURITY.md`。
 
-## 贡献
+<h2 align="center">贡献</h2>
 
 **外部拉取请求是开放的。** 缺陷报告、修复、文档、测试与翻译修正都欢迎；针对 `qq` 的 PR 在 3 个工作日内评审。从 `CONTRIBUTING.md` 开始，`TEAM.md` 列出谁维护哪个范围。
 
@@ -149,11 +149,11 @@ npm run dev         # 开发循环：esbuild watch + 开发服务器 + Electron
 
 不熟悉术语（`floor`、`house`、`goods`、`qgs`……）？见 `docs/GLOSSARY.md`。载荷的模块级地图及其全局集成点见 `docs/MODULE-MAP.md`。
 
-## 许可
+<h2 align="center">许可</h2>
 
 **源码公开且可审计——但不是开源许可。** 你可以查看与克隆代码用于个人学习、研究与安全 / 审计审阅。商业使用、再分发、派生 / 镜像、衍生作品以及模仿本产品 UI / 商业外观均不被允许。完整条款：`LICENSE`。
 
-## 联系
+<h2 align="center">联系</h2>
 
 - 官网：<https://www.gh555.com/qd> · 下载：<https://www.gh555.com/dl/qqqide>
 - 开发进度（2026.05.16 起）：<https://github.com/gh555com/qqq/discussions/7>

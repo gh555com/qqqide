@@ -19,28 +19,28 @@ Một công cụ thay thế [ Codex (Workbuddy) **+** VS Code ] và những kị
 >
 > **Dự án anh em cho VS Code / Code-OSS / VSCodium** — dán mọi thứ và truyền thông đa phương tiện ngay trong họ VS Code, kèm thảo luận lộ trình — nằm tại **[gh555com/qqq](https://github.com/gh555com/qqq)**. Cùng một nền tảng ý tưởng, hai sản phẩm khác nhau: một tiện ích cho trình soạn thảo bạn đang dùng, và một IDE độc lập.
 
-## Năng lực cốt lõi
+<h2 align="center">Năng lực cốt lõi</h2>
 
 Hãy hình dung: hôm nay bạn dùng Doubao, mai dùng GPT, ngày kia dùng Qwen. Nếu bạn chỉ muốn tìm một hai từ khóa trong toàn bộ lịch sử của mình, bạn sẽ làm thế nào? Không thể — vì không có nguyên liệu. **qqqide làm được.**
 
 [qqqide được thiết kế ngay từ đầu để giải quyết chính bài toán này.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Nó kết nối được với bất kỳ mô hình lớn nào, và cấu trúc định địa chỉ năm cấp **project → quest → floor → house → room** (đã nộp đơn xin bằng sáng chế) lưu giữ toàn bộ lịch sử của bạn như nguyên liệu: từ lập luận của AI, cuộc trò chuyện giữa hai bên, đến từng lệnh mà AI đã thực thi. Bạn thậm chí có thể dùng một hai tham số lệnh để tìm lại nhiệm vụ đó giữa biển lịch sử.
 
-**Thực sự là tìm kiếm toàn văn tối thượng.**
+**Thực sự là truy xuất toàn bộ lịch sử tối thượng.**
 
 Bảng trò chuyện AI của qqqide có chiều rộng cố định, nhưng có thể mở rộng trong trình soạn thảo. Hãy quan sát kỹ từng phần của thiết kế và bạn sẽ thấy: trong qqqide, mọi thứ đều là truy xuất.
 
-**Thực sự là truy xuất toàn bộ lịch sử tối thượng.**
+**Thực sự nhanh chóng tìm lại một nhiệm vụ!**
 
 **“Lịch sử cộng tác với AI” chính là tài sản của thời đại này.**
 
-## Một IDE thực sự bảo vệ quyền riêng tư và an toàn của bạn
+<h2 align="center">Một IDE thực sự bảo vệ quyền riêng tư và an toàn của bạn</h2>
 
 1. **Mã nguồn được công khai trong kho chứa này và có thể kiểm toán.**
 2. **[Điều khoản quyền riêng tư](https://www.gh555.com/legal): chịu sự giám sát; nhãn 的梦 (Dream) là công ty chứ không phải cá nhân; theo thông lệ, 的梦 không lưu tin nhắn trò chuyện của bạn** <sup><a href="#user-content-fn2">[2]</a></sup>.
 3. **Thân thiện hơn với doanh nghiệp Trung Quốc.** Người phụ trách 110 của qqqide là Xie Liaoran (谢了然), thuộc Đội An ninh mạng, Công an Quận Pidu (Thành Đô). Có bất kỳ vấn đề gì, hãy gọi 110 và đề nghị chuyển đến người phụ trách trực tiếp. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **Hệ thống dsecret độc quyền của qqqide** thực sự bắt đầu suy nghĩ và bảo vệ an toàn riêng tư của người dùng: [Liên kết 1](server-app/goods/dsecret) · [Liên kết 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
-## Điểm nổi bật
+<h2 align="center">Điểm nổi bật</h2>
 
 - **Di động từ thiết kế — bản chính thức chỉ có bản di động.** Không chiếm chỗ trên ổ C: giải nén là cài, xóa là gỡ.
 
@@ -66,7 +66,7 @@ Bảng trò chuyện AI của qqqide có chiều rộng cố định, nhưng có
 
 - **Giá trị vượt trội.** Từ tài nguyên tiêu thụ, thời gian nhà phát triển tiêu thụ, tiền bạc tiêu thụ. Chúng tôi trao bạn thời gian miễn phí đủ dài — để bạn tự đánh giá và trả lời: [tôi có thể đi xa đến đâu?](https://www.gh555.com/qd)
 
-## So sánh
+<h2 align="center">So sánh</h2>
 
 | Tiêu chí | Giải pháp chính thống | qd (qqqide) |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ Bảng trò chuyện AI của qqqide có chiều rộng cố định, nhưng có
 | Hình thức | Bám chặt vào vật chủ, ngày càng nặng | Ứng dụng độc lập · chiếm dụng ~1/10 tài nguyên · di động |
 | Thuộc về | Dữ liệu đi theo tài khoản | Tài sản đi theo con người, dùng được ngoại tuyến |
 
-## Kiến trúc
+<h2 align="center">Kiến trúc</h2>
 
 qqqide là một hệ thống máy tính để bàn bốn lớp:
 
@@ -90,7 +90,7 @@ qqqide là một hệ thống máy tính để bàn bốn lớp:
 
 Electron được cố định ở **22.3.27** có chủ đích — đó là dòng cuối cùng chạy được trên Windows 7 SP1. Những đánh đổi đi kèm và các phòng thủ bù trừ được ghi trong `SECURITY.md`.
 
-## Bố cục kho chứa
+<h2 align="center">Bố cục kho chứa</h2>
 
 ```
 shell/            Mã nguồn tiến trình chính Electron (TypeScript)
@@ -104,7 +104,7 @@ docs/             Thuật ngữ và ghi chú công khai
 .github/          Quy trình CI
 ```
 
-## Biên dịch và kiểm thử
+<h2 align="center">Biên dịch và kiểm thử</h2>
 
 Yêu cầu: **Node.js ≥ 16** (CI chạy Node 20), npm. Sản phẩm nhắm tới Windows; các tập lệnh build chạy trên Windows, Linux và macOS.
 
@@ -120,7 +120,7 @@ npm run dev         # vòng lặp phát triển: esbuild watch + máy chủ dev 
 
 `npm test` bao phủ những phần mà khi lỗi sẽ làm hỏng dữ liệu chứ không chỉ chạy sai: cỗ máy mã hóa văn bản (BOM / UTF-8 nghiêm ngặt / GBK), bộ tách lệnh Windows (tách dấu ngoặc kép / định tuyến spawn dạng mảng), so sánh phiên bản theo ngữ nghĩa, bộ phân tích dò `.gitignore`, và quy tắc gộp nhiều phiên bản của đội cửa sổ. CI (`.github/workflows/static-checks.yml`) chạy cổng cú pháp, `tsc --noEmit`, bộ kiểm thử và lint chỉ cảnh báo ở mỗi lần đẩy. `npm run smoke` khởi động lớp vỏ thật với webapp đi kèm trong thư mục dữ liệu tạm cách ly, chờ tín hiệu sẵn sàng của renderer, dò cầu preload qua IPC rồi thoát với mã trạng thái — CI (`.github/workflows/smoke.yml`) cũng chạy nó ở mỗi lần đẩy.
 
-## Những gì cố ý không có trong kho chứa này
+<h2 align="center">Những gì cố ý không có trong kho chứa này</h2>
 
 Để giữ cây công khai dễ soát xét, những phần này nằm ngoài kho:
 
@@ -133,7 +133,7 @@ npm run dev         # vòng lặp phát triển: esbuild watch + máy chủ dev 
 
 Vì vậy kho chứa này không phải công thức một lệnh để tái tạo sản phẩm phát hành — mà là phần lõi có thể đọc và kiểm toán: lớp vỏ + phần tải + trình chạy + tập lệnh build, với toàn bộ đường đi toàn vẹn của cập nhật đều hiển hiện.
 
-## Bảo mật và quyền riêng tư
+<h2 align="center">Bảo mật và quyền riêng tư</h2>
 
 - `SECURITY.md` — mô hình mối đe dọa, các phòng thủ đang có (cập nhật có chữ ký, cứng hóa điều hướng, ghi nguyên tử) và những đánh đổi đã biết (vì sao nới lỏng `webSecurity`/`sandbox` cho nội dung cục bộ; vì sao Electron 22).
 - `PRIVACY.md` — các lớp trường đo từ xa chính xác (chỉ bộ đếm tổng hợp và thông tin môi trường; không bao giờ gồm nội dung tệp, prompt hay phím bấm), cùng tính chất hoàn toàn cục bộ của dữ liệu dự án và clipboard.
@@ -141,7 +141,7 @@ Vì vậy kho chứa này không phải công thức một lệnh để tái t�
 
 Rất hoan nghênh báo cáo bảo mật: xem `SECURITY.md` để biết kênh riêng tư.
 
-## Đóng góp
+<h2 align="center">Đóng góp</h2>
 
 **Pull request từ bên ngoài luôn mở.** Báo lỗi, bản sửa, tài liệu, kiểm thử và đính chính bản dịch đều được hoan nghênh; PR nhắm vào `qq` được xem xét trong vòng 3 ngày làm việc. Bắt đầu từ `CONTRIBUTING.md`, và xem `TEAM.md` để biết ai bảo trì mảng nào.
 
@@ -149,11 +149,11 @@ Báo cáo bảo mật đi qua kênh riêng tư trong `SECURITY.md` — xin đừ
 
 Mới làm quen với thuật ngữ (`floor`, `house`, `goods`, `qgs`, …)? Xem `docs/GLOSSARY.md`. Bản đồ cấp mô-đun của phần tải và các điểm tích hợp toàn cục của nó nằm trong `docs/MODULE-MAP.md`.
 
-## Giấy phép
+<h2 align="center">Giấy phép</h2>
 
 **Mã nguồn công khai và có thể kiểm toán — nhưng không phải giấy phép nguồn mở.** Bạn có thể xem và nhân bản mã cho việc học cá nhân, nghiên cứu và soát xét bảo mật / kiểm toán. Sử dụng thương mại, phân phối lại, fork/mirror, tác phẩm phái sinh và mô phỏng UI/trade dress của sản phẩm đều không được phép. Điều khoản đầy đủ: [`LICENSE`](LICENSE).
 
-## Liên hệ
+<h2 align="center">Liên hệ</h2>
 
 - Trang chính thức: <https://www.gh555.com/qd> · Tải xuống: <https://www.gh555.com/dl/qqqide>
 - Tiến độ phát triển từ 2026.05.16: <https://github.com/gh555com/qqq/discussions/7>

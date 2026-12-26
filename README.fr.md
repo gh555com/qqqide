@@ -19,28 +19,28 @@ Un seul outil remplace [ Codex (Workbuddy) **+** VS Code ] et ce genre de scéna
 >
 > Le **projet frère VS Code / Code-OSS / VSCodium** — collage universel et médias riches au sein de la famille VS Code, avec les discussions de feuille de route — se trouve sur **[gh555com/qqq](https://github.com/gh555com/qqq)**. Même base d'idées, deux produits différents : une extension pour les éditeurs que vous utilisez déjà, et un IDE autonome.
 
-## Capacités clés
+<h2 align="center">Capacités clés</h2>
 
 Imaginez : aujourd'hui vous utilisez Doubao, demain GPT, après-demain Qwen. Si vous voulez simplement retrouver un ou deux mots-clés dans toute votre histoire, comment feriez-vous ? Vous ne pouvez pas — il n'y a pas de matière première. **qqqide le peut.**
 
 [qqqide a été conçu dès le départ pour résoudre ce problème.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Il peut se connecter à n'importe quel grand modèle, et sa structure adressable à cinq niveaux **project → quest → floor → house → room**, objet d'une demande de brevet, conserve toute votre histoire comme matière première : le raisonnement de l'IA, vos échanges avec elle, chaque commande exécutée par l'IA. Vous pouvez même retrouver cette tâche au milieu d'une mer d'historique à partir d'un ou deux paramètres de commande.
 
-**Vraiment la recherche plein texte ultime.**
+**Vraiment la recherche ultime dans tout l'historique.**
 
 Le panneau de chat IA de qqqide a une largeur fixe, mais il peut être étendu dans l'éditeur. Regardez attentivement chaque détail de la conception et vous découvrirez ceci : dans qqqide, tout est recherche.
 
-**Vraiment la recherche ultime dans tout l'historique.**
+**Retrouver une tâche, vraiment vite !**
 
 **« L'histoire de la collaboration avec l'IA » est l'actif de notre époque.**
 
-## Une IDE qui protège vraiment votre vie privée et votre sécurité
+<h2 align="center">Une IDE qui protège vraiment votre vie privée et votre sécurité</h2>
 
 1. **Le code source est public dans ce dépôt et peut être audité.**
 2. **[Conditions de confidentialité](https://www.gh555.com/legal) : ouvertes à la supervision ; le label 的梦 (Dream) est une entreprise, pas une personne ; en règle générale, 的梦 ne conserve pas vos messages de discussion** <sup><a href="#user-content-fn2">[2]</a></sup>.
 3. **Plus accueillant pour les entreprises chinoises.** Le responsable 110 de qqqide est Xie Liaoran (谢了然), de la brigade cyber du bureau de la sécurité publique du district de Pidu (Chengdu). En cas de problème, appelez le 110 et demandez à être mis en relation avec le responsable direct. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **Le système dsecret, exclusif à qqqide,** est là où nous commençons vraiment à penser à votre vie privée et à votre sécurité, et à les protéger : [Lien 1](server-app/goods/dsecret) · [Lien 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
-## Points forts
+<h2 align="center">Points forts</h2>
 
 - **Portable par conception — la seule édition.** Aucun encombrement sur le lecteur C : décompressez pour installer, supprimez pour désinstaller.
 
@@ -66,7 +66,7 @@ Le panneau de chat IA de qqqide a une largeur fixe, mais il peut être étendu d
 
 - **Rapport qualité-prix imbattable.** En ressources consommées, en temps de développeur consommé, en argent consommé. Nous vous offrons une période gratuite généreuse — de quoi évaluer et répondre par vous-même : [jusqu'où puis-je aller ?](https://www.gh555.com/qd)
 
-## Comparaison
+<h2 align="center">Comparaison</h2>
 
 | Critère | Solution courante | qd (qqqide) |
 | --- | --- | --- |
@@ -77,7 +77,7 @@ Le panneau de chat IA de qqqide a une largeur fixe, mais il peut être étendu d
 | Forme | Lié à l'hôte, de plus en plus lourd | Application autonome · ~1/10 des ressources occupées · portable |
 | Propriété | Les données suivent le compte | Les actifs suivent la personne, utilisables hors ligne |
 
-## Architecture
+<h2 align="center">Architecture</h2>
 
 qqqide est un système de bureau à quatre couches :
 
@@ -90,7 +90,7 @@ qqqide est un système de bureau à quatre couches :
 
 Electron est volontairement figé sur **22.3.27** — c'est la dernière série qui fonctionne sous Windows 7 SP1. Les compromis que cela implique, ainsi que les défenses compensatoires, sont documentés dans `SECURITY.md`.
 
-## Organisation du dépôt
+<h2 align="center">Organisation du dépôt</h2>
 
 ```
 shell/            Sources du processus principal Electron (TypeScript)
@@ -104,7 +104,7 @@ docs/             Glossaire et notes publiques
 .github/          Workflows CI
 ```
 
-## Build & test
+<h2 align="center">Build & test</h2>
 
 Prérequis : **Node.js ≥ 16** (la CI tourne sous Node 20), npm. Le produit cible Windows ; les scripts de construction fonctionnent sous Windows, Linux et macOS.
 
@@ -120,7 +120,7 @@ npm run dev         # boucle de dev : esbuild watch + serveur de dev + Electron
 
 `npm test` couvre les parties où un bug corrompt des données plutôt que de simplement mal se comporter : la machine d'encodage de texte (BOM / UTF-8 strict / GBK), le tokenizer de commandes Windows (découpage des guillemets / routage spawn en tableau), la comparaison sémantique de versions, l'analyseur de sonde `.gitignore` et les règles de fusion multi-instances des escouades de fenêtres. La CI (`.github/workflows/static-checks.yml`) exécute à chaque push la porte de syntaxe, `tsc --noEmit`, la suite de tests et le lint en avertissements seulement. `npm run smoke` lance la vraie coque contre la webapp embarquée dans un dossier de données temporaire isolé, attend le signal de disponibilité du renderer, sonde le pont preload via IPC, puis quitte avec un code de statut — la CI (`.github/workflows/smoke.yml`) l'exécute aussi à chaque push.
 
-## Ce qui n'est volontairement pas dans ce dépôt
+<h2 align="center">Ce qui n'est volontairement pas dans ce dépôt</h2>
 
 Pour que l'arbre publié reste vérifiable, ces parties vivent en dehors :
 
@@ -133,7 +133,7 @@ Pour que l'arbre publié reste vérifiable, ces parties vivent en dehors :
 
 C'est pourquoi ce dépôt n'est pas une recette en une commande pour reproduire le produit livré — c'est le cœur lisible et auditable : coque + charge utile + exécuteur + scripts de construction, avec les chemins d'intégrité des mises à jour entièrement visibles.
 
-## Sécurité & confidentialité
+<h2 align="center">Sécurité & confidentialité</h2>
 
 - `SECURITY.md` — modèle de menace, défenses en place (mises à jour signées, durcissement de la navigation, écritures atomiques) et compromis connus (pourquoi `webSecurity`/`sandbox` sont assouplis pour le contenu local ; pourquoi Electron 22).
 - `PRIVACY.md` — les classes exactes de champs de télémétrie (compteurs agrégés et environnement uniquement ; jamais le contenu des fichiers, les prompts ou les frappes clavier), ainsi que la nature purement locale des données de projet et du presse-papiers.
@@ -141,7 +141,7 @@ C'est pourquoi ce dépôt n'est pas une recette en une commande pour reproduire 
 
 Les signalements de sécurité sont vraiment bienvenus : voir `SECURITY.md` pour le canal privé.
 
-## Contribuer
+<h2 align="center">Contribuer</h2>
 
 **Les pull requests externes sont ouvertes.** Rapports de bugs, correctifs, documentation, tests et corrections de traductions sont tous bienvenus ; les PR vers `qq` sont revues sous 3 jours ouvrés. Commencez par `CONTRIBUTING.md`, et voyez `TEAM.md` pour savoir qui maintient quel domaine.
 
@@ -149,11 +149,11 @@ Les signalements de sécurité passent par le canal privé de `SECURITY.md` — 
 
 Nouveau dans la terminologie (`floor`, `house`, `goods`, `qgs`, …) ? Voir `docs/GLOSSARY.md`. Pour la carte au niveau des modules de la charge utile et ses points d'intégration globaux, voir `docs/MODULE-MAP.md`.
 
-## Licence
+<h2 align="center">Licence</h2>
 
 **Code source public et auditable — pas une licence open source.** Vous pouvez consulter et cloner le code pour l'étude personnelle, la recherche et la revue de sécurité/audit. L'usage commercial, la redistribution, les forks/miroirs, les œuvres dérivées et l'imitation de l'UI/trade dress du produit ne sont pas autorisés. Termes complets : [`LICENSE`](LICENSE).
 
-## Contact
+<h2 align="center">Contact</h2>
 
 - Site officiel : <https://www.gh555.com/qd> · Téléchargements : <https://www.gh555.com/dl/qqqide>
 - Avancement du développement depuis le 2026.05.16 : <https://github.com/gh555com/qqq/discussions/7>
