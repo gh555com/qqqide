@@ -259,6 +259,12 @@
   let _dark = false;
   const _listeners = [];
 
+  // ★ 镜像写权 = 主窗专属。独立窗口（时间线 diff）页面在加载本文件前立 window.__qqqThemeLocalOnly = true：
+  //   它按 URL theme= 参数着色，不读不写 localStorage / 全局 qqq.theme/mode，也不外播 theme-change。
+  //   （2026-12-26 实锤：diff 窗关窗回收预热种子 ?theme=dark → apply(true) → 全局 mode 被写成 dark，
+  //     实际主窗是 light → wq-ping 上报 ui_theme=dark → 监控面板主题圆反色。）
+  var _mirrorOff = (function () { try { return window.__qqqThemeLocalOnly === true; } catch (_) { return false; } })();
+
   // ★ 主题持久化 → only.sq3（项目资产，唯一真理源）
   function _themeFolderFromUrl() {
     var m = window.location.search.match(/[?&]folder=([^&]+)/);
@@ -276,6 +282,7 @@
   }
 
   function _persist() {
+    if (_mirrorOff) return;
     var db = _onlyDb();
     if (db) db.set('theme', _dark ? 'dark' : 'light').catch(function () { });
     // ★ 全局镜像同步（2026-09-22）：qqq.theme/mode 随每次 apply 刷新（恒 = 当前实际主题）
@@ -297,6 +304,8 @@
       if (v === 'dark' || v === 'light') {
         var target = v === 'dark';
         if (target !== _dark) apply(target);
+        // 值没变也要把镜像刷一遍：清掉被其它窗口写歪的全局 mode / localStorage（否则遥测一直报错主题）
+        else { _persist(); _lsThemeSet(); }
       }
     }).catch(function () { });
   }
@@ -305,7 +314,7 @@
   var _themeWatchTimer = null;
   var _themeRootSynced = false;
   function _watchRoot() {
-    if (_themeRootSynced) return;
+    if (_mirrorOff || _themeRootSynced) return;
     if (typeof window._workspaceRoot === 'string' && window._workspaceRoot) {
       _themeRootSynced = true;
       if (_themeWatchTimer) { clearInterval(_themeWatchTimer); _themeWatchTimer = null; }
@@ -404,16 +413,17 @@
     } else {
       ROOT.removeAttribute('data-theme');
     }
-    _persist();
-    _lsThemeSet();   // localStorage 同步镜像（下次启动秒读防闪烁；2026-09-21）
-
-    // 同源 iframe 就地注入 + 标准主题广播
-    _syncIframes();
-
-    // 通知 diff 窗口（timeline 等独立 BrowserWindow）
-    if (typeof window !== 'undefined' && window.qqqideBridge && window.qqqideBridge.sync) {
-      try { window.qqqideBridge.sync.broadcast('theme-change', { dark: _dark }); } catch (_) { }
+    if (!_mirrorOff) {              // 独立窗口只在本页着色：镜像 / localStorage / 外播一律不碰
+      _persist();
+      _lsThemeSet();   // localStorage 同步镜像（下次启动秒读防闪烁；2026-09-21）
+      // 通知 diff 窗口（timeline 等独立 BrowserWindow）
+      if (typeof window !== 'undefined' && window.qqqideBridge && window.qqqideBridge.sync) {
+        try { window.qqqideBridge.sync.broadcast('theme-change', { dark: _dark }); } catch (_) { }
+      }
     }
+
+    // 同源 iframe 就地注入
+    _syncIframes();
 
     // 通知订阅者
     if (wasDark !== _dark) {
@@ -705,6 +715,7 @@
 
   function init() {
     _injectCSS();
+    if (_mirrorOff) return;   // 独立窗口：主题由页面按 URL theme= 参数 apply，不走首启决议
     // 默认亮色；_workspaceRoot 就绪后 _watchRoot 自动读取 only.sq3 覆盖
     _initThemePreference();
   }
