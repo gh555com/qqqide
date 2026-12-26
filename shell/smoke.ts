@@ -270,7 +270,11 @@ export function runSmoke(ctx: SmokeCtx): void {
             sj = await _execJs(wc, sjCode);
         } catch (e: any) { sj = { error: String((e && e.message) || e) }; }
         // 期望：控件打开+预填 needle、行闪共存、无自绘兜底；全文件 3 处（当前/其余原生双色，背景色=主题橙实测）；大小写敏感改写 2 处且控件复用；正则透传 3 处；强制断链→兜底自绘接手（橙底实测）；~4s 后自绘自消、控件恒在
-        const _orange = (s: any) => typeof s === 'string' && (s.indexOf('224, 160, 16') >= 0 || s.indexOf('212, 160, 23') >= 0);
+        // 首启主题是掷骰的（2/3 深色 / 1/3 亮色）→ 两套配色的橙都得认：
+        //   亮：其余匹配 #e0a01066 = "224, 160, 16"；深：其余匹配 #ff5a1473 = "255, 90, 20"／当前 #f53400f2 = "245, 52, 0"
+        //   兜底自绘 #d4a017 = "212, 160, 23"（两套主题同一值）
+        const _orange = (s: any) => typeof s === 'string' &&
+            (s.indexOf('224, 160, 16') >= 0 || s.indexOf('212, 160, 23') >= 0 || s.indexOf('255, 90, 20') >= 0 || s.indexOf('245, 52, 0') >= 0);
         const sjOk = !!sj && !sj.error && sj.open === true && sj.input === 'needle' && sj.wcount === 1 &&
             sj.cur >= 1 && sj.selLine === 1 && sj.selCol === 7 && sj.focused === 1 &&
             sj.lineFlash === 1 && sj.fbDeco === 0 && sj.count.indexOf('of 3') >= 0 && _orange(sj.bg) &&
