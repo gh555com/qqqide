@@ -95,6 +95,7 @@ import { registerGitDiffIpc } from './ipc-git-diff';
 import { registerSmartSearchIpc, IndexService } from './ipc-smart-search';
 import { registerStateHandlersIpc } from './ipc-state-handlers';
 import { hardenSession, registerExitHandlers, hardenWebContents } from './shutdown';
+import { startSystemProxyGuard } from './net-proxy';
 import { crashNetInit, crashNetNoteQuitSource } from './crash-net';
 import { isSmokeMode, runSmoke, smokeFailFast } from './smoke';
 import { memMeterInit } from './mem-meter';
@@ -966,6 +967,10 @@ app.whenReady().then(async () => {
         const fsz = Math.round(Number(fv && typeof fv === 'object' ? fv.size : fv));
         if (isFinite(fsz) && fsz >= 1 && fsz <= 128) { setEditorFontSize(fsz); }
     } catch { /* ignore */ }
+
+    // ★ 系统代理自救：回环代理（本机隧道类）死了但系统开关还在时，强制本会话直连
+    //   —— 否则远程页面与接口全打向死端口，用户看到「所有网站打不开」（详 net-proxy.ts）
+    try { startSystemProxyGuard(); } catch (e: any) { console.warn('[net-proxy] init fail:', e && e.message); }
 
     // Security hardening
     hardenSession();
