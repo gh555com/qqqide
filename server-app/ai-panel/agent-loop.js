@@ -91,6 +91,8 @@ var AgentLoop = (function () {
 
         // 计费
         this._floorCostWge = 0;
+        this._floorListWge = 0;
+        this._floorListMiss = false;
         this.totalCostGe = 0;
         this._lastCostDisplay = '0';
         this._lastApiPromptTokens = 0;  // 初始化清零，避免残留旧 quest 数值
@@ -101,6 +103,8 @@ var AgentLoop = (function () {
         // 视觉缓存: MD5(base64) → {description, ge_cost}
         this._visionCache = new Map();
         this._visionCostWge = 0;
+        this._visionListWge = 0;
+        this._visionListMiss = false;
         this._visionBillingRequestId = 0;
         // 计费 flush
         this._floorId = '';
@@ -609,6 +613,8 @@ var AgentLoop = (function () {
 
         // 重置本轮计费 + 生成 floor_id（同一轮内所有 gateway 调用共享）
         self._floorCostWge = 0;
+        self._floorListWge = 0;
+        self._floorListMiss = false;
         self._floorHadBilling = false;
         self._floorByokUsed = false;     // ★ BYOK 通道标记：本楼层是否以自带密钥服务（费用后缀 ' BYOK' + 详单行依据）
         self._floorByokRoute = '';       // 'direct' | 'relay'
@@ -642,6 +648,8 @@ var AgentLoop = (function () {
             if (visionResults.length > 0) {
                 var _visionMs = Math.round(performance.now() - _visionStart);
                 self._floorCostWge += self._visionCostWge;
+                self._floorListWge += self._visionListWge;
+                if (self._visionListMiss) self._floorListMiss = true;
                 self._houseIndex++;
                 self._houses.push({
                     index: self._houseIndex,
@@ -662,6 +670,8 @@ var AgentLoop = (function () {
                 });
                 self._log('💰 vision cost: ' + (self._visionCostWge / 10000).toFixed(4) + ' ge (' + visionResults.length + ' image(s))');
                 self._visionCostWge = 0;
+                self._visionListWge = 0;
+                self._visionListMiss = false;
             }
         }
         // ★ 实时分段阶段：视觉预分析收尾 → 回本地处理（结算入 aiMs；后续请求发出改判 network）
@@ -1275,7 +1285,10 @@ var AgentLoop = (function () {
                         var _cElF = _costElsF[_cf] && _costElsF[_cf]._clockCost;
                         if (!_cElF) continue;
                         _cElF._rawGe = costGe.toFixed(4);
+                        _cElF._rawListGe = (self._floorListWge / 10000).toFixed(4);
+                        _cElF._floorListMiss = !!self._floorListMiss;
                         _cElF.textContent = costGe.toFixed(2) + ' ge' + ((self._floorHadBilling && self._floorCostWge === 0) ? ' Free' : '') + (self._floorByokUsed ? ' BYOK' : '');
+                        _cElF.style.color = (self._floorHadBilling && self._floorCostWge === 0) ? '#859900' : ((!self._floorListMiss && self._floorListWge > self._floorCostWge) ? '#e6b800' : '');
                         _cElF._houses = self._houses;
                         _cElF._floorNum = self._currentFloorNum;
                         _cElF._passby = { questId: self._questId, floorNum: self._currentFloorNum, houses: (self._passbyBaseHouses || 0) + (self._houses ? self._houses.length : 0), tokens: (self._passbyBaseTokens || 0) + (typeof _computeFloorTokens === 'function' ? _computeFloorTokens(self) : 0), wge: (self._passbyBaseWge || 0) + (self._floorCostWge || 0), drift: self._serverDrift || 0, city: self._serverCity || '' };
@@ -1332,12 +1345,16 @@ var AgentLoop = (function () {
                         var _cEl5 = _costEls5[_c5] && _costEls5[_c5]._clockCost;
                         if (!_cEl5) continue;
                         _cEl5._rawGe = _rawGe5s;
+                        _cEl5._rawListGe = (self._floorListWge / 10000).toFixed(4);
+                        _cEl5._floorListMiss = !!self._floorListMiss;
                         _cEl5.textContent = _costTxt5;
                         _cEl5._houses = self._houses;
                         _cEl5._floorNum = self._currentFloorNum;
                         _cEl5._passby = { questId: self._questId, floorNum: self._currentFloorNum, houses: (self._passbyBaseHouses || 0) + (self._houses ? self._houses.length : 0), tokens: (self._passbyBaseTokens || 0) + (typeof _computeFloorTokens === 'function' ? _computeFloorTokens(self) : 0), wge: (self._passbyBaseWge || 0) + (self._floorCostWge || 0), drift: self._serverDrift || 0, city: self._serverCity || '' };
                         if ((self._floorHadBilling && self._floorCostWge === 0)) {
                             _cEl5.style.color = '#859900';
+                        } else if (!self._floorListMiss && self._floorListWge > self._floorCostWge) {
+                            _cEl5.style.color = '#e6b800';
                         } else {
                             _cEl5.style.color = '';
                         }
@@ -1456,7 +1473,10 @@ var AgentLoop = (function () {
                         var _cElF2 = _costElsF2[_cf2] && _costElsF2[_cf2]._clockCost;
                         if (!_cElF2) continue;
                         _cElF2._rawGe = finalCostGe.toFixed(4);
+                        _cElF2._rawListGe = (self._floorListWge / 10000).toFixed(4);
+                        _cElF2._floorListMiss = !!self._floorListMiss;
                         _cElF2.textContent = finalCostGe.toFixed(2) + ' ge' + ((self._floorHadBilling && self._floorCostWge === 0) ? ' Free' : '') + (self._floorByokUsed ? ' BYOK' : '');
+                        _cElF2.style.color = (self._floorHadBilling && self._floorCostWge === 0) ? '#859900' : ((!self._floorListMiss && self._floorListWge > self._floorCostWge) ? '#e6b800' : '');
                         _cElF2._houses = self._houses;
                         _cElF2._floorNum = self._currentFloorNum;
                         _cElF2._passby = { questId: self._questId, floorNum: self._currentFloorNum, houses: (self._passbyBaseHouses || 0) + (self._houses ? self._houses.length : 0), tokens: (self._passbyBaseTokens || 0) + (typeof _computeFloorTokens === 'function' ? _computeFloorTokens(self) : 0), wge: (self._passbyBaseWge || 0) + (self._floorCostWge || 0), drift: self._serverDrift || 0, city: self._serverCity || '' };

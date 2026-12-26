@@ -813,6 +813,9 @@
             "receipt": "查帳憑據（10000wge = 1ge）",
             "byokNote": "🔑 本層對話使用自帶金鑰（服務商費用由您自行承擔；ge 僅計算平台通道費用）",
             "byokNoteRelay": "🔑 本層對話經平台代理轉發（服務商費用由您自行承擔；ge 僅計算平台通道費用）",
+            "listPrice": "原價",
+            "savedGe": "省下",
+            "paidGe": "實付",
             "title": "計費明細"
         },
         "search": {

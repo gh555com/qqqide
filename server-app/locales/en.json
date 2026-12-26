@@ -813,6 +813,9 @@
             "receipt": "Billing Receipt (10,000 wge = 1 ge)",
             "byokNote": "🔑 This layer uses your own API key (you pay the provider directly; ge only covers the platform channel).",
             "byokNoteRelay": "🔑 This layer is relayed via the platform proxy (you pay the provider directly; ge only covers the platform channel).",
+            "listPrice": "Original Price",
+            "savedGe": "Saved",
+            "paidGe": "Paid",
             "title": "Billing Details"
         },
         "search": {

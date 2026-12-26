@@ -890,7 +890,7 @@ async function executeFetchWebpage(args, ownerAgent) {
                 if (data && data.ok && data.text) {
                     // ★ 计费
                     if (data.ge_cost && typeof _addToolWgeCost === 'function') {
-                        _addToolWgeCost(data.ge_cost);
+                        _addToolWgeCost(data.ge_cost, data.ge_list);
                     }
                     // ★ Land to floor dir → sha256 reference for biscuit
                     var _stamp = await _landToFloorDir(data.text, 'web_fetch', ownerAgent);

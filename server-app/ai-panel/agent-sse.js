@@ -24,13 +24,17 @@ function _qqqReasoningTokensOf(u) {
 AgentLoop.prototype._processBillingEvent = function (parsed) {
     var self = this;
     var cost = parsed.ge_cost || 0;
+    var list = parsed.ge_list || 0;
     self._floorCostWge += cost;
+    self._floorListWge = (self._floorListWge || 0) + list;
+    if (cost > 0 && !(list > 0)) self._floorListMiss = true;
     // (free label logic moved to _floorCostWge===0 check)
     self._floorHadBilling = true;
     self._billingSeq++;
     if (self._lastBilling) {
         // ★ 累加模式（压缩路径多次 API 调用）
         self._lastBilling.wgeCost += cost;
+        self._lastBilling.wgeList = (self._lastBilling.wgeList || 0) + list;
         self._lastBilling.seq = self._billingSeq;
         self._lastBilling.requestId = parsed.request_id || self._lastBilling.requestId;
         self._lastBilling.model = parsed.model || self._lastBilling.model;
@@ -48,6 +52,7 @@ AgentLoop.prototype._processBillingEvent = function (parsed) {
         self._lastBilling = {
             seq: self._billingSeq,
             wgeCost: cost,
+            wgeList: list,
             model: parsed.model || '',
             cacheHitRate: (typeof parsed.cache_hit_rate === 'number') ? parsed.cache_hit_rate : -1,
             usage: parsed.usage ? {

@@ -561,9 +561,9 @@ function _hashPrompt8(p) {
 }
 
 // ★ effect house 统一入口（数组 push，防同批次覆盖；0-cost 也建 house）
-function _addEffectCost(effectType, geCost, billingRequestId) {
+function _addEffectCost(effectType, geCost, billingRequestId, geList) {
     if (geCost && typeof _addToolWgeCost === 'function') {
-        _addToolWgeCost(geCost);
+        _addToolWgeCost(geCost, geList);
     }
     try {
         var _ag = (typeof _activeAgent !== 'undefined') ? _activeAgent : null;
@@ -572,6 +572,7 @@ function _addEffectCost(effectType, geCost, billingRequestId) {
             _ag._effectCostStore.push({
                 effectType: effectType,
                 wgeCost: geCost || 0,
+                wgeList: geList || 0,
                 billingRequestId: billingRequestId || 0,
                 ts: new Date().toISOString()
             });
@@ -693,7 +694,7 @@ async function executeGenerateImage(args, ownerAgent) {
         }
 
         // ★ 下载成功后才记录费用（防止服务端生成成功但本地下载失败仍扣费）
-        _addEffectCost('generate_image', result.ge_cost || 0, result.billing_request_id || 0);
+        _addEffectCost('generate_image', result.ge_cost || 0, result.billing_request_id || 0, result.ge_list || 0);
 
         // ★ stat 每个下载成功的文件，写入全局缓存供 hover 显示文件大小
         if (!window.__qqqImgSizes) window.__qqqImgSizes = {};
@@ -944,7 +945,7 @@ async function executeAnalyzeImage(args, ownerAgent) {
             // 缓存命中
             content = submitResult.description || '';
             if (submitResult.description !== undefined && !submitResult.task_id) {
-                _addEffectCost('analyze_image', submitResult.ge_cost || 0, submitResult.billing_request_id || 0);
+                _addEffectCost('analyze_image', submitResult.ge_cost || 0, submitResult.billing_request_id || 0, submitResult.ge_list || 0);
                 if (!content) return 'Image analysis returned empty result';
             } else if (submitResult.task_id) {
                 // 经 AiGateway 轮询 SSE 结果
@@ -954,7 +955,7 @@ async function executeAnalyzeImage(args, ownerAgent) {
                 }
                 content = pollResult.description;
 
-                _addEffectCost('analyze_image', pollResult.ge_cost || 0, pollResult.billing_request_id || 0);
+                _addEffectCost('analyze_image', pollResult.ge_cost || 0, pollResult.billing_request_id || 0, pollResult.ge_list || 0);
             } else {
                 return 'Image analysis failed: unexpected response';
             }
@@ -1072,14 +1073,14 @@ async function executeRemoveBackground(args, ownerAgent) {
                 body: JSON.stringify({ image: b64, quality: quality, floor_id: floorId })
             });
             var data = await resp.json();
-            segResult = { ok: data.ok, image_url: data.image_url, width: data.width, height: data.height, model: data.model, ge_cost: data.ge_cost || 0, error: data.error || data.code };
+            segResult = { ok: data.ok, image_url: data.image_url, width: data.width, height: data.height, model: data.model, ge_cost: data.ge_cost || 0, ge_list: data.ge_list || 0, error: data.error || data.code };
         }
 
         if (!segResult || !segResult.ok || !segResult.image_url) {
             return 'Remove background failed: ' + ((segResult && segResult.error) || 'no result');
         }
 
-        _addEffectCost('remove_background', segResult.ge_cost || 0, segResult.billing_request_id || 0);
+        _addEffectCost('remove_background', segResult.ge_cost || 0, segResult.billing_request_id || 0, segResult.ge_list || 0);
 
         // 3. 下载结果图片到本地
         var outDir = '';
@@ -1223,7 +1224,7 @@ async function executeSearchWeb(args, ownerAgent) {
             return 'Search failed: ' + (data.error || 'unknown error');
         }
 
-        _addEffectCost('search_web', data.ge_cost || 0, data.billing_request_id || 0);
+        _addEffectCost('search_web', data.ge_cost || 0, data.billing_request_id || 0, data.ge_list || 0);
 
         var results = data.results || [];
         if (results.length === 0) {

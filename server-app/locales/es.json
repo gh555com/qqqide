@@ -813,6 +813,9 @@
             "receipt": "Comprobante de facturación (10000 wge = 1 ge)",
             "byokNote": "🔑 Esta capa de conversación utiliza tu propia clave API (tú pagas al proveedor; ge solo cuenta el canal de la plataforma)",
             "byokNoteRelay": "🔑 Esta capa de conversación se reenvía a través del proxy de la plataforma (tú pagas al proveedor; ge solo cuenta el canal de la plataforma)",
+            "listPrice": "Precio original",
+            "savedGe": "Ahorrado",
+            "paidGe": "Pagado",
             "title": "Detalles de facturación"
         },
         "search": {

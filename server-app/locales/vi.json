@@ -813,6 +813,9 @@
             "receipt": "Biên lai thanh toán (10000 wge = 1 ge)",
             "byokNote": "🔑 Cuộc hội thoại tầng này sử dụng khóa API tích hợp sẵn (bạn tự trả phí cho nhà cung cấp dịch vụ; ge chỉ tính phí kênh nền tảng)",
             "byokNoteRelay": "🔑 Cuộc hội thoại tầng này được chuyển tiếp qua proxy nền tảng (bạn tự trả phí cho nhà cung cấp dịch vụ; ge chỉ tính phí kênh nền tảng)",
+            "listPrice": "Giá gốc",
+            "savedGe": "Tiết kiệm",
+            "paidGe": "Thực trả",
             "title": "Chi tiết thanh toán"
         },
         "search": {

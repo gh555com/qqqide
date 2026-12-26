@@ -760,6 +760,7 @@
         "draftImagesDropped": "有 {0} 张图片因体积过大未随草稿恢复",
         "inputSendBusy": "AI 正在处理中，请稍候…",
         "inputPasteBusy": "粘贴处理中，请稍候再发送",
+        "inputGuideBusy": "上一条引导正在准备中，请稍候…",
         "embedImage": "嵌入",
         "floor": "楼层",
         "house": "房子",
@@ -812,6 +813,9 @@
             "receipt": "查账凭据（10000wge = 1ge）",
             "byokNote": "🔑 本层对话走自带密钥（你自付服务商；ge 仅计平台通道）",
             "byokNoteRelay": "🔑 本层对话经平台代理转发（你自付服务商；ge 仅计平台通道）",
+            "listPrice": "原价",
+            "savedGe": "省下",
+            "paidGe": "实付",
             "title": "计费明细"
         },
         "search": {

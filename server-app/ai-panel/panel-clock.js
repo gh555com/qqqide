@@ -45,6 +45,7 @@ function _saveAgentFloor(ag, questId, force) {
             conversation: ag.conversation ? ag.conversation.slice() : [],
             houses: (ag._houses || []).slice(),
             costWge: ag._floorCostWge,
+            listWge: ag._floorListMiss ? 0 : (ag._floorListWge || 0),
             lastUserInput: ag._lastUserInput,
             passbyHouses: (ag._passbyBaseHouses || 0) + (ag._houses ? ag._houses.length : 0),
             passbyTokens: (ag._passbyBaseTokens || 0) + (typeof _computeFloorTokens === 'function' ? _computeFloorTokens(ag) : 0),
@@ -213,6 +214,24 @@ function _formatGeRaw(rawValue) {
     return rawValue.toFixed(6).replace(/\.?0+$/, '') || '0';
 }
 
+// ── 楼层费用悬停文本：无折扣 = 只印实付（原样）；有折扣 = 三段式（原价 / 省下 / 实付） ──
+//   牌价由服务端随计费下发（ge_list），客户端只累加不推算；_floorListMiss = 有一笔未带牌价 → 不展开。
+function _formatGeCostTip(el) {
+    var _i2 = window._i || function (k, f) { return f; };
+    var raw = el && el._rawGe;
+    if (raw === undefined || raw === null) return '';
+    var paid = parseFloat(raw);
+    var list = parseFloat(el._rawListGe);
+    if (!el._floorListMiss && isFinite(list) && isFinite(paid) && list > paid) {
+        return '<div style="display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.45;white-space:nowrap">'
+            + '<div style="color:#b8b8b8">' + _i2('ai.billing.listPrice', '原价') + ' ' + _formatGeRaw(list) + ' ge</div>'
+            + '<div style="color:#e6b800">' + _i2('ai.billing.savedGe', '省下') + ' −' + _formatGeRaw(list - paid) + ' ge</div>'
+            + '<div style="color:#fff;font-weight:700">' + _i2('ai.billing.paidGe', '实付') + ' ' + _formatGeRaw(paid) + ' ge</div>'
+            + '</div>';
+    }
+    return '<span style="color:#fff">' + raw + ' ge</span>';
+}
+
 // ── 计费明细表格（点击 ge 消费区弹出悬浮层）──
 function _buildBillingTable(houses, passby) {
     var _i2 = window._i || function (k, f) { return f; };
@@ -362,7 +381,7 @@ function _initClockBlock(aiDiv) {
     clockCost.addEventListener('mouseenter', function (e) {
         var raw = clockCost._rawGe;
         if (raw === undefined || raw === null) return;
-        _showPieTooltip('<span style="color:#fff">' + raw + ' ge</span>', e.clientX, e.clientY);
+        _showPieTooltip(_formatGeCostTip(clockCost), e.clientX, e.clientY);
     });
     clockCost.addEventListener('mouseleave', function () { _hidePieTooltip(); });
     // ★ 点击 ge 消费区 → 悬浮层打开计费明细表格

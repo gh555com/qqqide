@@ -813,6 +813,9 @@
             "receipt": "Reçu de facturation (10000 wge = 1 ge)",
             "byokNote": "🔑 Les échanges de ce niveau utilisent votre propre clé API (vous payez directement le fournisseur ; les ge ne comptabilisent que le canal de la plateforme)",
             "byokNoteRelay": "🔑 Les échanges de ce niveau sont relayés via le proxy de la plateforme (vous payez directement le fournisseur ; les ge ne comptabilisent que le canal de la plateforme)",
+            "listPrice": "Prix d'origine",
+            "savedGe": "Économisé",
+            "paidGe": "Montant payé",
             "title": "Détails de facturation"
         },
         "search": {

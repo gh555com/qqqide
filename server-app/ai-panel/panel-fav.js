@@ -253,7 +253,8 @@ async function _favRebuildFloor(card, questId, floorNum) {
                 questId: questId,
                 allTxtPath: data.allTxtPath || '',
                 houses: data.houses || [],
-                costWge: data.costWge || 0
+                costWge: data.costWge || 0,
+                listWge: data.listWge || 0
             };
         }
         // ★ 免驱逐标记：此后任何 _trimCapped 都不得再裁掉这个孤儿层（收藏 = 用户主动定位目标）

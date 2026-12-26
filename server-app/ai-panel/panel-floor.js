@@ -126,7 +126,7 @@ async function generateFloorTxt(ag, questId) {
             lines.push('\u2550\u2550\u2550\u2550 floor ' + floorNum + ' stats \u2550\u2550\u2550\u2550');
             lines.push('network: ' + (timing.networkMs ? timing.networkMs.toFixed(0) : '0') + 'ms  AI: ' + (timing.aiMs ? timing.aiMs.toFixed(0) : '0') + 'ms  tool: ' + (timing.otherMs ? timing.otherMs.toFixed(0) : '0') + 'ms  cost: ' + (ag._floorCostWge / 10000).toFixed(4) + ' ge');
             // az 区文本化
-            var _floorDataForAz = { houses: houses, allTxtPath: ag._allTxtPath || '', costWge: ag._floorCostWge, floorFree: ag._floorCostWge === 0, a4Snapshots: ag._a4Snapshots || {} };
+            var _floorDataForAz = { houses: houses, allTxtPath: ag._allTxtPath || '', costWge: ag._floorCostWge, listWge: ag._floorListMiss ? 0 : (ag._floorListWge || 0), floorFree: ag._floorCostWge === 0, a4Snapshots: ag._a4Snapshots || {} };
             var _questMetaForAz = { floorTimings: ag._floorTimings || [] };
             var _azLines2 = _buildAzText(floorNum, _floorDataForAz, _questMetaForAz);
             for (var _azi2 = 0; _azi2 < _azLines2.length; _azi2++) {
@@ -744,6 +744,7 @@ async function _restoreAgentFromStore(questId, ag) {
                             ag._houseIndex = ag._houses.length;
                         }
                         if (_rhData.costWge) ag._floorCostWge = _rhData.costWge;
+                        if (_rhData.listWge) ag._floorListWge = _rhData.listWge;
                         if (_rhData.clockTiming) ag._lastFloorTimingRecord = _rhData.clockTiming;
                         // ★ 恢复 _lastUserInput（防 switchQuest 重写 all.json 时 question_clean 变空）
                         if (_rhData.lastUserInput) ag._lastUserInput = _rhData.lastUserInput;

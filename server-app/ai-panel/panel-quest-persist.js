@@ -224,6 +224,7 @@ async function _saveAgentQuestData(questId, ag, floorNum, opts) {
                 conversation: ag.conversation ? ag.conversation.slice(meta.floorStartIdx || 0) : [],
                 houses: (ag._houses || []).slice(),
                 costWge: ag._floorCostWge,
+                listWge: ag._floorListMiss ? 0 : (ag._floorListWge || 0),
                 lastUserInput: ag._lastUserInput,
                 allTxtPath: meta.allTxtPath || '',
                 _floorStartIdx: meta.floorStartIdx || 0,

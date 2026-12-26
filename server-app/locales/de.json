@@ -813,6 +813,9 @@
             "receipt": "Abrechnungsbeleg (10.000 wge = 1 ge)",
             "byokNote": "🔑 Diese Ebene nutzt Ihren eigenen API-Schlüssel (Sie zahlen direkt an den Anbieter; ge wird nur für die Plattform-Weiterleitung berechnet)",
             "byokNoteRelay": "🔑 Diese Ebene wird über den Plattform-Proxy weitergeleitet (Sie zahlen direkt an den Anbieter; ge wird nur für die Plattform-Weiterleitung berechnet)",
+            "listPrice": "Originalpreis",
+            "savedGe": "Ersparnis",
+            "paidGe": "Tatsächlich gezahlt",
             "title": "Abrechnungsdetails"
         },
         "search": {

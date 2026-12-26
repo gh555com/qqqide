@@ -66,12 +66,14 @@ function _gwPrimaryFailed() {
 }
 
 // ★ 工具计费累加（wge 累计）
-function _addToolWgeCost(wgeCost) {
+function _addToolWgeCost(wgeCost, wgeList) {
     if (!wgeCost || wgeCost <= 0) return;
     try {
         var ag = (typeof _activeAgent !== 'undefined') ? _activeAgent : null;
         if (ag && typeof ag._floorCostWge === 'number') {
             ag._floorCostWge += wgeCost;
+            if (wgeList > 0) ag._floorListWge = (ag._floorListWge || 0) + wgeList;
+            else ag._floorListMiss = true;
         }
     } catch (_) { }
 }

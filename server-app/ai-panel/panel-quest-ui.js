@@ -1837,7 +1837,11 @@ async function _runGuideClick() {
     try {
         if (_gAg && _gAg._visionCostWge > 0) {
             _gAg._floorCostWge = (_gAg._floorCostWge || 0) + _gAg._visionCostWge;
+            _gAg._floorListWge = (_gAg._floorListWge || 0) + (_gAg._visionListWge || 0);
+            if (_gAg._visionListMiss) _gAg._floorListMiss = true;
             _gAg._visionCostWge = 0;
+            _gAg._visionListWge = 0;
+            _gAg._visionListMiss = false;
         }
     } catch (_) { }
 

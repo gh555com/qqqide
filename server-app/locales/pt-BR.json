@@ -813,6 +813,9 @@
             "receipt": "Comprovante de cobrança (10000 wge = 1 ge)",
             "byokNote": "🔑 Esta camada de conversa usa sua própria chave (você paga diretamente ao provedor; ge conta apenas o canal da plataforma)",
             "byokNoteRelay": "🔑 Esta camada de conversa é encaminhada via proxy da plataforma (você paga diretamente ao provedor; ge conta apenas o canal da plataforma)",
+            "listPrice": "Preço original",
+            "savedGe": "Economia",
+            "paidGe": "Valor pago",
             "title": "Detalhes de cobrança"
         },
         "search": {

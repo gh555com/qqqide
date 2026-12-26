@@ -1078,6 +1078,7 @@ function _a4BuildCompleteFloorPayload(ag, floorNum, opts) {
         conversation: cleanConv,
         houses: cleanHouses,
         costWge: ag._floorCostWge,
+        listWge: ag._floorListMiss ? 0 : (ag._floorListWge || 0),
         floorFree: ag._floorCostWge === 0,
         byokUsed: !!ag._floorByokUsed,          // ★ BYOK 通道标记：恢复端费用显示 ' BYOK' 后缀
         byokRoute: ag._floorByokRoute || '',    // 'direct' | 'relay'

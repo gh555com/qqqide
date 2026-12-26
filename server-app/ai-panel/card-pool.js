@@ -334,7 +334,8 @@ var CardPool = (function () {
           questId: card.id,
           allTxtPath: fData.allTxtPath || '',
           houses: fData.houses || [],
-          costWge: fData.costWge || 0
+          costWge: fData.costWge || 0,
+          listWge: fData.listWge || 0
         };
       }
 
@@ -1122,6 +1123,9 @@ var CardPool = (function () {
           var _rawGe = _liveAg._floorCostWge / 10000;
           var _displayGe = typeof _formatGeDisplay === 'function' ? _formatGeDisplay(_rawGe) : _rawGe.toFixed(2);
           aiEl._clockCost._rawGe = typeof _formatGeRaw === 'function' ? _formatGeRaw(_rawGe) : _rawGe.toFixed(4);
+          var _rawListGeLive = (_liveAg._floorListWge || 0) / 10000;
+          aiEl._clockCost._rawListGe = typeof _formatGeRaw === 'function' ? _formatGeRaw(_rawListGeLive) : _rawListGeLive.toFixed(4);
+          aiEl._clockCost._floorListMiss = !!_liveAg._floorListMiss;
           aiEl._clockCost.textContent = _displayGe + ' ge' + ((_liveAg._floorHadBilling && _liveAg._floorCostWge === 0) ? ' Free' : '') + (_liveAg._floorByokUsed ? ' BYOK' : '');
           aiEl._clockCost.style.display = 'inline';
           aiEl._clockCost._houses = _liveAg._houses || [];
@@ -1176,6 +1180,9 @@ var CardPool = (function () {
       var _displayGe = typeof _formatGeDisplay === 'function' ? _formatGeDisplay(_rawGe) : _rawGe.toFixed(2);
       var isFree = fData.floorFree === true;
       aiEl._clockCost._rawGe = typeof _formatGeRaw === 'function' ? _formatGeRaw(_rawGe) : _rawGe.toFixed(4);
+      var _listWgeR = fData.listWge || 0;
+      aiEl._clockCost._rawListGe = typeof _formatGeRaw === 'function' ? _formatGeRaw(_listWgeR / 10000) : (_listWgeR / 10000).toFixed(4);
+      aiEl._clockCost._floorListMiss = false;
       aiEl._clockCost.textContent = _displayGe + ' ge' + (isFree ? ' Free' : '') + (fData.byokUsed ? ' BYOK' : '');
       aiEl._clockCost.style.display = 'inline';
       aiEl._clockCost._houses = fData.houses || [];
@@ -1185,6 +1192,8 @@ var CardPool = (function () {
       aiEl._clockCost._passby = { questId: card.id, floorNum: fNum, houses: (_cumPB ? _cumPB.houses : (fData.passbyHouses || 0)), tokens: (_cumPB ? _cumPB.tokens : (fData.passbyTokens || 0)), wge: (_cumPB ? _cumPB.wge : (fData.passbyWge || 0)), time: fData.passbyTime || null, city: fData.passbyCity || '' };
       if (isFree) {
         aiEl._clockCost.style.color = '#859900';
+      } else if (_listWgeR > (fData.costWge || 0)) {
+        aiEl._clockCost.style.color = '#e6b800';
       } else {
         aiEl._clockCost.style.color = '';
       }
