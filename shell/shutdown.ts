@@ -147,7 +147,8 @@ function _setCorsHeader(headers: Record<string, string[]>, name: string, value: 
 function _isOwnGh555Url(u: string): boolean {
     try {
         const h = new URL(u).hostname.toLowerCase();
-        return h === 'gh555.com' || h.endsWith('.gh555.com');
+        // 2026-12-26：第二备案域 qqqide.com 同属自有域名（备用域下也要注入 CORS 头）
+        return h === 'gh555.com' || h.endsWith('.gh555.com') || h === 'qqqide.com' || h.endsWith('.qqqide.com');
     } catch { return false; }
 }
 

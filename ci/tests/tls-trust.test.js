@@ -18,7 +18,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 test('① main.ts：证书闸门按主机名精确匹配，不再有子串放行', () => {
     const ts = read('shell/main.ts');
     assert.ok(/function _isOwnHost\(url: string\): boolean \{/.test(ts), '必须有 _isOwnHost（唯一主机名判据）');
-    assert.ok(/return h === 'gh555\.com' \|\| h\.endsWith\('\.gh555\.com'\);/.test(ts), '必须精确域名或点边界子域');
+    assert.ok(/return h === 'gh555\.com' \|\| h\.endsWith\('\.gh555\.com'\) \|\| h === 'qqqide\.com' \|\| h\.endsWith\('\.qqqide\.com'\);/.test(ts), '必须精确域名或点边界子域（主域 + 第二备案域）');
     assert.ok(!/issuerName\.includes\('gh555'\)/.test(ts), '禁回 issuerName 子串放行');
     assert.ok(!/_url\.includes\('gh555\.com'\)/.test(ts), '禁回 URL 子串放行');
     assert.ok(!/_url\.includes\('direct\.gh555\.com'\)/.test(ts), '禁回 direct 子串放行');

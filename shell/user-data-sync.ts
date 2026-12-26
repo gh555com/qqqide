@@ -34,7 +34,8 @@ import { roamGetAllForSync, roamSetManyForSync } from './ipc-roam';
 import { kopeExportRows, kopeImportRows } from './ipc-kope';
 
 // ★ 2026-11-25 去 apex（apex 二次被境内涉诈名单处置）：用户数据同步走子域。
-const API_HOST = 'www.gh555.com';
+// ★ 2026-12-26：末位 www.qqqide.com = 第二备案域（gh555 整族被阻断时的独立入口）。
+const API_HOSTS = ['www.gh555.com', 'www.qqqide.com'];
 const PUSH_PATH = '/api/gaea/qqqide/user-data';
 const PULL_PATH = '/api/gaea/qqqide/user-data/pull';
 const REQ_TIMEOUT_MS = 30000;
@@ -84,11 +85,11 @@ function mapServerError(code: unknown): SyncReason {
 }
 
 // ── HTTP POST（wq-ping 同款：Node https，零依赖）──
-function httpsPostJson(pathname: string, body: unknown): Promise<{ status: number; json: any }> {
+function httpsPostHost(host: string, pathname: string, body: unknown): Promise<{ status: number; json: any }> {
     return new Promise((resolve, reject) => {
         const data = Buffer.from(JSON.stringify(body || {}), 'utf8');
         const req = https.request({
-            hostname: API_HOST,
+            hostname: host,
             port: 443,
             path: pathname,
             method: 'POST',
@@ -112,6 +113,21 @@ function httpsPostJson(pathname: string, body: unknown): Promise<{ status: numbe
         req.write(data);
         req.end();
     });
+}
+
+// 多入口轮试：网络错误 / 5xx 换下一条；4xx 是业务响应 → 原样返回。
+async function httpsPostJson(pathname: string, body: unknown): Promise<{ status: number; json: any }> {
+    let lastErr: any = null;
+    let lastResp: { status: number; json: any } | null = null;
+    for (const host of API_HOSTS) {
+        try {
+            const resp = await httpsPostHost(host, pathname, body);
+            if (resp.status >= 500) { lastResp = resp; continue; }
+            return resp;
+        } catch (e) { lastErr = e; }
+    }
+    if (lastResp) return lastResp;
+    throw lastErr || new Error('unreachable');
 }
 
 // ── 确认对话框（fallback 原生模态；文案由渲染层传入，此处仅兜底英文）──

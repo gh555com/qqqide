@@ -275,14 +275,14 @@ if (!gotTheLock) {
 
 // ── 证书闸门：只按主机名精确匹配（判据写在 SECURITY.md「TLS trust」） ──
 //   放行两类，此外一律 callback(false)：
-//     ① 自有域名 gh555.com 及其点边界子域 —— 自建 Nginx / 开发代理用自签证书；
+//     ① 自有域名 gh555.com / qqqide.com 及其点边界子域 —— 自建 Nginx / 开发代理用自签证书；
 //     ② 线路判定机已自证并钉死指纹的窄例外（经 net-link，条件全由判定机给出）。
 //   旧写法按「证书 issuer 子串 / URL 子串」放行 —— 已移除，不再回潮：
 //   子串匹配会把自签 issuer DN 当信任根，也会把它们从未拥有过的域名（notgh555.com 之类）放进来。
 function _isOwnHost(url: string): boolean {
     try {
         const h = new URL(url).hostname.toLowerCase();
-        return h === 'gh555.com' || h.endsWith('.gh555.com');
+        return h === 'gh555.com' || h.endsWith('.gh555.com') || h === 'qqqide.com' || h.endsWith('.qqqide.com');
     } catch { return false; }
 }
 app.on('certificate-error', (event, _webContents, _url, _error, certificate, callback) => {

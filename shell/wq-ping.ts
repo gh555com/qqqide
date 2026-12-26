@@ -44,7 +44,7 @@ import type { StateStore } from './state-sqlite';
 //      旧值 1h 恰等于窗口，一次断网被放大成「离线两小时」；
 //   ② 响应缺字段的兜底必须是「再报一次」量级，不许 12h（= 12 倍窗口的静默黑洞）；
 //   ③ 服务端建议延迟必须有硬上限，且永不越过在线窗口的一半（防时钟/配置漂移自杀）。
-const PING_API_HOSTS = ['direct-cn.gh555.com', 'www.gh555.com']; // 首选 + 备用（同路由；单线路 DNS/网络故障自动切换）
+const PING_API_HOSTS = ['direct-cn.gh555.com', 'www.gh555.com', 'www.qqqide.com']; // 首选 + 备用（同路由；单线路 DNS/网络故障自动切换；末位=第二备案域）
 // ★ 候选表运行时拼装 = 域名两条 + 判定机给的已自证主机（平时为空 → 零影响）；
 //   只在域名两条都网络层失败后才轮到后者。
 function _pingHosts(): string[] {

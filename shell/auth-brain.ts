@@ -107,8 +107,10 @@ export function initAuthBrain(userDataPath: string, portableRoot: string, appVer
 const AUTH_FILE = 'auth.enc';
 // ★ 2026-11-20 入口多线（境内反诈名单事件）：apex `gh555.com` 在境内被置 0.0.0.0（阿里/腾讯递归 DNS）
 //   且浏览器 TLS 被 RST → 登录页与 API 全断；子域（灰云直连 CN）不受影响（三条实测全 200）。
-//   策略：登录页 + API 一律走子域候选表，按需探活（5 分钟缓存），请求异常自动轮换下一条，永不回退 apex。
-const HOST_CANDIDATES = ['www.gh555.com', 'cnk.gh555.com', 'direct-cn.gh555.com'];
+//   策略：登录页 + API 一律走候选表，按需探活（5 分钟缓存），请求异常自动轮换下一条，永不回退 apex。
+//   ★ 2026-12-26：末尾补 www.qqqide.com —— 第二备案域（同后端、独立域名族）。
+//     gh555.com 整族不可达时（12-20 联通案例），前三条全挂后仍有可用入口。
+const HOST_CANDIDATES = ['www.gh555.com', 'cnk.gh555.com', 'direct-cn.gh555.com', 'www.qqqide.com'];
 const HOST_TTL_MS = 300_000;
 let _hostIdx = 0;
 let _hostAt = 0;

@@ -149,10 +149,12 @@ async function _cleanOldSlots(portableRoot: string): Promise<void> {
 export const PRODUCTION_URL = 'https://www.gh555.com/qqqide/';
 
 /** 部署根候选（顺序即探活顺序）：主源不可达时依次尝试。禁回写 apex（见上）。
- *  三个宿主同源同路由（/qqqide/health 实测一致），只有 DNS 线路不同。 */
+ *  四个宿主同源同路由（/qqqide/health 实测一致），只有 DNS 线路不同；
+ *  末条 www.qqqide.com = 第二备案域（gh555.com 整族不可达时的独立入口）。 */
 export const PRODUCTION_URL_FALLBACKS = [
     'https://cnk.gh555.com/qqqide/',
     'https://direct-cn.gh555.com/qqqide/',
+    'https://www.qqqide.com/qqqide/',
 ];
 
 // ----------------------------------------------------------------------------

@@ -30,7 +30,10 @@ import { URL } from 'url';
 import { StateStore } from './state-sqlite';
 
 // ★ 2026-11-25 去 apex（apex 二次被境内涉诈名单处置）：云同步一律走子域。
-const CLOUD_BASE = process.env.QQQ_CLOUD_BASE || 'https://www.gh555.com';
+// ★ 2026-12-26：末位 www.qqqide.com = 第二备案域（gh555 整族被阻断时的独立入口）；显式覆盖只走它自己。
+const CLOUD_HOSTS = process.env.QQQ_CLOUD_BASE
+    ? [process.env.QQQ_CLOUD_BASE]
+    : ['https://www.gh555.com', 'https://www.qqqide.com'];
 const REQ_TIMEOUT_MS = 12000;
 
 interface Auth { phone: string; token: string; device_name?: string; }
@@ -85,6 +88,21 @@ function httpsPostJson(urlStr: string, body: any): Promise<{ status: number; jso
     });
 }
 
+// 多入口轮试：网络错误 / 5xx 换下一条；4xx 是业务响应 → 原样返回。
+async function cloudPost(path: string, body: any): Promise<{ status: number; json: any }> {
+    let lastErr: any = null;
+    let lastResp: { status: number; json: any } | null = null;
+    for (const base of CLOUD_HOSTS) {
+        try {
+            const resp = await httpsPostJson(base + path, body);
+            if (resp.status >= 500) { lastResp = resp; continue; }
+            return resp;
+        } catch (e) { lastErr = e; }
+    }
+    if (lastResp) return lastResp;
+    throw lastErr || new Error('cloud unreachable');
+}
+
 export class StateCloud {
     private store: StateStore;
 
@@ -131,7 +149,7 @@ export class StateCloud {
             keys,
         };
         let resp;
-        try { resp = await httpsPostJson(CLOUD_BASE + '/api/gaea/qqqide/user-data/pull', body); }
+        try { resp = await cloudPost('/api/gaea/qqqide/user-data/pull', body); }
         catch (e: any) { return { ok: false, reason: 'network: ' + (e && e.message), pulled: [], conflicts: [] }; }
         if (resp.status !== 200 || !resp.json || !resp.json.ok) {
             return { ok: false, reason: 'http ' + resp.status + ': ' + (resp.json && resp.json.error), pulled: [], conflicts: [] };
@@ -216,7 +234,7 @@ export class StateCloud {
             blobs,
         };
         let resp;
-        try { resp = await httpsPostJson(CLOUD_BASE + '/api/gaea/qqqide/user-data', body); }
+        try { resp = await cloudPost('/api/gaea/qqqide/user-data', body); }
         catch (e: any) { return { ok: false, reason: 'network: ' + (e && e.message), pushed: [], failed: Object.keys(blobs) }; }
         if (resp.status !== 200 || !resp.json || !resp.json.ok) {
             return { ok: false, reason: 'http ' + resp.status + ': ' + (resp.json && resp.json.error), pushed: [], failed: Object.keys(blobs) };
