@@ -1055,6 +1055,23 @@ function renderQqiqSection() {
 	renderQqPane('files');
 }
 
+// ★ 删一条 qq 区历史记忆（行首 × 的唯一入口）：只动 _qqiq + 落盘，不碰磁盘文件、不动置顶区。
+//   只重绘该条所属分区并还原滚动位置（另一区零抖动）；没这条（已被其它窗口删）→ 不写盘不重绘。
+function removeQqItem(item) {
+	if (!item || !item.path) return;
+	var isFile = (item.type === 'file');
+	var key = _qqiqKey(item.path);
+	var before = _qqiq.length;
+	_qqiq = _qqiq.filter(function(it) { return !((it.type === 'file') === isFile && _qqiqKey(it.path) === key); });
+	if (_qqiq.length === before) return;
+	_qqiqSave();
+	var kind = isFile ? 'files' : 'dirs';
+	var pane = _qqPaneEl(kind);
+	var st = pane ? pane.scrollTop : 0;
+	renderQqPane(kind);
+	if (pane && st > 0) { pane.scrollTop = st; _qqUpdateThumb(kind); }
+}
+
 // ---- 筛选框模糊匹配唯一机（空格分词 = AND，不区分大小写）----
 //   唯一实现：文件列表筛选框（地址栏右侧）+ qq 文件区 find 框共用；禁第二套匹配逻辑。
 //   语义 = 产品约定「多个筛选词按与逻辑组合」：名字里同时含每个词即命中——「m p4」命中 xxx.mp4。
@@ -1167,6 +1184,18 @@ function buildQqiqItem(item) {
 	var el = document.createElement('div');
 	el.className = 'qq-item ' + (item.type === 'file' ? 'qq-file' : 'qq-dir');
 	el.setAttribute('data-fullpath', item.path);
+	// ★ 行首悬浮删除钮（2026-12-26 用户定案）：绝对定位 = 零布局占位（行内文字排版与加钮前逐像素一致）；
+	//   紧贴左边界、行悬停才显形（rest 态 pointer-events:none → 不挡点击文字）；点它只删这条历史记忆。
+	var del = document.createElement('span');
+	del.className = 'qq-del';
+	del.setAttribute('role', 'button');
+	del.setAttribute('data-i18n-title', 'common.delete');
+	del.title = _kk('common.delete', '删除');
+	if (window.qqqIcons && typeof window.qqqIcons.el === 'function') del.appendChild(window.qqqIcons.el('close'));
+	else del.textContent = '\u00d7';   // 图标系统缺失时的降级字形（永不用 emoji）
+	del.addEventListener('mousedown', function(e) { e.preventDefault(); e.stopPropagation(); });
+	del.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); removeQqItem(item); });
+	el.appendChild(del);
 	if (item.type === 'file') {
 		var fileName = item.path.replace(/^.*[\\/]/, '');
 		// ★ 文件 tooltip: 黑色背景白色文字，最后一级分隔符红色加粗（POSIX 上是 /，不是 \）

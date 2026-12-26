@@ -65,13 +65,20 @@ html.rm-sash-drag .sidebar, html.rm-sash-drag .sidebar-resizer, html.rm-sash-dra
 .qq-thumb { position: absolute; right: -3.5px; width: 5px; background: #000 !important; border-radius: 2.5px; opacity: 0.35; cursor: pointer; pointer-events: auto; forced-color-adjust: none !important; transition: width 0.1s ease, right 0.1s ease, opacity 0.1s ease; }
 [data-theme="dark"] .qq-thumb { background: #fff !important; }
 .qq-thumb:hover, .qq-thumb.drag-active { width: 7px; right: -4.5px; opacity: 0.68; }
-.qq-item { padding: 2.5px 3.5px;    /* 左移 5px 贴边 */ color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; width: 100%; box-sizing: border-box; display: flex; align-items: center; }
+.qq-item { padding: 2.5px 3.5px;    /* 左移 5px 贴边 */ color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; width: 100%; box-sizing: border-box; display: flex; align-items: center; position: relative; }
 .qq-item .qq-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qq-dir { padding: 0; position: relative; }
 .qq-dir .qq-text { padding: 2.5px 3.5px;    /* 左移 5px 贴边 */ transition: background-color 0.1s; }
-.qq-dir .qq-text:hover { background-color: var(--bg-highlight); }
+.qq-dir .qq-text:hover, .qq-dir .qq-del:hover ~ .qq-text { background-color: var(--bg-highlight); }
 .qq-file { padding-left: 10px; }   /* 左移 5px（保持与 qq-dir 相对缩进 7px） */
 .qq-file:hover { background-color: var(--bg-highlight); }
+/* ★ qq 区行首悬浮删除钮（2026-12-26 用户定案）：绝对定位 = 零布局占位（底层文字排版与加钮前逐像素一致）；
+   紧贴左边界；行悬停才显形（rest 态 pointer-events:none → 不挡点击文字）；底色铺行悬停色（盖住底下文字，不与文字叠字）；钮自身 hover 转红。 */
+.qq-del { position: absolute; left: 0; top: 0; bottom: 0; width: 15px; z-index: 1; display: flex; align-items: center; justify-content: center; background: var(--bg-highlight); color: rgba(0,0,0,.42); opacity: 0; pointer-events: none; }
+.qq-item:hover .qq-del { opacity: 1; pointer-events: auto; }
+.qq-del:hover { color: var(--red); }
+.qq-del .qqi { width: 11px; height: 11px; }
+[data-theme="dark"] .qq-del { color: rgba(255,255,255,.5); }
 .qq-dir .pin-icon { flex-shrink: 0; padding: 2.5px 8.5px; cursor: pointer; transition: background-color 0.15s; color: var(--icon-subtle); display: flex; align-items: center; }
 .qq-dir .pin-icon:hover { background-color: var(--gold-accent-bg); }
 .qq-dir .pin-icon:hover::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px; background-color: var(--gold-accent-bg); pointer-events: none; }
@@ -183,9 +190,9 @@ html.rm-sash-drag .sidebar, html.rm-sash-drag .sidebar-resizer, html.rm-sash-dra
 #addressHistoryDropdown { width: 100%; }
 .history-dropdown-item { padding: 3.5px 7px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
 .history-dropdown-item:hover { background-color: var(--bg-highlight); }
-.path-tooltip { display: none; position: fixed; z-index: 99999; background-color: #eee8d5; color: #7a7874; border: 1px solid #a8a6a2; border-radius: 2.5px; padding: 3.5px 7px; box-shadow: 0 1.5px 5px rgba(0, 0, 0, 0.18); pointer-events: none; }
+.path-tooltip { display: none; position: fixed; z-index: 99999; background-color: #eee8d5; color: #7a7874; border: 1px solid #a8a6a2; border-radius: 2.5px; padding: 3.5px 7px; box-shadow: 0 1.5px 5px rgba(0, 0, 0, 0.18); pointer-events: none; font-size: 12px; }
 [data-theme="dark"] .path-tooltip { background-color: #4a4540; color: #eee8d5; border-color: #6a6660; }
-.dropdown-item-tooltip { position: fixed; pointer-events: none; background: var(--tooltip-bg); color: var(--tooltip-text); padding: 3.5px 8.5px; border-radius: 3.5px; font-family: Tahoma, sans-serif,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji; font-size: 11px; z-index: 99999; display: none; box-shadow: 0 1px 1.5px rgba(0,0,0,0.4); white-space: pre-wrap; word-break: break-all; border: 1px solid var(--border-strong); max-width: calc(100vw - 17px); }
+.dropdown-item-tooltip { position: fixed; pointer-events: none; background: var(--tooltip-bg); color: var(--tooltip-text); padding: 3.5px 8.5px; border-radius: 3.5px; font-family: Tahoma, sans-serif,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji; font-size: 12px; z-index: 99999; display: none; box-shadow: 0 1px 1.5px rgba(0,0,0,0.4); white-space: pre-wrap; word-break: break-all; border: 1px solid var(--border-strong); max-width: calc(100vw - 17px); }
 .qq-filter-container { padding: 1.5px 3.5px; position: relative; flex-shrink: 0; border-top: 1px solid var(--border-color); }
 .qq-filter-input { width: 100%; padding: 1px 3.5px; border: 1px solid var(--border-strong); border-radius: 2.5px; background-color: var(--bg-color); color: var(--text-primary); font-family: Tahoma,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji; font-size: 11px; box-sizing: border-box; outline: none; transition: border-color 0.2s; }
 .qq-filter-input::placeholder { color: var(--text-dim); font-style: italic; }
