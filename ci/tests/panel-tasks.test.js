@@ -55,6 +55,7 @@ function harness(opts) {
     if (opts.ExpertFlow) win.ExpertFlow = opts.ExpertFlow;
     // 语言包替身（真实现是 ai-panel/index.html 的 window._qq → parent.i18n.t；未命中的键回退 fb）
     if (opts.tr) win._qq = function (k, fb) { return Object.prototype.hasOwnProperty.call(opts.tr, k) ? opts.tr[k] : fb; };
+    if (opts.folded) win.localStorage.setItem('qqq.tasks.folded', '1');
     win.eval(SRC);
     return { dom: dom, win: win };
 }
@@ -276,5 +277,41 @@ test('tasks: 接管暗号卡恒中文（不分语言）', async (t) => {
     card.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
     assert.strictEqual(win.document.getElementById('input').value, '一切项目接入 E-Flow',
         '暗号卡禁止翻译：整套接管契约就靠这一句 + 回复「1」');
+    dom.window.close();
+});
+
+// ── 折叠开关：头部整条 = 一枚宽钮；收起 = 只剩图形（标题与卡片全隐），再点原样展开 ───────
+test('tasks: 折叠开关 —— 收起来只剩图形，再点原样展开', async (t) => {
+    const { dom, win } = harness({ fetchFail: true });
+    t.after(() => dom.window.close());
+    await tick(40);
+    const p = pane(win);
+    const fold = p.querySelector('.tp-fold');
+    assert.ok(fold, '头部必须是开关本体（整条宽钮）');
+    assert.strictEqual(fold.getAttribute('aria-expanded'), 'true');
+    assert.ok(p.querySelector('.tp-chev').className.indexOf('qqi-chevron-down') >= 0, '图形只有一枚手绘箭头（旋转由 CSS 负责）');
+    fold.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+    assert.ok(p.classList.contains('tp-folded'), '收起态必须挂在面板上（CSS 据此隐藏标题与卡片）');
+    assert.strictEqual(fold.getAttribute('aria-expanded'), 'false');
+    assert.ok(p.querySelector('.tp-chev'), '收起后图形必须还在（标题则可整个不显示）');
+    assert.strictEqual(win.__sent, 0, '开关不得发送任何东西');
+    assert.strictEqual(win.document.getElementById('input').value, '', '开关不得碰编辑框');
+    assert.strictEqual(win.localStorage.getItem('qqq.tasks.folded'), '1', '状态要记住（下次打开沿用）');
+    assert.ok(cards(win).length > 0, '卡片节点仍在（由 CSS 隐藏），点击委托不丢');
+    fold.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+    assert.ok(!p.classList.contains('tp-folded'), '再点必须原样展开');
+    assert.strictEqual(win.localStorage.getItem('qqq.tasks.folded'), '0');
+    dom.window.close();
+});
+
+test('tasks: 折叠状态落下即生效（三栏共用一个 localStorage 键）', async (t) => {
+    const { dom, win } = harness({ fetchFail: true, folded: true });
+    t.after(() => dom.window.close());
+    await tick(40);
+    const p = pane(win);
+    assert.ok(p.classList.contains('tp-folded'), '上次收起 → 这次打开就必须是收起态');
+    assert.strictEqual(p.querySelector('.tp-fold').getAttribute('aria-expanded'), 'false');
+    p.querySelector('.tp-fold').dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+    assert.ok(!p.classList.contains('tp-folded'));
     dom.window.close();
 });
