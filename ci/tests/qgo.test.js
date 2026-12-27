@@ -223,6 +223,12 @@ test('qgo ⑤：中心右缘 = 中间面板右缘（关闭钮） + 金虚线集�
   assert.ok(/<span class="qqi qqi-theme-half"/.test(INDEX_HTML), '主题按钮必须是固定圆图标');
   assert.ok(INDEX_HTML.indexOf('&#x263C;') < 0, '主题按钮不得再写 ☼ 字形');
   assert.ok(/'theme-half':/.test(ICONS_JS), 'qqq-icons 必须有 theme-half');
+  // 像素台阶环（零抗锯齿）：曲线圆的弧边必需靠抗锯齿上屏 = 实机发虚（2026-12-27 用户判过两次）
+  const HALF_SHAPE = (ICONS_JS.match(/'theme-half':\s*'([^']*)'/) || ['', ''])[1] || '';
+  assert.ok(/CRISP = \{[^}]*'theme-half': 1/.test(ICONS_JS), 'theme-half 必须进 CRISP 白名单（crispEdges）');
+  assert.ok(/^<path d="M\d+ \d+h\d+v1h-\d+z/.test(HALF_SHAPE) && HALF_SHAPE.indexOf('<circle') < 0 && HALF_SHAPE.indexOf('a6') < 0,
+    'theme-half 必须是整数矩形游程的像素台阶（禁回 <circle>/弧线）');
+  assert.ok(!/VB = \{[^}]*'theme-half'/.test(ICONS_JS), 'theme-half 用默认 16 网格（圆 12×12 居中）');
   assert.ok(!/\$btn\.textContent\s*=/.test(SHELL_JS), 'bootThemeToggle 不得再改按钮文字（图形恒定）');
 
   // 行为：展开时右缘对齐关闭钮右缘；描边层出现；收起清空
