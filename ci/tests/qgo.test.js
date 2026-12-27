@@ -162,15 +162,18 @@ test('qgo ③：装配切换 + 已装配不说第 2 句 + 右下角大钩', asyn
   assert.strictEqual(order[0], eqBtn, '上面那枚 = 装配');
   assert.strictEqual(order[1], buyBtn, '下面那枚 = 购买');
   assert.strictEqual(eqBtn.textContent, '装配');
+  assert.ok(eqBtn.classList.contains('qgo-btn-equip') && !eqBtn.classList.contains('qgo-btn-unequip'), '未装配：装配钮带 qgo-btn-equip（顺时针快档）');
   eqBtn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   assert.strictEqual(state.skin, 'muya', '装配应调用 setSkin(muya)');
   assert.strictEqual(eqBtn.textContent, '取消装配');
+  assert.ok(eqBtn.classList.contains('qgo-btn-unequip') && !eqBtn.classList.contains('qgo-btn-equip'), '已装配：装配钮切到 qgo-btn-unequip（逆时针慢档）');
   assert.ok(card.classList.contains('qgo-equipped'));
   assert.notStrictEqual(card.querySelector('.qgo-check').style.display, 'none', '已装配显示大钩');
   assert.ok(card.querySelector('.qgo-line').textContent.indexOf('你会跟我连接吗') < 0, '已装配不能说第 2 句');
   eqBtn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   assert.strictEqual(state.skin, '', '再点 = 取消装配（回到无涂装）');
   assert.strictEqual(eqBtn.textContent, '装配');
+  assert.ok(eqBtn.classList.contains('qgo-btn-equip') && !eqBtn.classList.contains('qgo-btn-unequip'), '取消装配后回到顺时针快档');
 });
 
 test('qgo ④：购买 = 赞助卡片（金额档位 / 未登录导流 / 登录后 POST / 上传二创）', async () => {
@@ -333,7 +336,24 @@ test('qgo ⑥：卡片等比缩 1/3（380×100）· 两行字占满行高 · 按
   assert.strictEqual((ants[1].match(/linear-gradient\(180deg/g) || []).length, 2, '左右边纵向虚线（180deg）两条');
   assert.ok(/background-repeat:\s*repeat-x,\s*repeat-x,\s*repeat-y,\s*repeat-y/.test(ants[1]), '上/下 repeat-x、左/右 repeat-y');
   assert.ok(/background-size:\s*14px 2px,\s*14px 2px,\s*2px 14px,\s*2px 14px/.test(ants[1]), '周期 14px、线宽 2px');
-  assert.ok(/animation:\s*qgo-march/.test(QGO_CSS), '巡边动画 qgo-march 必须被引用（主按钮 hover / 金额按钮常开）');
+  assert.ok(/animation:\s*var\(--qgo-march-name,\s*qgo-march\)\s*var\(--qgo-march-dur,\s*0\.7s\)\s*linear\s*infinite/.test(QGO_CSS),
+    '巡边动画走 --qgo-march-name / --qgo-march-dur（默认 qgo-march 0.7s）—— 主按钮 hover / 金额按钮常开');
+  // 速度与方向分档（2026-12-28 定案）：装配 顺时针最快 < 购买 0.7s < 取消装配 逆时针最慢
+  const equipDur = Number((/\.qgo-act-equip\s*\{[^}]*--qgo-march-dur:\s*([\d.]+)s/.exec(QGO_CSS) || [0, 0])[1]);
+  const buyDur = Number((/\.qgo-act-buy\s*\{[^}]*--qgo-march-dur:\s*([\d.]+)s/.exec(QGO_CSS) || [0, 0])[1]);
+  const unDur = Number((/\.qgo-act-equip\.qgo-btn-unequip\s*\{[^}]*--qgo-march-dur:\s*([\d.]+)s/.exec(QGO_CSS) || [0, 0])[1]);
+  assert.ok(equipDur > 0 && buyDur > 0 && equipDur < buyDur, '装配虚线必须比购买快（' + equipDur + 's vs ' + buyDur + 's）');
+  assert.ok(unDur > buyDur, '已装配（取消装配）必须比购买更慢（' + unDur + 's vs ' + buyDur + 's）');
+  assert.ok(/\.qgo-act-equip\s*\{[^}]*--qgo-march-name:\s*qgo-march;/.test(QGO_CSS), '装配 = 顺时针 qgo-march');
+  assert.ok(/\.qgo-act-buy\s*\{[^}]*--qgo-march-name:\s*qgo-march;/.test(QGO_CSS), '购买 = 顺时针 qgo-march');
+  assert.ok(/\.qgo-act-equip\.qgo-btn-unequip\s*\{[^}]*--qgo-march-name:\s*qgo-march-rev;/.test(QGO_CSS), '取消装配必须逆时针（qgo-march-rev）');
+  const rev = /@keyframes\s+qgo-march-rev\s*\{([\s\S]*?)\n\}/.exec(QGO_CSS);
+  assert.ok(rev, '必须有逆时针关键帧 qgo-march-rev');
+  const rTo = (/\bto\s*\{([^}]*)\}/.exec(rev[1]) || [0, ''])[1];
+  assert.ok(/-14px 0/.test(rTo) && /14px 100%/.test(rTo) && /0 14px/.test(rTo) && /100% -14px/.test(rTo),
+    'qgo-march-rev 四层位移必须 = 上 −x / 下 +x / 左 +y / 右 −y（= 顺时针取反，逆时针绕行）');
+  assert.ok(/classList\.toggle\('qgo-btn-unequip',\s*equipped\)/.test(QGO_JS),
+    'JS 必须在已装配时给装配钮切上 qgo-btn-unequip（逆时针档的开关）');
 
   assert.ok(!/repeating-linear-gradient\(\s*45deg/.test(QGO_CSS), '禁回 45° 斜纹整体平移（直线平移≠顺时针绕行）');
   assert.ok(!/@keyframes\s+qgo-ants/.test(QGO_CSS), '旧 qgo-ants 必须已删除（唯一实现 = qgo-march）');

@@ -232,6 +232,7 @@
       if (bEq) {
         bEq.textContent = equipped ? _i('shell.qgo.unequip', '取消装配') : _i('shell.qgo.equip', '装配');
         bEq.classList.toggle('qgo-btn-equip', !equipped);
+        bEq.classList.toggle('qgo-btn-unequip', equipped);
       }
     }
     var chk = card.querySelector('.qgo-check');
