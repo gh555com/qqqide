@@ -359,9 +359,14 @@ test('qgo ⑥：卡片等比缩 1/3（380×100）· 两行字占满行高 · 按
   assert.ok(!/@keyframes\s+qgo-ants/.test(QGO_CSS), '旧 qgo-ants 必须已删除（唯一实现 = qgo-march）');
   const amt = /\.qgo-amt\s*\{([^}]*)\}/.exec(QGO_CSS);
   assert.ok(amt && /border:\s*0/.test(amt[1]), '金额按钮同款：无 border，虚线走 ::before 四边带');
-  // 金额按钮属「购买」系：玫紫底 + 玫粉字 + 玫虚线（与 .qgo-act-buy 同色系，禁回金色）
-  assert.ok(/--qgo-ants:\s*#ff9ede/.test(amt[1]), '金额按钮虚线必须是购买系玫色 #ff9ede');
-  assert.ok(/color:\s*#ffcdf2/.test(amt[1]) && !/color:\s*#ffe2a6/.test(amt[1]), '金额按钮字色必须是购买系玫粉 #ffcdf2（禁金色字）');
+  // 色系（2026-12-28 定案翻转）：装配系 = 玫紫 #ff9ede / 购买系（含金额按钮）= 金 #ffd27a
+  const eqBlock = (/\.qgo-act-equip\s*\{([^}]*)\}/.exec(QGO_CSS) || [0, ''])[1];
+  const buyBlock = (/\.qgo-act-buy\s*\{([^}]*)\}/.exec(QGO_CSS) || [0, ''])[1];
+  assert.ok(/--qgo-ants:\s*#ff9ede/.test(eqBlock) && /--qgo-ink:\s*#ffcdf2/.test(eqBlock), '装配必须是玫紫系（#ff9ede / #ffcdf2）');
+  assert.ok(/--qgo-ants:\s*#ffd27a/.test(buyBlock) && /--qgo-ink:\s*#ffe2a6/.test(buyBlock), '购买必须是金色系（#ffd27a / #ffe2a6）');
+  // 金额按钮属「购买」系：墨金底 + 暖金字 + 金虚线（与 .qgo-act-buy 同一套色，禁回玫紫）
+  assert.ok(/--qgo-ants:\s*#ffd27a/.test(amt[1]), '金额按钮虚线必须是购买系金色 #ffd27a');
+  assert.ok(/color:\s*#ffe2a6/.test(amt[1]) && !/color:\s*#ffcdf2/.test(amt[1]), '金额按钮字色必须是购买系暖金 #ffe2a6（禁玫粉字）');
   assert.ok(/\.qgo-amt:disabled::before\s*\{[^}]*animation:\s*none/.test(QGO_CSS), '金额按钮 disabled 停巡边');
   // 走马灯无条件滚：Windows 关「动画效果」时 Chromium 报 prefers-reduced-motion: reduce →
   // 旧 CSS 的 @media 把虚线停了 = 用户报「边框不滚动」的根因（实测 reduce=true 时 animationName=none）。
