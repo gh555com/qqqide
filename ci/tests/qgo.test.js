@@ -464,3 +464,28 @@ test('qgo ⑩：与 AI 视口下拉共存 —— 中心提层 + 点击白名单 
   card.querySelector('.qgo-act-buy').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   assert.strictEqual(st.closed, 1, '点购买开大卡前先收掉下拉');
 });
+
+test('qgo ⑪：首次展开不说「你刚来过」· 来过之后才说 · 两枚主按钮上下留白', async () => {
+  assert.ok(/skipLineOnFirstOpen:\s*2/.test(QGO_JS), 'GOS 必须登记 skipLineOnFirstOpen（首次展开跳过「你刚来过」）');
+  assert.ok(/qqq\.qgo\.seen\./.test(QGO_JS), '首次判定必须有持久标记（localStorage qqq.qgo.seen.<id>）');
+  const actsRule = /\.qgo-acts\s*\{([^}]*)\}/.exec(QGO_CSS);
+  const gap = Number((/gap:\s*(\d+)px/.exec(actsRule[1]) || [0, 0])[1]);
+  assert.ok(gap >= 10 && gap <= 16, '两枚主按钮上下要隔开一点（gap 7 → 11，实际 ' + gap + '）');
+
+  const { w, d, btn } = boot();
+  w.Math.random = () => 0.99;   // 三句都可选时 → 必落第 3 句「你刚来过」
+  if (d.readyState === 'loading') await new Promise((r) => d.addEventListener('DOMContentLoaded', r));
+  await tick(20);
+  btn.dispatchEvent(new w.MouseEvent('mouseenter'));
+  const card = d.querySelector('.qgo-card');
+  const first = card.querySelector('.qgo-line').textContent;
+  assert.ok(first.indexOf('你刚来过') < 0, '第一次展开不得说「你刚来过」（那时根本没人来过）：' + first);
+  assert.strictEqual(w.localStorage.getItem('qqq.qgo.seen.muya'), '1', '展开后必须记下来过');
+
+  // 出框 → 收起 → 再展开：这次「你刚来过」才成立
+  d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 10, clientY: 10 }));
+  await tick(1100);
+  assert.ok(!d.getElementById('qgo-center').classList.contains('qgo-open'), '出框满 1s 应收起');
+  btn.dispatchEvent(new w.MouseEvent('mouseenter'));
+  assert.ok(card.querySelector('.qgo-line').textContent.indexOf('你刚来过') >= 0, '来过之后再展开才说「你刚来过」');
+});

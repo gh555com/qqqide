@@ -36,6 +36,7 @@
       banner: 'goods/皮肤/暮雅/assets/涂装中心卡片背景.png',
       lines: ['shell.qgo.muya.l1', 'shell.qgo.muya.l2', 'shell.qgo.muya.l3'],
       skipLineWhenEquipped: 1,   // 已装配时不说第 2 句（「你会跟我连接吗？」）
+      skipLineOnFirstOpen: 2,    // 第一次 hover 不说第 3 句（「你刚来过」——那之前根本没人来过）
       email: 'ky@gh555.com',
     },
   ];
@@ -131,6 +132,13 @@
   var _hideTimer = 0;
   var MIN_VISIBLE_MS = 1000; // 中心至少显示 1s：指针划走也不立刻收
   var _lines = {};          // goId -> 本次展开选中的对白下标（每次展开重掷）
+  var SEEN_KEY = 'qqq.qgo.seen.';   // + goId：是否已经展开过（首次用的那句「你刚来过」只在来过之后才成立）
+  function _seenRead(goId) {
+    try { return window.localStorage.getItem(SEEN_KEY + goId) === '1'; } catch (_) { return false; }
+  }
+  function _seenMark(goId) {
+    try { window.localStorage.setItem(SEEN_KEY + goId, '1'); } catch (_) { }
+  }
   var _boards = {};         // goId -> { at, sponsors, total_ge }
   var _boardPending = {};
   var _modalOverlay = null;
@@ -191,16 +199,22 @@
     return card;
   }
 
+  function _lineAllowed(go, idx, equipped) {
+    if (equipped && typeof go.skipLineWhenEquipped === 'number' && idx === go.skipLineWhenEquipped) return false;
+    if (!_seenRead(go.id) && typeof go.skipLineOnFirstOpen === 'number' && idx === go.skipLineOnFirstOpen) return false;
+    return true;
+  }
+
   function lineText(go, equipped) {
     var idx = _lines[go.id];
+    if (typeof idx === 'number' && !_lineAllowed(go, idx, equipped)) idx = undefined;
     if (typeof idx !== 'number') {
-      idx = Math.floor(Math.random() * go.lines.length);
-      _lines[go.id] = idx;
+      var pick = [];
+      for (var i = 0; i < go.lines.length; i++) if (_lineAllowed(go, i, equipped)) pick.push(i);
+      if (!pick.length) pick = [0];
+      idx = pick[Math.floor(Math.random() * pick.length)];
     }
-    if (equipped && typeof go.skipLineWhenEquipped === 'number' && idx === go.skipLineWhenEquipped && go.lines.length > 1) {
-      idx = (idx + 1) % go.lines.length;
-      _lines[go.id] = idx;
-    }
+    _lines[go.id] = idx;
     var key = go.lines[idx];
     return _i(key, LINE_FALLBACK[key] || '');
   }
@@ -368,6 +382,7 @@
     // 每次展开：重掷对白（「每一次展开卡片时随机打印一句话」）
     for (var i = 0; i < GOS.length; i++) delete _lines[GOS[i].id];
     repaintAll();
+    for (var s = 0; s < GOS.length; s++) _seenMark(GOS[s].id);   // 本次已展开过 → 下次起「你刚来过」才成立
     document.documentElement.classList.add('qgo-open');
     positionCenter();
     _center.classList.add('qgo-open');
