@@ -9,7 +9,7 @@
 //   2. SSE 流式解析：区分 content / tool_calls / billing
 //   3. 若响应含 tool_calls → 并行执行工具 → 结果推入对话 → 回到步骤 1
 //   4. 若响应含 content → 展示给用户，结束
-//   5. 最多 200 次迭代，超限强制要求最终回答
+//   5. 最多 260 次迭代，超限强制要求最终回答
 //
 // 回调：
 //   onToken(content)       — 流式文本增量
@@ -201,6 +201,7 @@ var AgentLoop = (function () {
         // ★ 上下文快照：诊断模型缓存命中/未命中根因
         this._lastSentSnapshot = null;   // { msgCount, prefixHash, firstMsgKeys, lastMsgKeys }
         this._lastCacheDiag = null;      // { prevHash, currHash, firstDiffIdx, diffReason, prevMsgKeys, currMsgKeys }
+        this._gwRestartSince = 0;        // ★ 一键部署容忍窗口锚（agent-gateway.js GW_RESTART_TOLERANCE_MS）
     }
 
     // ═══ 楼运行态：唯一写入通道 ═══
@@ -500,7 +501,7 @@ var AgentLoop = (function () {
                 break;
             case 'watchdog_stream': parts.push(_qq('ai.diag.watchdog', 'SSE流90秒无数据(连接假死)')); break;
             case 'deadline': parts.push(_qq('ai.diag.deadline', '请求90秒无响应(超时)')); break;
-            case 'max_iter': parts.push(_qq('ai.diag.maxIter', '达到最大迭代次数(200)')); break;
+            case 'max_iter': parts.push(_qq('ai.diag.maxIter', '达到最大迭代次数(260)')); break;
             default:
                 if (this._lastHttpStatus) parts.push(_qq('ai.diag.httpStatus', 'HTTP {0}错误', { 0: this._lastHttpStatus }));
                 break;
@@ -780,7 +781,7 @@ var AgentLoop = (function () {
         var tier = opts.tier || TIER_PRO;
         self._lastTier = tier;  // ★ 记录当前等级，压缩时复用
         self._log('◆ ' + tier.label);
-        var maxIterations = 200;
+        var maxIterations = 260;
         // ★ 引导续行标记：确认回复一旦写进会话（请求尾 = assistant），下一间 house 的请求副本
         //   要追一条 user 续行指令（不写会话）——否则模型把「确认」当本轮答复、纯文本收尾，
         //   被同一条 final 判据当场收掉楼层（全库 22/313 = 7% 实锤，q297 f95 典型）。
@@ -809,6 +810,7 @@ var AgentLoop = (function () {
         self._ctxOverflow = null;        // ★ 每层楼重置：上游 400 精确数字暂存（待精确重试）
         self._lastCtxOverflow = null;    // ★ 每层楼重置：诊断快照
         self._exitReason = '';         // ★ 每层楼重置：防 _buildDiagnosis 误报上楼层原因
+        self._gwRestartSince = 0;      // ★ 每层楼重置：一键部署容忍窗口锚（新楼层重新计时）
         self._floorFatal = false;      // ★ 每层楼重置
         self._noNlRepairDone = false;  // ★ 每层楼重置：NO-NL 自动重排屋（2026-09-08 q242 f158 根治）每层最多一次
         // ★ 楼层边界 = 引导窗口边界（最后一道结构性防线）：新楼层绝不继承上一楼层未消费的引导。
@@ -975,6 +977,14 @@ var AgentLoop = (function () {
                             _aiDiv4._guideMarker = null;
                         }
                     }
+                    // ★ 确认回合失败不得带走整层：网关对非重试类 HTTP（400/422）会把 _sendTerminated 置真，
+                    //   而这里语义是「确认失败不阻塞、原文已入会话、楼层继续」——不清旗标的话 continue 会
+                    //   直接退出 while → 整层只剩一句「楼层异常中断」（q478 f134 实锤：引导原文带词库词 →
+                    //   入站 400 → 确认回合 400 → 楼层被判死）。终端态（402/401）不在此列。
+                    if (self._sendTerminated && (self._lastGatewayError === 0 || self._lastGatewayError === 400 || self._lastGatewayError === 422)) {
+                        self._sendTerminated = false;
+                        self._lastGatewayError = 0;
+                    }
                     // 确认回合结束 → 恢复被延迟的最终回复（若有）
                     onGuideAckDone();
                     // ★ 引导模式主动解除：确认处理完毕必须恢复普通流式渲染，否则 _doStreamRender 的
@@ -1048,7 +1058,8 @@ var AgentLoop = (function () {
                 if (!response) {
                     // ★ 网络中断自动重试 (SSE droppage, 非 HTTP 错误码)
                     // ─ 网关内部已用完 3次/线 ×2线 的重试，agent-loop 再兜底 3 次
-                    if (!self._lastGatewayError) {
+                    // ★ 一键部署容忍已用尽（_gwRestartExpired）→ 不再外层重试：否则 40s 窗口 ×4 叠加成 2 分钟+
+                    if (!self._lastGatewayError && !_gwRestartExpired(self)) {
                         opts._netRetryCount = (opts._netRetryCount || 0) + 1;
                         if (opts._netRetryCount <= 3) {
                             var _wait = 3000 * opts._netRetryCount;
@@ -1094,6 +1105,9 @@ var AgentLoop = (function () {
                         && ContentGateway.HttpError.isAutoRepairable(self._lastGatewayError) && (opts._repairCount || 0) < 3) {
                         opts._repairCount = (opts._repairCount || 0) + 1;
                         self._lastGatewayError = 0;
+                        // ★ 三条修复分支的 continue 必须同时清 _sendTerminated（网关对 HTTP 400 置真的终态旗）：
+                        //   不清 → 下一轮 while 判据 !self._sendTerminated 立刻失败 → 修复白做、循环直接退出，
+                        //   楼层只剩一句「楼层异常中断」（真因 400 反被兜底句盖掉）。
                         // ★ 推理回传真因（上游原文点名 reasoning_content）→ 精确修复：摘掉本轮
                         //   缺 reasoning 的 assistant 消息（非破坏：不动历史、不动已完成 tool 往返）
                         if (/reasoning/i.test(self._lastUpstreamErrorText || '') && typeof self._repairReasoninglessAssistants === 'function') {
@@ -1103,6 +1117,7 @@ var AgentLoop = (function () {
                                 self._floorOnErrorCalled = false;
                                 self._lastGatewayMessage = '';
                                 self._lastUpstreamErrorText = '';
+                                self._sendTerminated = false;
                                 opts._netRetryCount = 0;
                                 continue;
                             }
@@ -1118,6 +1133,7 @@ var AgentLoop = (function () {
                             maxIterations++;
                             self._floorOnErrorCalled = false;
                             self._lastGatewayMessage = '';
+                            self._sendTerminated = false;
                             opts._netRetryCount = 0;
                             continue;
                         }
@@ -1137,6 +1153,7 @@ var AgentLoop = (function () {
                             maxIterations++;
                             self._floorOnErrorCalled = false;
                             self._lastGatewayMessage = '';
+                            self._sendTerminated = false;
                             opts._netRetryCount = 0;  // ★ reset after repair
                             continue;
                         }
@@ -1203,6 +1220,18 @@ var AgentLoop = (function () {
                     }
                     // ★ SSE 服务端错误截断：内容不完整，推入 conversation 但触发 fatal（非正常 onDone）
                     if (response._truncatedByError) {
+                        // ★ 一键部署容忍（2026-12-27）：code 0 = 连接被切断（不是上游报错事件；一键 deploy 重启 dgs
+                        //   会把在飞流掐断）→ 不判楼层死：等 2.5s 原样重试本间 house（与网关 502/传输容忍共用 40s 窗口锚）。
+                        //   已流出的半截预览留在屏上，重试成功的终稿由 onDone 整块覆盖；半截不进会话。
+                        if (!response._sseErrorCode && _gwRestartTolerate(self)) {
+                            self._log('⏳ stream cut mid-house (server restarting?) — retry in ' + (GW_RESTART_RETRY_MS / 1000) + 's [' + Math.round((Date.now() - self._gwRestartSince) / 1000) + 's/' + (GW_RESTART_TOLERANCE_MS / 1000) + 's]');
+                            if (typeof self._writeFileLog === 'function') self._writeFileLog('⏳ SSE cut deploy-tolerance retry ' + Math.round((Date.now() - self._gwRestartSince) / 1000) + 's/' + (GW_RESTART_TOLERANCE_MS / 1000) + 's floor=' + self._ctx.totalFloors + ' house=' + (self._houseIndex || '?'));
+                            _livePhaseSet(self, 'network');
+                            await new Promise(function (r) { setTimeout(r, GW_RESTART_RETRY_MS); });
+                            if (self._stopState !== 'sending') return null;
+                            maxIterations++;  // 不消耗迭代配额
+                            continue;
+                        }
                         var _bill = self._lastBilling; self._lastBilling = null;
                         var _cd = self._lastCacheDiag; self._lastCacheDiag = null;
                         if (!_bill) self._log('⚠ ghost house: no billing data for house #' + self._houseIndex + ' (truncated final)');
@@ -1454,7 +1483,7 @@ var AgentLoop = (function () {
             if (maxIterations <= 0) {
                 self._houseIndex++;
                 var _hFinalStart = Date.now();
-                self._log('⚠ max iterations (200) reached, forcing final answer');
+                self._log('⚠ max iterations (260) reached, forcing final answer');
                 self.conversation.push({ role: 'user', content: '[System: You have used all available tool calls. Now give your final answer based on what you have gathered so far. Be concise.]', _floor: self._ctx.totalFloors });
                 var finalResp = await self._callGateway(self.conversation, {
                     token: token, onToken: onToken, onReasoning: onReasoning,
@@ -1499,15 +1528,17 @@ var AgentLoop = (function () {
                     return finalResp.content;
                 }
                 // 强制回答也失败 → 优雅降级，不丢上下文
-                var _exhaustedMsg = (typeof _qq === 'function') ? _qq('ai.exhaustedMsg', '⚠ 已达到最大工具调用次数 (200)，但 AI 未能生成最终回答。对话上下文已保留，你可以继续提问。') : '⚠ 已达到最大工具调用次数 (200)，但 AI 未能生成最终回答。对话上下文已保留，你可以继续提问。';
+                var _exhaustedMsg = (typeof _qq === 'function') ? _qq('ai.exhaustedMsg', '⚠ 已达到最大工具调用次数 (260)，但 AI 未能生成最终回答。对话上下文已保留，你可以继续提问。') : '⚠ 已达到最大工具调用次数 (260)，但 AI 未能生成最终回答。对话上下文已保留，你可以继续提问。';
                 self.conversation.push({ role: 'assistant', content: _exhaustedMsg, _floor: self._ctx.totalFloors });
                 self._floorCompletedCleanly = true;  // ★ 看门狗：已给出降级消息
                 await onDone(_exhaustedMsg, self._floorTiming);
                 return _exhaustedMsg;
             }
 
-            // 不应到达这里，但兜底
-            self._lastGatewayMessage = (typeof _qq === 'function') ? _qq('ai.floorAbortedMsg', '⚠️ 楼层异常中断，对话已保存。') : '⚠️ 楼层异常中断，对话已保存。';
+            // 不应到达这里，但兜底（有真因就保留真因：旧实现无条件覆盖成通用句，400/网络真因被吞）
+            if (!self._lastGatewayMessage) {
+                self._lastGatewayMessage = (typeof _qq === 'function') ? _qq('ai.floorAbortedMsg', '⚠️ 楼层异常中断，对话已保存。') : '⚠️ 楼层异常中断，对话已保存。';
+            }
             if (!self._floorOnErrorCalled && self._stopState === 'sending') {
                 self._floorFatal = true;
                 onError(self._lastGatewayMessage);

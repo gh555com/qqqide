@@ -1366,7 +1366,7 @@ async function _executeSend(intent) {
                 var _capLog = agent.errLog(_capErrFloor);
                 if (_capLog.length === 0) _capLog.push({ time: _capTs, reason: _capReason });
                 // ★ 闭环：_error 消息入 conversation（重启后磁盘重建红框，与 onError 同款）
-                agent.conversation.push({ role: 'assistant', content: _capReason, _error: true, _floor: agent._currentFloorNum, _errorTime: _capTs });
+                agent.conversation.push({ role: 'assistant', content: _capReason, _error: true, _floor: _capErrFloor, _errorTime: _capTs });   // ★ 与 errLog 同楼层：否则重启重建的红框会搬家
                 if (typeof _renderQuestErrorBox === 'function') _renderQuestErrorBox(agent, null, _capErrFloor);
             } catch (_) { }
             if (qid && typeof _unregisterBuilding === 'function') _unregisterBuilding(qid);
@@ -1720,7 +1720,7 @@ async function _executeSend(intent) {
                         role: 'assistant',
                         content: msg,
                         _error: true,
-                        _floor: agent._currentFloorNum,
+                        _floor: _errFloorNum,   // ★ 与红框同一楼层号（恢复楼失败也垒到 origin 红框）——旧写 _currentFloorNum，重启后红框搬到新楼层且永不回收
                         _errorTime: _ts  // ★ V9 fix: 时间戳持久化，重启后红框显示精确时间
                     });
                     agent._deferredUserEl = null;

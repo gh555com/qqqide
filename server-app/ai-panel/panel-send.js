@@ -436,10 +436,14 @@ async function _attemptRecoverySendNewFloor(questId, agent, linkEl) {
 
     // ★ 恢复消息：含错误历史让 AI 看到中断原因（含时间戳）
     var _recoveryText = (typeof _i === 'function') ? _i('ai.recoverPrefix', '网络恢复重连。此前楼层中断记录：') : '网络恢复重连。此前楼层中断记录：';
+    // ★ 只取本次中断事件涉及的楼层（origin 及其之后的恢复楼层）：_questErrorState 里还留着
+    //   历史上早已封顶的旧楼层（f13 的 http_502 就那样串进了 34 天后的恢复文案）。
     var _allLogs2 = [];
     var _errAll = agent._questErrorState || {};
-    for (var _fn2 in _errAll) {
-        var _fl2 = (_errAll[_fn2] && _errAll[_fn2].log) || [];
+    var _originFn = agent._recoveryOriginFloor || agent._currentFloorNum || 0;
+    var _errFloorKeys = Object.keys(_errAll).map(Number).filter(function (n) { return n >= _originFn; }).sort(function (a, b) { return a - b; });
+    for (var _k2 = 0; _k2 < _errFloorKeys.length; _k2++) {
+        var _fl2 = (_errAll[_errFloorKeys[_k2]] && _errAll[_errFloorKeys[_k2]].log) || [];
         for (var _ei = 0; _ei < _fl2.length; _ei++) {
             _allLogs2.push(_fl2[_ei]);
         }

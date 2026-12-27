@@ -6,6 +6,35 @@
 // 依赖：AgentLoop（由 agent-loop.js 定义），GATEWAY_URL（由 system-prompt.js 定义）
 // ============================================================================
 
+// ═══ 一键部署容忍窗口（2026-12-27）═══
+// 背景：一键 deploy 最后一步 `systemctl restart dgs`（关停看门狗 ≤18s + 启动）→ 全站 ~20s 不可用：
+//   nginx 对 /api/v3/ai/chat 回 502；在飞 SSE 连接被切断。
+//   旧行为：502 走「线路切换」——两条线（direct-cn / cnk）解析到同一台机器，切=空转 + 弹两次提示，
+//   6 秒内耗尽两次切换就报「所有线路均未可达」把楼层 fatal；在飞流被切且已有正文 → 直接 fatal。
+//   实测：每次一键部署，正在建楼的楼层几乎必中断，用户得手工点「继续任务」。
+//   现规则：「服务器暂时不在」（502/503/504、传输层失败、流被切断 code=0）在 40s 窗口内按
+//   「等待」处理：每 2.5s 原样重试，不消耗 retry / 线路切换预算（也不弹线路切换提示）；
+//   窗口耗尽 → 落回原有终态（该报错报错）。窗口锚 = ag._gwRestartSince（跨 agent-loop 重试共享），
+//   拿到完整响应即清，每层楼开头复位；用户 Stop 在每次等待后立即生效。
+var GW_RESTART_TOLERANCE_MS = 40000;
+var GW_RESTART_RETRY_MS = 2500;
+
+// 容忍窗口：首次调用即起锚；仍在窗口内 → true（窗口已过 → false，落回原逻辑）
+function _gwRestartTolerate(ag) {
+    if (!ag._gwRestartSince) ag._gwRestartSince = Date.now();
+    return (Date.now() - ag._gwRestartSince) < GW_RESTART_TOLERANCE_MS;
+}
+
+// 窗口已耗尽（有锚且超时）→ true：agent-loop 用它跳过外层无意义重试，防 40s×N 叠加
+function _gwRestartExpired(ag) {
+    return !!(ag._gwRestartSince && (Date.now() - ag._gwRestartSince) >= GW_RESTART_TOLERANCE_MS);
+}
+
+// 传输层失败（连接被拒/重置/断开、流被切断）——服务器不在的典型表现；业务/鉴权错误不算
+function _gwIsTransportErr(msg) {
+    return /Failed to fetch|NetworkError|network error|ERR_[A-Z0-9_]+|Stream interrupted|connection (?:refused|reset|closed|lost)|socket hang up/i.test(String(msg || ''));
+}
+
 // ═══ 上游等待可视化（2026-10-01 A 方案：聚合细条）═══
 // 背景：上游高峰期 TTFB 可达 15min，服务器每 25s 心跳保活 → 客户端三道防线全被合法绕过
 //   → 楼层"假死"：钟在走、无报错、无输出（多客户机实锤）。本模块纯展示零副作用：
@@ -506,6 +535,19 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
                     _serverMsg = _json.error || _json.message || '';
                     if (_serverMsg && _serverMsg.length > 120) _serverMsg = _serverMsg.substring(0, 120) + '…';
                 } catch (_) { }
+                // ★ 一键部署容忍：502/503/504 = 服务器正在重启（停启 ≈20s）→ 窗口内原样重试，
+                //   不切线路（两线同机，切了也白切 + 弹提示）、不耗 retry 预算；窗口耗尽才落回下方原终态。
+                //   BYOK 直连用户端点不在此列（那是用户侧服务，不是我们的部署窗）。
+                if (!_isByok && ContentGateway.HttpError.isGatewayDown(resp.status) && _gwRestartTolerate(self)) {
+                    var _tolElapsed1 = Math.round((Date.now() - self._gwRestartSince) / 1000);
+                    self._log('⏳ gateway ' + resp.status + ' (server restarting?) — retry in ' + (GW_RESTART_RETRY_MS / 1000) + 's [' + _tolElapsed1 + 's/' + (GW_RESTART_TOLERANCE_MS / 1000) + 's]');
+                    if (typeof self._writeFileLog === 'function') self._writeFileLog('⏳ GW ' + resp.status + ' deploy-tolerance retry ' + _tolElapsed1 + 's/' + (GW_RESTART_TOLERANCE_MS / 1000) + 's floor=' + (self._ctx ? self._ctx.totalFloors : '?'));
+                    clearTimeout(_fetchDeadline);
+                    await new Promise(function (r) { setTimeout(r, GW_RESTART_RETRY_MS); });
+                    if (self._stopCtrl.signal.aborted) { clearTimeout(_fetchDeadline); return null; }
+                    retry = -1;
+                    continue;
+                }
                 // ★ 429 限流：先换 key slot（0 → 1，与 402 同一套机制），换到就重来；
                 //   两把都在限流 → 落入下方普通退避重试（自带密钥无 slot 可换 → 直接退避）
                 if (!_isByok && resp.status === 429 && _keyRotations < MAX_KEY_ROTATIONS && self._questKeySlot === 0) {
@@ -669,6 +711,12 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
             // ★ 实时分段阶段：流结束 → 回本地处理（工具/组装 = 余量）
             _livePhaseSet(self, 'other');
             if (_result) {
+                // ★ 部署容忍收口：拿到完整响应 → 清窗口锚（下一次故障重新计时）
+                if (self._gwRestartSince && !_result._truncatedByError) {
+                    try { self._log('✓ gateway back after ' + Math.round((Date.now() - self._gwRestartSince) / 1000) + 's — floor continues'); } catch (_) { }
+                    if (typeof self._writeFileLog === 'function') self._writeFileLog('✓ GW recovered after ' + Math.round((Date.now() - self._gwRestartSince) / 1000) + 's outage');
+                    self._gwRestartSince = 0;
+                }
                 _result._ttfbMs = _ttfbAccum;
                 _result._streamMs = _result._streamMs || 0;
                 self._synthByokBilling(_result);  // ★ BYOK：从上游 usage 合成详单口径（平台事件缺位时）
@@ -816,6 +864,19 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
                     || msg.indexOf("ERR_CONNECTION_CLOSED") >= 0
                     || msg === 'Failed to fetch'
                     || msg.indexOf('network error') >= 0;
+
+                // ★ 一键部署容忍：传输层失败（连接被拒/重置、流被切断）同样按「服务器暂时不在」处理——
+                //   窗口内原样重试（不切线路、不弹提示）；窗口耗尽才落回下方原逻辑。
+                if (!_isByok && !self._lastGatewayError && _gwIsTransportErr(msg) && _gwRestartTolerate(self)) {
+                    var _tolElapsed2 = Math.round((Date.now() - self._gwRestartSince) / 1000);
+                    self._log('⏳ gateway transport error (' + String(msg).slice(0, 80) + ') — retry in ' + (GW_RESTART_RETRY_MS / 1000) + 's [' + _tolElapsed2 + 's/' + (GW_RESTART_TOLERANCE_MS / 1000) + 's]');
+                    if (typeof self._writeFileLog === 'function') self._writeFileLog('⏳ GW transport deploy-tolerance retry ' + _tolElapsed2 + 's/' + (GW_RESTART_TOLERANCE_MS / 1000) + 's floor=' + (self._ctx ? self._ctx.totalFloors : '?') + ' msg=' + String(msg).slice(0, 80));
+                    _livePhaseSet(self, 'network');
+                    await new Promise(function (r) { setTimeout(r, GW_RESTART_RETRY_MS); });
+                    if (self._stopCtrl.signal.aborted) { clearTimeout(_fetchDeadline); return null; }
+                    retry = -1;
+                    continue;
+                }
 
                 if (retry < MAX_RETRIES) {
                     // ★ HTTP/2 连接级错误：优先切线路（连接池问题不会因重试恢复）

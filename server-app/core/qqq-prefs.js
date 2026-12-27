@@ -523,15 +523,22 @@
     try { pullCloud(); } catch (e) { /* */ }
   }
   // ★ 登录/激活状态变更 → 刷新门与补传（拉取时机=激活刚确认且尚未拉过）
+  //   ★ 只在「激活态真翻转」时才 _emit(null)：该回调吃的是登录态广播（余额/LV 定时拉取、每笔 AI 计费都广播），
+  //     null = 整表重读（相框全量重建 + codelens 重绘）；与偏好无关的广播零重建。
+  var _lastActivated = null;
   try {
     if (window.qqqEntitlement && window.qqqEntitlement.onChange) {
       window.qqqEntitlement.onChange(function () {
+        var act = false;
         try {
-          if (isActivated()) {
+          act = isActivated();
+          if (act) {
             if (!_cloudLoaded) { pullCloud(); }
             _drainDirty();
           }
         } catch (e) { /* */ }
+        if (act === _lastActivated) return;
+        _lastActivated = act;
         _emit(null);
       });
     }

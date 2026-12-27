@@ -933,7 +933,7 @@
             "netFail": "Falha na solicitação de rede: {0}",
             "watchdog": "Fluxo SSE sem dados por 90 segundos (conexão aparentemente travada)",
             "deadline": "Solicitação sem resposta por 90 segundos (tempo limite excedido)",
-            "maxIter": "Número máximo de iterações atingido (200)",
+            "maxIter": "Número máximo de iterações atingido (260)",
             "httpStatus": "Erro HTTP {0}",
             "serverPrefix": "Servidor: {0}",
             "consecutive": "{0} falhas de rede consecutivas",
@@ -1174,7 +1174,7 @@
         "retryExhaustedDetail": "Falha após 3 tentativas — Último erro: {msg}",
         "pathIncompatible": "Caminho contém caracteres incompatíveis. Não é possível anexar",
         "bulletTrunc": "\n\n... [Interrompido no meio, original {0} b] ...\n\n",
-        "exhaustedMsg": "⚠ Atingido o número máximo de chamadas de ferramenta (200), mas a IA não gerou uma resposta final. O contexto da conversa foi preservado. Você pode continuar perguntando.",
+        "exhaustedMsg": "⚠ Atingido o número máximo de chamadas de ferramenta (260), mas a IA não gerou uma resposta final. O contexto da conversa foi preservado. Você pode continuar perguntando.",
         "floorAbortedMsg": "⚠️ Interrupção anormal do nível. Conversa salva.",
         "sseSkipNote": "[Sistema: Detectado que a resposta anterior escreveu a chamada de ferramenta como texto (formato de exibição [A → ...]) em vez de tool_calls nativos. As seguintes ferramentas não foram executadas porque os parâmetros não puderam ser reconstruídos com segurança: {0}. Execute novamente essas ferramentas usando tool_calls nativos ou forneça diretamente a resposta final.]",
         "share": {

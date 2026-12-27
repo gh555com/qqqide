@@ -85,12 +85,20 @@
       this._frameRenderer = window.qqqFrameRenderer;
       this._initialized = true;
 
-      // ★ 偏好变更（性能模式/相框尺寸/放大/文本胶片/水印）→ 全量重建相框
-      //   偏好本体永不落盘（qqq-prefs 铁律），变更只发生在本会话
+      // ★ 偏好变更（性能模式/相框尺寸/放大/文本胶片/水印）→ 重建相框
+      //   ★ 只认影响帧外观的键（= frame-renderer.variantKey 六键）+ null（整表重读）：
+      //     其它键（漫游名/排序/语言…）与相框无关，任何键都清帧缓存 = 每改一次无关偏好全屏相框重建闪一次
+      var FRAME_PREFS = {
+        performanceMode: 1, frameSizeMode: 1, enlargeSmallImages: 1,
+        textSlideColorScheme: 1, textSlideFontSize: 1, removeWatermark: 1,
+      };
       var self = this;
       try {
         if (window.qqqPrefs && window.qqqPrefs.onChange) {
-          window.qqqPrefs.onChange(function () { self._invalidateFrames(); });
+          window.qqqPrefs.onChange(function (key) {
+            if (key !== null && key !== undefined && !FRAME_PREFS[key]) return;
+            self._invalidateFrames();
+          });
         }
       } catch (e) { /* */ }
     },

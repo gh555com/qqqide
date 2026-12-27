@@ -933,7 +933,7 @@
             "netFail": "Fallo en la solicitud de red: {0}",
             "watchdog": "Flujo SSE sin datos durante 90 segundos (conexión aparentemente muerta)",
             "deadline": "Sin respuesta de la solicitud en 90 segundos (tiempo de espera agotado)",
-            "maxIter": "Se alcanzó el número máximo de iteraciones (200)",
+            "maxIter": "Se alcanzó el número máximo de iteraciones (260)",
             "httpStatus": "Error HTTP {0}",
             "serverPrefix": "Servidor: {0}",
             "consecutive": "{0} fallos de red consecutivos",
@@ -1174,7 +1174,7 @@
         "retryExhaustedDetail": "Se reintentó 3 veces sin éxito — Último error: {msg}",
         "pathIncompatible": "La ruta contiene caracteres incompatibles. No se puede adjuntar.",
         "bulletTrunc": "\n\n... [Intermedio truncado, original {0} b] ...\n\n",
-        "exhaustedMsg": "⚠ Se alcanzó el número máximo de llamadas a herramientas (200), pero la IA no generó una respuesta final. El contexto de la conversación se conserva. Puedes continuar preguntando.",
+        "exhaustedMsg": "⚠ Se alcanzó el número máximo de llamadas a herramientas (260), pero la IA no generó una respuesta final. El contexto de la conversación se conserva. Puedes continuar preguntando.",
         "floorAbortedMsg": "⚠️ Interrupción anómala del nivel. La conversación se ha guardado.",
         "sseSkipNote": "[Sistema: Se detectó que la respuesta anterior escribió la llamada a la herramienta como texto (formato de visualización [A → …]) en lugar de tool_calls nativos. Las siguientes herramientas no se ejecutaron porque sus parámetros no pudieron reconstruirse de forma segura: {0}. Vuelve a ejecutar estas herramientas con tool_calls nativos o proporciona directamente la respuesta final.]",
         "share": {

@@ -933,7 +933,7 @@
             "netFail": "Yêu cầu mạng thất bại: {0}",
             "watchdog": "Luồng SSE không có dữ liệu trong 90 giây (kết nối treo giả)",
             "deadline": "Yêu cầu không phản hồi trong 90 giây (hết thời gian chờ)",
-            "maxIter": "Đạt số lần lặp tối đa (200)",
+            "maxIter": "Đạt số lần lặp tối đa (260)",
             "httpStatus": "Lỗi HTTP {0}",
             "serverPrefix": "Phía máy chủ: {0}",
             "consecutive": "{0} lần lỗi mạng liên tiếp",
@@ -1174,7 +1174,7 @@
         "retryExhaustedDetail": "Đã thử lại 3 lần nhưng vẫn không thành công — Lỗi gần nhất: {msg}",
         "pathIncompatible": "Đường dẫn chứa ký tự không tương thích, không thể đính kèm",
         "bulletTrunc": "\n\n... [Phần giữa đã bị cắt ngắn, gốc {0} b] ...\n\n",
-        "exhaustedMsg": "⚠ Đã đạt số lần gọi công cụ tối đa (200), nhưng AI không thể tạo ra câu trả lời cuối cùng. Ngữ cảnh hội thoại đã được giữ lại, bạn có thể tiếp tục đặt câu hỏi.",
+        "exhaustedMsg": "⚠ Đã đạt số lần gọi công cụ tối đa (260), nhưng AI không thể tạo ra câu trả lời cuối cùng. Ngữ cảnh hội thoại đã được giữ lại, bạn có thể tiếp tục đặt câu hỏi.",
         "floorAbortedMsg": "⚠️ Tầng bị gián đoạn bất thường, hội thoại đã được lưu.",
         "sseSkipNote": "[System: Phát hiện phản hồi trước đó viết lệnh gọi công cụ dưới dạng văn bản ([A → …] định dạng hiển thị) thay vì tool_calls gốc. Các công cụ sau không được thực thi do không thể xây dựng lại tham số một cách an toàn: {0}. Vui lòng thực thi lại các công cụ này bằng tool_calls gốc, hoặc đưa ra câu trả lời cuối cùng trực tiếp.]",
         "share": {

@@ -182,7 +182,20 @@
   // ---- Tab deleted state (file removed from disk) ----
   function _setTabDeleted(filePath, deleted) {
     filePath = _fp(filePath);   // ★ 路径归一（2026-09-26）
-    _deletedPaths[filePath] = !!deleted;
+    var d = !!deleted;
+    // ★ 快路径：状态未变，零 DOM 写（外部修改轮询每 5s 无条件调一次本函数——旧实现每次都重写 tab 标题 textContent）
+    if (_deletedPaths[filePath] === d) {
+      var same = true;
+      for (const grp of groups) {
+        if (grp.type !== 'file') continue;
+        for (const t of grp.tabs) {
+          if (t.filePath === filePath && !!t.deleted !== d) { same = false; break; }
+        }
+        if (!same) break;
+      }
+      if (same) return;
+    }
+    _deletedPaths[filePath] = d;
     // Update all tabs with this filePath
     for (const grp of groups) {
       if (grp.type !== 'file') continue;

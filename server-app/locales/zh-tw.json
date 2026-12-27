@@ -933,7 +933,7 @@
             "netFail": "網路請求失敗: {0}",
             "watchdog": "SSE 串流 90 秒無資料 (連線假死)",
             "deadline": "請求 90 秒無回應 (逾時)",
-            "maxIter": "達到最大迭代次數 (200)",
+            "maxIter": "達到最大迭代次數 (260)",
             "httpStatus": "HTTP {0} 錯誤",
             "serverPrefix": "伺服器端: {0}",
             "consecutive": "連續 {0} 次網路失敗",
@@ -1174,7 +1174,7 @@
         "retryExhaustedDetail": "已重試 3 次仍未成功 — 最近錯誤：{msg}",
         "pathIncompatible": "路徑含不相容字元，無法附加",
         "bulletTrunc": "\n\n... [中間已截斷, 原始 {0} b] ...\n\n",
-        "exhaustedMsg": "⚠ 已達到最大工具呼叫次數 (200)，但 AI 未能生成最終回答。對話上下文已保留，你可以繼續提問。",
+        "exhaustedMsg": "⚠ 已達到最大工具呼叫次數 (260)，但 AI 未能生成最終回答。對話上下文已保留，你可以繼續提問。",
         "floorAbortedMsg": "⚠️ 樓層異常中斷，對話已儲存。",
         "sseSkipNote": "[System: 檢測到上一條回覆把工具呼叫寫成了文字（[A → …] 顯示格式）而非原生 tool_calls。以下工具因參數無法安全重建而未執行: {0}。請用原生 tool_calls 重新執行這些工具，或直接給出最終答案。]",
         "share": {
