@@ -283,7 +283,9 @@ test('qgo ⑥：卡片等比缩 1/3（380×100）· 两行字占满行高 · 两
   assert.ok(line, '.qgo-line 规则必须存在');
   const lfs = Number((/font-size:\s*(\d+)px/.exec(line[1]) || [0, 0])[1]);
   const lh = Number((/line-height:\s*(\d+)px/.exec(line[1]) || [0, 0])[1]);
-  assert.ok(lfs >= 16 && lfs <= 24, '对白字号：30px 用户判太大 → 调小到 20px（实际 ' + lfs + '）');
+  assert.ok(lfs >= 14 && lfs <= 18, '对白字号：20px 仍偏大 → 再小一档到 17px（实际 ' + lfs + '）');
+  const lfw = (/font-weight:\s*(\d+)/.exec(line[1]) || [0, ''])[1];
+  assert.strictEqual(lfw, '400', '上行对白不加粗（font-weight 400）');
   assert.ok(lh > 0 && Math.abs(lh * 2 - (ch - 14)) <= 4, '两行行高 ≈ 卡片内高（每行 ≈ 上下 ÷ 2）：' + lh + '×2 vs ' + ch);
   assert.ok(!/padding-right/.test(line[1]), '对白行不再给按钮让位（按钮已改居中浮层）');
   const foot = /\.qgo-foot\s*\{([^}]*)\}/.exec(QGO_CSS);
@@ -292,13 +294,14 @@ test('qgo ⑥：卡片等比缩 1/3（380×100）· 两行字占满行高 · 两
   const sp = /\.qgo-sp\s*\{([^}]*)\}/.exec(QGO_CSS);
   const sfs = Number((/font-size:\s*(\d+)px/.exec(sp[1]) || [0, 0])[1]);
   assert.ok(sfs >= 14 && sfs <= 20, '赞助行字号同样调小到 17px（实际 ' + sfs + '）');
+  assert.ok(/font-weight:\s*700/.test(sp[1]), '下行（赞助行）必须加粗（font-weight 700）');
 
   // 两枚主按钮：上下排列、水平+垂直居中、能装进卡片
   const acts = /\.qgo-acts\s*\{([^}]*)\}/.exec(QGO_CSS);
   assert.ok(acts, '.qgo-acts 规则必须存在');
   assert.ok(/flex-direction:\s*column/.test(acts[1]), '两枚按钮必须上下排列（flex-direction: column）');
-  assert.ok(/left:\s*0/.test(acts[1]) && /right:\s*0/.test(acts[1]) && /align-items:\s*center/.test(acts[1]),
-    '水平居中：先换位成撑满卡片 + align-items:center（禁再依赖 translate 百分比）');
+  assert.ok(/right:\s*0/.test(acts[1]) && /align-items:\s*flex-end/.test(acts[1]) && !/left:\s*0/.test(acts[1]),
+    '按钮组水平紧贴卡片右缘（right:0 + align-items:flex-end；禁再居中）');
   assert.ok(/top:\s*50%/.test(acts[1]) && /translateY\(\s*-50%\s*\)/.test(acts[1]), '垂直居中（top 50% + translateY(-50%)）');
   const btn = /\.qgo-btn\s*\{([^}]*)\}/.exec(QGO_CSS);
   assert.ok(btn, '.qgo-btn 规则必须存在');
@@ -317,7 +320,10 @@ test('qgo ⑥：卡片等比缩 1/3（380×100）· 两行字占满行高 · 两
   const amt = /\.qgo-amt\s*\{([^}]*)\}/.exec(QGO_CSS);
   assert.ok(/repeating-linear-gradient\(\s*45deg/.test(amt[1]), '赞助金额按钮必须同一套走马灯虚线边');
   assert.ok(/animation:\s*qgo-ants/.test(amt[1]), '金额按钮（弹窗开着时）走马灯');
-  assert.ok(/prefers-reduced-motion/.test(QGO_CSS), '必须尊重 prefers-reduced-motion（停动画）');
+  // 走马灯无条件滚：Windows 关「动画效果」时 Chromium 报 prefers-reduced-motion: reduce →
+  // 旧 CSS 的 @media 把虚线停了 = 用户报「边框不滚动」的根因（实测 reduce=true 时 animationName=none）。
+  const cssNoComment = QGO_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/prefers-reduced-motion/.test(cssNoComment), '禁再用 prefers-reduced-motion 停走马灯（否则 reduce 环境边框不滚）');
 
   // 已装配：像复选框被选中 —— 卡片加粗边框 + 右下角超大钩
   const eq = /\.qgo-card\.qgo-equipped\s*\{([^}]*)\}/.exec(QGO_CSS);
