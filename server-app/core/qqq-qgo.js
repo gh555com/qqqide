@@ -512,7 +512,7 @@
     title.textContent = go.name + ' ' + go.code + ': ' + go.ver;
     var sub = document.createElement('span');
     sub.className = 'qgo-m-sub';
-    sub.textContent = _i('shell.qgo.boardTitle', '冠名排行榜');
+    sub.textContent = _i('shell.qgo.boardTitle', '（购买=冠名）排行榜');
     head.appendChild(title);
     head.appendChild(sub);
     _modal.appendChild(head);
