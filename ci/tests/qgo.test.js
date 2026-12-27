@@ -341,6 +341,31 @@ test('qgo ⑦：展开期间底层禁收悬停（AI 视口豆腐块 / 三栏 AI 
     '左右翼 AI 面板 iframe 同样禁收 hover（三栏一致）');
 });
 
+test('qgo ⑨：拖窗区不再把中心吃掉（no-drag + mouseleave 坐标复核）', async () => {
+  // 静态：中心顶边压在 .qqq-menu-area 的 -webkit-app-region:drag 拖窗区上（30..62）——
+  // Electron 拖窗区吞鼠标事件并派 mouseleave → 旧代码把 -1 当坐标 → 秒收中心（用户报「被 q2 弄没」）。
+  const centerCss = /#qgo-center\s*\{([^}]*)\}/.exec(QGO_CSS);
+  assert.ok(centerCss && /-webkit-app-region:\s*no-drag/.test(centerCss[1]), '中心必须自标 no-drag（否则它压着的顶栏拖窗区仍吞事件）');
+  assert.ok(/html\.qgo-open\s+\.qqq-menu-area\s*\{[^}]*app-region:\s*no-drag/.test(QGO_CSS), '展开期间顶栏拖窗区必须让位（与 html.aiv-dd-open 同配方）');
+  const ov = /#qgo-modal-overlay\s*\{([^}]*)\}/.exec(QGO_CSS);
+  assert.ok(ov && /-webkit-app-region:\s*no-drag/.test(ov[1]), '赞助大卡片遮罩必须 no-drag（它盖住整条顶栏）');
+
+  const { w, d, btn } = boot();
+  if (d.readyState === 'loading') await new Promise((r) => d.addEventListener('DOMContentLoaded', r));
+  await tick(20);
+  btn.dispatchEvent(new w.MouseEvent('mouseenter'));
+  const center = d.getElementById('qgo-center');
+  assert.ok(center.classList.contains('qgo-open'), '悬停应展开中心');
+  // 拖窗区吞事件时浏览器仍派 mouseleave，但坐标还在金虚线形状内 → 不得收
+  d.dispatchEvent(new w.MouseEvent('mouseleave', { clientX: 600, clientY: 100 }));
+  await tick(1100);
+  assert.ok(center.classList.contains('qgo-open'), 'mouseleave 坐标仍在框内（拖窗区误派）→ 中心不收');
+  // 坐标真的出框（窗口边缘滑出 / 离窗）→ 照旧收起
+  d.dispatchEvent(new w.MouseEvent('mouseleave', { clientX: 10, clientY: 10 }));
+  await tick(1100);
+  assert.ok(!center.classList.contains('qgo-open'), 'mouseleave 坐标在框外 → 收起');
+});
+
 test('qgo ⑧：中心右缘贴锚点右缘不留缝（禁再钳到窗口宽 − 8）', async () => {
   const dom = new JSDOM('<!doctype html><html><head></head><body>' +
     '<button id="qqq-theme-toggle"></button><button id="qqq-wc-close"></button></body></html>', {

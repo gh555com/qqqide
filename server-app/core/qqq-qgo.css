@@ -26,6 +26,9 @@
   position: fixed;
   z-index: 9997;
   display: none;
+  /* 中心顶边压在 .qqq-menu-area 的拖窗区上（30..62）——叠加层必须自己标 no-drag，
+     否则那块区域仍是拖窗区：吞鼠标事件 + 派 mouseleave = 扫过去就误收中心。 */
+  -webkit-app-region: no-drag;
   width: 406px;
   padding: 12px;
   box-sizing: border-box;
@@ -47,6 +50,9 @@ html.qgo-open #qqq-wing-left iframe,
 html.qgo-open #qqq-wing-right iframe {
   pointer-events: none;
 }
+/* 展开期间顶栏拖窗区让位（与 html.aiv-dd-open 同一条配方）：.qqq-menu-area 是
+   -webkit-app-region:drag，拖窗区会吞鼠标事件并派 mouseleave → 中心被误判「指针离开窗口」秒收。 */
+html.qgo-open .qqq-menu-area { -webkit-app-region: no-drag; }
 
 .qgo-card {
   position: relative;
@@ -218,6 +224,8 @@ a.qgo-sp-name:hover { color: var(--primary-color); text-decoration-color: var(--
   z-index: 9998;
   display: none;
   background: rgba(0, 0, 0, 0.45);
+  /* 遮罩盖住顶栏拖窗区：不标 no-drag 的话遮罩上方整条仍是拖窗区（按钮点不到） */
+  -webkit-app-region: no-drag;
 }
 #qgo-modal-overlay.qgo-open { display: block; }
 

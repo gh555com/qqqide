@@ -398,6 +398,18 @@
     return _rectHas(_btn, x, y) || _rectHas(_center, x, y);
   }
 
+  // 向内缩 pad：指针从窗口边缘滑出去时坐标恰好落在 rect 边上，不能当「还在框内」
+  function _rectHasInset(el, x, y, pad) {
+    if (!el) return false;
+    var b = el.getBoundingClientRect();
+    if (!b.width || !b.height) return false;
+    return x >= b.left + pad && x <= b.right - pad && y >= b.top + pad && y <= b.bottom - pad;
+  }
+  function _ptInSafeInset(x, y, pad) {
+    if (x < 0 || y < 0) return false;
+    return _rectHasInset(_btn, x, y, pad) || _rectHasInset(_center, x, y, pad);
+  }
+
   var _lastX = -1, _lastY = -1;
 
   function cancelHide() {
@@ -682,7 +694,13 @@
     document.addEventListener('mousemove', onMove);
     // 指针离开窗口（含跌进 iframe）→ 坐标作废；展开期所有 AI iframe 已 pointer-events:none，
     // 正常不会走到这条，留作兜底（否则最后坐标仍在框内会让中心永远收不起）。
-    document.addEventListener('mouseleave', function () { _lastX = -1; _lastY = -1; if (_open) requestHide(); });
+    document.addEventListener('mouseleave', function (e) {
+      // 指针离开窗口（含跌进 iframe）→ 坐标作废；展开期所有 AI iframe 已 pointer-events:none。
+      // 但拖窗区（-webkit-app-region:drag）吞事件时也会派 mouseleave，坐标仍是最后所在点——
+      // 该点仍在金虚线形状内（内缩 2px，避开从窗口边缘滑出的恰好在框边）= 指针其实没离框，不收。
+      if (e && typeof e.clientX === 'number' && _ptInSafeInset(e.clientX, e.clientY, 2)) return;
+      _lastX = -1; _lastY = -1; if (_open) requestHide();
+    });
     window.addEventListener('resize', function () { if (_open) positionCenter(); });
     try {
       if (window.qqqideTheme && window.qqqideTheme.onSkinChange) {
