@@ -307,7 +307,8 @@
     if (!_contourHost) {
       _contourHost = document.createElement('div');
       _contourHost.id = 'qgo-contour';
-      _contourHost.style.cssText = 'position:fixed; left:0; top:0; width:0; height:0; z-index:9998; pointer-events:none;';
+      // z-index 100004：压过 AI 视口下拉（99999）与下拉金虚线（100002），也压过中心自身（100003）
+      _contourHost.style.cssText = 'position:fixed; left:0; top:0; width:0; height:0; z-index:100004; pointer-events:none;';
       document.body.appendChild(_contourHost);
     }
     _contourHost.textContent = '';
@@ -497,6 +498,8 @@
   }
 
   function openPurchase(go) {
+    // 赞助大卡片盖整屏（遮罩 9998 < 下拉遮罩 99998）：先收掉 AI 视口下拉，否则点不到卡片
+    try { if (window.qqqideViewport && window.qqqideViewport.closeDropdown) window.qqqideViewport.closeDropdown(); } catch (_) { }
     hideCenter();
     ensureModal();
     _modalGo = go.id;

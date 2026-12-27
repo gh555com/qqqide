@@ -22,6 +22,7 @@ const THEME_JS = fs.readFileSync(path.join(APP, 'core', 'qqqide-theme.js'), 'utf
 const INDEX_HTML = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
 const ICONS_JS = fs.readFileSync(path.join(APP, 'core', 'qqq-icons.js'), 'utf8');
 const SHELL_JS = fs.readFileSync(path.join(APP, 'core', 'shell.js'), 'utf8');
+const AI_VIEWPORT_JS = fs.readFileSync(path.join(APP, 'core', 'ai-viewport.js'), 'utf8');
 
 const tick = (ms) => new Promise((r) => setTimeout(r, ms || 10));
 
@@ -393,4 +394,54 @@ test('qgo ⑧：中心右缘贴锚点右缘不留缝（禁再钳到窗口宽 −
   await tick(20);
   assert.strictEqual(d.getElementById('qgo-center').style.left, '594px',
     '右缘必须钉死锚点右缘（1000−406＝594）；旧钳制会给 586＝右边露 14px 缝压住任务豆腐块');
+});
+
+test('qgo ⑩：与 AI 视口下拉共存 —— 中心提层 + 点击白名单 + 买大卡先收下拉', async () => {
+  // 静态：展开期中心层级必须压过 .aiv-dropdown（99999）与下拉金虚线（100002）
+  const openRule = /html\.qgo-open\s+#qgo-center\s*\{([^}]*)\}/.exec(QGO_CSS);
+  assert.ok(openRule, '展开态规则 html.qgo-open #qgo-center 必须存在');
+  const z = Number((/z-index:\s*(\d+)/.exec(openRule[1]) || [0, 0])[1]);
+  assert.ok(z > 100002, '展开期中心 z-index 必须高于下拉 99999 / 下拉描边 100002（实际 ' + z + '）');
+  const contourZ = Number((/id = 'qgo-contour'[\s\S]{0,200}?z-index\s*:\s*(\d+)/.exec(QGO_JS) || [0, 0])[1]);
+  assert.ok(contourZ > z, '金虚线描边层 z-index 必须高于中心自身（' + contourZ + ' > ' + z + '）');
+  // 静态：ai-viewport 的「点外部关列表」白名单 + 买大卡先收下拉
+  assert.ok(/target\.closest\('#qgo-center'\)[\s\S]{0,120}qgo-open/.test(AI_VIEWPORT_JS),
+    'ai-viewport _isOutsideDropdown 必须放行展开期内的 #qgo-center（否则点装配先收掉列表）');
+  assert.ok(/openPurchase[\s\S]{0,400}closeDropdown/.test(QGO_JS), '点购买开赞助大卡前必须先收掉 AI 视口下拉（否则遮罩点不到）');
+
+  // 行为：抽出真实的 _isOutsideDropdown 验证白名单语义
+  const fnSrc = /function _isOutsideDropdown\(target\)\s*\{[\s\S]*?\n    \}/.exec(AI_VIEWPORT_JS);
+  assert.ok(fnSrc, '必须能抽出 _isOutsideDropdown 函数体');
+  const mk = (open) => new Function('activeDropdown', 'document', fnSrc[0] + '; return _isOutsideDropdown;')(
+    { contains: () => false },
+    { documentElement: { classList: { contains: (c) => open && c === 'qgo-open' } } });
+  const inCenter = { closest: (sel) => (sel === '#qgo-center' ? {} : null) };
+  const elsewhere = { closest: () => null };
+  assert.strictEqual(mk(true)(inCenter), false, '展开期点中心（装配/购买）不算点外部 → 下拉不关');
+  assert.strictEqual(mk(false)(inCenter), true, '中心没收时点同一位置照旧算点外部');
+  assert.strictEqual(mk(true)(elsewhere), true, '展开期点中心之外照旧关列表');
+
+  // 行为：点装配不碰下拉；点购买先收下拉
+  const dom = new JSDOM('<!doctype html><html><head></head><body><button id="qqq-theme-toggle"></button></body></html>', {
+    runScripts: 'outside-only', url: 'http://localhost/qqqide/index.html',
+  });
+  const w = dom.window, d = w.document;
+  const st = { skin: '', closed: 0 };
+  w.qqqideTheme = { getSkin: () => st.skin, setSkin: (id) => { st.skin = id; }, onSkinChange: () => { } };
+  w.qqqideViewport = { closeDropdown: () => { st.closed++; } };
+  w.qqqIcons = { html: () => '' };
+  w._i = (k, fb) => fb;
+  w.fetch = () => Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve(null) });
+  w.eval(QGO_JS);
+  if (d.readyState === 'loading') await new Promise((r) => d.addEventListener('DOMContentLoaded', r));
+  await tick(20);
+  const btn = d.getElementById('qqq-theme-toggle');
+  btn.getBoundingClientRect = () => ({ left: 900, right: 932, top: 0, bottom: 30, width: 32, height: 30 });
+  btn.dispatchEvent(new w.MouseEvent('mouseenter'));
+  const card = d.querySelector('.qgo-card');
+  card.querySelector('.qgo-act-equip').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert.strictEqual(st.skin, 'muya', '点装配即时换肤（同一刻下拉仍在场）');
+  assert.strictEqual(st.closed, 0, '装配不得关掉 AI 视口下拉');
+  card.querySelector('.qgo-act-buy').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert.strictEqual(st.closed, 1, '点购买开大卡前先收掉下拉');
 });

@@ -2574,6 +2574,9 @@
       if (activeDropdown.contains(target)) return false;
       if (target.closest && target.closest('.aiv-submenu')) return false;
       if (target.closest && target.closest('.aiv-block')) return false;
+      // ★ qgo 中心与下拉共存（2026-12-27 用户定案）：展开期点中心（装配 / 购买）不算「点外部」——
+      //   否则 mousedown 在捕获阶段先把列表收掉，点装配时看不到 AI 面板即时换肤。
+      if (target.closest && target.closest('#qgo-center') && document.documentElement.classList.contains('qgo-open')) return false;
       return true;
     }
     function _dismissDropdown() {

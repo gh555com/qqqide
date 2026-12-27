@@ -39,8 +39,11 @@
 }
 #qgo-center.qgo-open { display: block; }
 /* 展开态：中心与皮肤正方形并成一整片（外框 = #qgo-contour 的金虚线集合描边）——
-   自身边框让位、直角对齐轮廓，按钮底色转卡底（与 AI 视口激活豆腐块同语言）。 */
-html.qgo-open #qgo-center { border-color: transparent; border-radius: 0; }
+   自身边框让位、直角对齐轮廓，按钮底色转卡底（与 AI 视口激活豆腐块同语言）。
+   ★ 展开期间层级抬到 AI 视口下拉之上（.aiv-dropdown 99999 / 下拉金虚线 100002）：
+     两浮层共存 —— 下拉继续在场，中心照样收得到 :hover（两枚主按钮显形）与点击
+     （点装配那一刻 AI 面板即时换肤，见 ai-viewport.js _isOutsideDropdown 白名单）。 */
+html.qgo-open #qgo-center { border-color: transparent; border-radius: 0; z-index: 100003; }
 html.qgo-open .qqq-theme-toggle { background: var(--card-bg); border-radius: 0; }
 /* 展开期间底层禁 hover：AI 视口豆腐块（下拉 z-index 99999 > 中心）与中栏 AI 面板 iframe
    （任务豆腐块在其顶栏）收不到 pointer —— 被遮住的底层不得抢焦点弹列表。 */
