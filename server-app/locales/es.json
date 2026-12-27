@@ -463,6 +463,29 @@
         "bulb": {
             "left": "Panel IA izquierdo",
             "right": "Panel IA derecho"
+        },
+        "qgo": {
+            "muya": {
+                "l1": "Estoy arriba",
+                "l2": "¿Te conectarás conmigo?",
+                "l3": "Acabas de pasar"
+            },
+            "buy": "Comprar",
+            "equip": "Equipar",
+            "unequip": "Quitar",
+            "boardTitle": "Clasificación de patrocinadores",
+            "sponsorHint": "Haz clic en una cantidad para patrocinar (ge)",
+            "empty": "Aún no hay patrocinadores",
+            "loading": "Cargando...",
+            "loadFail": "Error al cargar, inténtalo de nuevo",
+            "loginFirst": "Inicia sesión antes de patrocinar",
+            "sponsorOk": "Gracias por patrocinar {n} ge",
+            "insufficient": "ge insuficiente",
+            "fail": "La operación falló, inténtalo de nuevo",
+            "upload": "Subir fan art",
+            "uploadTip": "Fan art o vídeos de «{name}»: envía un correo a {email}. Si se selecciona, podrías obtener un código de activación.",
+            "copied": "{email} copiado",
+            "copyFail": "Error al copiar"
         }
     },
     "editor": {

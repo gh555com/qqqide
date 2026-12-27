@@ -250,7 +250,18 @@
     'code': '<path d="M5.6 5.1L2.7 8l2.9 2.9M10.4 5.1L13.3 8l-2.9 2.9" fill="none" stroke="#000" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>',
     // 罗盘（漫游设置组）
     'compass': '<circle cx="8" cy="8" r="6" fill="none" stroke="#000" stroke-width="1.2"/>' +
-      '<path d="M10.6 5.4L9.1 9.1 5.4 10.6 6.9 6.9z" fill="none" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/>'
+      '<path d="M10.6 5.4L9.1 9.1 5.4 10.6 6.9 6.9z" fill="none" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/>',
+    // 皇冠（qgo 皮肤工厂 · 赞助冠军）
+    'crown': '<path d="M2.1 11.6l-1-6.8 3.9 2.6L8 3.1l3 4.3 3.9-2.6-1 6.8z" fill="none" stroke="#000" stroke-width="1.25" stroke-linejoin="round"/>' +
+      '<path d="M2.7 13.6h10.6" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"/>',
+    // 银牌（qgo 皮肤工厂 · 赞助亚军）
+    'medal-2': '<circle cx="8" cy="9.7" r="4.2" fill="none" stroke="#000" stroke-width="1.25"/>' +
+      '<path d="M5.5 2.1l2.5 3.3 2.5-3.3" fill="none" stroke="#000" stroke-width="1.15" stroke-linejoin="round"/>' +
+      '<path d="M6.6 8.2c.2-.8 1-1 1.6-.7.6.3.7 1 .2 1.6l-1.8 1.9h2.6" fill="none" stroke="#000" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>',
+    // 铜牌（qgo 皮肤工厂 · 赞助季军）
+    'medal-3': '<circle cx="8" cy="9.7" r="4.2" fill="none" stroke="#000" stroke-width="1.25"/>' +
+      '<path d="M5.5 2.1l2.5 3.3 2.5-3.3" fill="none" stroke="#000" stroke-width="1.15" stroke-linejoin="round"/>' +
+      '<path d="M6.6 8h2.2l-1.2 1.3c.9 0 1.4.6 1.3 1.2-.1.6-.7 1-1.4.9-.5 0-.9-.2-1.1-.5" fill="none" stroke="#000" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>'
   };
 
   var NAMES = Object.keys(SHAPES);

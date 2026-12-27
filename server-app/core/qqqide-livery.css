@@ -1,17 +1,21 @@
 /* ============================================================================
-   qqqide-livery.css — 涂装「暮雅」　(唯一素材目录 = goods/皮肤/暮雅/assets)
-   只读 core/qqqide-theme.js 注入的语义变量 / --dusk-* / --livery-* 资产地址；
-   主窗口 <link> 直载，同源 iframe 由 qqqide-theme.js injectTo() 自动挂载。
+   qqqide-livery.css — 涂装「暮雅」（皮肤工厂 qgo 的一种 go）
+   唯一素材目录 = goods/皮肤/暮雅/assets；只读 core/qqqide-theme.js 注入的
+   语义变量 / --dusk-* / --livery-* 资产地址。
+   ★ 本文件整份由 html[data-skin="muya"] 门控：未装配涂装（skin=''）= 经典
+     Solarized 黑白主题，这里一条规则都不生效（data-skin 由 theme.js 唯一定值）。
+   主窗口 <link> 直载，同源 iframe 由 qqqide-theme.js injectTo() 自动挂载并
+   同步 disabled 状态。
    ============================================================================ */
 
 /* ── 主窗口 · 顶栏：暮色天光 + 金玫细线 ─────────────────────────────────── */
-.qqq-menu-area { position: relative; border-bottom-color: transparent; }
-.qqq-menu-row-1 {
+html[data-skin="muya"] .qqq-menu-area { position: relative; border-bottom-color: transparent; }
+html[data-skin="muya"] .qqq-menu-row-1 {
   background:
     linear-gradient(90deg, var(--dusk-glow-a) 0%, rgba(0, 0, 0, 0) 36%, rgba(0, 0, 0, 0) 64%, var(--dusk-glow-b) 100%),
     var(--card-bg);
 }
-.qqq-menu-area::after {
+html[data-skin="muya"] .qqq-menu-area::after {
   content: '';
   position: absolute;
   left: 0;
@@ -24,7 +28,7 @@
 }
 
 /* ── 主窗口 · 状态栏：地平线反光 + 顶部金线 ─────────────────────────────── */
-.qqq-status-row {
+html[data-skin="muya"] .qqq-status-row {
   position: relative;
   border-top-color: transparent;
   background:
@@ -32,7 +36,7 @@
     var(--livery-horizon) center 78% / cover no-repeat,
     var(--card-bg);
 }
-.qqq-status-row::after {
+html[data-skin="muya"] .qqq-status-row::after {
   content: '';
   position: absolute;
   left: 0;
@@ -44,31 +48,82 @@
 }
 
 /* ── 主窗口 · 标签页：激活金线 + Roam 金标 ──────────────────────────────── */
-.qqq-tab-btn.qqq-tab-active,
-html[data-theme="dark"] .qqq-tab-btn.qqq-tab-active { border-bottom-color: var(--dusk-gold); }
-.qqq-tab-btn.qqq-tab-roam,
-html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam { color: var(--dusk-gold); }
-.qqq-tab-btn.qqq-tab-roam::after,
-html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--border-strong); }
+html[data-skin="muya"] .qqq-tab-btn.qqq-tab-active,
+html[data-skin="muya"][data-theme="dark"] .qqq-tab-btn.qqq-tab-active { border-bottom-color: var(--dusk-gold); }
+html[data-skin="muya"] .qqq-tab-btn.qqq-tab-roam,
+html[data-skin="muya"][data-theme="dark"] .qqq-tab-btn.qqq-tab-roam { color: var(--dusk-gold); }
+html[data-skin="muya"] .qqq-tab-btn.qqq-tab-roam::after,
+html[data-skin="muya"][data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--border-strong); }
 
 /* ── 主窗口 · 分隔条 hover 光晕 ─────────────────────────────────────────── */
-.qqq-sash-v:hover, .qqq-sash-h:hover { box-shadow: 0 0 12px var(--dusk-glow-a), 0 0 3px var(--dusk-glow-b); }
-.qqq-sash-v.qqq-sash-dragging, .qqq-sash-h.qqq-sash-dragging { box-shadow: 0 0 16px var(--dusk-glow-a); }
+html[data-skin="muya"] .qqq-sash-v:hover,
+html[data-skin="muya"] .qqq-sash-h:hover { box-shadow: 0 0 12px var(--dusk-glow-a), 0 0 3px var(--dusk-glow-b); }
+html[data-skin="muya"] .qqq-sash-v.qqq-sash-dragging,
+html[data-skin="muya"] .qqq-sash-h.qqq-sash-dragging { box-shadow: 0 0 16px var(--dusk-glow-a); }
 
 /* ── 主窗口 · Monaco 右键菜单 hover：暮金底 + 深梅字 ──────────────────── */
-.context-view .monaco-menu .action-item.focused { background: var(--dusk-gold) !important; color: var(--dusk-on-accent) !important; }
-.context-view .monaco-menu .action-item.focused .action-label { color: var(--dusk-on-accent) !important; }
-.context-view .monaco-menu .action-item.focused .keybinding { color: var(--dusk-on-accent) !important; opacity: 0.7; }
+html[data-skin="muya"] .context-view .monaco-menu .action-item.focused { background: var(--dusk-gold) !important; color: var(--dusk-on-accent) !important; }
+html[data-skin="muya"] .context-view .monaco-menu .action-item.focused .action-label { color: var(--dusk-on-accent) !important; }
+html[data-skin="muya"] .context-view .monaco-menu .action-item.focused .keybinding { color: var(--dusk-on-accent) !important; opacity: 0.7; }
 
 /* ── 主窗口 · 工具按钮 hover：金边微光 ──────────────────────────────────── */
-.qqq-goods-btn:hover, .qqq-inbox-btn:hover, .qqq-help-btn:hover, .qqq-tools-btn:hover {
+html[data-skin="muya"] .qqq-goods-btn:hover,
+html[data-skin="muya"] .qqq-inbox-btn:hover,
+html[data-skin="muya"] .qqq-help-btn:hover,
+html[data-skin="muya"] .qqq-tools-btn:hover {
   border-color: var(--dusk-gold) !important;
   box-shadow: 0 0 10px var(--dusk-glow-b);
 }
 
+/* ── 主窗口 · 暗主题内嵌弹窗 / 悬浮弹层边界：鎏金渐变环 ────────────────────
+   原在 shell-base.css（经典档已还原为原版青绿渐变）；涂装档改读 --dusk-ring。 */
+html[data-skin="muya"][data-theme="dark"] .qqq-settings-panel,
+html[data-skin="muya"][data-theme="dark"] .qqq-center-panel,
+html[data-skin="muya"][data-theme="dark"] .qqq-ldr-panel,
+html[data-skin="muya"][data-theme="dark"] .qqq-onl-panel,
+html[data-skin="muya"][data-theme="dark"] .tier-popup-panel,
+html[data-skin="muya"][data-theme="dark"] .qqq-diag-panel,
+html[data-skin="muya"][data-theme="dark"] .qqq-notice-panel,
+html[data-skin="muya"][data-theme="dark"] .qqq-notice-modal,
+html[data-skin="muya"][data-theme="dark"] .qqq-fav-panel,
+html[data-skin="muya"][data-theme="dark"] .qqq-mys-panel,
+html[data-skin="muya"][data-theme="dark"] .qqq-fav-modal,
+html[data-skin="muya"][data-theme="dark"] .qqq-squad-dropdown,
+html[data-skin="muya"][data-theme="dark"] .qqq-phone-dropdown,
+html[data-skin="muya"][data-theme="dark"] .qqq-zoom-pop {
+  border: 1px solid transparent !important;
+  background: linear-gradient(var(--background-color), var(--background-color)) padding-box,
+              var(--dusk-ring) border-box !important;
+}
+html[data-skin="muya"][data-theme="dark"] .qqq-tools-menu,
+html[data-skin="muya"][data-theme="dark"] .qqq-menubar-popup,
+html[data-skin="muya"][data-theme="dark"] .qqq-menubar-recent-dropdown,
+html[data-skin="muya"][data-theme="dark"] .qqq-evangelist-sub,
+html[data-skin="muya"][data-theme="dark"] .qqq-help-menu,
+html[data-skin="muya"][data-theme="dark"] .qqq-help-sub,
+html[data-skin="muya"][data-theme="dark"] .qqq-brand-dropdown,
+html[data-skin="muya"][data-theme="dark"] .qqq-mf-menu,
+html[data-skin="muya"][data-theme="dark"] .qqq-tools-vurl-drop,
+html[data-skin="muya"][data-theme="dark"] .qc-pop {
+  border: 1px solid transparent !important;
+  background: linear-gradient(var(--card-bg), var(--card-bg)) padding-box,
+              var(--dusk-ring) border-box !important;
+}
+
+/* ── 主窗口 · 状态区悬浮卡渐变环（wq / mem）─────────────────────────────────
+   原在 shell-main.css（经典档已还原为原版青绿/暗金渐变）；涂装档改读暮色环。 */
+html[data-skin="muya"] .qqq-wq-hover::before { background: var(--dusk-ring); }
+html[data-skin="muya"] .qqq-wq-hover::after { background: var(--dusk-line-h); }
+html[data-skin="muya"] .qqq-wq-hover-pinned::before { background: var(--dusk-ring); }
+html[data-skin="muya"] .qqq-wq-hover-pinned::after { background: var(--dusk-line-h); opacity: 0.8; }
+html[data-skin="muya"] .qqq-mem-hover::before { background: var(--dusk-ring); }
+html[data-skin="muya"] .qqq-mem-hover::after { background: var(--dusk-line-h); }
+html[data-skin="muya"] .qqq-mem-hover-pinned::before { background: var(--dusk-ring); }
+html[data-skin="muya"] .qqq-mem-hover-pinned::after { background: var(--dusk-line-h); opacity: 0.8; }
+
 /* ── AI 面板 · 顶栏：原画横幅衔接（右侧露出、向左渐隐） ─────────────────── */
-#quest-bar .quest-tofu { overflow: hidden; }
-#quest-bar .quest-tofu::after {
+html[data-skin="muya"] #quest-bar .quest-tofu { overflow: hidden; }
+html[data-skin="muya"] #quest-bar .quest-tofu::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -82,7 +137,7 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
   mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.4) 40%, #000 72%);
   opacity: var(--dusk-hero-op);
 }
-#quest-bar .quest-tofu-edit { position: relative; z-index: 1; }
+html[data-skin="muya"] #quest-bar .quest-tofu-edit { position: relative; z-index: 1; }
 
 /* ── AI 面板 · 空白面板（任务卡层）：原画做底，向下融入输入区 ────────────
    三层：::before = 原画（-3）、::after = 暮色薄纱（-2）、.tp-eyes = 双眼辉光+流光（-1）。
@@ -99,15 +154,15 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
    蒙版 76% 起渐隐：人物上移后下段不必再显，越快融进输入区底色越干净。
    ::after 收尾色必须 = --card-bg（下方 #input-area 的背景色）；用 --background-color
    会在两者交界处留一条色差直线。 */
-.tp-wrap { container-type: size; }
-.tp-wrap::before,
-.tp-wrap::after {
+html[data-skin="muya"] .tp-wrap { container-type: size; }
+html[data-skin="muya"] .tp-wrap::before,
+html[data-skin="muya"] .tp-wrap::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-.tp-wrap::before {
+html[data-skin="muya"] .tp-wrap::before {
   z-index: -3;
   background-image: var(--livery-hero);
   background-position: 60% -8px;
@@ -117,11 +172,11 @@ html[data-theme="dark"] .qqq-tab-btn.qqq-tab-roam::after { background: var(--bor
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.4) 88%, rgba(0, 0, 0, 0) 96%);
   mask-image: linear-gradient(180deg, #000 0%, #000 76%, rgba(0, 0, 0, 0.4) 88%, rgba(0, 0, 0, 0) 96%);
 }
-.tp-wrap::after {
+html[data-skin="muya"] .tp-wrap::after {
   z-index: -2;
   background: linear-gradient(180deg, var(--dusk-scrim) 0%, var(--dusk-scrim) 50%, var(--card-bg) 100%);
 }
-html[data-ai-panel="1"] .tp-wrap::before {
+html[data-skin="muya"][data-ai-panel="1"] .tp-wrap::before {
   background-position: 62% -9px;
   background-size: max(139%, 57.9cqh) auto;
 }
@@ -131,15 +186,15 @@ html[data-ai-panel="1"] .tp-wrap::before {
    辉光层 = 常亮核心（.tp-eyes::before，呼吸）；流光层 = 虹膜外沿起射的锥形
    光束 + 冲击光环（.tp-eyes i，两枚错相位）⇒ 光一波一波往外推。
    动画只动 opacity：合成器一层，不重排、不重绘底图。 */
-.tp-eyes {
+html[data-skin="muya"] .tp-eyes {
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   mix-blend-mode: screen;
 }
-.tp-eyes::before,
-.tp-eyes i {
+html[data-skin="muya"] .tp-eyes::before,
+html[data-skin="muya"] .tp-eyes i {
   content: '';
   position: absolute;
   inset: 0;
@@ -147,19 +202,19 @@ html[data-ai-panel="1"] .tp-wrap::before {
   background-size: max(127%, 56cqh) auto;
   background-repeat: no-repeat;
 }
-.tp-eyes::before {
+html[data-skin="muya"] .tp-eyes::before {
   background-image: var(--livery-eyes);
   animation: tp-eye-core 4.2s ease-in-out infinite;
 }
-.tp-eyes i {
+html[data-skin="muya"] .tp-eyes i {
   background-image: var(--livery-eyes-flow);
   opacity: 0;
   will-change: opacity;
   animation: tp-eye-flare 3.8s linear infinite;
 }
-.tp-eyes i:nth-child(2) { animation-delay: -1.9s; }
-html[data-ai-panel="1"] .tp-eyes::before,
-html[data-ai-panel="1"] .tp-eyes i {
+html[data-skin="muya"] .tp-eyes i:nth-child(2) { animation-delay: -1.9s; }
+html[data-skin="muya"][data-ai-panel="1"] .tp-eyes::before,
+html[data-skin="muya"][data-ai-panel="1"] .tp-eyes i {
   background-position: 62% -9px;
   background-size: max(139%, 57.9cqh) auto;
 }
@@ -174,13 +229,13 @@ html[data-ai-panel="1"] .tp-eyes i {
   60%, 100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tp-eyes::before { animation: none; opacity: 0.92; }
-  .tp-eyes i { animation: none; opacity: 0; }
+  html[data-skin="muya"] .tp-eyes::before { animation: none; opacity: 0.92; }
+  html[data-skin="muya"] .tp-eyes i { animation: none; opacity: 0; }
 }
 
 /* ── AI 面板 · 输入区上沿金线 + 主发送钮 ────────────────────────────────── */
-#input-area { border-top-color: transparent; }
-#input-area::before {
+html[data-skin="muya"] #input-area { border-top-color: transparent; }
+html[data-skin="muya"] #input-area::before {
   content: '';
   position: absolute;
   left: 0;
@@ -191,15 +246,15 @@ html[data-ai-panel="1"] .tp-eyes i {
   opacity: 0.7;
   pointer-events: none;
 }
-#send-btn:not(.inert):not(.stop) {
+html[data-skin="muya"] #send-btn:not(.inert):not(.stop) {
   background: linear-gradient(135deg, var(--dusk-rose), var(--dusk-amber) 52%, var(--dusk-gold));
   border-color: transparent;
   color: var(--dusk-on-accent);
   font-weight: 700;
 }
-#send-btn:not(.inert):not(.stop):hover { filter: brightness(1.08); }
+html[data-skin="muya"] #send-btn:not(.inert):not(.stop):hover { filter: brightness(1.08); }
 
 /* ── 占位符可读性：dim 色上提一档 ─────────────────────────────────────── */
-#input::placeholder { color: var(--text-secondary); opacity: 0.72; }
-.filter-input::placeholder,
-.qq-filter-input::placeholder { color: var(--text-secondary); opacity: 0.9; }
+html[data-skin="muya"] #input::placeholder { color: var(--text-secondary); opacity: 0.72; }
+html[data-skin="muya"] .filter-input::placeholder,
+html[data-skin="muya"] .qq-filter-input::placeholder { color: var(--text-secondary); opacity: 0.9; }

@@ -1,0 +1,303 @@
+/* ============================================================================
+   qqq-qgo.css — qgo 皮肤工厂（qd Grow Ornament）中心 UI
+   两件东西：① 主题按钮 hover 展开的中心大矩形（一行一个 go 卡片）
+            ② 「购买（赞助）」悬浮大卡片（排行榜 + 金额按钮 + 上传二创）
+   颜色只读 qqqide-theme.js 注入的语义变量 —— 无涂装（经典）与涂装档都成立。
+   ============================================================================ */
+
+/* ── ① 中心大矩形：紧挨主题按钮下方 ─────────────────────────────────────── */
+#qgo-center {
+  position: fixed;
+  z-index: 9997;
+  display: none;
+  width: 592px;
+  padding: 12px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.32);
+}
+#qgo-center.qgo-open { display: block; }
+
+.qgo-card {
+  position: relative;
+  width: 568px;
+  height: 148px;
+  box-sizing: border-box;
+  padding: 14px 16px 12px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.qgo-card + .qgo-card { margin-top: 10px; }
+.qgo-card.qgo-equipped { border-color: var(--primary-color); }
+
+/* 横幅背景（半透明，只做底纹） */
+.qgo-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--qgo-banner);
+  background-size: cover;
+  background-position: center 38%;
+  background-repeat: no-repeat;
+  opacity: 0.55;
+  pointer-events: none;
+}
+/* 压字罩：左实右虚，保证对白与品牌名可读 */
+.qgo-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.56) 54%, rgba(255, 255, 255, 0.04) 100%);
+  pointer-events: none;
+}
+html[data-theme="dark"] .qgo-card::after {
+  background: linear-gradient(90deg, rgba(18, 14, 22, 0.82) 0%, rgba(18, 14, 22, 0.54) 54%, rgba(18, 14, 22, 0.04) 100%);
+}
+
+/* 上行：主角对白（名字前缀不翻译 + 随机一句 i18n） */
+.qgo-line {
+  position: relative;
+  z-index: 1;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  line-height: 1.4;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-right: 148px;   /* 给 hover 出现的那两枚按钮让位 */
+  user-select: none;
+}
+
+/* 下行：赞助前三（冠 / 亚 / 季）+ 右侧大钩 */
+.qgo-foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+}
+.qgo-sponsors {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  /* 从左往右逐渐隐藏：冠军长名可把亚季挤出右边界（允许） */
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 70%, transparent 100%);
+}
+.qgo-sp {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+.qgo-sp-ico { font-size: 14px; opacity: 0.9; }
+.qgo-sp-ico.qgo-crown { color: var(--primary-color); }
+.qgo-sp-name { color: var(--text-primary); text-decoration: none; }
+a.qgo-sp-name {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--border-strong);
+}
+a.qgo-sp-name:hover { color: var(--primary-color); text-decoration-color: var(--primary-color); }
+
+/* 选中（已装配）卡片：右下角素雅大钩 */
+.qgo-check {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  z-index: 2;
+  font-size: 30px;
+  line-height: 1;
+  color: var(--primary-color);
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+/* hover 才出现的两枚按钮：左 = 购买，右 = 装配 / 取消装配 */
+.qgo-acts {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.qgo-card:hover .qgo-acts,
+.qgo-card:focus-within .qgo-acts { opacity: 1; pointer-events: auto; }
+
+.qgo-btn {
+  padding: 4px 11px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.qgo-btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
+.qgo-btn-equip { border-color: var(--primary-color); color: var(--primary-color); font-weight: 600; }
+
+/* ── ② 购买（赞助）悬浮大卡片 ──────────────────────────────────────────── */
+#qgo-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: none;
+  background: rgba(0, 0, 0, 0.45);
+}
+#qgo-modal-overlay.qgo-open { display: block; }
+
+#qgo-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
+  width: 680px;
+  max-width: 94vw;
+  max-height: 82vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-radius: 10px;
+  background: var(--background-color);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+  font-size: 13px;
+  user-select: text;
+}
+
+.qgo-m-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 16px 20px 4px;
+}
+.qgo-m-title { font-size: 18px; font-weight: 700; }
+.qgo-m-sub { font-size: 12px; color: var(--text-secondary); }
+
+.qgo-m-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 20px 12px;
+  border-bottom: 1px solid var(--border-color);
+}
+.qgo-amt {
+  padding: 6px 14px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.qgo-amt:hover:not(:disabled) { border-color: var(--primary-color); color: var(--primary-color); }
+.qgo-amt:disabled { opacity: 0.5; cursor: default; }
+
+.qgo-m-body { padding: 4px 20px 6px; }
+.qgo-msg { text-align: center; padding: 22px; color: var(--text-dim); font-size: 12.5px; }
+
+.qgo-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 13px;
+}
+.qgo-rank-row:last-child { border-bottom: none; }
+.qgo-rank-no {
+  flex: 0 0 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.qgo-rank-no.qgo-rank-medal { font-size: 16px; }
+.qgo-rank-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+a.qgo-rank-name {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--border-strong);
+}
+a.qgo-rank-name:hover { color: var(--primary-color); text-decoration-color: var(--primary-color); }
+.qgo-rank-amt {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.qgo-m-foot {
+  display: flex;
+  align-items: center;
+  padding: 12px 20px 16px;
+}
+.qgo-upload {
+  padding: 7px 14px;
+  border-radius: 7px;
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.qgo-upload:hover { color: var(--text-primary); border-color: var(--primary-color); }
+
+/* 二创提示（fixed 浮层：不被弹窗滚动容器裁切；JS 贴按钮定位） */
+#qgo-tip {
+  position: fixed;
+  z-index: 10000;
+  display: none;
+  width: 340px;
+  max-width: 86vw;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: var(--tooltip-bg);
+  color: var(--tooltip-text);
+  font-size: 12px;
+  line-height: 1.55;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+#qgo-tip.qgo-tip-on { display: block; }

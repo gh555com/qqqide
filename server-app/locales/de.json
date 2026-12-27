@@ -463,6 +463,29 @@
         "bulb": {
             "left": "Linkes KI-Panel",
             "right": "Rechtes KI-Panel"
+        },
+        "qgo": {
+            "muya": {
+                "l1": "Ich bin oben",
+                "l2": "Verbindest du dich mit mir?",
+                "l3": "Du warst gerade hier"
+            },
+            "buy": "Kaufen",
+            "equip": "Anlegen",
+            "unequip": "Ablegen",
+            "boardTitle": "Sponsor-Rangliste",
+            "sponsorHint": "Betrag anklicken, um zu sponsern (ge)",
+            "empty": "Noch keine Sponsoren",
+            "loading": "Wird geladen...",
+            "loadFail": "Laden fehlgeschlagen, bitte erneut versuchen",
+            "loginFirst": "Bitte melde dich an, bevor du sponsorst",
+            "sponsorOk": "Danke für {n} ge Sponsoring",
+            "insufficient": "Nicht genug ge",
+            "fail": "Vorgang fehlgeschlagen, bitte erneut versuchen",
+            "upload": "Fan-Art hochladen",
+            "uploadTip": "Fan-Art oder Videos von „{name}“: E-Mail an {email}. Bei Auswahl erhältst du eventuell einen Aktivierungscode.",
+            "copied": "{email} kopiert",
+            "copyFail": "Kopieren fehlgeschlagen"
         }
     },
     "editor": {

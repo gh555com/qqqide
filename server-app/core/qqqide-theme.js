@@ -1,12 +1,13 @@
 // Copyright (C) 2025-2026 Sichuan Dream Technology Co., Ltd. All Rights Reserved.
 
 // ============================================================================
-// qqqide-theme.js — 唯一真理配色机器 · 涂装「暮雅」
-//   亮 = 晨光（暖奶白 + 玫瑰金） / 暗 = 暮色（深梅紫 + 鎏金）
+// qqqide-theme.js — 唯一真理配色机器 · 皮肤工厂 qgo（无涂装 = 经典 Solarized / 涂装「暮雅」）
+//   无涂装（skin=''）：经典 Solarized 亮 / 暗（一楼之前的原版黑白主题）
+//   涂装「暮雅」（skin='muya'）：亮 = 晨光（暖奶白 + 玫瑰金） / 暗 = 暮色（深梅紫 + 鎏金）
 //
 // 铁律：
 //   1. 整个 IDE 的一切配色，必须经由此机器。任何组件不得私自定义颜色。
-//   2. 两档主题：亮 / 暗（--base03…--base3 等变量名沿用历史命名，色值为涂装色盘）。
+//   2. 两档主题：亮 / 暗（--base03…--base3 等变量名沿用历史命名，色值随皮肤切换）。
 //   3. 装饰性涂装走 core/qqqide-livery.css，只读本机注入的 --dusk-* / 语义变量。
 //   4. forced-color-adjust:none 破系统高对比度。
 //   5. 性能至上：零依赖，同步注入，单次 CSS 变量批量设置；同源 iframe 就地注入（免各页抄色盘）。
@@ -41,6 +42,21 @@
     base0: '#b7a5ab', base1: '#7b6673', base2: '#281c2b', base3: '#1a1220',
     yellow: '#f4c566', orange: '#ff9f66', red: '#ff5f70', magenta: '#ff86b8',
     violet: '#b793e0', blue: '#f2b34e', cyan: '#7fe0d0', green: '#a6d46e',
+  });
+
+  // 经典 Solarized（无涂装 = qgo 未装配任何皮肤）——涂装一楼之前的原版色盘，逐值保留
+  const SOLARIZED_LIGHT = Object.freeze({
+    base03: '#002d20', base02: '#07362e', base01: '#777777', base00: '#7a7874',
+    base0: '#7a7874', base1: '#a8a6a2', base2: '#eee8d5', base3: '#fdf6e3',
+    yellow: '#b58900', orange: '#cb4b16', red: '#dc322f', magenta: '#c83070',
+    violet: '#7e6c8e', blue: '#e8a030', cyan: '#2a9a78', green: '#859900',
+  });
+
+  const SOLARIZED_DARK = Object.freeze({
+    base03: '#fdf6e3', base02: '#eee8d5', base01: '#97978a', base00: '#c8c4b8',
+    base0: '#a8a49c', base1: '#6a6660', base2: '#2a2a2a', base3: '#1e1e1e',
+    yellow: '#d4a017', orange: '#e07020', red: '#ff4444', magenta: '#b85872',
+    violet: '#a08060', blue: '#d4a017', cyan: '#5ab890', green: '#8fbc5a',
   });
 
   // ==========================================================================
@@ -165,6 +181,83 @@
     };
   }
 
+  // 经典 Solarized（无涂装）语义变量 —— 与涂装一楼之前的原版逐值一致。
+  // 另外补上涂装后新增、但已被 AI 面板 / iframe 别名无条件消费的 --dusk-* 令牌（取涂装前原值）。
+  function buildClassicVars(p, dark) {
+    return {
+      '--base03': p.base03, '--base02': p.base02, '--base01': p.base01,
+      '--base00': p.base00, '--base0': p.base0, '--base1': p.base1,
+      '--base2': p.base2, '--base3': p.base3,
+      '--yellow': p.yellow, '--orange': p.orange, '--red': p.red,
+      '--magenta': p.magenta, '--violet': p.violet, '--blue': p.blue,
+      '--cyan': p.cyan, '--green': p.green,
+      '--cpu': dark ? '#d9a020' : '#bd7d0a',
+
+      '--background-color': dark ? '#1e1e1e' : p.base3,
+      '--card-bg': dark ? '#2a2a2a' : p.base2,
+      '--quest-tofu-bg': dark ? '#211f1c' : '#ebe3ca',
+      '--quest-tofu-hover': dark ? '#3f3830' : '#ebe3ca',
+      '--text-primary': dark ? '#dcd8d0' : '#656360',
+      '--mem-icon': dark ? '#e2ded6' : '#4b4a46',
+      '--hover-bg': dark ? 'rgba(238,232,213,0.09)' : 'rgba(255,255,255,0.55)',
+      '--text-secondary': dark ? '#a8a49c' : p.base01,
+      '--text-dim': dark ? '#6a6660' : p.base1,
+      '--border-color': dark ? '#333333' : '#d3c6aa',
+      '--border-strong': dark ? '#555555' : p.base1,
+      '--primary-color': p.yellow,
+
+      '--selection-bg': dark ? '#5a3a2a' : '#e8a090',
+      '--selection-text': dark ? '#f0e8d8' : '#000000',
+
+      '--button-primary': p.blue,
+      '--button-text': dark ? '#1e1e1e' : p.base3,
+
+      '--sash-bg': dark ? '#333333' : '#d3c6aa',
+      '--sash-bg-hover': dark ? '#6a6660' : p.base1,
+      '--sash-bg-active': dark ? '#93a1a1' : p.base01,
+      '--sash-saturated': p.red,
+
+      '--icon-subtle': dark ? '#5a5650' : '#c0bab0',
+
+      '--frame-checker-a': dark ? '#1e1e1e' : '#fdf6e3',
+      '--frame-checker-b': dark ? '#2a2a2a' : '#e6e1cf',
+      '--a4-cell': dark ? '#413b30' : '#ffffff',
+      '--a4-seam': dark ? '#17160f' : '#cfc3a2',
+
+      '--gold-accent': dark ? '#5a4d2a' : '#DEC987',
+      '--gold-accent-hover': dark ? '#6a5a30' : '#d4c079',
+      '--gold-accent-bg': dark ? '#4a3d20' : 'rgb(223,202,136)',
+      '--gold-hover-bg': dark ? '#3a3520' : '#ddca88',
+      '--pin-hover-bg': dark ? '#3a3a3a' : '#d3d1c4',
+
+      '--tooltip-bg': dark ? '#2a2520' : 'rgb(35,30,0)',
+      '--tooltip-text': dark ? '#dcd8d0' : p.base2,
+
+      '--btn-danger-bg': dark ? 'rgba(184,88,114,0.22)' : 'rgba(200,48,112,0.13)',
+      '--btn-danger-bg-hover': dark ? 'rgba(184,88,114,0.32)' : 'rgba(200,48,112,0.22)',
+      '--btn-danger-border': dark ? 'rgba(184,88,114,0.55)' : 'rgba(200,48,112,0.45)',
+      '--btn-danger-text': dark ? '#e08b9f' : '#9d2255',
+
+      // AI 面板 / iframe 别名无条件消费的令牌（经典档 = 涂装前原值；livery.css 由 data-skin 门控不生效）
+      '--dusk-gold': '#e8a030',
+      '--dusk-user-bg': dark ? '#4a2d30' : '#f8e0e0',
+      '--dusk-user-text': dark ? '#e8d0d0' : '#656360',
+      '--dusk-added-bg': dark ? 'rgba(166,212,110,0.10)' : 'rgba(111,143,37,0.08)',
+      '--dusk-deleted-bg': dark ? 'rgba(255,95,112,0.10)' : 'rgba(201,59,78,0.08)',
+      '--dusk-shimmer': dark ? 'rgba(255,236,214,0.10)' : 'rgba(255,255,255,0.70)',
+
+      '--a-zone-w': LAYOUT_CONST.PANEL_MIN + 'px',
+      '--ai-zone-w': '389px',
+      '--output-h': '200px',
+      '--menu-row-h': '30px',
+      '--status-row-h': '24px',
+      '--panel-min': LAYOUT_CONST.PANEL_MIN + 'px',
+      '--a-zone-max': LAYOUT_CONST.A_ZONE_MAX + 'px',
+      '--sash-w': LAYOUT_CONST.SASH_W + 'px',
+      '--tab-bar-h': '24px',
+    };
+  }
+
   // ==========================================================================
   // §3 Monaco Editor 主题定义 — 唯一真理渲染中心机器
   //
@@ -261,6 +354,13 @@
   //   （2026-12-26 实锤：diff 窗关窗回收预热种子 ?theme=dark → apply(true) → 全局 mode 被写成 dark，
   //     实际主窗是 light → wq-ping 上报 ui_theme=dark → 监控面板主题圆反色。）
   var _mirrorOff = (function () { try { return window.__qqqThemeLocalOnly === true; } catch (_) { return false; } })();
+
+  // ★ 皮肤（qgo 皮肤工厂）：'' = 无涂装（经典 Solarized 黑白主题）；'muya' = 涂装「暮雅」。
+  //   localStorage 同步镜像（首帧零闪烁）；qgs 全局库仅作异步备份。
+  var LS_SKIN_KEY = 'qqq.skin.v1';
+  function _lsSkinGet() { try { var v = window.localStorage.getItem(LS_SKIN_KEY); return v === 'muya' ? 'muya' : ''; } catch (e) { return ''; } }
+  var _skin = _lsSkinGet();
+  const _skinListeners = [];
 
   // ★ 主题持久化 → only.sq3（项目资产，唯一真理源）
   function _themeFolderFromUrl() {
@@ -375,11 +475,19 @@
     return _styleEl;
   }
 
+  function _skinOn() { return _skin === 'muya'; }
+
+  // 当前皮肤 + 主题对应的一整套语义变量（唯一取用点：_injectCSS / injectTo）
+  function _varsFor(dark) {
+    if (_skinOn()) return _withLiveryAssets(buildSemanticVars(dark ? LIVERY_DARK : LIVERY_LIGHT, dark));
+    return buildClassicVars(dark ? SOLARIZED_DARK : SOLARIZED_LIGHT, dark);
+  }
+
   // Inject :root + [data-theme="dark"] + forced-color-adjust:none
   function _injectCSS() {
     const el = _ensureStyleEl();
-    const L = _withLiveryAssets(buildSemanticVars(LIVERY_LIGHT, false));
-    const D = _withLiveryAssets(buildSemanticVars(LIVERY_DARK, true));
+    const L = _varsFor(false);
+    const D = _varsFor(true);
 
     const lightVars = Object.entries(L).map(([k, v]) => `${k}:${v};`).join('');
     const darkVars = Object.entries(D).map(([k, v]) => `${k}:${v};`).join('');
@@ -399,7 +507,10 @@
 
   function isDark() { return _dark; }
 
-  function getCurrentPalette() { return _dark ? LIVERY_DARK : LIVERY_LIGHT; }
+  function getCurrentPalette() {
+    if (_skinOn()) return _dark ? LIVERY_DARK : LIVERY_LIGHT;
+    return _dark ? SOLARIZED_DARK : SOLARIZED_LIGHT;
+  }
 
   function apply(dark) {
     const wasDark = _dark;
@@ -422,10 +533,12 @@
     _syncIframes();
 
     // 通知订阅者
-    if (wasDark !== _dark) {
-      for (const fn of _listeners) {
-        try { fn(_dark); } catch (e) { /* 吞掉，不影响主流程 */ }
-      }
+    if (wasDark !== _dark) _fireThemeChange();
+  }
+
+  function _fireThemeChange() {
+    for (const fn of _listeners) {
+      try { fn(_dark); } catch (e) { /* 吞掉，不影响主流程 */ }
     }
   }
 
@@ -439,94 +552,285 @@
     };
   }
 
+  // ── 皮肤 API（qgo 皮肤工厂唯一入口；禁组件自己改 data-skin）─────────────────
+  function getSkin() { return _skin; }
+
+  function _applySkinAttr(root) {
+    if (_skin) root.setAttribute('data-skin', _skin);
+    else root.removeAttribute('data-skin');
+  }
+
+  // 涂装样式表门控：livery.css 本身也按 html[data-skin="muya"] 逐条限定，这里是双保险（省掉解析/绘制）
+  function _liveryLinkState(doc) {
+    try {
+      const link = doc.getElementById('qqqide-livery-css') || doc.querySelector('link[href*="qqqide-livery.css"]');
+      if (link) link.disabled = !_skinOn();
+    } catch (_) { }
+  }
+
+  function _skinPersist() {
+    try { window.localStorage.setItem(LS_SKIN_KEY, _skin); } catch (e) { }
+    try {
+      if (window.qgs && window.qgs.simple) {
+        const h = window.qgs.simple('qqq.skin', { cloud: false });
+        if (h && h.set) { const p = h.set('id', _skin); if (p && p.catch) p.catch(function () { }); }
+      }
+    } catch (e) { }
+  }
+
+  function setSkin(id) {
+    const next = (id === 'muya') ? 'muya' : '';
+    if (next === _skin) return;
+    _skin = next;
+    _applySkinAttr(ROOT);
+    _injectCSS();
+    _liveryLinkState(document);
+    if (!_mirrorOff) _skinPersist();
+    _syncIframes();
+    _fireThemeChange();   // Monaco / 面板重绘（同一批订阅者）
+    for (const fn of _skinListeners) {
+      try { fn(_skin); } catch (e) { /* 吞掉 */ }
+    }
+  }
+
+  function onSkinChange(fn) {
+    if (typeof fn !== 'function') return;
+    _skinListeners.push(fn);
+    return () => {
+      const i = _skinListeners.indexOf(fn);
+      if (i >= 0) _skinListeners.splice(i, 1);
+    };
+  }
+
   function getMonacoTheme() {
     return _dark ? 'solarized-dark' : 'solarized-light';
   }
 
-  // 向 Monaco 注册两个主题（仅在 monaco 可用时调用）
+  // ── Monaco 主题色：涂装档（暮雅）vs 经典档（无涂装 = 涂装前原版 Solarized）──
+  const MONACO_COLORS_LIVERY_LIGHT = {
+    'editor.background': '#FDF3EC',
+    'editor.foreground': '#3b2a31',
+    'editor.lineHighlightBackground': '#F6E2D6',
+    'editorLineNumber.foreground': '#a58d99',
+    'editorCursor.foreground': '#b08319',
+    'editor.selectionBackground': '#F0B7AC',
+    'editor.inactiveSelectionBackground': '#F5CDC2',
+    'editorOverviewRuler.border': '#00000000',
+    'focusBorder': '#b08319',
+    'editorWidget.background': '#F7E4D8',
+    'editorWidget.foreground': '#3b2a31',
+    'editorWidget.border': '#E5CCBE',
+    'input.background': '#FDF3EC',
+    'input.foreground': '#3b2a31',
+    'input.border': '#E5CCBE',
+    'inputOption.activeBorder': '#b08319',
+    'inputOption.activeBackground': '#F7E4D8',
+    'editor.findMatchBackground': '#e0a010cc',
+    'editor.findMatchBorder': '#8a6a00dd',
+    'editor.findMatchHighlightBackground': '#e0a01066',
+    'editor.findMatchHighlightBorder': '#b08300aa',
+    'editor.findRangeHighlightBackground': '#e0a01025',
+    'editor.selectionHighlightBackground': '#f5b81a73',
+    'editor.selectionHighlightBorder': '#b8860bdd',
+    'menu.background': '#F7E4D8',
+    'menu.foreground': '#3b2a31',
+    'menu.selectionBackground': '#FDF3EC',
+    'menu.selectionForeground': '#2a1a1f',
+    'menu.separatorBackground': '#E5CCBE',
+    'menu.border': '#E5CCBE',
+  };
+
+  const MONACO_COLORS_LIVERY_DARK = {
+    'editor.background': '#1a1220',
+    'editor.foreground': '#f5ebe3',
+    'editor.lineHighlightBackground': '#241a27',
+    'editorLineNumber.foreground': '#9c8a93',
+    'editorCursor.foreground': '#f4c566',
+    'editor.selectionBackground': '#5e3752',
+    'editor.inactiveSelectionBackground': '#4a2d43',
+    'editorOverviewRuler.border': '#00000000',
+    'focusBorder': '#f4c566',
+    'editorWidget.background': '#281c2b',
+    'editorWidget.foreground': '#f5ebe3',
+    'editorWidget.border': '#3d2d42',
+    'input.background': '#1a1220',
+    'input.foreground': '#f5ebe3',
+    'input.border': '#5c4762',
+    'inputOption.activeBorder': '#f4c566',
+    'inputOption.activeBackground': '#3d3220',
+    'editor.findMatchBackground': '#f53400f2',
+    'editor.findMatchBorder': '#ffd24a',
+    'editor.findMatchHighlightBackground': '#ff5a1473',
+    'editor.findMatchHighlightBorder': '#ff8a3db3',
+    'editor.findRangeHighlightBackground': '#ff330026',
+    'editorOverviewRuler.findMatchForeground': '#ff6a1acc',
+    'editor.selectionHighlightBackground': '#e0a82080',
+    'editor.selectionHighlightBorder': '#f0c050cc',
+    'menu.background': '#281c2b',
+    'menu.foreground': '#f5ebe3',
+    'menu.selectionBackground': '#f4c566',
+    'menu.selectionForeground': '#1a1220',
+    'menu.separatorBackground': '#3a2b3d',
+    'menu.border': '#3a2b3d',
+  };
+
+  const MONACO_COLORS_CLASSIC_LIGHT = {
+    'editor.background': '#FDF6E3',
+    'editor.foreground': '#5c7060',
+    'editor.lineHighlightBackground': '#EEE8D5',
+    'editorLineNumber.foreground': '#777777',
+    'editorCursor.foreground': '#58685e',
+    'editor.selectionBackground': '#E8A090',
+    'editor.inactiveSelectionBackground': '#E8C8B8',
+    'editorOverviewRuler.border': '#00000000',
+    'focusBorder': '#b58900',
+    'editorWidget.background': '#eee8d5',
+    'editorWidget.foreground': '#5c7060',
+    'editorWidget.border': '#d3c6aa',
+    'input.background': '#fdf6e3',
+    'input.foreground': '#5c7060',
+    'input.border': '#d3c6aa',
+    'inputOption.activeBorder': '#b58900',
+    'inputOption.activeBackground': '#eee8d5',
+    'editor.findMatchBackground': '#e0a010cc',
+    'editor.findMatchBorder': '#8a6a00dd',
+    'editor.findMatchHighlightBackground': '#e0a01066',
+    'editor.findMatchHighlightBorder': '#b08300aa',
+    'editor.findRangeHighlightBackground': '#e0a01025',
+    'editor.selectionHighlightBackground': '#f5b81a73',
+    'editor.selectionHighlightBorder': '#b8860bdd',
+    'menu.background': '#eee8d5',
+    'menu.foreground': '#656360',
+    'menu.selectionBackground': '#fdf6e3',
+    'menu.selectionForeground': '#000000',
+    'menu.separatorBackground': '#d3c6aa',
+    'menu.border': '#d3c6aa',
+  };
+
+  const MONACO_COLORS_CLASSIC_DARK = {
+    'editor.background': '#1e1e1e',
+    'editor.foreground': '#dcd8d0',
+    'editor.lineHighlightBackground': '#2a2a2a',
+    'editorLineNumber.foreground': '#97978a',
+    'editorCursor.foreground': '#c8c4b8',
+    'editor.selectionBackground': '#5a3a2a',
+    'editor.inactiveSelectionBackground': '#4a3020',
+    'editorOverviewRuler.border': '#00000000',
+    'focusBorder': '#d4a017',
+    'editorWidget.background': '#2a2a2a',
+    'editorWidget.foreground': '#dcd8d0',
+    'editorWidget.border': '#333333',
+    'input.background': '#1e1e1e',
+    'input.foreground': '#dcd8d0',
+    'input.border': '#555555',
+    'inputOption.activeBorder': '#d4a017',
+    'inputOption.activeBackground': '#3a3520',
+    'editor.findMatchBackground': '#f53400f2',
+    'editor.findMatchBorder': '#ffd24a',
+    'editor.findMatchHighlightBackground': '#ff5a1473',
+    'editor.findMatchHighlightBorder': '#ff8a3db3',
+    'editor.findRangeHighlightBackground': '#ff330026',
+    'editorOverviewRuler.findMatchForeground': '#ff6a1acc',
+    'editor.selectionHighlightBackground': '#e0a82080',
+    'editor.selectionHighlightBorder': '#f0c050cc',
+    'menu.background': '#2a2a2a',
+    'menu.foreground': '#dcd8d0',
+    'menu.selectionBackground': '#b58900',
+    'menu.selectionForeground': '#002b36',
+    'menu.separatorBackground': '#333333',
+    'menu.border': '#333333',
+  };
+
+  const MONACO_LIGHT_RULES_CLASSIC = [
+    { token: '', foreground: '5c7060', background: 'FDF6E3' },
+    { token: 'comment', foreground: '95958a', fontStyle: 'italic' },
+    { token: 'string', foreground: '2a9a78' },
+    { token: 'string.regexp', foreground: 'DC322F' },
+    { token: 'number', foreground: 'c83070' },
+    { token: 'variable', foreground: '4078a0' },
+    { token: 'keyword', foreground: '859900' },
+    { token: 'storage', foreground: '58685e', fontStyle: 'bold' },
+    { token: 'type', foreground: 'CB4B16' },
+    { token: 'namespace', foreground: 'CB4B16' },
+    { token: 'function', foreground: '4078a0' },
+    { token: 'variable.predefined', foreground: 'B58900' },
+    { token: 'constant', foreground: 'CB4B16' },
+    { token: 'tag', foreground: '4078a0' },
+    { token: 'attribute.name', foreground: '95958a' },
+    { token: 'support.function', foreground: '4078a0' },
+    { token: 'support.type', foreground: '859900' },
+    { token: 'support', foreground: '839080' },
+    { token: 'invalid', foreground: 'DC322F' },
+    { token: 'markup.italic', foreground: '5c7060', fontStyle: 'italic' },
+    { token: 'markup.bold', foreground: '5c7060', fontStyle: 'bold' },
+    { token: 'markup.heading', foreground: '3a5040', fontStyle: 'bold' },
+    { token: 'markup.quote', foreground: '7a8070', fontStyle: 'italic' },
+    { token: 'markup.raw', foreground: 'c83070' },
+    { token: 'markup.underline', foreground: '4078a0', fontStyle: 'underline' },
+    { token: 'markup.list', foreground: '5c7060' },
+    { token: 'markup.changed', foreground: 'B58900' },
+    { token: 'markup.inserted', foreground: '859900' },
+    { token: 'markup.deleted', foreground: 'DC322F' },
+    { token: 'diff.header', foreground: '58685e' },
+    { token: 'diff.range', foreground: 'CB4B16' },
+    { token: 'metatag', foreground: '58685e' },
+    { token: 'attribute.value', foreground: '2a9a78' },
+    { token: 'delimiter', foreground: '839080' },
+  ];
+
+  const MONACO_DARK_RULES_CLASSIC = [
+    { token: '', foreground: 'dcd8d0', background: '1e1e1e' },
+    { token: 'comment', foreground: '6a6660', fontStyle: 'italic' },
+    { token: 'string', foreground: '8fbc5a' },
+    { token: 'string.regexp', foreground: 'ff4444' },
+    { token: 'number', foreground: 'b85872' },
+    { token: 'variable', foreground: 'd4a017' },
+    { token: 'keyword', foreground: '8fbc5a' },
+    { token: 'storage', foreground: 'c8c4b8', fontStyle: 'bold' },
+    { token: 'type', foreground: 'e07020' },
+    { token: 'namespace', foreground: 'e07020' },
+    { token: 'function', foreground: 'd4a017' },
+    { token: 'variable.predefined', foreground: 'd4a017' },
+    { token: 'constant', foreground: 'e07020' },
+    { token: 'tag', foreground: 'e07020' },
+    { token: 'attribute.name', foreground: 'c8c4b8' },
+    { token: 'support.function', foreground: 'd4a017' },
+    { token: 'support.type', foreground: '8fbc5a' },
+    { token: 'support', foreground: 'a8a49c' },
+    { token: 'invalid', foreground: 'ff4444' },
+    { token: 'markup.italic', foreground: 'dcd8d0', fontStyle: 'italic' },
+    { token: 'markup.bold', foreground: 'dcd8d0', fontStyle: 'bold' },
+    { token: 'markup.heading', foreground: 'e8e4d8', fontStyle: 'bold' },
+    { token: 'markup.quote', foreground: '98948c', fontStyle: 'italic' },
+    { token: 'markup.raw', foreground: 'b85872' },
+    { token: 'markup.underline', foreground: 'd4a017', fontStyle: 'underline' },
+    { token: 'markup.list', foreground: 'dcd8d0' },
+    { token: 'markup.changed', foreground: 'd4a017' },
+    { token: 'markup.inserted', foreground: '8fbc5a' },
+    { token: 'markup.deleted', foreground: 'ff4444' },
+    { token: 'diff.header', foreground: 'c8c4b8' },
+    { token: 'diff.range', foreground: 'e07020' },
+    { token: 'metatag', foreground: 'c8c4b8' },
+    { token: 'attribute.value', foreground: '8fbc5a' },
+    { token: 'delimiter', foreground: 'a8a49c' },
+  ];
+
+  // 向 Monaco 注册两个主题（仅在 monaco 可用时调用；颜色随当前皮肤选档）
   function defineMonacoThemes(monaco) {
     if (!monaco || !monaco.editor) return;
     try {
+      const livery = _skinOn();
       monaco.editor.defineTheme('solarized-light', {
         base: 'vs',
         inherit: true,
-        colors: {
-          'editor.background': '#FDF3EC',
-          'editor.foreground': '#3b2a31',
-          'editor.lineHighlightBackground': '#F6E2D6',
-          'editorLineNumber.foreground': '#a58d99',
-          'editorCursor.foreground': '#b08319',
-          'editor.selectionBackground': '#F0B7AC',
-          'editor.inactiveSelectionBackground': '#F5CDC2',
-          'editorOverviewRuler.border': '#00000000',
-          'focusBorder': '#b08319',
-          'editorWidget.background': '#F7E4D8',
-          'editorWidget.foreground': '#3b2a31',
-          'editorWidget.border': '#E5CCBE',
-          'input.background': '#FDF3EC',
-          'input.foreground': '#3b2a31',
-          'input.border': '#E5CCBE',
-          'inputOption.activeBorder': '#b08319',
-          'inputOption.activeBackground': '#F7E4D8',
-          'editor.findMatchBackground': '#e0a010cc',
-          'editor.findMatchBorder': '#8a6a00dd',
-          'editor.findMatchHighlightBackground': '#e0a01066',
-          'editor.findMatchHighlightBorder': '#b08300aa',
-          'editor.findRangeHighlightBackground': '#e0a01025',
-          // ═══ 选词全文匹配高亮（双击选词 → 全文同词）═══
-          // 橙黄实底 + 深金描边：与「选中色 = 泥土红」及 Ctrl+F 同族但形状明确；
-          // 默认值（近不可见的淡蓝）禁用，禁回潮。
-          'editor.selectionHighlightBackground': '#f5b81a73',
-          'editor.selectionHighlightBorder': '#b8860bdd',
-          'menu.background': '#F7E4D8',
-          'menu.foreground': '#3b2a31',
-          'menu.selectionBackground': '#FDF3EC',
-          'menu.selectionForeground': '#2a1a1f',
-          'menu.separatorBackground': '#E5CCBE',
-          'menu.border': '#E5CCBE',
-        },
-        rules: MONACO_LIGHT_RULES,
+        colors: livery ? MONACO_COLORS_LIVERY_LIGHT : MONACO_COLORS_CLASSIC_LIGHT,
+        rules: livery ? MONACO_LIGHT_RULES : MONACO_LIGHT_RULES_CLASSIC,
       });
-
       monaco.editor.defineTheme('solarized-dark', {
         base: 'vs-dark',
         inherit: true,
-        colors: {
-          'editor.background': '#1a1220',
-          'editor.foreground': '#f5ebe3',
-          'editor.lineHighlightBackground': '#241a27',
-          'editorLineNumber.foreground': '#9c8a93',
-          'editorCursor.foreground': '#f4c566',
-          'editor.selectionBackground': '#5e3752',
-          'editor.inactiveSelectionBackground': '#4a2d43',
-          'editorOverviewRuler.border': '#00000000',
-          'focusBorder': '#f4c566',
-          'editorWidget.background': '#281c2b',
-          'editorWidget.foreground': '#f5ebe3',
-          'editorWidget.border': '#3d2d42',
-          'input.background': '#1a1220',
-          'input.foreground': '#f5ebe3',
-          'input.border': '#5c4762',
-          'inputOption.activeBorder': '#f4c566',
-          'inputOption.activeBackground': '#3d3220',
-          'editor.findMatchBackground': '#f53400f2',
-          'editor.findMatchBorder': '#ffd24a',
-          'editor.findMatchHighlightBackground': '#ff5a1473',
-          'editor.findMatchHighlightBorder': '#ff8a3db3',
-          'editor.findRangeHighlightBackground': '#ff330026',
-          'editorOverviewRuler.findMatchForeground': '#ff6a1acc',
-          // ═══ 选词全文匹配高亮（双击选词 → 全文同词）═══
-          // 暗底上橙黄实底 + 亮金描边（暗主题全息淡蓝默认值禁用，禁回潮）。
-          'editor.selectionHighlightBackground': '#e0a82080',
-          'editor.selectionHighlightBorder': '#f0c050cc',
-          'menu.background': '#281c2b',
-          'menu.foreground': '#f5ebe3',
-          'menu.selectionBackground': '#f4c566',
-          'menu.selectionForeground': '#1a1220',
-          'menu.separatorBackground': '#3a2b3d',
-          'menu.border': '#3a2b3d',
-        },
-        rules: MONACO_DARK_RULES,
+        colors: livery ? MONACO_COLORS_LIVERY_DARK : MONACO_COLORS_CLASSIC_DARK,
+        rules: livery ? MONACO_DARK_RULES : MONACO_DARK_RULES_CLASSIC,
       });
     } catch (e) {
       console.warn('[qqqide-theme] defineMonacoThemes failed:', e && e.message);
@@ -583,22 +887,27 @@
     '--shimmer': 'var(--dusk-shimmer)',
   };
 
-  // 向同源 iframe 注入：主题属性 + 涂装变量（含历史别名）+ 涂装样式表
+  // 向同源 iframe 注入：主题属性 + 皮肤属性 + 语义变量（含历史别名）+ 涂装样式表（按皮肤门控）
   function injectTo(iframeDoc) {
     if (!iframeDoc || !iframeDoc.documentElement) return;
     const root = iframeDoc.documentElement;
     if (_dark) root.setAttribute('data-theme', 'dark');
     else root.removeAttribute('data-theme');
+    _applySkinAttr(root);
     root.style.setProperty('forced-color-adjust', 'none');
-    const vars = _withLiveryAssets(buildSemanticVars(getCurrentPalette(), _dark));
+    const vars = _varsFor(_dark);
     for (const k in vars) root.style.setProperty(k, vars[k]);
     for (const k in IFRAME_ALIAS) root.style.setProperty(k, IFRAME_ALIAS[k]);
-    if (_liveryCssHref && !iframeDoc.getElementById('qqqide-livery-css')) {
-      const link = iframeDoc.createElement('link');
-      link.id = 'qqqide-livery-css';
-      link.rel = 'stylesheet';
-      link.href = _liveryCssHref;
-      (iframeDoc.head || root).appendChild(link);
+    if (_liveryCssHref) {
+      let link = iframeDoc.getElementById('qqqide-livery-css');
+      if (!link) {
+        link = iframeDoc.createElement('link');
+        link.id = 'qqqide-livery-css';
+        link.rel = 'stylesheet';
+        link.href = _liveryCssHref;
+        (iframeDoc.head || root).appendChild(link);
+      }
+      link.disabled = !_skinOn();
     }
   }
 
@@ -709,11 +1018,27 @@
     }
   }
 
+  // 皮肤偏好：localStorage 未命中时，异步从 qgs 全局库补读（与主题决议同源节奏）
+  function _initSkinPreference() {
+    if (_lsSkinGet()) return;
+    _waitQgs(800).then(function (ok) {
+      if (!ok) return;
+      try {
+        const h = window.qgs.simple('qqq.skin', { cloud: false });
+        if (!h || !h.get) return;
+        h.get('id').then(function (v) { if (v === 'muya' && !_skin) setSkin('muya'); }).catch(function () { });
+      } catch (e) { }
+    });
+  }
+
   function init() {
+    _applySkinAttr(ROOT);
     _injectCSS();
+    _liveryLinkState(document);
     if (_mirrorOff) return;   // 独立窗口：主题由页面按 URL theme= 参数 apply，不走首启决议
     // 默认亮色；_workspaceRoot 就绪后 _watchRoot 自动读取 only.sq3 覆盖
     _initThemePreference();
+    _initSkinPreference();
   }
 
   init();
@@ -730,6 +1055,9 @@
     getMonacoTheme,
     defineMonacoThemes,
     injectTo,
+    getSkin,
+    setSkin,
+    onSkinChange,
   });
 
 })();

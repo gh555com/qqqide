@@ -463,6 +463,29 @@
         "bulb": {
             "left": "Left AI Panel",
             "right": "Right AI Panel"
+        },
+        "qgo": {
+            "muya": {
+                "l1": "I'm on top",
+                "l2": "Will you connect with me?",
+                "l3": "You were just here"
+            },
+            "buy": "Buy",
+            "equip": "Equip",
+            "unequip": "Unequip",
+            "boardTitle": "Sponsor Leaderboard",
+            "sponsorHint": "Click an amount to sponsor (ge)",
+            "empty": "No sponsors yet",
+            "loading": "Loading...",
+            "loadFail": "Failed to load, please try again",
+            "loginFirst": "Please sign in before sponsoring",
+            "sponsorOk": "Thanks for sponsoring {n} ge",
+            "insufficient": "Insufficient ge",
+            "fail": "Operation failed, please try again",
+            "upload": "Upload Fan Art",
+            "uploadTip": "Fan art or videos of \"{name}\": email {email}. If selected, you may receive an activation code.",
+            "copied": "Copied {email}",
+            "copyFail": "Copy failed"
         }
     },
     "editor": {

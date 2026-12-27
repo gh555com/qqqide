@@ -463,6 +463,29 @@
         "bulb": {
             "left": "Bảng AI bên trái",
             "right": "Bảng AI bên phải"
+        },
+        "qgo": {
+            "muya": {
+                "l1": "Tôi ở trên",
+                "l2": "Bạn sẽ kết nối với tôi chứ?",
+                "l3": "Bạn vừa mới đến"
+            },
+            "buy": "Mua",
+            "equip": "Trang bị",
+            "unequip": "Gỡ trang bị",
+            "boardTitle": "Bảng xếp hạng nhà tài trợ",
+            "sponsorHint": "Nhấn vào số tiền để tài trợ (ge)",
+            "empty": "Chưa có nhà tài trợ",
+            "loading": "Đang tải...",
+            "loadFail": "Tải thất bại, vui lòng thử lại",
+            "loginFirst": "Vui lòng đăng nhập trước khi tài trợ",
+            "sponsorOk": "Cảm ơn đã tài trợ {n} ge",
+            "insufficient": "Không đủ ge",
+            "fail": "Thao tác thất bại, vui lòng thử lại",
+            "upload": "Tải lên fan art",
+            "uploadTip": "Fan art hoặc video về \"{name}\": gửi email đến {email}. Nếu được chọn, bạn có thể nhận mã kích hoạt.",
+            "copied": "Đã sao chép {email}",
+            "copyFail": "Sao chép thất bại"
         }
     },
     "editor": {

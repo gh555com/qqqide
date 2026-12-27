@@ -463,6 +463,29 @@
         "bulb": {
             "left": "左側 AI 面板",
             "right": "右側 AI 面板"
+        },
+        "qgo": {
+            "muya": {
+                "l1": "我在上面",
+                "l2": "你會跟我連結嗎？",
+                "l3": "你剛來過"
+            },
+            "buy": "購買",
+            "equip": "裝配",
+            "unequip": "取消裝配",
+            "boardTitle": "贊助排行榜",
+            "sponsorHint": "點擊金額即可贊助（ge）",
+            "empty": "還沒有人贊助",
+            "loading": "載入中...",
+            "loadFail": "載入失敗，請重試",
+            "loginFirst": "請先登入後再贊助",
+            "sponsorOk": "感謝贊助 {n} ge",
+            "insufficient": "ge 不足",
+            "fail": "操作失敗，請重試",
+            "upload": "上傳二創作品",
+            "uploadTip": "二創「{name}」的寫真或影片，發郵件到：{email}，如被採用，將有機會獲得啟用碼。",
+            "copied": "已複製 {email}",
+            "copyFail": "複製失敗"
         }
     },
     "editor": {

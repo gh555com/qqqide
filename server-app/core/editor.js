@@ -199,6 +199,8 @@
     if (!window.qqqideTheme) return;
     _themeSyncDone = true;
     window.qqqideTheme.onChange(function (dark) {
+      // 换皮肤（qgo 装配/取消装配）也走同一批订阅者：先重定义主题色（涂装档 vs 经典档），再 setTheme
+      try { window.qqqideTheme.defineMonacoThemes(monaco); } catch (_) { }
       monaco.editor.setTheme(dark ? 'solarized-dark' : 'solarized-light');
     });
   }

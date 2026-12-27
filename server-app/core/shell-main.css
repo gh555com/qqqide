@@ -1552,7 +1552,7 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   inset: 0;
   border-radius: 10px;
   padding: 1px;
-  background: var(--dusk-ring);
+  background: linear-gradient(135deg, var(--cyan), transparent 38%, var(--green));
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -1565,7 +1565,7 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   left: 12px;
   right: 12px;
   height: 1px;
-  background: var(--dusk-line-h);
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
   opacity: 0.5;
   pointer-events: none;
 }
@@ -1576,8 +1576,8 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   pointer-events: auto;
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.38), 0 0 18px rgba(181, 137, 0, 0.4);
 }
-.qqq-wq-hover-pinned::before { background: var(--dusk-ring); }
-.qqq-wq-hover-pinned::after { background: var(--dusk-line-h); opacity: 0.8; }
+.qqq-wq-hover-pinned::before { background: linear-gradient(135deg, var(--cyan), transparent 38%, #b58900); }
+.qqq-wq-hover-pinned::after { background: linear-gradient(90deg, transparent, #b58900, transparent); opacity: 0.8; }
 
 .qqq-wq-hover-head {
   display: flex;
@@ -1788,7 +1788,7 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   inset: 0;
   border-radius: 10px;
   padding: 1px;
-  background: var(--dusk-ring);
+  background: linear-gradient(135deg, var(--cyan), transparent 38%, var(--green));
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -1802,7 +1802,7 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   left: 12px;
   right: 12px;
   height: 1px;
-  background: var(--dusk-line-h);
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
   opacity: 0.5;
   pointer-events: none;
 }
@@ -1818,10 +1818,10 @@ html.aiv-contour-fail[data-theme="dark"] .aiv-block-active {
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.38), 0 0 18px rgba(181, 137, 0, 0.4);
 }
 .qqq-mem-hover-pinned::before {
-  background: var(--dusk-ring);
+  background: linear-gradient(135deg, var(--cyan), transparent 38%, #b58900);
 }
 .qqq-mem-hover-pinned::after {
-  background: var(--dusk-line-h);
+  background: linear-gradient(90deg, transparent, #b58900, transparent);
   opacity: 0.8;
 }
 

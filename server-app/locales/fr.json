@@ -463,6 +463,29 @@
         "bulb": {
             "left": "Panneau IA gauche",
             "right": "Panneau IA droit"
+        },
+        "qgo": {
+            "muya": {
+                "l1": "Je suis au-dessus",
+                "l2": "Tu vas te connecter à moi ?",
+                "l3": "Tu viens de passer"
+            },
+            "buy": "Acheter",
+            "equip": "Équiper",
+            "unequip": "Retirer",
+            "boardTitle": "Classement des sponsors",
+            "sponsorHint": "Cliquez sur un montant pour sponsoriser (ge)",
+            "empty": "Aucun sponsor pour l'instant",
+            "loading": "Chargement...",
+            "loadFail": "Échec du chargement, veuillez réessayer",
+            "loginFirst": "Connectez-vous avant de sponsoriser",
+            "sponsorOk": "Merci pour votre sponsoring de {n} ge",
+            "insufficient": "ge insuffisant",
+            "fail": "Opération échouée, veuillez réessayer",
+            "upload": "Envoyer un fan art",
+            "uploadTip": "Fan art ou vidéos de « {name} » : envoyez un e-mail à {email}. Si votre œuvre est retenue, vous pourriez recevoir un code d'activation.",
+            "copied": "{email} copié",
+            "copyFail": "Échec de la copie"
         }
     },
     "editor": {
