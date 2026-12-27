@@ -247,9 +247,9 @@
     'sun': '<circle cx="8" cy="8" r="3.1" fill="none" stroke="#000" stroke-width="1.25"/>' +
       '<path d="M8 1.5v1.7M8 12.8v1.7M1.5 8h1.7M12.8 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M12.6 3.4l-1.2 1.2M4.6 11.4l-1.2 1.2" fill="none" stroke="#000" stroke-width="1.25" stroke-linecap="round"/>',
     // 主题切换（皮肤正方形）：左半实心、右半空心的圆——形态恒定，与亮/暗主题无关（2026-12-27 定案）
-    // 整数网格对齐（圆心 8,8 · r5 · 环宽 2 ⇒ 外径 2..14 / 内径 4..12 全整数）：2px 实线环边缘不发虚、无锯齿。
-    'theme-half': '<circle cx="8" cy="8" r="5" fill="none" stroke="#000" stroke-width="2"/>' +
-      '<path d="M8 3a5 5 0 0 0 0 10z"/>',
+    // 整数网格落点（圆心 8,8 · r5.5 · 环宽 1 ⇒ 外径 2..14 / 内径 3..13 全整数）：细环 + 边缘不发虚。
+    'theme-half': '<circle cx="8" cy="8" r="5.5" fill="none" stroke="#000" stroke-width="1"/>' +
+      '<path d="M8 2a6 6 0 0 0 0 12z"/>',
     // 尖括号（HTML / 富文本设置组）
     'code': '<path d="M5.6 5.1L2.7 8l2.9 2.9M10.4 5.1L13.3 8l-2.9 2.9" fill="none" stroke="#000" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>',
     // 罗盘（漫游设置组）

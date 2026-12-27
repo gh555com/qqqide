@@ -473,7 +473,7 @@
             "buy": "구매",
             "equip": "장착",
             "unequip": "장착 해제",
-            "boardTitle": "후원 순위",
+            "boardTitle": "타이틀 스폰서 순위",
             "sponsorHint": "금액을 클릭하면 후원합니다 (ge)",
             "empty": "아직 후원자가 없습니다",
             "loading": "불러오는 중...",
