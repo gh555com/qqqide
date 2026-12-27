@@ -5,20 +5,28 @@
    颜色只读 qqqide-theme.js 注入的语义变量 —— 无涂装（经典）与涂装档都成立。
    ★ 中心尺寸（2026-12-27 用户定案）：卡片 380×100 = 原 568×148 等比缩 1/3；
      两行字各占行高（卡片上下 ÷ 2）：上行 17px 常规不加粗、下行 17px 加粗；
-     两枚主按钮贴右缘 + 垂直居中、hover 才显、走马灯霓虹虚线边（无条件滚——
+     两枚主按钮贴右缘 + 垂直居中、hover 才显、顺时针巡边虚线（无条件滚——
      禁再用 prefers-reduced-motion 停它：Windows 关「动画效果」时 Chromium 报 reduce，
      虚线就停走 = 用户报「边框不滚」的根因）。
    ★ 展开期间（html.qgo-open）底下的 AI 视口豆腐块与三栏 AI 面板 iframe 一律禁收悬停
      （pointer-events:none）—— 金虚线圈住的只是中心，别让被遮住的底层抢焦点弹列表。
    ============================================================================ */
 
-/* 走马灯霓虹虚线边（两枚主按钮 + 赞助金额按钮同一套）：
-   外层 repeating-linear-gradient 走 border-box 画三段霓虹虚线（金 → 玫 → 紫），
-   内层渐变走 padding-box 作按钮底色；动画只平移外层 background-position。
-   周期 33.94px = 24px ÷ cos45°（24px = 虚线图案沿渐变线的重复长度）⇒ 平移一个周期无缝循环。 */
-@keyframes qgo-ants {
-  from { background-position: 0 0, 0 0; }
-  to   { background-position: 0 0, -33.94px 0; }
+/* 顺时针巡边虚线（两枚主按钮 + 赞助金额按钮同一套）：
+   四边各一条 2px 虚线带 —— 上/下边 repeat-x（14×2）、左/右边 repeat-y（2×14）；
+   @keyframes qgo-march 让四层 background-position 各走一个周期（14px，无缝循环）：
+   上边 +x（向右）· 右边 +y（向下）· 下边 −x（向左）· 左边 −y（向上）
+   ⇒ 虚线绕按钮整体顺时针巡行。
+   ★ 方向唯一：只许顺时针。禁回到 45° 斜纹整体平移那套（直线平移 ≠ 绕行）。 */
+@keyframes qgo-march {
+  from { background-position: 0 0, 0 100%, 0 0, 100% 0; }
+  to   { background-position: 14px 0, -14px 100%, 0 -14px, 100% 14px; }
+}
+/* hover 扫光：一道斜向高光从左掠到右（只动 transform/opacity） */
+@keyframes qgo-sheen {
+  from { transform: translateX(0) skewX(-18deg); opacity: 0; }
+  25%  { opacity: 1; }
+  to   { transform: translateX(380%) skewX(-18deg); opacity: 0; }
 }
 
 /* ── ① 中心大矩形：右缘 = 中间面板右缘（X 关闭钮右缘）、上缘 = 皮肤正方形下缘（JS 定位）── */
@@ -192,33 +200,95 @@ a.qgo-sp-name:hover { color: var(--primary-color); text-decoration-color: var(--
 .qgo-card:hover .qgo-acts,
 .qgo-card:focus-within .qgo-acts { opacity: 1; pointer-events: auto; }
 
-/* 霓虹走马灯边（两枚主按钮 + 赞助金额按钮同款订式）：
-   border 2px 透明 + 双背景层（内层渐变走 padding-box 作底色，外层 repeating-linear-gradient
-   走 border-box 画金→玫→紫三段虚线）；@keyframes qgo-ants 只平移外层位置 = 虚线在走。 */
+/* 按钮系列（两枚主按钮 + 赞助金额按钮）统一新造型（2026-12-27 重设计）：
+   深墨玻璃底（顶部内高光 + 底部内阴影）· 发光文字（装配=金 / 购买=玫）·
+   外沿 = 顺时针巡边虚线（::before 四条 2px 虚线带，qgo-march 驱动）·
+   hover 一道斜向扫光（::after，qgo-sheen）。
+   ★ 虚线不再用 border 画（border 的圆角会把虚线裁碎）：四边带画在 ::before 上。 */
 .qgo-btn {
+  position: relative;
+  overflow: hidden;
   box-sizing: border-box;   /* 宽高即外框（无全局 border-box） */
   width: 132px;
   height: 36px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 2px solid transparent;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
   background:
-    var(--qgo-face, linear-gradient(120deg, #ffd86b 0%, #ff7a45 52%, #ff3f7e 100%)) padding-box,
-    repeating-linear-gradient(45deg, #ffd76a 0 4px, transparent 4px 8px, #ff5c9e 8px 12px, transparent 12px 16px, #c85cff 16px 20px, transparent 20px 24px) border-box;
-  color: #fff;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 46%),
+    var(--qgo-face, linear-gradient(160deg, #3a2130 0%, #1e1120 58%, #140b19 100%));
+  color: var(--qgo-ink, #ffe2a6);
   font-family: inherit;
   font-size: 15px;
   font-weight: 700;
   line-height: 1;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 12px var(--qgo-glow, rgba(255, 176, 84, 0.5)), 0 1px 0 rgba(0, 0, 0, 0.6);
   cursor: pointer;
   white-space: nowrap;
+  isolation: isolate;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -10px 16px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.24);
+  transition: filter 0.15s, box-shadow 0.15s;
 }
-.qgo-act-equip { --qgo-face: linear-gradient(120deg, #ffd86b 0%, #ff7a45 52%, #ff3f7e 100%); }
-.qgo-act-buy { --qgo-face: linear-gradient(120deg, #ff5c8d 0%, #d05cff 55%, #b04dff 100%); }
-.qgo-card:hover .qgo-btn,
-.qgo-card:focus-within .qgo-btn { animation: qgo-ants 0.9s linear infinite; }
-.qgo-btn:hover { filter: brightness(1.08); box-shadow: 0 0 12px rgba(255, 108, 170, 0.55); }
+.qgo-act-equip {
+  --qgo-face: linear-gradient(160deg, #4c2b17 0%, #2e1820 56%, #1a0d17 100%);
+  --qgo-ink: #ffe2a6;
+  --qgo-glow: rgba(255, 176, 84, 0.5);
+  --qgo-ants: #ffd27a;
+}
+.qgo-act-buy {
+  --qgo-face: linear-gradient(160deg, #481a40 0%, #2a1230 56%, #160a1c 100%);
+  --qgo-ink: #ffcdf2;
+  --qgo-glow: rgba(255, 96, 196, 0.5);
+  --qgo-ants: #ff9ede;
+}
+
+/* 顺时针虚线边（::before，四层背景带，background-position 由 qgo-march 驱动） */
+.qgo-btn::before,
+.qgo-amt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image:
+    linear-gradient(90deg, var(--qgo-ants, #ffd27a) 0 7px, transparent 7px 14px),
+    linear-gradient(90deg, var(--qgo-ants, #ffd27a) 0 7px, transparent 7px 14px),
+    linear-gradient(180deg, var(--qgo-ants, #ffd27a) 0 7px, transparent 7px 14px),
+    linear-gradient(180deg, var(--qgo-ants, #ffd27a) 0 7px, transparent 7px 14px);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-size: 14px 2px, 14px 2px, 2px 14px, 2px 14px;
+  background-position: 0 0, 0 100%, 0 0, 100% 0;
+}
+/* 主按钮只在卡片 hover / focus-within 时开巡边动画；金额按钮随弹窗 display:none 天然不耗 */
+.qgo-card:hover .qgo-btn::before,
+.qgo-card:focus-within .qgo-btn::before,
+.qgo-amt::before { animation: qgo-march 0.7s linear infinite; }
+
+/* hover 扫光（::after，一道斜向高光从左掠到右） */
+.qgo-btn::after,
+.qgo-amt::after {
+  content: '';
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: -50%;
+  width: 40%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.32) 50%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+  opacity: 0;
+  transform: skewX(-18deg);
+}
+.qgo-btn:hover::after,
+.qgo-btn:focus-visible::after,
+.qgo-amt:hover:not(:disabled)::after { animation: qgo-sheen 0.62s ease-out; }
+
+.qgo-btn:hover,
+.qgo-btn:focus-visible {
+  filter: brightness(1.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -10px 16px rgba(0, 0, 0, 0.36), 0 0 14px var(--qgo-glow, rgba(255, 150, 90, 0.45));
+}
+.qgo-btn:active { filter: brightness(0.96); }
 
 /* ── ② 购买（赞助）悬浮大卡片 ──────────────────────────────────────────── */
 #qgo-modal-overlay {
@@ -269,23 +339,34 @@ a.qgo-sp-name:hover { color: var(--primary-color); text-decoration-color: var(--
   border-bottom: 1px solid var(--border-color);
 }
 .qgo-amt {
-  padding: 7px 16px;
-  border-radius: 8px;
-  border: 2px solid transparent;
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 6px;
   background:
-    linear-gradient(120deg, #ffd86b 0%, #ff6a8f 50%, #a45cff 100%) padding-box,
-    repeating-linear-gradient(45deg, #ffd76a 0 4px, transparent 4px 8px, #ff5c9e 8px 12px, transparent 12px 16px, #c85cff 16px 20px, transparent 20px 24px) border-box;
-  color: #fff;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(160deg, #48291a 0%, #2b1527 56%, #180c1c 100%);
+  color: #ffe2a6;
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 10px rgba(255, 176, 84, 0.45), 0 1px 0 rgba(0, 0, 0, 0.6);
   cursor: pointer;
-  /* 弹窗关着 = 整棵 display:none（不渲染即不耗）；开着才走马灯 */
-  animation: qgo-ants 0.9s linear infinite;
+  isolation: isolate;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -8px 14px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.22);
+  transition: filter 0.15s, box-shadow 0.15s;
+  /* 弹窗关着 = 整棵 display:none（不渲染即不耗）；巡边动画挂 ::before（见上） */
 }
-.qgo-amt:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 0 12px rgba(255, 108, 170, 0.55); }
-.qgo-amt:disabled { opacity: 0.5; cursor: default; animation: none; }
+.qgo-amt:hover:not(:disabled) {
+  filter: brightness(1.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -8px 14px rgba(0, 0, 0, 0.32), 0 0 14px rgba(255, 176, 84, 0.45);
+}
+.qgo-amt:active:not(:disabled) { filter: brightness(0.96); }
+.qgo-amt:disabled { opacity: 0.45; cursor: default; }
+.qgo-amt:disabled::before { animation: none; }
 
 /* 走马灯虚线无条件滚（禁加 prefers-reduced-motion 停机）：
    Windows 关「动画效果」时 Chromium 直接把 reduce 报上来，虚线一动不动 =

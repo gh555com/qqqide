@@ -274,7 +274,7 @@ test('qgo ⑤：中心右缘 = 中间面板右缘（关闭钮） + 金虚线集�
   assert.ok(!d.documentElement.classList.contains('qgo-open'), '收起后 html.qgo-open 移除');
 });
 
-test('qgo ⑥：卡片等比缩 1/3（380×100）· 两行字占满行高 · 两枚按钮居中 + 走马灯霓虹边 + 已装配粗框大钩', () => {
+test('qgo ⑥：卡片等比缩 1/3（380×100）· 两行字占满行高 · 按钮贴右缘 + 顺时针巡边虚线 + 已装配粗框大钩', () => {
   const card = /\.qgo-card\s*\{([^}]*)\}/.exec(QGO_CSS);
   assert.ok(card, '.qgo-card 规则必须存在');
   const cw = Number((/width:\s*(\d+)px/.exec(card[1]) || [0, 0])[1]);
@@ -318,15 +318,28 @@ test('qgo ⑥：卡片等比缩 1/3（380×100）· 两行字占满行高 · 两
   const gap = Number((/gap:\s*(\d+)px/.exec(acts[1]) || [0, 0])[1]);
   assert.ok(bw >= 120 && bh >= 30, '按钮仍要够大（' + bw + '×' + bh + '）');
   assert.ok(bh * 2 + gap <= ch, '两枚按钮纵向不得溢出卡片（' + bh + '×2+' + gap + ' ≤ ' + ch + '）');
-  assert.ok(/border:\s*2px solid transparent/.test(btn[1]), '按钮边框 2px 透明：虚线由 background 的 border-box 层画');
+  assert.ok(/border:\s*0/.test(btn[1]), '按钮无 border：虚线由 ::before 四边带画（border 的圆角会把虚线裁碎）');
 
-  // 走马灯霓虹虚线边：repeating-linear-gradient + qgo-ants 平移，主按钮与赞助金额按钮同一套
-  assert.ok(/@keyframes\s+qgo-ants/.test(QGO_CSS), '必须有走马灯关键帧 qgo-ants');
-  assert.ok(/repeating-linear-gradient\(\s*45deg/.test(btn[1]), '主按钮边框必须走 repeating-linear-gradient 虚线');
-  assert.ok(/padding-box[\s\S]*border-box/.test(btn[1]), '双层：内层渐变 padding-box 作底 + 外层虚线 border-box 作边');
+  // 顺时针巡边虚线：四边 2px 虚线带 + @keyframes qgo-march 四层各走一周期 —— 只许顺时针
+  const march = /@keyframes\s+qgo-march\s*\{([\s\S]*?)\n\}/.exec(QGO_CSS);
+  assert.ok(march, '必须有顺时针巡边关键帧 qgo-march');
+  const mTo = (/\bto\s*\{([^}]*)\}/.exec(march[1]) || [0, ''])[1];
+  assert.ok(/14px 0/.test(mTo) && /-14px 100%/.test(mTo) && /0 -14px/.test(mTo) && /100% 14px/.test(mTo),
+    'qgo-march 四层位移必须 = 上 +x（右）/ 下 −x（左）/ 左 −y（上）/ 右 +y（下）= 顺时针绕行');
+  const ants = /\.qgo-btn::before,\s*\n?\.qgo-amt::before\s*\{([^}]*)\}/.exec(QGO_CSS);
+  assert.ok(ants, '两枚主按钮与金额按钮必须共用 ::before 四边虚线带');
+  assert.strictEqual((ants[1].match(/linear-gradient\(/g) || []).length, 4, '四条边各一层 linear-gradient 虚线带');
+  assert.strictEqual((ants[1].match(/linear-gradient\(90deg/g) || []).length, 2, '上下边横向虚线（90deg）两条');
+  assert.strictEqual((ants[1].match(/linear-gradient\(180deg/g) || []).length, 2, '左右边纵向虚线（180deg）两条');
+  assert.ok(/background-repeat:\s*repeat-x,\s*repeat-x,\s*repeat-y,\s*repeat-y/.test(ants[1]), '上/下 repeat-x、左/右 repeat-y');
+  assert.ok(/background-size:\s*14px 2px,\s*14px 2px,\s*2px 14px,\s*2px 14px/.test(ants[1]), '周期 14px、线宽 2px');
+  assert.ok(/animation:\s*qgo-march/.test(QGO_CSS), '巡边动画 qgo-march 必须被引用（主按钮 hover / 金额按钮常开）');
+
+  assert.ok(!/repeating-linear-gradient\(\s*45deg/.test(QGO_CSS), '禁回 45° 斜纹整体平移（直线平移≠顺时针绕行）');
+  assert.ok(!/@keyframes\s+qgo-ants/.test(QGO_CSS), '旧 qgo-ants 必须已删除（唯一实现 = qgo-march）');
   const amt = /\.qgo-amt\s*\{([^}]*)\}/.exec(QGO_CSS);
-  assert.ok(/repeating-linear-gradient\(\s*45deg/.test(amt[1]), '赞助金额按钮必须同一套走马灯虚线边');
-  assert.ok(/animation:\s*qgo-ants/.test(amt[1]), '金额按钮（弹窗开着时）走马灯');
+  assert.ok(amt && /border:\s*0/.test(amt[1]), '金额按钮同款：无 border，虚线走 ::before 四边带');
+  assert.ok(/\.qgo-amt:disabled::before\s*\{[^}]*animation:\s*none/.test(QGO_CSS), '金额按钮 disabled 停巡边');
   // 走马灯无条件滚：Windows 关「动画效果」时 Chromium 报 prefers-reduced-motion: reduce →
   // 旧 CSS 的 @media 把虚线停了 = 用户报「边框不滚动」的根因（实测 reduce=true 时 animationName=none）。
   const cssNoComment = QGO_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
