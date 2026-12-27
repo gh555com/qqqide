@@ -491,19 +491,20 @@ body {
 }
 
 /* Theme toggle */
+/* 皮肤正方形：图形恒定 = qqq-icons theme-half（左实右空的圆，不随主题变）；
+   点击切亮/暗（逻辑在 shell.js bootThemeToggle）；hover 展开 qgo 中心（qqq-qgo.js）。 */
 .qqq-theme-toggle {
   flex-shrink: 0;
   -webkit-app-region: no-drag;
   border: 0;
   background: transparent;
   color: var(--text-primary);
-  font-size: 15px;
+  font-size: 16px;
   width: 32px;
   height: var(--menu-row-h);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-bottom: 2px;
   border-radius: 4px;
   margin-right: 4px;
 }

@@ -5,7 +5,7 @@
    颜色只读 qqqide-theme.js 注入的语义变量 —— 无涂装（经典）与涂装档都成立。
    ============================================================================ */
 
-/* ── ① 中心大矩形：紧挨主题按钮下方 ─────────────────────────────────────── */
+/* ── ① 中心大矩形：右缘 = 中间面板右缘（X 关闭钮右缘）、上缘 = 皮肤正方形下缘（JS 定位）── */
 #qgo-center {
   position: fixed;
   z-index: 9997;
@@ -19,6 +19,10 @@
   box-shadow: 0 10px 34px rgba(0, 0, 0, 0.32);
 }
 #qgo-center.qgo-open { display: block; }
+/* 展开态：中心与皮肤正方形并成一整片（外框 = #qgo-contour 的金虚线集合描边）——
+   自身边框让位、直角对齐轮廓，按钮底色转卡底（与 AI 视口激活豆腐块同语言）。 */
+html.qgo-open #qgo-center { border-color: transparent; border-radius: 0; }
+html.qgo-open .qqq-theme-toggle { background: var(--card-bg); border-radius: 0; }
 
 .qgo-card {
   position: relative;

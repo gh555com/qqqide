@@ -560,11 +560,26 @@
     else root.removeAttribute('data-skin');
   }
 
-  // 涂装样式表门控：livery.css 本身也按 html[data-skin="muya"] 逐条限定，这里是双保险（省掉解析/绘制）
+  // 涂装样式表门控：装 = 挂上（立刻加载）；未装 = 整条摘掉（经典档不解析不绘制）。
+  // ★ 禁写 link.disabled：JS 新建后立刻 disabled 的 <link>，Chromium 里再 enabled 不加载
+  //   （实测 styleSheets 里消失、规则一条不生效 ⇒「装配后 AI 面板没底图 / 豆腐块没横幅」）。
+  function _liveryLinkMake(doc) {
+    const link = doc.createElement('link');
+    link.id = 'qqqide-livery-css';
+    link.rel = 'stylesheet';
+    link.href = _liveryCssHref;
+    (doc.head || doc.documentElement).appendChild(link);
+    return link;
+  }
+
   function _liveryLinkState(doc) {
     try {
       const link = doc.getElementById('qqqide-livery-css') || doc.querySelector('link[href*="qqqide-livery.css"]');
-      if (link) link.disabled = !_skinOn();
+      if (_skinOn()) {
+        if (!link && _liveryCssHref) _liveryLinkMake(doc);
+      } else if (link) {
+        link.remove();
+      }
     } catch (_) { }
   }
 
@@ -899,15 +914,18 @@
     for (const k in vars) root.style.setProperty(k, vars[k]);
     for (const k in IFRAME_ALIAS) root.style.setProperty(k, IFRAME_ALIAS[k]);
     if (_liveryCssHref) {
-      let link = iframeDoc.getElementById('qqqide-livery-css');
-      if (!link) {
-        link = iframeDoc.createElement('link');
-        link.id = 'qqqide-livery-css';
-        link.rel = 'stylesheet';
-        link.href = _liveryCssHref;
-        (iframeDoc.head || root).appendChild(link);
+      if (_skinOn()) {
+        if (!iframeDoc.getElementById('qqqide-livery-css')) {
+          const link = iframeDoc.createElement('link');
+          link.id = 'qqqide-livery-css';
+          link.rel = 'stylesheet';
+          link.href = _liveryCssHref;
+          (iframeDoc.head || root).appendChild(link);
+        }
+      } else {
+        const link = iframeDoc.getElementById('qqqide-livery-css');
+        if (link) link.remove();
       }
-      link.disabled = !_skinOn();
     }
   }
 

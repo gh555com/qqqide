@@ -449,7 +449,7 @@ function bootThemeToggle() {
   if (!$btn) return;
   var T = window.qqqideTheme;
   function syncBtn(dark) {
-    $btn.textContent = dark ? '\u263C' : '\u263D';
+    // 图形恒定（core/qqq-icons.js theme-half：左实右空的圆），只改提示文案
     $btn.title = dark ? window._i('shell.theme.switchToLight', '切换到亮色') : window._i('shell.theme.switchToDark', '切换到暗色');
     $btn.setAttribute('data-i18n-title', dark ? 'shell.theme.switchToLight' : 'shell.theme.switchToDark');   // ★ 语言切换自动保鲜（动态态 = 属性随态换键）
   }

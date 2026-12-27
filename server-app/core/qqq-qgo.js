@@ -261,15 +261,91 @@
     }
   }
 
+  // 横向锚点 = 中间面板右缘（X 关闭钮右缘），不是皮肤正方形右缘；纵向紧贴按钮下缘
   function positionCenter() {
     if (!_btn || !_center) return;
-    var r = _btn.getBoundingClientRect();
     var w = _center.offsetWidth || 592;
-    var left = r.right - w;
+    var right = 0;
+    var anchors = [document.getElementById('qqq-wc-close'), document.getElementById('qqq-main'), _btn];
+    for (var i = 0; i < anchors.length; i++) {
+      if (!anchors[i]) continue;
+      var ar = anchors[i].getBoundingClientRect();
+      if (ar.width > 0) { right = ar.right; break; }
+    }
+    if (!right) right = _btn.getBoundingClientRect().right;
+    var left = Math.round(right - w);
     if (left < 8) left = 8;
     if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
     _center.style.left = left + 'px';
-    _center.style.top = r.bottom + 'px';
+    _center.style.top = _btn.getBoundingClientRect().bottom + 'px';
+    if (_center.classList.contains('qgo-open')) _paintContour();
+  }
+
+  // ── 集合描边（金虚线无缝外框）──────────────────────────────────────────────
+  //   皮肤正方形 + 下方中心矩形 = 一整片：并集外沿一条 1px 金虚线（暗档再垫 1px 黑晕圈），
+  //   两矩形贴合的那条横边不画（无缝）。语言与 AI 视口豆腐块+下拉同源。
+  var _contourHost = null;
+  var _contourRO = null;
+
+  function _contourSeg(x, y, w, h, css) {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:absolute; left:' + x + 'px; top:' + y + 'px; width:' + w + 'px; height:' + h + 'px; ' + css;
+    _contourHost.appendChild(d);
+  }
+
+  function _paintContour() {
+    if (!_center || !_btn) return;
+    if (!_contourHost) {
+      _contourHost = document.createElement('div');
+      _contourHost.id = 'qgo-contour';
+      _contourHost.style.cssText = 'position:fixed; left:0; top:0; width:0; height:0; z-index:9998; pointer-events:none;';
+      document.body.appendChild(_contourHost);
+    }
+    _contourHost.textContent = '';
+    if (!_open || !_center.classList.contains('qgo-open')) return;
+    var P = _btn.getBoundingClientRect();
+    var Q = _center.getBoundingClientRect();
+    if (!P.width || !Q.width) return;
+    var PL = Math.round(P.left), PT = Math.round(P.top), PR = Math.round(P.right), PB = Math.round(P.bottom);
+    var QL = Math.round(Q.left), QT = Math.round(Q.top), QR = Math.round(Q.right), QB = Math.round(Q.bottom);
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    var GOLD = 'var(--primary-color)';
+    var HALO = 'rgba(0,0,0,0.9)';
+    var topL = Math.max(0, PL - QL);     // 中心顶边左侧段（按钮之外）
+    var topR = Math.max(0, QR - PR);     // 中心顶边右侧段（按钮之外）
+    var botL = Math.max(0, QL - PL);     // 按钮底边外露段（中心比按钮窄时才出现）
+    var botR = Math.max(0, PR - QR);
+
+    if (dark) {
+      _contourSeg(PL - 1, PT - 1, (PR - PL) + 2, 0, 'border-top:1px solid ' + HALO + ';');
+      _contourSeg(PL - 1, PT, 0, PB - PT, 'border-left:1px solid ' + HALO + ';');
+      _contourSeg(PR, PT, 0, PB - PT, 'border-left:1px solid ' + HALO + ';');
+      if (topL >= 2) _contourSeg(QL - 1, QT - 1, topL + 1, 0, 'border-top:1px solid ' + HALO + ';');
+      if (topR >= 2) _contourSeg(PR, QT - 1, topR + 1, 0, 'border-top:1px solid ' + HALO + ';');
+      _contourSeg(QL - 1, QT, 0, QB - QT, 'border-left:1px solid ' + HALO + ';');
+      _contourSeg(QR, QT, 0, QB - QT, 'border-left:1px solid ' + HALO + ';');
+      _contourSeg(QL - 1, QB, (QR - QL) + 2, 0, 'border-top:1px solid ' + HALO + ';');
+      if (botL >= 2) _contourSeg(PL - 1, PB, botL + 1, 0, 'border-top:1px solid ' + HALO + ';');
+      if (botR >= 2) _contourSeg(QR, PB, botR + 1, 0, 'border-top:1px solid ' + HALO + ';');
+    }
+    _contourSeg(PL, PT, PR - PL, 0, 'border-top:1px dashed ' + GOLD + ';');
+    _contourSeg(PL, PT, 0, PB - PT, 'border-left:1px dashed ' + GOLD + ';');
+    _contourSeg(PR - 1, PT, 0, PB - PT, 'border-left:1px dashed ' + GOLD + ';');
+    if (topL >= 2) _contourSeg(QL, QT, topL, 0, 'border-top:1px dashed ' + GOLD + ';');
+    if (topR >= 2) _contourSeg(PR - 1, QT, topR + 1, 0, 'border-top:1px dashed ' + GOLD + ';');
+    _contourSeg(QL, QT, 0, QB - QT, 'border-left:1px dashed ' + GOLD + ';');
+    _contourSeg(QR - 1, QT, 0, QB - QT, 'border-left:1px dashed ' + GOLD + ';');
+    _contourSeg(QL, QB - 1, QR - QL, 0, 'border-top:1px dashed ' + GOLD + ';');
+    if (botL >= 2) _contourSeg(PL, PB - 1, botL, 0, 'border-top:1px dashed ' + GOLD + ';');
+    if (botR >= 2) _contourSeg(QR - 1, PB - 1, botR + 1, 0, 'border-top:1px dashed ' + GOLD + ';');
+  }
+
+  function _contourWatch() {
+    if (typeof ResizeObserver === 'function' && _center) {
+      if (!_contourRO) _contourRO = new ResizeObserver(function () { if (_open) _paintContour(); });
+      _contourRO.disconnect();
+      _contourRO.observe(_center);
+    }
   }
 
   function showCenter() {
@@ -279,14 +355,19 @@
     // 每次展开：重掷对白（「每一次展开卡片时随机打印一句话」）
     for (var i = 0; i < GOS.length; i++) delete _lines[GOS[i].id];
     repaintAll();
+    document.documentElement.classList.add('qgo-open');
     positionCenter();
     _center.classList.add('qgo-open');
+    _paintContour();
+    _contourWatch();
     for (var j = 0; j < GOS.length; j++) fetchBoard(GOS[j].id, false);
   }
 
   function hideCenter() {
     _open = false;
+    document.documentElement.classList.remove('qgo-open');
     if (_center) _center.classList.remove('qgo-open');
+    if (_contourHost) _contourHost.textContent = '';
   }
 
   function inRect(e, el) {
@@ -562,6 +643,9 @@
     try {
       if (window.qqqideTheme && window.qqqideTheme.onSkinChange) {
         window.qqqideTheme.onSkinChange(function () { repaintAll(); });
+      }
+      if (window.qqqideTheme && window.qqqideTheme.onChange) {
+        window.qqqideTheme.onChange(function () { if (_open) _paintContour(); });
       }
     } catch (_) { }
     try {

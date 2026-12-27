@@ -18,6 +18,8 @@ const QGO_CSS = fs.readFileSync(path.join(APP, 'core', 'qqq-qgo.css'), 'utf8');
 const LIVERY_CSS = fs.readFileSync(path.join(APP, 'core', 'qqqide-livery.css'), 'utf8');
 const THEME_JS = fs.readFileSync(path.join(APP, 'core', 'qqqide-theme.js'), 'utf8');
 const INDEX_HTML = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
+const ICONS_JS = fs.readFileSync(path.join(APP, 'core', 'qqq-icons.js'), 'utf8');
+const SHELL_JS = fs.readFileSync(path.join(APP, 'core', 'shell.js'), 'utf8');
 
 const tick = (ms) => new Promise((r) => setTimeout(r, ms || 10));
 
@@ -191,4 +193,53 @@ test('qgo ④：购买 = 赞助卡片（金额档位 / 未登录导流 / 登录�
   up.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   await tick(20);
   assert.strictEqual(state.copied, 'ky@gh555.com');
+});
+
+test('qgo ⑤：中心右缘 = 中间面板右缘（关闭钮） + 金虚线集合描边 + 皮肤正方形恒定圆图标', async () => {
+  // 静态：主题按钮图形恒定 = qqq-icons theme-half（不再用 ☼/☽ 字形）
+  assert.ok(/<span class="qqi qqi-theme-half"/.test(INDEX_HTML), '主题按钮必须是固定圆图标');
+  assert.ok(INDEX_HTML.indexOf('&#x263C;') < 0, '主题按钮不得再写 ☼ 字形');
+  assert.ok(/'theme-half':/.test(ICONS_JS), 'qqq-icons 必须有 theme-half');
+  assert.ok(!/\$btn\.textContent\s*=/.test(SHELL_JS), 'bootThemeToggle 不得再改按钮文字（图形恒定）');
+
+  // 行为：展开时右缘对齐关闭钮右缘；描边层出现；收起清空
+  const dom = new JSDOM('<!doctype html><html><head></head><body>' +
+    '<button id="qqq-theme-toggle"></button><button id="qqq-wc-close"></button></body></html>', {
+    runScripts: 'outside-only', url: 'http://localhost/qqqide/index.html',
+  });
+  const w = dom.window, d = w.document;
+  w.qqqideTheme = { getSkin: () => '', setSkin: () => { }, onSkinChange: () => { }, onChange: () => { } };
+  w.qqqIcons = { html: () => '' };
+  w._i = (k, fb) => fb;
+  w.fetch = () => Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve(null) });
+  const rects = {
+    'qqq-theme-toggle': { left: 700, right: 732, top: 0, bottom: 30, width: 32, height: 30 },
+    'qqq-wc-close': { left: 954, right: 1000, top: 0, bottom: 30, width: 46, height: 30 },
+    'qgo-center': { left: 408, right: 1000, top: 30, bottom: 200, width: 592, height: 170 },
+  };
+  const orig = w.Element.prototype.getBoundingClientRect;
+  w.Element.prototype.getBoundingClientRect = function () {
+    return rects[this.id] || orig.call(this);
+  };
+  w.eval(QGO_JS);
+  if (d.readyState === 'loading') await new Promise((r) => d.addEventListener('DOMContentLoaded', r));
+  await tick(20);
+
+  d.getElementById('qqq-theme-toggle').dispatchEvent(new w.MouseEvent('mouseenter'));
+  await tick(20);
+  const center = d.getElementById('qgo-center');
+  assert.strictEqual(center.style.left, '408px', '中心右缘必须对齐中间面板右缘（1000 - 592）');
+  assert.strictEqual(center.style.top, '30px', '中心上缘紧贴皮肤正方形下缘');
+  assert.ok(d.documentElement.classList.contains('qgo-open'), '展开态标记 html.qgo-open');
+  const host = d.getElementById('qgo-contour');
+  assert.ok(host && host.children.length >= 8, '展开时必须画出金虚线集合描边');
+  const gold = Array.prototype.filter.call(host.children, (c) => c.style.cssText.indexOf('dashed') >= 0);
+  assert.ok(gold.length >= 8, '描边主体必须是金虚线');
+  const seam = Array.prototype.some.call(host.children, (c) => c.style.cssText.indexOf('left: 700px') >= 0 && c.style.cssText.indexOf('top: 30px') >= 0 && c.style.cssText.indexOf('width: 32px') >= 0);
+  assert.ok(!seam, '皮肤正方形与中心贴合的那条横边不得描线（无缝）');
+
+  d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 5, clientY: 5 }));
+  assert.ok(!center.classList.contains('qgo-open'), '移出即收起');
+  assert.strictEqual(host.children.length, 0, '收起时描边清空');
+  assert.ok(!d.documentElement.classList.contains('qgo-open'), '收起后 html.qgo-open 移除');
 });
