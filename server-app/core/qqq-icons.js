@@ -247,9 +247,12 @@
     'sun': '<circle cx="8" cy="8" r="3.1" fill="none" stroke="#000" stroke-width="1.25"/>' +
       '<path d="M8 1.5v1.7M8 12.8v1.7M1.5 8h1.7M12.8 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M12.6 3.4l-1.2 1.2M4.6 11.4l-1.2 1.2" fill="none" stroke="#000" stroke-width="1.25" stroke-linecap="round"/>',
     // 主题切换（皮肤正方形）：左半实心、右半空心的圆——形态恒定，与亮/暗主题无关（2026-12-27 定案）
-    // 整数网格落点（圆心 8,8 · r5.5 · 环宽 1 ⇒ 外径 2..14 / 内径 3..13 全整数）：细环 + 边缘不发虚。
-    'theme-half': '<circle cx="8" cy="8" r="5.5" fill="none" stroke="#000" stroke-width="1"/>' +
-      '<path d="M8 2a6 6 0 0 0 0 12z"/>',
+    // ★ 像素台阶环（16 网格 @1:1 · crispEdges · 2026-12-27 用户定案「还是有边缘模糊」→ 曲线彻底弃用）：
+    //   圆的边缘是弧，落点再整数也要靠抗锯齿上屏（r5.6/描边1.3、r5.5/环宽1 两版实机均发虚）——
+    //   与 clock / mail-r 同一配方：左半填满到外径（dist≤6）、右半只留 1px 环（5<dist≤6），
+    //   全部整数坐标 + 整数水平游程（外径 2..13 · 12×12 · 72 像素 · 行宽 4/6/7/7/8/8/8/8/7/7/6/4）。
+    //   禁改回 <circle>/弧线（一改就回半透明灰边）。
+    'theme-half': '<path d="M6 2h4v1h-4z M4 3h4v1h-4z M10 3h2v1h-2z M3 4h5v1h-5z M12 4h1v1h-1z M3 5h5v1h-5z M12 5h1v1h-1z M2 6h6v1h-6z M13 6h1v1h-1z M2 7h6v1h-6z M13 7h1v1h-1z M2 8h6v1h-6z M13 8h1v1h-1z M2 9h6v1h-6z M13 9h1v1h-1z M3 10h5v1h-5z M12 10h1v1h-1z M3 11h5v1h-5z M12 11h1v1h-1z M4 12h4v1h-4z M10 12h2v1h-2z M6 13h4v1h-4z"/>',
     // 尖括号（HTML / 富文本设置组）
     'code': '<path d="M5.6 5.1L2.7 8l2.9 2.9M10.4 5.1L13.3 8l-2.9 2.9" fill="none" stroke="#000" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>',
     // 罗盘（漫游设置组）
@@ -273,7 +276,7 @@
   // crispEdges 白名单：纯直线/像素台阶图标才可关抗锯齿（真曲线禁入）；像素吸附让边缘完全实色
   //   folder-r / file-r（全直线；file-r 45° 对角切口 = 三阶直角阶梯，f49 定案）；clock / mail-r 像素台阶（f52/f51）
   //   ★ 本白名单同时是「零抗锯齿」准入：纯直线/像素台阶/多边形才可入（真曲线禁入——关了抗锯齿就是台阶渣）
-  var CRISP = { copy: 1, shield: 1, git: 1, 'folder-r': 1, 'file-r': 1, 'mail-r': 1, 'clock': 1 };
+  var CRISP = { copy: 1, shield: 1, git: 1, 'folder-r': 1, 'file-r': 1, 'mail-r': 1, 'clock': 1, 'theme-half': 1 };
   // 非 16 网格形状的 viewBox 覆盖（Roam 13 网格 / mail-r 12 / copy·clock 11——详 SHAPES 头注）
   var VB = { 'folder-r': 13, 'file-r': 13, 'mail-r': 12, 'copy': 11, 'clock': 11 };
 
