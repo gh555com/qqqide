@@ -3,14 +3,28 @@
    两件东西：① 主题按钮 hover 展开的中心大矩形（一行一个 go 卡片）
             ② 「购买（赞助）」悬浮大卡片（排行榜 + 金额按钮 + 上传二创）
    颜色只读 qqqide-theme.js 注入的语义变量 —— 无涂装（经典）与涂装档都成立。
+   ★ 中心尺寸（2026-12-27 用户定案）：卡片 380×100 = 原 568×148 等比缩 1/3；
+     两行字各占行高（卡片上下 ÷ 2，字号 20/17 —— 30px 判太大后调小）；
+     两枚主按钮水平+垂直居中、hover 才显、走马灯霓虹虚线边。
+   ★ 展开期间（html.qgo-open）底下的 AI 视口豆腐块与三栏 AI 面板 iframe 一律禁收悬停
+     （pointer-events:none）—— 金虚线圈住的只是中心，别让被遮住的底层抢焦点弹列表。
    ============================================================================ */
+
+/* 走马灯霓虹虚线边（两枚主按钮 + 赞助金额按钮同一套）：
+   外层 repeating-linear-gradient 走 border-box 画三段霓虹虚线（金 → 玫 → 紫），
+   内层渐变走 padding-box 作按钮底色；动画只平移外层 background-position。
+   周期 33.94px = 24px ÷ cos45°（24px = 虚线图案沿渐变线的重复长度）⇒ 平移一个周期无缝循环。 */
+@keyframes qgo-ants {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: 0 0, -33.94px 0; }
+}
 
 /* ── ① 中心大矩形：右缘 = 中间面板右缘（X 关闭钮右缘）、上缘 = 皮肤正方形下缘（JS 定位）── */
 #qgo-center {
   position: fixed;
   z-index: 9997;
   display: none;
-  width: 592px;
+  width: 406px;
   padding: 12px;
   box-sizing: border-box;
   border-radius: 10px;
@@ -23,13 +37,21 @@
    自身边框让位、直角对齐轮廓，按钮底色转卡底（与 AI 视口激活豆腐块同语言）。 */
 html.qgo-open #qgo-center { border-color: transparent; border-radius: 0; }
 html.qgo-open .qqq-theme-toggle { background: var(--card-bg); border-radius: 0; }
+/* 展开期间底层禁 hover：AI 视口豆腐块（下拉 z-index 99999 > 中心）与中栏 AI 面板 iframe
+   （任务豆腐块在其顶栏）收不到 pointer —— 被遮住的底层不得抢焦点弹列表。 */
+html.qgo-open .aiv-container,
+html.qgo-open #qqq-ai-zone iframe,
+html.qgo-open #qqq-wing-left iframe,
+html.qgo-open #qqq-wing-right iframe {
+  pointer-events: none;
+}
 
 .qgo-card {
   position: relative;
-  width: 568px;
-  height: 148px;
+  width: 380px;
+  height: 100px;
   box-sizing: border-box;
-  padding: 14px 16px 12px;
+  padding: 6px 11px;
   border-radius: 8px;
   overflow: hidden;
   background: var(--card-bg);
@@ -39,7 +61,11 @@ html.qgo-open .qqq-theme-toggle { background: var(--card-bg); border-radius: 0; 
   justify-content: space-between;
 }
 .qgo-card + .qgo-card { margin-top: 10px; }
-.qgo-card.qgo-equipped { border-color: var(--primary-color); }
+.qgo-card.qgo-equipped {
+  border-color: var(--primary-color);
+  /* 加粗边框：不改进盒模型（1px 边框 + 2px 外环 = 3px 观感，内容行高不挤） */
+  box-shadow: 0 0 0 2px var(--primary-color);
+}
 
 /* 横幅背景（半透明，只做底纹） */
 .qgo-card::before {
@@ -53,7 +79,7 @@ html.qgo-open .qqq-theme-toggle { background: var(--card-bg); border-radius: 0; 
   opacity: 0.55;
   pointer-events: none;
 }
-/* 压字罩：左实右虚，保证对白与品牌名可读 */
+/* 压字罩：左实右虚，保证对白与品牌名可读（小卡两行大字：罩薄一档让字更实） */
 .qgo-card::after {
   content: '';
   position: absolute;
@@ -65,52 +91,53 @@ html[data-theme="dark"] .qgo-card::after {
   background: linear-gradient(90deg, rgba(18, 14, 22, 0.82) 0%, rgba(18, 14, 22, 0.54) 54%, rgba(18, 14, 22, 0.04) 100%);
 }
 
-/* 上行：主角对白（名字前缀不翻译 + 随机一句 i18n） */
+/* 上行：主角对白（名字前缀不翻译 + 随机一句 i18n）——字占满行高（卡片上下 ÷ 2） */
 .qgo-line {
   position: relative;
   z-index: 1;
-  font-size: 15px;
+  height: 42px;
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: 0.2px;
-  line-height: 1.4;
+  letter-spacing: 0;
+  line-height: 42px;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding-right: 166px;   /* 给 hover 出现的那两枚大按钮让位 */
   user-select: none;
 }
 
-/* 下行：赞助前三（冠 / 亚 / 季）+ 右侧大钩 */
+/* 下行：赞助前三（冠 / 亚 / 季）+ 右下角大钩 —— 与上行同高（各占一半） */
 .qgo-foot {
   position: relative;
   z-index: 1;
   display: flex;
   align-items: center;
-  min-height: 26px;
+  height: 42px;
+  min-height: 42px;
 }
 .qgo-sponsors {
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   white-space: nowrap;
   overflow: hidden;
   /* 从左往右逐渐隐藏：冠军长名可把亚季挤出右边界（允许） */
-  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 70%, transparent 100%);
-  mask-image: linear-gradient(90deg, #000 0%, #000 70%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 76%, transparent 100%);
 }
 .qgo-sp {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12.5px;
-  line-height: 1.3;
+  font-size: 17px;
+  line-height: 1;
   color: var(--text-primary);
 }
-.qgo-sp-ico { font-size: 14px; opacity: 0.9; }
+.qgo-sp-ico { font-size: 17px; opacity: 0.9; }
 .qgo-sp-ico.qgo-crown { color: var(--primary-color); }
 .qgo-sp-name { color: var(--text-primary); text-decoration: none; }
 a.qgo-sp-name {
@@ -121,29 +148,33 @@ a.qgo-sp-name {
 }
 a.qgo-sp-name:hover { color: var(--primary-color); text-decoration-color: var(--primary-color); }
 
-/* 选中（已装配）卡片：右下角素雅大钩 */
+/* 选中（已装配）卡片：勾选项被选中的样子 —— 超大钩占右下角 + 卡片加粗边框 */
 .qgo-check {
   position: absolute;
-  right: 14px;
-  bottom: 8px;
+  right: 6px;
+  bottom: 0;
   z-index: 2;
-  font-size: 30px;
+  font-size: 46px;
   line-height: 1;
   color: var(--primary-color);
-  opacity: 0.92;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
   pointer-events: none;
 }
 
-/* hover 才出现的两枚大按钮：上下排列，上 = 装配 / 取消装配，下 = 购买 */
+/* hover 才出现的两枚主按钮：上下排列、水平+垂直居中（上 = 装配 / 取消装配，下 = 购买）
+   横向居中用 left:0/right:0 撑满卡片 + align-items:center（不靠 translate 百分比）——
+   按钮宽固定 132px，永远居中在卡片中轴，与卡片内部任何东西无关。 */
 .qgo-acts {
   position: absolute;
-  top: 10px;
-  right: 14px;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
   z-index: 3;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
+  align-items: center;
+  gap: 7px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s;
@@ -151,24 +182,33 @@ a.qgo-sp-name:hover { color: var(--primary-color); text-decoration-color: var(--
 .qgo-card:hover .qgo-acts,
 .qgo-card:focus-within .qgo-acts { opacity: 1; pointer-events: auto; }
 
+/* 霓虹走马灯边（两枚主按钮 + 赞助金额按钮同款订式）：
+   border 2px 透明 + 双背景层（内层渐变走 padding-box 作底色，外层 repeating-linear-gradient
+   走 border-box 画金→玫→紫三段虚线）；@keyframes qgo-ants 只平移外层位置 = 虚线在走。 */
 .qgo-btn {
   box-sizing: border-box;   /* 宽高即外框（无全局 border-box） */
-  width: 144px;
-  height: 44px;
-  padding: 0 12px;
-  border-radius: 7px;
-  border: 1px solid var(--border-strong);
-  background: var(--card-bg);
-  color: var(--text-primary);
+  width: 132px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background:
+    var(--qgo-face, linear-gradient(120deg, #ffd86b 0%, #ff7a45 52%, #ff3f7e 100%)) padding-box,
+    repeating-linear-gradient(45deg, #ffd76a 0 4px, transparent 4px 8px, #ff5c9e 8px 12px, transparent 12px 16px, #c85cff 16px 20px, transparent 20px 24px) border-box;
+  color: #fff;
   font-family: inherit;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   cursor: pointer;
   white-space: nowrap;
 }
-.qgo-btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
-.qgo-btn-equip { border-color: var(--primary-color); color: var(--primary-color); font-weight: 600; }
+.qgo-act-equip { --qgo-face: linear-gradient(120deg, #ffd86b 0%, #ff7a45 52%, #ff3f7e 100%); }
+.qgo-act-buy { --qgo-face: linear-gradient(120deg, #ff5c8d 0%, #d05cff 55%, #b04dff 100%); }
+.qgo-card:hover .qgo-btn,
+.qgo-card:focus-within .qgo-btn { animation: qgo-ants 0.9s linear infinite; }
+.qgo-btn:hover { filter: brightness(1.08); box-shadow: 0 0 12px rgba(255, 108, 170, 0.55); }
 
 /* ── ② 购买（赞助）悬浮大卡片 ──────────────────────────────────────────── */
 #qgo-modal-overlay {
@@ -217,18 +257,29 @@ a.qgo-sp-name:hover { color: var(--primary-color); text-decoration-color: var(--
   border-bottom: 1px solid var(--border-color);
 }
 .qgo-amt {
-  padding: 6px 14px;
-  border-radius: 7px;
-  border: 1px solid var(--border-color);
-  background: var(--card-bg);
-  color: var(--text-primary);
+  padding: 7px 16px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(120deg, #ffd86b 0%, #ff6a8f 50%, #a45cff 100%) padding-box,
+    repeating-linear-gradient(45deg, #ffd76a 0 4px, transparent 4px 8px, #ff5c9e 8px 12px, transparent 12px 16px, #c85cff 16px 20px, transparent 20px 24px) border-box;
+  color: #fff;
   font-family: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
   cursor: pointer;
+  /* 弹窗关着 = 整棵 display:none（不渲染即不耗）；开着才走马灯 */
+  animation: qgo-ants 0.9s linear infinite;
 }
-.qgo-amt:hover:not(:disabled) { border-color: var(--primary-color); color: var(--primary-color); }
-.qgo-amt:disabled { opacity: 0.5; cursor: default; }
+.qgo-amt:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 0 12px rgba(255, 108, 170, 0.55); }
+.qgo-amt:disabled { opacity: 0.5; cursor: default; animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .qgo-card:hover .qgo-btn,
+  .qgo-card:focus-within .qgo-btn,
+  .qgo-amt { animation: none; }
+}
 
 .qgo-m-body { padding: 4px 20px 6px; }
 .qgo-msg { text-align: center; padding: 22px; color: var(--text-dim); font-size: 12.5px; }

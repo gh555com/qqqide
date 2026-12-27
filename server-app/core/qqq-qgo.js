@@ -5,10 +5,15 @@
 //
 // 入口 = 顶栏主题切换按钮（月亮/太阳）：
 //   · 点击 = 原样切换亮/暗（一击必中，逻辑仍归 core/qqqide-theme.js）
-//   · 悬停 = 下方展开中心大矩形（紧挨按钮）；留驻判定 = 指针在金虚线包裹的外接框内
-//            （皮肤正方形 ∪ 中心矩形），且展开后至少显示 0.5s 才允许收起
-// 中心 = 一行一个 go 卡片（568×148）：横幅底图 + 对白行（随机一句，名字前缀不翻译）
-//        + 赞助前三行（冠/亚/季）+ hover 购买 / 装配|取消装配 + 已装配右下角大钩
+//   · 悬停 = 下方展开中心大矩形（紧挨按钮）；留驻判定 = 指针在金虚线实际围出的形状内
+//            （皮肤正方形 ∪ 中心矩形，两矩形各自判定 —— 禁外接框：外接框会把两矩形之间
+//             的顶栏横带也算成安全区，指针掠过那排 AI 视口豆腐块时中心不收、豆腐块下拉
+//             反而盖到中心头上），且展开后至少显示 1s 才允许收起
+// 中心 = 一行一个 go 卡片（380×100 = 原 568×148 等比缩 1/3）：横幅底图 + 对白行（随机一句，
+//        名字前缀不翻译）+ 赞助前三行（冠/亚/季）+ hover 两枚主按钮（居中、走马灯霓虹虚线边）
+//        + 已装配右下角大钩（加粗边框 + 超大勾）
+// 右缘 = 锚点右缘（#qqq-wc-close）：禁再钳到「窗口宽 − 8」—— 那条 8px 缝会露出 AI 面板
+//        任务豆腐块，指针一扫到就弹任务列表、把中心顶没（2026-12-27 实测复现）。
 // 购买 = 赞助（无购买概念：出厂一切 go 都能直接用）：排行榜 + 1/5/15/30/60/100 ge
 //        赞助按钮 + 上传二创作品（点击复制邮箱）；没设品牌的人只打印脱敏手机号。
 // 数据源：GET  /api/qqqide/qgo/board?go=<id>（公开）
@@ -124,7 +129,7 @@
   var _open = false;
   var _shownAt = 0;         // 本次展开时刻（最短驻留计时起点）
   var _hideTimer = 0;
-  var MIN_VISIBLE_MS = 500; // 中心至少显示 0.5s：指针划走也不立刻收
+  var MIN_VISIBLE_MS = 1000; // 中心至少显示 1s：指针划走也不立刻收
   var _lines = {};          // goId -> 本次展开选中的对白下标（每次展开重掷）
   var _boards = {};         // goId -> { at, sponsors, total_ge }
   var _boardPending = {};
@@ -267,7 +272,7 @@
   // 横向锚点 = 中间面板右缘（X 关闭钮右缘），不是皮肤正方形右缘；纵向紧贴按钮下缘
   function positionCenter() {
     if (!_btn || !_center) return;
-    var w = _center.offsetWidth || 592;
+    var w = _center.offsetWidth || 406;
     var right = 0;
     var anchors = [document.getElementById('qqq-wc-close'), document.getElementById('qqq-main'), _btn];
     for (var i = 0; i < anchors.length; i++) {
@@ -276,9 +281,10 @@
       if (ar.width > 0) { right = ar.right; break; }
     }
     if (!right) right = _btn.getBoundingClientRect().right;
+    // 右缘钉死锚点右缘，只在越出窗口时按窗口宽贴边（不内缩留缝）
     var left = Math.round(right - w);
-    if (left < 8) left = 8;
-    if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - w - 8);
+    if (left + w > window.innerWidth) left = window.innerWidth - w;
+    if (left < 0) left = 0;
     _center.style.left = left + 'px';
     _center.style.top = _btn.getBoundingClientRect().bottom + 'px';
     if (_center.classList.contains('qgo-open')) _paintContour();
@@ -377,48 +383,45 @@
     if (_contourHost) _contourHost.textContent = '';
   }
 
-  // 悬停安全区 = 金虚线包裹的最外层矩形（皮肤正方形 ∪ 中心矩形的外接框）：
-  // 指针只要还在这只框里（含按钮与中心之间的过渡带）就不收；出框才排队收起。
-  function _hull() {
-    var r = null;
-    function add(el) {
-      if (!el) return;
-      var b = el.getBoundingClientRect();
-      if (!b.width || !b.height) return;
-      if (!r) { r = { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; return; }
-      if (b.left < r.left) r.left = b.left;
-      if (b.top < r.top) r.top = b.top;
-      if (b.right > r.right) r.right = b.right;
-      if (b.bottom > r.bottom) r.bottom = b.bottom;
-    }
-    add(_btn);
-    add(_center);
-    return r;
+  // 悬停安全区 = 金虚线实际围出的形状（皮肤正方形 ∪ 中心矩形）——两矩形各自判定，
+  // 禁取其外接框：外接框把「皮肤正方形左侧、中心矩形上方」的顶栏横带也算进安全区，
+  // 指针一进那排 AI 视口豆腐块（高 z-index 的下拉盖过中心），中心就不收、豆腐块反客为主。
+  function _rectHas(el, x, y) {
+    if (!el) return false;
+    var b = el.getBoundingClientRect();
+    if (!b.width || !b.height) return false;
+    return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
   }
 
-  function inSafe(e) {
-    var r = _hull();
-    if (!r) return false;
-    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  function _ptInSafe(x, y) {
+    if (x < 0 || y < 0) return false;
+    return _rectHas(_btn, x, y) || _rectHas(_center, x, y);
   }
+
+  var _lastX = -1, _lastY = -1;
 
   function cancelHide() {
     if (_hideTimer) { clearTimeout(_hideTimer); _hideTimer = 0; }
   }
 
-  // 指针驱动的收起：先吃满最短驻留（MIN_VISIBLE_MS），到点再收
+  // 指针驱动的收起：先吃满最短驻留（MIN_VISIBLE_MS），到点再收；
+  // 到点时复核最后已知指针位置 —— 仍在金虚线形状内则不复收（事件丢失/指针停在框内的双保险）。
   function requestHide() {
     if (!_open) return;
     var wait = MIN_VISIBLE_MS - (Date.now() - _shownAt);
-    if (wait <= 0) { hideCenter(); return; }
+    if (wait <= 0) { if (!_ptInSafe(_lastX, _lastY)) hideCenter(); return; }
     if (_hideTimer) return;
-    _hideTimer = setTimeout(function () { _hideTimer = 0; if (_open) hideCenter(); }, wait);
+    _hideTimer = setTimeout(function () {
+      _hideTimer = 0;
+      if (_open && !_ptInSafe(_lastX, _lastY)) hideCenter();
+    }, wait);
   }
 
-  // 指针留驻判定：指针在金虚线包裹的外接框内 → 留；出框 → 排队收起（≥ 0.5s）
+  // 指针留驻判定：指针在金虚线实际形状内 → 留；出框 → 排队收起（≥ 1s）
   function onMove(e) {
+    _lastX = e.clientX; _lastY = e.clientY;
     if (!_open) return;
-    if (inSafe(e)) { cancelHide(); return; }
+    if (_ptInSafe(_lastX, _lastY)) { cancelHide(); return; }
     requestHide();
   }
 
@@ -677,7 +680,9 @@
     if (!_btn) return;
     _btn.addEventListener('mouseenter', showCenter);
     document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseleave', function () { if (_open) requestHide(); });
+    // 指针离开窗口（含跌进 iframe）→ 坐标作废；展开期所有 AI iframe 已 pointer-events:none，
+    // 正常不会走到这条，留作兜底（否则最后坐标仍在框内会让中心永远收不起）。
+    document.addEventListener('mouseleave', function () { _lastX = -1; _lastY = -1; if (_open) requestHide(); });
     window.addEventListener('resize', function () { if (_open) positionCenter(); });
     try {
       if (window.qqqideTheme && window.qqqideTheme.onSkinChange) {

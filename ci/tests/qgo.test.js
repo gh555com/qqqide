@@ -1,6 +1,8 @@
 // ci/tests/qgo.test.js — qgo 皮肤工厂（qd Grow Ornament）回归守卫
 // 语义：
-//   · 入口挂在主题切换按钮：hover 展开中心；指针在金虚线包裹的外接框内即留驻，展开后至少 0.5s 才允许收起
+//   · 入口挂在主题切换按钮：hover 展开中心；指针在金虚线实际形状（皮肤正方形 ∪ 中心矩形，
+//     两矩形各自判定、禁外接框）内即留驻，展开后至少 1s 才允许收起；展开期间底层禁收悬停
+//   · 卡片 380×100（原 568×148 等比缩 1/3）；两行字各占一半行高；主按钮居中 + 鎏金滚动边
 //   · 卡片：对白前缀固定「暮雅 M·Y:  」；已装配时不说第 2 句；装配/取消装配走 qqqideTheme.setSkin
 //   · 购买 = 赞助大卡片：6 个金额档位；未登录导流 qqqLogin；上传二创 hover 提示 + 点击复制邮箱
 //   · 涂装样式整份由 html[data-skin="muya"] 门控（无涂装 = 经典 Solarized 黑白主题）
@@ -112,7 +114,7 @@ test('qgo ①：静态契约 —— 入口/样式/皮肤 API/涂装门控/路由
   }
 });
 
-test('qgo ②：hover 展开 / 最短驻留 0.5s / 金虚线包裹内留驻 / 出框才收起', async () => {
+test('qgo ②：hover 展开 / 最短驻留 1s / 金虚线实际形状内留驻 / 出框才收起', async () => {
   const { w, d, btn } = boot();
   if (d.readyState === 'loading') await new Promise((r) => d.addEventListener('DOMContentLoaded', r));
   await tick(20);
@@ -123,21 +125,27 @@ test('qgo ②：hover 展开 / 最短驻留 0.5s / 金虚线包裹内留驻 / �
   const line = center.querySelector('.qgo-line').textContent;
   assert.ok(line.indexOf('暮雅 M·Y:  ') === 0, '对白前缀必须固定为「暮雅 M·Y:  」：' + line);
 
-  // 刚展开就移出：先吃满最短驻留 0.5s，到点才收
+  // 刚展开就移出：先吃满最短驻留 1s，到点才收
   d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 960, clientY: 10 }));
-  assert.ok(center.classList.contains('qgo-open'), '展开后 0.5s 内不得收起（最短驻留）');
+  assert.ok(center.classList.contains('qgo-open'), '展开后 1s 内不得收起（最短驻留）');
   await tick(540);
+  assert.ok(center.classList.contains('qgo-open'), '0.54s 时仍在最短驻留窗内（1s）');
+  await tick(520);
   assert.ok(!center.classList.contains('qgo-open'), '超过最短驻留后，出框应收起');
 
-  // 金虚线包裹的外接框内（顶栏横带、皮肤正方形左侧）→ 不收
+  // 顶栏横带（皮肤正方形左侧、中心矩形上方）不再是安全区：
+  // 那不是金虚线围出的形状 —— 旧实现算外接框，把 AI 视口那排豆腐块当成了「框内」，
+  // 结果中心不收、豆腐块下拉（z-index 更高）反而盖到中心头上。
   btn.dispatchEvent(new w.MouseEvent('mouseenter'));
   d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 500, clientY: 10 }));
-  await tick(540);
-  assert.ok(center.classList.contains('qgo-open'), '指针在金虚线包裹内不得收起');
+  await tick(1040);
+  assert.ok(!center.classList.contains('qgo-open'), '顶栏横带不在金虚线形状内 → 出框即收（禁当安全区）');
 
-  // 下移进入中心矩形 → 留驻
-  d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 900, clientY: 40 }));
-  assert.ok(center.classList.contains('qgo-open'), '下移进入中心应留驻');
+  // 中心矩形内（金虚线实际形状）→ 永留驻
+  btn.dispatchEvent(new w.MouseEvent('mouseenter'));
+  d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 500, clientY: 60 }));
+  await tick(1040);
+  assert.ok(center.classList.contains('qgo-open'), '指针在中心矩形内（金虚线形状内）不得收起');
 });
 
 test('qgo ③：装配切换 + 已装配不说第 2 句 + 右下角大钩', async () => {
@@ -229,7 +237,7 @@ test('qgo ⑤：中心右缘 = 中间面板右缘（关闭钮） + 金虚线集�
   const rects = {
     'qqq-theme-toggle': { left: 700, right: 732, top: 0, bottom: 30, width: 32, height: 30 },
     'qqq-wc-close': { left: 954, right: 1000, top: 0, bottom: 30, width: 46, height: 30 },
-    'qgo-center': { left: 408, right: 1000, top: 30, bottom: 200, width: 592, height: 170 },
+    'qgo-center': { left: 594, right: 1000, top: 30, bottom: 156, width: 406, height: 126 },
   };
   const orig = w.Element.prototype.getBoundingClientRect;
   w.Element.prototype.getBoundingClientRect = function () {
@@ -242,7 +250,7 @@ test('qgo ⑤：中心右缘 = 中间面板右缘（关闭钮） + 金虚线集�
   d.getElementById('qqq-theme-toggle').dispatchEvent(new w.MouseEvent('mouseenter'));
   await tick(20);
   const center = d.getElementById('qgo-center');
-  assert.strictEqual(center.style.left, '408px', '中心右缘必须对齐中间面板右缘（1000 - 592）');
+  assert.strictEqual(center.style.left, '594px', '中心右缘必须对齐中间面板右缘（1000 - 406）');
   assert.strictEqual(center.style.top, '30px', '中心上缘紧贴皮肤正方形下缘');
   assert.ok(d.documentElement.classList.contains('qgo-open'), '展开态标记 html.qgo-open');
   const host = d.getElementById('qgo-contour');
@@ -253,26 +261,105 @@ test('qgo ⑤：中心右缘 = 中间面板右缘（关闭钮） + 金虚线集�
   assert.ok(!seam, '皮肤正方形与中心贴合的那条横边不得描线（无缝）');
 
   d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 5, clientY: 5 }));
-  await tick(540);
-  assert.ok(!center.classList.contains('qgo-open'), '出框且超过最短驻留后收起');
+  await tick(1040);
+  assert.ok(!center.classList.contains('qgo-open'), '出框且超过最短驻留（1s）后收起');
   assert.strictEqual(host.children.length, 0, '收起时描边清空');
   assert.ok(!d.documentElement.classList.contains('qgo-open'), '收起后 html.qgo-open 移除');
 });
 
-test('qgo ⑥：两枚按钮非常大且上下排列（上 = 装配，下 = 购买）', () => {
+test('qgo ⑥：卡片等比缩 1/3（380×100）· 两行字占满行高 · 两枚按钮居中 + 走马灯霓虹边 + 已装配粗框大钩', () => {
+  const card = /\.qgo-card\s*\{([^}]*)\}/.exec(QGO_CSS);
+  assert.ok(card, '.qgo-card 规则必须存在');
+  const cw = Number((/width:\s*(\d+)px/.exec(card[1]) || [0, 0])[1]);
+  const ch = Number((/height:\s*(\d+)px/.exec(card[1]) || [0, 0])[1]);
+  assert.ok(cw >= 360 && cw <= 400, '卡片宽 = 原 568 等比缩 1/3（实际 ' + cw + '）');
+  assert.ok(ch >= 90 && ch <= 110, '卡片高 = 原 148 等比缩 1/3（实际 ' + ch + '）');
+  const center = /#qgo-center\s*\{([^}]*)\}/.exec(QGO_CSS);
+  const cew = Number((/width:\s*(\d+)px/.exec(center[1]) || [0, 0])[1]);
+  assert.strictEqual(cew, cw + 24 + 2, '中心宽 = 卡片宽 + 24 padding + 2 border（实际 ' + cew + '）');
+
+  // 两行字占满行高（每行 ≈ 卡片上下 ÷ 2）
+  const line = /\.qgo-line\s*\{([^}]*)\}/.exec(QGO_CSS);
+  assert.ok(line, '.qgo-line 规则必须存在');
+  const lfs = Number((/font-size:\s*(\d+)px/.exec(line[1]) || [0, 0])[1]);
+  const lh = Number((/line-height:\s*(\d+)px/.exec(line[1]) || [0, 0])[1]);
+  assert.ok(lfs >= 16 && lfs <= 24, '对白字号：30px 用户判太大 → 调小到 20px（实际 ' + lfs + '）');
+  assert.ok(lh > 0 && Math.abs(lh * 2 - (ch - 14)) <= 4, '两行行高 ≈ 卡片内高（每行 ≈ 上下 ÷ 2）：' + lh + '×2 vs ' + ch);
+  assert.ok(!/padding-right/.test(line[1]), '对白行不再给按钮让位（按钮已改居中浮层）');
+  const foot = /\.qgo-foot\s*\{([^}]*)\}/.exec(QGO_CSS);
+  const fh = Number((/height:\s*(\d+)px/.exec(foot[1]) || [0, 0])[1]);
+  assert.strictEqual(fh, lh, '下行（赞助前三）必须与上行同高：两行各占卡片一半');
+  const sp = /\.qgo-sp\s*\{([^}]*)\}/.exec(QGO_CSS);
+  const sfs = Number((/font-size:\s*(\d+)px/.exec(sp[1]) || [0, 0])[1]);
+  assert.ok(sfs >= 14 && sfs <= 20, '赞助行字号同样调小到 17px（实际 ' + sfs + '）');
+
+  // 两枚主按钮：上下排列、水平+垂直居中、能装进卡片
   const acts = /\.qgo-acts\s*\{([^}]*)\}/.exec(QGO_CSS);
   assert.ok(acts, '.qgo-acts 规则必须存在');
   assert.ok(/flex-direction:\s*column/.test(acts[1]), '两枚按钮必须上下排列（flex-direction: column）');
+  assert.ok(/left:\s*0/.test(acts[1]) && /right:\s*0/.test(acts[1]) && /align-items:\s*center/.test(acts[1]),
+    '水平居中：先换位成撑满卡片 + align-items:center（禁再依赖 translate 百分比）');
+  assert.ok(/top:\s*50%/.test(acts[1]) && /translateY\(\s*-50%\s*\)/.test(acts[1]), '垂直居中（top 50% + translateY(-50%)）');
   const btn = /\.qgo-btn\s*\{([^}]*)\}/.exec(QGO_CSS);
   assert.ok(btn, '.qgo-btn 规则必须存在');
-  assert.ok(/box-sizing:\s*border-box/.test(btn[1]), '按钮必须 border-box：声明的宽高就是外框（无全局 border-box）');
+  assert.ok(/box-sizing:\s*border-box/.test(btn[1]), '按钮必须 border-box（无全局 border-box）');
   const bw = Number((/width:\s*(\d+)px/.exec(btn[1]) || [0, 0])[1]);
   const bh = Number((/height:\s*(\d+)px/.exec(btn[1]) || [0, 0])[1]);
-  assert.ok(bw >= 130, '按钮必须够大：宽 ≥ 130px（实际 ' + bw + '）');
-  assert.ok(bh >= 40, '按钮必须够大：高 ≥ 40px（实际 ' + bh + '）');
-  const top = Number((/top:\s*(\d+)px/.exec(acts[1]) || [0, 0])[1]);
   const gap = Number((/gap:\s*(\d+)px/.exec(acts[1]) || [0, 0])[1]);
-  assert.ok(top + bh * 2 + gap <= 148, '两枚按钮纵向不得溢出卡片（148px）');
-  assert.ok(/padding-right:\s*(\d+)px/.exec(QGO_CSS) && Number(/padding-right:\s*(\d+)px/.exec(QGO_CSS)[1]) >= bw + 14,
-    '对白行必须给按钮列让位（padding-right ≥ 按钮宽 + 右距）');
+  assert.ok(bw >= 120 && bh >= 30, '按钮仍要够大（' + bw + '×' + bh + '）');
+  assert.ok(bh * 2 + gap <= ch, '两枚按钮纵向不得溢出卡片（' + bh + '×2+' + gap + ' ≤ ' + ch + '）');
+  assert.ok(/border:\s*2px solid transparent/.test(btn[1]), '按钮边框 2px 透明：虚线由 background 的 border-box 层画');
+
+  // 走马灯霓虹虚线边：repeating-linear-gradient + qgo-ants 平移，主按钮与赞助金额按钮同一套
+  assert.ok(/@keyframes\s+qgo-ants/.test(QGO_CSS), '必须有走马灯关键帧 qgo-ants');
+  assert.ok(/repeating-linear-gradient\(\s*45deg/.test(btn[1]), '主按钮边框必须走 repeating-linear-gradient 虚线');
+  assert.ok(/padding-box[\s\S]*border-box/.test(btn[1]), '双层：内层渐变 padding-box 作底 + 外层虚线 border-box 作边');
+  const amt = /\.qgo-amt\s*\{([^}]*)\}/.exec(QGO_CSS);
+  assert.ok(/repeating-linear-gradient\(\s*45deg/.test(amt[1]), '赞助金额按钮必须同一套走马灯虚线边');
+  assert.ok(/animation:\s*qgo-ants/.test(amt[1]), '金额按钮（弹窗开着时）走马灯');
+  assert.ok(/prefers-reduced-motion/.test(QGO_CSS), '必须尊重 prefers-reduced-motion（停动画）');
+
+  // 已装配：像复选框被选中 —— 卡片加粗边框 + 右下角超大钩
+  const eq = /\.qgo-card\.qgo-equipped\s*\{([^}]*)\}/.exec(QGO_CSS);
+  assert.ok(eq && /box-shadow:/.test(eq[1]), '已装配卡片必须加粗边框（外环 box-shadow）');
+  const chk = /\.qgo-check\s*\{([^}]*)\}/.exec(QGO_CSS);
+  const cfs = Number((/font-size:\s*(\d+)px/.exec(chk[1]) || [0, 0])[1]);
+  assert.ok(cfs >= 40, '已装配的大钩必须非常大（≥ 40px，实际 ' + cfs + '）');
+});
+
+test('qgo ⑦：展开期间底层禁收悬停（AI 视口豆腐块 / 三栏 AI 面板 iframe）', () => {
+  const shield = /html\.qgo-open\s+\.aiv-container[\s\S]*?\}/.exec(QGO_CSS);
+  assert.ok(shield && /pointer-events:\s*none/.test(shield[0]), '展开期间 AI 视口豆腐块（下拉 z-index 更高）不得抢 hover');
+  assert.ok(/html\.qgo-open\s+#qqq-ai-zone\s+iframe/.test(QGO_CSS), '展开期间中栏 AI 面板 iframe（任务豆腐块在其顶栏）不得抢 hover');
+  assert.ok(/html\.qgo-open\s+#qqq-wing-left\s+iframe/.test(QGO_CSS) && /html\.qgo-open\s+#qqq-wing-right\s+iframe/.test(QGO_CSS),
+    '左右翼 AI 面板 iframe 同样禁收 hover（三栏一致）');
+});
+
+test('qgo ⑧：中心右缘贴锚点右缘不留缝（禁再钳到窗口宽 − 8）', async () => {
+  const dom = new JSDOM('<!doctype html><html><head></head><body>' +
+    '<button id="qqq-theme-toggle"></button><button id="qqq-wc-close"></button></body></html>', {
+    runScripts: 'outside-only', url: 'http://localhost/qqqide/index.html',
+  });
+  const w = dom.window, d = w.document;
+  Object.defineProperty(w, 'innerWidth', { value: 1000, configurable: true });
+  w.qqqideTheme = { getSkin: () => '', setSkin: () => { }, onSkinChange: () => { }, onChange: () => { } };
+  w.qqqIcons = { html: () => '' };
+  w._i = (k, fb) => fb;
+  w.fetch = () => Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve(null) });
+  const rects = {
+    'qqq-theme-toggle': { left: 700, right: 732, top: 0, bottom: 30, width: 32, height: 30 },
+    'qqq-wc-close': { left: 954, right: 1000, top: 0, bottom: 30, width: 46, height: 30 },
+    'qgo-center': { left: 594, right: 1000, top: 30, bottom: 156, width: 406, height: 126 },
+  };
+  const orig = w.Element.prototype.getBoundingClientRect;
+  w.Element.prototype.getBoundingClientRect = function () {
+    return rects[this.id] || orig.call(this);
+  };
+  w.eval(QGO_JS);
+  if (d.readyState === 'loading') await new Promise((r) => d.addEventListener('DOMContentLoaded', r));
+  await tick(20);
+  d.getElementById('qqq-theme-toggle').dispatchEvent(new w.MouseEvent('mouseenter'));
+  await tick(20);
+  assert.strictEqual(d.getElementById('qgo-center').style.left, '594px',
+    '右缘必须钉死锚点右缘（1000−406＝594）；旧钳制会给 586＝右边露 14px 缝压住任务豆腐块');
 });
