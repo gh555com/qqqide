@@ -338,12 +338,12 @@ test('qgo ⑥：卡片等比缩 1/3（380×100）· 两行字占满行高 · 按
   assert.ok(/background-size:\s*14px 2px,\s*14px 2px,\s*2px 14px,\s*2px 14px/.test(ants[1]), '周期 14px、线宽 2px');
   assert.ok(/animation:\s*var\(--qgo-march-name,\s*qgo-march\)\s*var\(--qgo-march-dur,\s*0\.7s\)\s*linear\s*infinite/.test(QGO_CSS),
     '巡边动画走 --qgo-march-name / --qgo-march-dur（默认 qgo-march 0.7s）—— 主按钮 hover / 金额按钮常开');
-  // 速度与方向分档（2026-12-28 定案）：装配 顺时针最快 < 购买 0.7s < 取消装配 逆时针最慢
+  // 速度与方向分档（2026-12-28 定案）：装配 顺时针 0.45s < 购买 0.7s；取消装配 逆时针、时长与装配相同
   const equipDur = Number((/\.qgo-act-equip\s*\{[^}]*--qgo-march-dur:\s*([\d.]+)s/.exec(QGO_CSS) || [0, 0])[1]);
   const buyDur = Number((/\.qgo-act-buy\s*\{[^}]*--qgo-march-dur:\s*([\d.]+)s/.exec(QGO_CSS) || [0, 0])[1]);
   const unDur = Number((/\.qgo-act-equip\.qgo-btn-unequip\s*\{[^}]*--qgo-march-dur:\s*([\d.]+)s/.exec(QGO_CSS) || [0, 0])[1]);
   assert.ok(equipDur > 0 && buyDur > 0 && equipDur < buyDur, '装配虚线必须比购买快（' + equipDur + 's vs ' + buyDur + 's）');
-  assert.ok(unDur > buyDur, '已装配（取消装配）必须比购买更慢（' + unDur + 's vs ' + buyDur + 's）');
+  assert.ok(Math.abs(unDur - equipDur) < 1e-9, '取消装配时长必须与装配相同（' + unDur + 's vs ' + equipDur + 's）—— 只改方向');
   assert.ok(/\.qgo-act-equip\s*\{[^}]*--qgo-march-name:\s*qgo-march;/.test(QGO_CSS), '装配 = 顺时针 qgo-march');
   assert.ok(/\.qgo-act-buy\s*\{[^}]*--qgo-march-name:\s*qgo-march;/.test(QGO_CSS), '购买 = 顺时针 qgo-march');
   assert.ok(/\.qgo-act-equip\.qgo-btn-unequip\s*\{[^}]*--qgo-march-name:\s*qgo-march-rev;/.test(QGO_CSS), '取消装配必须逆时针（qgo-march-rev）');
@@ -359,6 +359,9 @@ test('qgo ⑥：卡片等比缩 1/3（380×100）· 两行字占满行高 · 按
   assert.ok(!/@keyframes\s+qgo-ants/.test(QGO_CSS), '旧 qgo-ants 必须已删除（唯一实现 = qgo-march）');
   const amt = /\.qgo-amt\s*\{([^}]*)\}/.exec(QGO_CSS);
   assert.ok(amt && /border:\s*0/.test(amt[1]), '金额按钮同款：无 border，虚线走 ::before 四边带');
+  // 金额按钮属「购买」系：玫紫底 + 玫粉字 + 玫虚线（与 .qgo-act-buy 同色系，禁回金色）
+  assert.ok(/--qgo-ants:\s*#ff9ede/.test(amt[1]), '金额按钮虚线必须是购买系玫色 #ff9ede');
+  assert.ok(/color:\s*#ffcdf2/.test(amt[1]) && !/color:\s*#ffe2a6/.test(amt[1]), '金额按钮字色必须是购买系玫粉 #ffcdf2（禁金色字）');
   assert.ok(/\.qgo-amt:disabled::before\s*\{[^}]*animation:\s*none/.test(QGO_CSS), '金额按钮 disabled 停巡边');
   // 走马灯无条件滚：Windows 关「动画效果」时 Chromium 报 prefers-reduced-motion: reduce →
   // 旧 CSS 的 @media 把虚线停了 = 用户报「边框不滚动」的根因（实测 reduce=true 时 animationName=none）。

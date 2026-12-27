@@ -6,7 +6,7 @@
    ★ 中心尺寸（2026-12-27 用户定案）：卡片 380×100 = 原 568×148 等比缩 1/3；
      两行字各占行高（卡片上下 ÷ 2）：上行 17px 常规不加粗、下行 17px 加粗；
      两枚主按钮贴右缘 + 垂直居中、hover 才显、巡边虚线（装配顺时针 0.45s / 购买 0.7s /
-     取消装配逆时针 1.1s，无条件滚——
+     取消装配逆时针 0.45s＝与装配同速仅反向，无条件滚——
      禁再用 prefers-reduced-motion 停它：Windows 关「动画效果」时 Chromium 报 reduce，
      虚线就停走 = 用户报「边框不滚」的根因）。
    ★ 展开期间（html.qgo-open）底下的 AI 视口豆腐块与三栏 AI 面板 iframe 一律禁收悬停
@@ -20,7 +20,9 @@
    逆时针（qgo-march-rev）：四层位移取反（= 已装配「取消装配」专用）。
    ★ 绕行必须是「沿边框行进」，禁回到 45° 斜纹整体平移那套（直线平移 ≠ 绕行）。
    ★ 速度/方向分档（2026-12-28 用户定案）：装配 = 顺时针 0.45s（最快）·
-     购买 = 顺时针 0.7s · 取消装配 = 逆时针 1.1s（最慢）—— 用速度 + 方向双差区分两枚按钮。 */
+     购买 = 顺时针 0.7s · 取消装配 = 逆时针 0.45s（与装配同速，只反向）——
+     装配 vs 购买靠速度差，未装配 vs 已装配靠方向差。
+   ★ 色系（2026-12-28 用户定案）：装配系 = 金（#ffd27a）；购买系（含金额按钮）= 玫紫（#ff9ede）。 */
 @keyframes qgo-march {
   from { background-position: 0 0, 0 100%, 0 0, 100% 0; }
   to   { background-position: 14px 0, -14px 100%, 0 -14px, 100% 14px; }
@@ -248,10 +250,10 @@ a.qgo-sp-name:hover { color: var(--primary-color); text-decoration-color: var(--
   --qgo-march-name: qgo-march;
   --qgo-march-dur: 0.45s;
 }
-/* 已装配（按钮变「取消装配」）：逆时针 + 最慢 */
+/* 已装配（按钮变「取消装配」）：逆时针，时长与装配一致（0.45s）—— 只改方向 */
 .qgo-act-equip.qgo-btn-unequip {
   --qgo-march-name: qgo-march-rev;
-  --qgo-march-dur: 1.1s;
+  --qgo-march-dur: 0.45s;
 }
 .qgo-act-buy {
   --qgo-face: linear-gradient(160deg, #481a40 0%, #2a1230 56%, #160a1c 100%);
@@ -281,7 +283,7 @@ a.qgo-sp-name:hover { color: var(--primary-color); text-decoration-color: var(--
 }
 /* 主按钮只在卡片 hover / focus-within 时开巡边动画；金额按钮随弹窗 display:none 天然不耗。
    速度与方向按按钮分档（只靠两个自定义属性传导，禁写第二套 animation 声明）：
-   装配 = 顺时针 0.45s（最快）· 购买 = 顺时针 0.7s · 取消装配 = 逆时针 1.1s（最慢） */
+   装配 = 顺时针 0.45s（最快）· 购买 = 顺时针 0.7s · 取消装配 = 逆时针 0.45s（与装配同速） */
 .qgo-card:hover .qgo-btn::before,
 .qgo-card:focus-within .qgo-btn::before,
 .qgo-amt::before { animation: var(--qgo-march-name, qgo-march) var(--qgo-march-dur, 0.7s) linear infinite; }
@@ -366,15 +368,17 @@ a.qgo-sp-name:hover { color: var(--primary-color); text-decoration-color: var(--
   padding: 8px 16px;
   border: 0;
   border-radius: 6px;
+  /* 金额按钮属「购买」系：玫紫底 + 玫粉字 + 玫虚线（与 .qgo-act-buy 同一套色，禁回金色系） */
+  --qgo-ants: #ff9ede;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 46%),
-    linear-gradient(160deg, #48291a 0%, #2b1527 56%, #180c1c 100%);
-  color: #ffe2a6;
+    linear-gradient(160deg, #481a40 0%, #2a1230 56%, #160a1c 100%);
+  color: #ffcdf2;
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  text-shadow: 0 0 10px rgba(255, 176, 84, 0.45), 0 1px 0 rgba(0, 0, 0, 0.6);
+  text-shadow: 0 0 10px rgba(255, 96, 196, 0.45), 0 1px 0 rgba(0, 0, 0, 0.6);
   cursor: pointer;
   isolation: isolate;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -8px 14px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.22);
@@ -383,7 +387,7 @@ a.qgo-sp-name:hover { color: var(--primary-color); text-decoration-color: var(--
 }
 .qgo-amt:hover:not(:disabled) {
   filter: brightness(1.12);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -8px 14px rgba(0, 0, 0, 0.32), 0 0 14px rgba(255, 176, 84, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -8px 14px rgba(0, 0, 0, 0.32), 0 0 14px rgba(255, 96, 196, 0.45);
 }
 .qgo-amt:active:not(:disabled) { filter: brightness(0.96); }
 .qgo-amt:disabled { opacity: 0.45; cursor: default; }
