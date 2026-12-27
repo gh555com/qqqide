@@ -5,8 +5,8 @@
 //
 // 入口 = 顶栏主题切换按钮（月亮/太阳）：
 //   · 点击 = 原样切换亮/暗（一击必中，逻辑仍归 core/qqqide-theme.js）
-//   · 悬停 = 下方展开中心大矩形（紧挨按钮）；光标须顺着按钮往下进入大矩形才留驻，
-//            一旦从按钮横向/向上移出即收起（唯一判定 = 指针在按钮或中心矩形内）
+//   · 悬停 = 下方展开中心大矩形（紧挨按钮）；留驻判定 = 指针在金虚线包裹的外接框内
+//            （皮肤正方形 ∪ 中心矩形），且展开后至少显示 0.5s 才允许收起
 // 中心 = 一行一个 go 卡片（568×148）：横幅底图 + 对白行（随机一句，名字前缀不翻译）
 //        + 赞助前三行（冠/亚/季）+ hover 购买 / 装配|取消装配 + 已装配右下角大钩
 // 购买 = 赞助（无购买概念：出厂一切 go 都能直接用）：排行榜 + 1/5/15/30/60/100 ge
@@ -122,6 +122,9 @@
   var _btn = null;
   var _center = null;
   var _open = false;
+  var _shownAt = 0;         // 本次展开时刻（最短驻留计时起点）
+  var _hideTimer = 0;
+  var MIN_VISIBLE_MS = 500; // 中心至少显示 0.5s：指针划走也不立刻收
   var _lines = {};          // goId -> 本次展开选中的对白下标（每次展开重掷）
   var _boards = {};         // goId -> { at, sponsors, total_ge }
   var _boardPending = {};
@@ -158,19 +161,20 @@
     foot.appendChild(sp);
     card.appendChild(foot);
 
+    // 两枚大按钮上下排列：上 = 装配 / 取消装配，下 = 购买
     var acts = document.createElement('div');
     acts.className = 'qgo-acts';
-    var bBuy = document.createElement('button');
-    bBuy.type = 'button';
-    bBuy.className = 'qgo-btn qgo-btn-buy';
-    bBuy.textContent = _i('shell.qgo.buy', '购买');
-    bBuy.addEventListener('click', function (e) { e.stopPropagation(); openPurchase(go); });
     var bEq = document.createElement('button');
     bEq.type = 'button';
-    bEq.className = 'qgo-btn';
+    bEq.className = 'qgo-btn qgo-act-equip';
     bEq.addEventListener('click', function (e) { e.stopPropagation(); toggleEquip(go); });
-    acts.appendChild(bBuy);
+    var bBuy = document.createElement('button');
+    bBuy.type = 'button';
+    bBuy.className = 'qgo-btn qgo-act-buy';
+    bBuy.textContent = _i('shell.qgo.buy', '购买');
+    bBuy.addEventListener('click', function (e) { e.stopPropagation(); openPurchase(go); });
     acts.appendChild(bEq);
+    acts.appendChild(bBuy);
     card.appendChild(acts);
 
     var chk = document.createElement('div');
@@ -203,9 +207,8 @@
     if (line) line.textContent = go.name + ' ' + go.code + ':  ' + lineText(go, equipped);
     var acts = card.querySelector('.qgo-acts');
     if (acts) {
-      var btns = acts.querySelectorAll('.qgo-btn');
-      var bBuy = btns[0];
-      var bEq = btns[1];
+      var bBuy = acts.querySelector('.qgo-act-buy');
+      var bEq = acts.querySelector('.qgo-act-equip');
       if (bBuy) bBuy.textContent = _i('shell.qgo.buy', '购买');
       if (bEq) {
         bEq.textContent = equipped ? _i('shell.qgo.unequip', '取消装配') : _i('shell.qgo.equip', '装配');
@@ -350,8 +353,11 @@
 
   function showCenter() {
     if (!_btn) return;
+    if (_open) { cancelHide(); return; }   // 已展开：只撤销待收计时，不重掷对白
     ensureCenter();
     _open = true;
+    _shownAt = Date.now();
+    cancelHide();
     // 每次展开：重掷对白（「每一次展开卡片时随机打印一句话」）
     for (var i = 0; i < GOS.length; i++) delete _lines[GOS[i].id];
     repaintAll();
@@ -364,23 +370,56 @@
   }
 
   function hideCenter() {
+    cancelHide();
     _open = false;
     document.documentElement.classList.remove('qgo-open');
     if (_center) _center.classList.remove('qgo-open');
     if (_contourHost) _contourHost.textContent = '';
   }
 
-  function inRect(e, el) {
-    if (!el) return false;
-    var r = el.getBoundingClientRect();
+  // 悬停安全区 = 金虚线包裹的最外层矩形（皮肤正方形 ∪ 中心矩形的外接框）：
+  // 指针只要还在这只框里（含按钮与中心之间的过渡带）就不收；出框才排队收起。
+  function _hull() {
+    var r = null;
+    function add(el) {
+      if (!el) return;
+      var b = el.getBoundingClientRect();
+      if (!b.width || !b.height) return;
+      if (!r) { r = { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; return; }
+      if (b.left < r.left) r.left = b.left;
+      if (b.top < r.top) r.top = b.top;
+      if (b.right > r.right) r.right = b.right;
+      if (b.bottom > r.bottom) r.bottom = b.bottom;
+    }
+    add(_btn);
+    add(_center);
+    return r;
+  }
+
+  function inSafe(e) {
+    var r = _hull();
+    if (!r) return false;
     return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
   }
 
-  // 指针留驻判定：只有在按钮或中心矩形内才保持展开（横向/向上移出按钮 → 立刻消失）
+  function cancelHide() {
+    if (_hideTimer) { clearTimeout(_hideTimer); _hideTimer = 0; }
+  }
+
+  // 指针驱动的收起：先吃满最短驻留（MIN_VISIBLE_MS），到点再收
+  function requestHide() {
+    if (!_open) return;
+    var wait = MIN_VISIBLE_MS - (Date.now() - _shownAt);
+    if (wait <= 0) { hideCenter(); return; }
+    if (_hideTimer) return;
+    _hideTimer = setTimeout(function () { _hideTimer = 0; if (_open) hideCenter(); }, wait);
+  }
+
+  // 指针留驻判定：指针在金虚线包裹的外接框内 → 留；出框 → 排队收起（≥ 0.5s）
   function onMove(e) {
     if (!_open) return;
-    if (inRect(e, _btn) || inRect(e, _center)) return;
-    hideCenter();
+    if (inSafe(e)) { cancelHide(); return; }
+    requestHide();
   }
 
   // ── 排行榜数据 ───────────────────────────────────────────────────────────
@@ -638,7 +677,7 @@
     if (!_btn) return;
     _btn.addEventListener('mouseenter', showCenter);
     document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseleave', function () { if (_open) hideCenter(); });
+    document.addEventListener('mouseleave', function () { if (_open) requestHide(); });
     window.addEventListener('resize', function () { if (_open) positionCenter(); });
     try {
       if (window.qqqideTheme && window.qqqideTheme.onSkinChange) {

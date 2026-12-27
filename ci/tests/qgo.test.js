@@ -1,6 +1,6 @@
 // ci/tests/qgo.test.js — qgo 皮肤工厂（qd Grow Ornament）回归守卫
 // 语义：
-//   · 入口挂在主题切换按钮：hover 展开中心；指针只在按钮或中心矩形内才留驻（横向/向上移出即收起）
+//   · 入口挂在主题切换按钮：hover 展开中心；指针在金虚线包裹的外接框内即留驻，展开后至少 0.5s 才允许收起
 //   · 卡片：对白前缀固定「暮雅 M·Y:  」；已装配时不说第 2 句；装配/取消装配走 qqqideTheme.setSkin
 //   · 购买 = 赞助大卡片：6 个金额档位；未登录导流 qqqLogin；上传二创 hover 提示 + 点击复制邮箱
 //   · 涂装样式整份由 html[data-skin="muya"] 门控（无涂装 = 经典 Solarized 黑白主题）
@@ -112,7 +112,7 @@ test('qgo ①：静态契约 —— 入口/样式/皮肤 API/涂装门控/路由
   }
 });
 
-test('qgo ②：hover 展开 / 横向移出即收起 / 下移进入中心留驻', async () => {
+test('qgo ②：hover 展开 / 最短驻留 0.5s / 金虚线包裹内留驻 / 出框才收起', async () => {
   const { w, d, btn } = boot();
   if (d.readyState === 'loading') await new Promise((r) => d.addEventListener('DOMContentLoaded', r));
   await tick(20);
@@ -123,10 +123,19 @@ test('qgo ②：hover 展开 / 横向移出即收起 / 下移进入中心留驻'
   const line = center.querySelector('.qgo-line').textContent;
   assert.ok(line.indexOf('暮雅 M·Y:  ') === 0, '对白前缀必须固定为「暮雅 M·Y:  」：' + line);
 
+  // 刚展开就移出：先吃满最短驻留 0.5s，到点才收
   d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 960, clientY: 10 }));
-  assert.ok(!center.classList.contains('qgo-open'), '横向移出按钮应立即收起');
+  assert.ok(center.classList.contains('qgo-open'), '展开后 0.5s 内不得收起（最短驻留）');
+  await tick(540);
+  assert.ok(!center.classList.contains('qgo-open'), '超过最短驻留后，出框应收起');
 
+  // 金虚线包裹的外接框内（顶栏横带、皮肤正方形左侧）→ 不收
   btn.dispatchEvent(new w.MouseEvent('mouseenter'));
+  d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 500, clientY: 10 }));
+  await tick(540);
+  assert.ok(center.classList.contains('qgo-open'), '指针在金虚线包裹内不得收起');
+
+  // 下移进入中心矩形 → 留驻
   d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 900, clientY: 40 }));
   assert.ok(center.classList.contains('qgo-open'), '下移进入中心应留驻');
 });
@@ -137,7 +146,12 @@ test('qgo ③：装配切换 + 已装配不说第 2 句 + 右下角大钩', asyn
   await tick(20);
   btn.dispatchEvent(new w.MouseEvent('mouseenter'));
   const card = d.querySelector('.qgo-card');
-  const eqBtn = card.querySelectorAll('.qgo-acts .qgo-btn')[1];
+  const eqBtn = card.querySelector('.qgo-act-equip');
+  const buyBtn = card.querySelector('.qgo-act-buy');
+  assert.ok(eqBtn && buyBtn, '两枚按钮各有唯一身份类（qgo-act-equip / qgo-act-buy）');
+  const order = Array.from(card.querySelectorAll('.qgo-acts .qgo-btn'));
+  assert.strictEqual(order[0], eqBtn, '上面那枚 = 装配');
+  assert.strictEqual(order[1], buyBtn, '下面那枚 = 购买');
   assert.strictEqual(eqBtn.textContent, '装配');
   eqBtn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   assert.strictEqual(state.skin, 'muya', '装配应调用 setSkin(muya)');
@@ -156,7 +170,7 @@ test('qgo ④：购买 = 赞助卡片（金额档位 / 未登录导流 / 登录�
   await tick(20);
   btn.dispatchEvent(new w.MouseEvent('mouseenter'));
   const center = d.getElementById('qgo-center');
-  const buy = center.querySelectorAll('.qgo-acts .qgo-btn')[0];
+  const buy = center.querySelector('.qgo-act-buy');
   buy.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   assert.ok(!center.classList.contains('qgo-open'), '点购买应收起中心大矩形');
   const overlay = d.getElementById('qgo-modal-overlay');
@@ -239,7 +253,26 @@ test('qgo ⑤：中心右缘 = 中间面板右缘（关闭钮） + 金虚线集�
   assert.ok(!seam, '皮肤正方形与中心贴合的那条横边不得描线（无缝）');
 
   d.dispatchEvent(new w.MouseEvent('mousemove', { bubbles: true, clientX: 5, clientY: 5 }));
-  assert.ok(!center.classList.contains('qgo-open'), '移出即收起');
+  await tick(540);
+  assert.ok(!center.classList.contains('qgo-open'), '出框且超过最短驻留后收起');
   assert.strictEqual(host.children.length, 0, '收起时描边清空');
   assert.ok(!d.documentElement.classList.contains('qgo-open'), '收起后 html.qgo-open 移除');
+});
+
+test('qgo ⑥：两枚按钮非常大且上下排列（上 = 装配，下 = 购买）', () => {
+  const acts = /\.qgo-acts\s*\{([^}]*)\}/.exec(QGO_CSS);
+  assert.ok(acts, '.qgo-acts 规则必须存在');
+  assert.ok(/flex-direction:\s*column/.test(acts[1]), '两枚按钮必须上下排列（flex-direction: column）');
+  const btn = /\.qgo-btn\s*\{([^}]*)\}/.exec(QGO_CSS);
+  assert.ok(btn, '.qgo-btn 规则必须存在');
+  assert.ok(/box-sizing:\s*border-box/.test(btn[1]), '按钮必须 border-box：声明的宽高就是外框（无全局 border-box）');
+  const bw = Number((/width:\s*(\d+)px/.exec(btn[1]) || [0, 0])[1]);
+  const bh = Number((/height:\s*(\d+)px/.exec(btn[1]) || [0, 0])[1]);
+  assert.ok(bw >= 130, '按钮必须够大：宽 ≥ 130px（实际 ' + bw + '）');
+  assert.ok(bh >= 40, '按钮必须够大：高 ≥ 40px（实际 ' + bh + '）');
+  const top = Number((/top:\s*(\d+)px/.exec(acts[1]) || [0, 0])[1]);
+  const gap = Number((/gap:\s*(\d+)px/.exec(acts[1]) || [0, 0])[1]);
+  assert.ok(top + bh * 2 + gap <= 148, '两枚按钮纵向不得溢出卡片（148px）');
+  assert.ok(/padding-right:\s*(\d+)px/.exec(QGO_CSS) && Number(/padding-right:\s*(\d+)px/.exec(QGO_CSS)[1]) >= bw + 14,
+    '对白行必须给按钮列让位（padding-right ≥ 按钮宽 + 右距）');
 });
