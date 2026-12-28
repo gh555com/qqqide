@@ -42,11 +42,11 @@ El panel de chat de IA de qqqide tiene un ancho fijo, pero puede expandirse en e
 
 <h2 align="center">Verdaderas capacidades de modelo de primer nivel</h2>
 
-Se combina con modelos de primer nivel, multimodal de serie, listo para usar; resuelve a la perfección los problemas de red (franquear el cortafuegos) y de cuenta, y te conecta con todo el mundo: estés donde estés, disfrutas de capacidades de modelo de primer nivel, sobre todo la ventana de contexto. Una sola herramienta, y hasta un proyecto gigantesco de nivel bancario se desarrolla con holgura (cuanto más grande el proyecto, más clara la ventaja de qd).
+Se combina con modelos de primer nivel, multimodal de serie, listo para usar, resuelve a la perfección los problemas de red (franquear el cortafuegos) y de cuenta, y te conecta con todo el mundo: estés donde estés, disfrutas de capacidades de modelo de primer nivel, sobre todo la ventana de contexto. Una sola herramienta, y hasta un proyecto gigantesco de nivel bancario se desarrolla con holgura (cuanto más grande el proyecto, más clara la ventaja de qd).
 
-Todo se debe a que las más de 20 patentes de qd se centran en dos cosas: 1. (sin mordiscos) solo maximizar la capacidad nativa del modelo. 2. Hacerte más rápido.
+Todo se debe a que las más de 20 patentes de qd se centran solo en esto: 1. (sin mordiscos) solo maximizar la capacidad nativa del modelo. 2. Hacerte más rápido. 3. Hacerlo todo más barato.
 
-Si dices en cualquier sitio, a cualquiera: qd es la mejor herramienta de vibe coding que he usado — no me sorprenderá.
+Si dices en cualquier sitio, a cualquiera: qd es la mejor herramienta de vibe coding que he usado. No me sorprenderá <sup><a href="#user-content-fn4">[4]</a></sup>.
 
 <h2 align="center">Puntos destacados</h2>
 
@@ -177,5 +177,7 @@ Sichuan Dream Technology Co., Ltd. · Chengdu, China
 <sub id="fn2">[2] Para que las cuentas se puedan auditar, el servidor solo guarda el encabezado de tu pregunta. Por otra parte, si pides expresamente que se guarde — como al usar «Compartir» — el servidor la conserva solo según tu instrucción.</sub>
 
 <sub id="fn3">[3] En esencia, qqqide puede ser la única IDE que puedes usar que está bajo la jurisdicción de la seguridad pública china.</sub>
+
+<sub id="fn4">[4] Salvo que te pierdas algo a propósito, pronto te harás eso a ti mismo en tu propia casa.</sub>
 
 <sub>Palabras clave: IDE de IA, IDE portátil, pegado WYSIWYG, pegar imagen, gestor de archivos, medios enriquecidos, vista previa de Markdown, vista previa de medios, línea de tiempo, diff, actualización cifrada, Ed25519, editor, Windows 7, búsqueda en todo el historial, direccionable en cinco niveles, 粘贴图片, ファイルマネージャー, Bild einfügen, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Coller une image, Colar imagem, छवि चिपकाएं, Dán hình ảnh</sub>

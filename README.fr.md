@@ -42,11 +42,11 @@ Le panneau de chat IA de qqqide a une largeur fixe, mais il peut être étendu d
 
 <h2 align="center">De vraies capacités de modèle haut de gamme</h2>
 
-Associé à des modèles haut de gamme, multimodal d'origine, prêt à l'emploi ; il règle parfaitement les problèmes de réseau (franchir le pare-feu) et de compte, et vous relie au monde entier — où que vous soyez, vous profitez de capacités de modèle haut de gamme, en particulier la fenêtre de contexte. Un seul outil, et même un projet géant de classe bancaire se développe sans peine (plus le projet est grand, plus l'avantage de qd est net).
+Associé à des modèles haut de gamme, multimodal d'origine, prêt à l'emploi, il règle parfaitement les problèmes de réseau (franchir le pare-feu) et de compte, et vous relie au monde entier — où que vous soyez, vous profitez de capacités de modèle haut de gamme, en particulier la fenêtre de contexte. Un seul outil, et même un projet géant de classe bancaire se développe sans peine (plus le projet est grand, plus l'avantage de qd est net).
 
-Tout cela vient de ce que les 20 et quelques brevets de qd se concentrent sur deux choses : 1. (aucune morsure) simplement maximiser la capacité native du modèle. 2. Vous rendre plus rapide.
+Tout cela vient de ce que les 20 et quelques brevets de qd se concentrent uniquement sur : 1. (aucune morsure) simplement maximiser la capacité native du modèle. 2. Vous rendre plus rapide. 3. Rendre tout moins cher.
 
-Si vous dites n'importe où, à n'importe qui : qd est le meilleur outil de vibe coding que j'aie jamais utilisé — je ne serai pas surpris.
+Si vous dites n'importe où, à n'importe qui : qd est le meilleur outil de vibe coding que j'aie jamais utilisé. Je ne serai pas surpris <sup><a href="#user-content-fn4">[4]</a></sup>.
 
 <h2 align="center">Points forts</h2>
 
@@ -177,5 +177,7 @@ Sichuan Dream Technology Co., Ltd. · Chengdu, Chine
 <sub id="fn2">[2] Pour que les comptes soient vérifiables, le serveur ne conserve que l'en-tête de votre question. Si vous demandez expressément la conservation (par exemple via « Partager »), le serveur ne la conserve que sur votre instruction.</sub>
 
 <sub id="fn3">[3] Au fond, qqqide est peut-être la seule IDE que vous puissiez utiliser qui relève de la juridiction de la sécurité publique chinoise.</sub>
+
+<sub id="fn4">[4] À moins que vous ne choisissiez de manquer, vous ferez bientôt cela à vous-même, chez vous.</sub>
 
 <sub>Mots-clés : IDE IA, IDE portable, collage WYSIWYG, coller une image, gestionnaire de fichiers, médias riches, aperçu Markdown, aperçu média, chronologie, diff, mise à jour chiffrée, Ed25519, éditeur, Windows 7, recherche sur tout l'historique, adressable à cinq niveaux, 粘贴图片, ファイルマネージャー, Bild einfügen, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Colar imagem, छवि चिपकाएं, Dán hình ảnh</sub>

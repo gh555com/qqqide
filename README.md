@@ -42,11 +42,11 @@ qqqide's AI chat panel has a fixed width, yet it can be expanded in the editor. 
 
 <h2 align="center">Truly top-tier model capability</h2>
 
-Paired with top-tier models, multimodal built in, ready out of the box; it perfectly solves network (crossing the firewall) and account problems and connects you globally — wherever you are, you can enjoy top-tier model capability, especially the context window. One tool, and even a bank-grade ultra-large project is developed with ease (the bigger the project, the bigger qd's advantage).
+Paired with top-tier models, multimodal built in, ready out of the box, it perfectly solves network (crossing the firewall) and account problems and connects you globally — wherever you are, you can enjoy top-tier model capability, especially the context window. One tool, and even a bank-grade ultra-large project is developed with ease (the bigger the project, the bigger qd's advantage).
 
-It all comes from the fact that qd's 20-plus patents focus on just two things: 1. (no bite marks) only maximizing the model's native capability. 2. Making you faster.
+It all comes from the fact that qd's 20-plus patents all focus on: 1. (no bite marks) only maximizing the model's native capability. 2. Making you faster. 3. Making everything cheaper.
 
-If you say anywhere, to anyone: qd is the best vibe coding tool I have ever used — I will not be surprised.
+If you say anywhere, to anyone: qd is the best vibe coding tool I have ever used. I will not be surprised <sup><a href="#user-content-fn4">[4]</a></sup>.
 
 <h2 align="center">Highlights</h2>
 
@@ -177,5 +177,7 @@ Sichuan Dream Technology Co., Ltd. · Chengdu, China
 <sub id="fn2">[2] To make the books auditable, the server keeps only the head of your question. Otherwise, if you explicitly ask us to save it — for example through Share — the server retains it only as you instructed.</sub>
 
 <sub id="fn3">[3] In essence, qqqide may be the only IDE you can use that is under the jurisdiction of Chinese public security.</sub>
+
+<sub id="fn4">[4] Unless you miss out on purpose, you will soon be doing that to yourself in your own home.</sub>
 
 <sub>Keywords: AI IDE, portable IDE, WYSIWYG paste, paste image, file explorer, rich media, markdown preview, media preview, timeline, diff, encrypted update, Ed25519, editor, Windows 7, 粘贴图片, 文件管理器, 富媒体, 所见即所得, 预览, 时间线, 便携, 画像の貼り付け, ファイルマネージャー, プレビュー, Bild einfügen, Dateimanager, Vorschau, 이미지 붙여넣기, 파일 관리자, 미리보기, Вставить изображение, Проводник, WYSIWYG, Предварительный просмотр, لصق الصورة, مدير الملفات, معاينة, Pegar imagen, Gestor de archivos, Vista previa, Coller une image, Gestionnaire de fichiers, Aperçu, Colar imagem, Gerenciador de arquivos, Pré-visualização, छवि चिपकाएं, फ़ाइल प्रबंधक, पूर्वावलोकन, Dán hình ảnh, Trình quản lý tệp, Xem trước</sub>

@@ -42,11 +42,11 @@ Das KI-Chatpanel von qqqide hat eine feste Breite, lässt sich aber im Editor au
 
 <h2 align="center">Wirklich erstklassige Modellfähigkeiten</h2>
 
-Mit erstklassigen Modellen kombiniert, multimodal ab Werk, sofort einsatzbereit; löst Netzwerk- (Firewall-) und Kontoprobleme perfekt und verbindet weltweit — wo immer Sie sind, genießen Sie erstklassige Modellfähigkeiten, vor allem das Kontextfenster. Ein einziges Werkzeug, und selbst ein Projekt in Bankgröße lässt sich mühelos entwickeln (je größer das Projekt, desto deutlicher der Vorteil von qd).
+Mit erstklassigen Modellen kombiniert, multimodal ab Werk, sofort einsatzbereit, löst Netzwerk- (Firewall-) und Kontoprobleme perfekt und verbindet weltweit — wo immer Sie sind, genießen Sie erstklassige Modellfähigkeiten, vor allem das Kontextfenster. Ein einziges Werkzeug, und selbst ein Projekt in Bankgröße lässt sich mühelos entwickeln (je größer das Projekt, desto deutlicher der Vorteil von qd).
 
-Alles kommt daher, dass qds über 20 Patente sich auf genau zwei Dinge konzentrieren: 1. (keine Bissspuren) nur die native Fähigkeit des Modells maximal zu entfesseln. 2. Sie schneller zu machen.
+Alles kommt daher, dass qds über 20 Patente sich nur auf Folgendes konzentrieren: 1. (keine Bissspuren) nur die native Fähigkeit des Modells maximal zu entfesseln. 2. Sie schneller zu machen. 3. Alles billiger zu machen.
 
-Wenn Sie irgendwo zu irgendjemandem sagen: qd ist das beste vibe-coding-Werkzeug, das ich je benutzt habe — mich überrascht das nicht.
+Wenn Sie irgendwo zu irgendjemandem sagen: qd ist das beste vibe-coding-Werkzeug, das ich je benutzt habe. Mich überrascht das nicht <sup><a href="#user-content-fn4">[4]</a></sup>.
 
 <h2 align="center">Highlights</h2>
 
@@ -177,5 +177,7 @@ Sichuan Dream Technology Co., Ltd. · Chengdu, China
 <sub id="fn2">[2] Damit die Abrechnung prüfbar bleibt, speichert der Server nur den Kopf Ihrer Frage. Wenn Sie ausdrücklich um Speicherung bitten (etwa beim Teilen), speichert der Server nur nach Ihrer Anweisung.</sub>
 
 <sub id="fn3">[3] Im Kern ist qqqide vielleicht die einzige IDE, die Sie nutzen können, die der Zuständigkeit der chinesischen öffentlichen Sicherheit unterliegt.</sub>
+
+<sub id="fn4">[4] Wenn Sie nicht absichtlich etwas verpassen, werden Sie das bald zu Hause mit sich selbst tun.</sub>
 
 <sub>Schlagwörter: KI-IDE, portable IDE, WYSIWYG Einfügen, Bild einfügen, Dateimanager, Rich Media, Markdown-Vorschau, Medienvorschau, Zeitachse, Diff, verschlüsselte Updates, Ed25519, Editor, Windows 7, Volltextsuche über die gesamte Historie, fünfstufig adressierbar, 粘贴图片, ファイルマネージャー, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं, Dán hình ảnh</sub>

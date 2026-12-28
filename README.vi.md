@@ -42,11 +42,11 @@ Bảng trò chuyện AI của qqqide có chiều rộng cố định, nhưng có
 
 <h2 align="center">Năng lực mô hình đỉnh cao thực sự</h2>
 
-Kết hợp với các mô hình đỉnh cao, đa phương thức có sẵn, dùng được ngay; giải quyết hoàn hảo vấn đề mạng (vượt tường lửa) và tài khoản, kết nối toàn cầu — dù bạn ở đâu cũng tận hưởng năng lực mô hình đỉnh cao, nhất là cửa sổ ngữ cảnh. Một công cụ, và cả dự án siêu lớn cấp ngân hàng cũng phát triển nhẹ nhàng (dự án càng lớn, lợi thế của qd càng rõ).
+Kết hợp với các mô hình đỉnh cao, đa phương thức có sẵn, dùng được ngay, giải quyết hoàn hảo vấn đề mạng (vượt tường lửa) và tài khoản, kết nối toàn cầu — dù bạn ở đâu cũng tận hưởng năng lực mô hình đỉnh cao, nhất là cửa sổ ngữ cảnh. Một công cụ, và cả dự án siêu lớn cấp ngân hàng cũng phát triển nhẹ nhàng (dự án càng lớn, lợi thế của qd càng rõ).
 
-Tất cả là vì hơn 20 bằng sáng chế của qd đều chỉ tập trung vào hai điều: 1. (không để lại dấu răng) chỉ tối đa hóa năng lực nguyên bản của mô hình. 2. Khiến bạn nhanh hơn.
+Tất cả là vì hơn 20 bằng sáng chế của qd đều chỉ tập trung vào: 1. (không để lại dấu răng) chỉ tối đa hóa năng lực nguyên bản của mô hình. 2. Khiến bạn nhanh hơn. 3. Khiến mọi thứ rẻ hơn.
 
-Nếu bạn nói ở bất cứ đâu, với bất kỳ ai: qd là công cụ vibe coding tuyệt nhất tôi từng dùng — tôi sẽ không ngạc nhiên.
+Nếu bạn nói ở bất cứ đâu, với bất kỳ ai: qd là công cụ vibe coding tuyệt nhất tôi từng dùng. Tôi sẽ không ngạc nhiên <sup><a href="#user-content-fn4">[4]</a></sup>.
 
 <h2 align="center">Điểm nổi bật</h2>
 
@@ -177,5 +177,7 @@ Sichuan Dream Technology Co., Ltd. · Thành Đô, Trung Quốc
 <sub id="fn2">[2] Để tiện đối chiếu sổ sách, máy chủ chỉ lưu phần đầu câu hỏi của người dùng. Mặt khác, nếu người dùng chủ động yêu cầu lưu — như các trường hợp 「Chia sẻ」 — máy chủ sẽ lưu theo chỉ dẫn của người dùng.</sub>
 
 <sub id="fn3">[3] Về bản chất, qqqide có thể là IDE duy nhất bạn dùng được nằm dưới thẩm quyền của công an Trung Quốc.</sub>
+
+<sub id="fn4">[4] Trừ khi bạn cố tình bỏ lỡ, bạn sẽ sớm tự làm điều đó với chính mình ngay tại nhà.</sub>
 
 <sub>Từ khóa: AI IDE, IDE di động, dán WYSIWYG, dán hình ảnh, trình quản lý tệp, đa phương tiện, xem trước Markdown, xem trước phương tiện, dòng thời gian, diff, cập nhật mã hóa, Ed25519, trình soạn thảo, Windows 7, tìm kiếm toàn bộ lịch sử, định địa chỉ năm cấp, 粘贴图片, ファイルマネージャー, Bild einfügen, 이미지 붙여넣기, Вставить изображение, لصق الصورة, Pegar imagen, Coller une image, Colar imagem, छवि चिपकाएं</sub>
