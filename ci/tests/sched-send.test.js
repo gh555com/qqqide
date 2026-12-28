@@ -41,6 +41,7 @@ function harness(opts) {
     win._isDraft = function (id) { return typeof id === 'string' && id.indexOf('_draft_') === 0; };
     win._broadcast = function () { };
     win._parentGetQuestOwner = function () { return undefined; };
+    win._parentGetQuestShownOwner = function () { return undefined; };
     win._sendGateCode = function () { return ''; };
     win._schedOnStarted = function () { };
     win._schedOnBlocked = function () { };
@@ -208,16 +209,29 @@ test('sched：同一 sid 只允许一个面板认领（持有期内别人拿不�
     assert.ok(!win.parent.__qqq_schedClaim['sid-A']);
 });
 
-test('sched：别的面板持有该任务 → 本面板不抢（归属优先，避免抢持）', () => {
+test('sched：别的面板展示着该任务 → 本面板不抢（归属优先，避免抢持）', () => {
     const { win } = harness({ panelId: 2 });
     let fired = 0;
     const now = Date.now();
     win._sdItems = [mkItem({ atMs: now - 1000 })];
     win._sdLoaded = true;
-    win._parentGetQuestOwner = function () { return 0; };   // 任务开在左面板
+    win._parentGetQuestShownOwner = function () { return 0; };   // 任务展示在左面板
     win._sdFire = function () { fired++; };
     win._sdPump(now);
-    assert.strictEqual(fired, 0, '任务在别的面板 → 让它发');
+    assert.strictEqual(fired, 0, '任务展示在别的面板 → 让它发');
+});
+
+test('sched：操作权台账里的僵尸条目不得阻塞定时发送（q568/q582 误报同源）', () => {
+    const { win } = harness({ panelId: 2 });
+    let fired = 0;
+    const now = Date.now();
+    win._sdItems = [mkItem({ atMs: now - 1000 })];
+    win._sdLoaded = true;
+    win._parentGetQuestOwner = function () { return 0; };         // 旧台账：僵尸持有者
+    win._parentGetQuestShownOwner = function () { return undefined; };   // 展示板：无人展示
+    win._sdFire = function () { fired++; };
+    win._sdPump(now);
+    assert.strictEqual(fired, 1, '展示板说无人展示 → 本面板照发（不看僵尸台账）');
 });
 
 // ═══ ④ 接线契约（静态）═══

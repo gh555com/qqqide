@@ -48,7 +48,7 @@ function _favLockArm(questId) {
     } catch (_) { }
 }
 function _favOwnerOf(questId) {
-    try { if (typeof _parentGetQuestOwner === 'function') return _parentGetQuestOwner(questId); } catch (_) { }
+    try { if (typeof _parentGetQuestShownOwner === 'function') return _parentGetQuestShownOwner(questId); } catch (_) { }
     return undefined;
 }
 

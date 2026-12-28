@@ -682,7 +682,7 @@
     return s;
   }
 
-  var LDR_FREEBIE_ROW_HTML = '<div style="display:flex;align-items:center;padding:5px 0;font-size:12px;gap:6px;">' +
+  var LDR_FREEBIE_ROW_HTML = '<div data-fbt="{total}" data-fbm="{mint}" data-fbs="{saved}" data-fbn="{nonai}" style="display:flex;align-items:center;padding:5px 0;font-size:12px;gap:6px;">' +
     '<span style="width:24px;color:var(--text-dim,#888);text-align:right;">#{rank}</span>' +
     '<span style="width:18px;">{flag}</span>' +
     '<span style="flex:1;">{phone}</span>' +
@@ -696,9 +696,47 @@
       var fl = _leaderboardFlag(e.flag);
       var geAmt = (e.freebie_ge != null) ? Math.round(e.freebie_ge) : '';
       s += LDR_FREEBIE_ROW_HTML.replace('{rank}', e.rank).replace('{flag}', fl).replace('{phone}', _ldrPhone(e.phone))
-        .replace('{ge}', geAmt);
+        .replace('{ge}', geAmt)
+        .replace('{total}', e.freebie_ge != null ? e.freebie_ge : '')
+        .replace('{mint}', e.mint_ge || 0).replace('{saved}', e.saved_ge || 0).replace('{nonai}', e.nonai_ge || 0);
     }
     return s;
+  }
+
+  // ★ 白嫖榜 hover 拆行（4.5.0i 唯一口径）：白嫖值 = 领到的 − 换特权 + 省下的
+  var _$ldrFbTip = null;
+  function _ldrFbTipShow(e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-fbt]') : null;
+    if (!t) return;
+    var total = parseFloat(t.getAttribute('data-fbt'));
+    if (isNaN(total)) return;
+    var mint = parseFloat(t.getAttribute('data-fbm')) || 0;
+    var saved = parseFloat(t.getAttribute('data-fbs')) || 0;
+    var nonai = parseFloat(t.getAttribute('data-fbn')) || 0;
+    if (nonai > mint) nonai = mint;   // min(铸币, 非AI支出)：免费 ge 换特权至多扣掉领到的那些
+    if (!_$ldrFbTip) {
+      _$ldrFbTip = document.createElement('div');
+      _$ldrFbTip.style.cssText = 'position:fixed;z-index:99999;padding:7px 12px;font-size:12px;line-height:1.7;color:#93a1a1;background:rgba(0,0,0,0.92);border:1px solid #444;border-radius:4px;pointer-events:none;white-space:nowrap;display:none;font-variant-numeric:tabular-nums;';
+      document.body.appendChild(_$ldrFbTip);
+    }
+    var row = function (label, val) {
+      return '<div style="display:flex;justify-content:space-between;gap:18px;"><span>' + label + '</span><span style="color:#dcd8d0;">' + val + '</span></div>';
+    };
+    var h = '<div style="color:#859900;font-weight:bold;">' + _i18('login.lbr.fbTotal', '白嫖值') + ' ' + total.toFixed(2) + ' ge</div>';
+    h += row(_i18('login.lbr.fbMint', '领到的'), '+ ' + mint.toFixed(2) + ' ge');
+    h += row(_i18('login.lbr.fbSaved', '省下的'), '+ ' + saved.toFixed(2) + ' ge');
+    if (nonai > 0) h += row(_i18('login.lbr.fbNonAi', '换特权'), '− ' + nonai.toFixed(2) + ' ge');
+    _$ldrFbTip.innerHTML = h;
+    _$ldrFbTip.style.display = '';
+    var rect = t.getBoundingClientRect();
+    var w = _$ldrFbTip.offsetWidth || 190;
+    _$ldrFbTip.style.left = Math.max(8, Math.min(rect.right - w, window.innerWidth - w - 8)) + 'px';
+    _$ldrFbTip.style.top = (rect.bottom + 4) + 'px';
+  }
+  function _ldrFbTipHide(e) {
+    var t = e && e.target && e.target.closest ? e.target.closest('[data-fbt]') : null;
+    if (t && e.relatedTarget && t.contains(e.relatedTarget)) return;
+    if (_$ldrFbTip) _$ldrFbTip.style.display = 'none';
   }
 
   // ★ F110: 本周（未决算）实时榜 —— 两行式行（第二行 = 返现实时预计；第 1~10 名才有）
@@ -1020,6 +1058,11 @@
       '</div>';
     _$ldrOverlay.appendChild(_$ldrPanel);
     document.body.appendChild(_$ldrOverlay);
+    var $fbList = document.getElementById('qqq-ldr-freebie');
+    if ($fbList) {
+      $fbList.addEventListener('mouseover', _ldrFbTipShow);
+      $fbList.addEventListener('mouseout', _ldrFbTipHide);
+    }
   }
 
   // ── ★ 身份链 B+：显式授权屏（账号落盘的唯一入口）──

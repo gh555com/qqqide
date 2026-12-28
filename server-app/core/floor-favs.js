@@ -235,12 +235,13 @@
     _closePanel();
     var questId = item.questId, floorNum = item.floorNum;
     var owner = undefined;
-    try { if (typeof window.__qqq_getQuestOwner === 'function') owner = window.__qqq_getQuestOwner(questId); } catch (_) { }
+    try { if (typeof window.__qqq_getQuestShownOwner === 'function') owner = window.__qqq_getQuestShownOwner(questId); } catch (_) { }
     var target = -1;
     if (owner === 0 || owner === 1 || owner === 2) target = owner;
     if (target !== -1 && target !== 1 && !_frameFor(target)) {
-      // 归属面板 iframe 不存在（陈旧归属）→ 释放归属 → 走金色裁决
+      // 归属面板 iframe 不存在（陈旧归属）→ 释放操作权 + 清展示板槽位 → 走金色裁决
       try { if (typeof window.__qqq_releaseQuest === 'function') window.__qqq_releaseQuest(questId, target); } catch (_) { }
+      try { if (typeof window.__qqq_setQuestShown === 'function') window.__qqq_setQuestShown(target, null); } catch (_) { }
       target = -1;
     }
     if (target === -1) target = _goldenTarget();

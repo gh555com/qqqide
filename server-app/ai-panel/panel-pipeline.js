@@ -614,9 +614,9 @@ async function _executeSend(intent) {
                 } catch (_) { }
             }            _activeAgent = _getOrCreateAgent(questActiveId);
             _tgt = _activeAgent;   // ★ 草稿晋升：面板指针合法前移，任务目标同步跟随
-            if (_panelId === 1) await questStore.setActiveId(questActiveId);
-            _persistPanelResume(questActiveId);
-            _parentClaimQuest(questActiveId);
+            if (_panelId === 1) await questStore.setActiveId(questActiveId);            _persistPanelResume(questActiveId);
+            _parentClaimQuest(questActiveId);
+            _parentSetQuestShown(questActiveId);   // 草稿晋升 = 本面板展示目标换成了新 quest
             _broadcast('owner-claimed', questActiveId);
             questId = questActiveId;
             // ★ 草稿晋升 → 链键迁移（_draft_pN → 新 questId，同步零窗口）→ 清除 promoting

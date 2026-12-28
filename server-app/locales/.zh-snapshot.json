@@ -463,6 +463,29 @@
         "bulb": {
             "left": "左 AI 面板",
             "right": "右 AI 面板"
+        },
+        "qgo": {
+            "muya": {
+                "l1": "我在上面",
+                "l2": "你会跟我连接吗？",
+                "l3": "你刚来过"
+            },
+            "buy": "购买",
+            "equip": "装配",
+            "unequip": "取消装配",
+            "boardTitle": "（购买=冠名）排行榜",
+            "sponsorHint": "点击金额即可赞助（ge）",
+            "empty": "还没有人赞助",
+            "loading": "加载中...",
+            "loadFail": "加载失败，请重试",
+            "loginFirst": "请先登录后再赞助",
+            "sponsorOk": "感谢赞助 {n} ge",
+            "insufficient": "ge 不足",
+            "fail": "操作失败，请重试",
+            "upload": "上传二创作品",
+            "uploadTip": "二创「{name}」的写真或视频，发邮件到：{email}，如被采用，将有机会获得激活码。",
+            "copied": "已复制 {email}",
+            "copyFail": "复制失败"
         }
     },
     "editor": {
@@ -675,7 +698,11 @@
             "err": "加载失败",
             "load": "加载中...",
             "header": "我上周最终等级: {last}，本周基座升高: {rise}。 预计下周基座将升高: {proj}",
-            "history": "历史赛季"
+            "history": "历史赛季",
+            "fbTotal": "白嫖值",
+            "fbMint": "领到的",
+            "fbSaved": "省下的",
+            "fbNonAi": "换特权"
         }
     },
     "ai": {

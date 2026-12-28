@@ -132,8 +132,24 @@ function _parentTryClaimQuest(questId) {
     try { if (parent && parent.__qqq_tryClaimQuest) return parent.__qqq_tryClaimQuest(questId, _panelId); } catch (_) { }
     return false;
 }
-// ★ 中心机器：读取所有正在建楼的 questId 列表（跨面板共享，只读）
-
+// ★ 展示板（「哪个面板此刻展示哪个 quest」唯一真值）——判「已在X面板打开」只认它，
+//   操作权台账（_parentGetQuestOwner）会被后台操作 claim 出不配对的僵尸条目
+function _parentSetQuestShown(questId) {
+    try { if (parent && parent.__qqq_setQuestShown) parent.__qqq_setQuestShown(_panelId, questId || null); } catch (_) { }
+}
+function _parentGetQuestShownOwner(questId) {
+    try {
+        if (parent && parent.__qqq_getQuestShownOwner) return parent.__qqq_getQuestShownOwner(questId);
+        if (parent && parent.__qqq_getQuestOwner) return parent.__qqq_getQuestOwner(questId);   // 旧父页回落
+    } catch (_) { }
+    return undefined;
+}
+function _parentTryClaimQuestShown(questId) {
+    try {
+        if (parent && parent.__qqq_tryClaimQuestShown) return parent.__qqq_tryClaimQuestShown(questId, _panelId);
+    } catch (_) { }
+    return _parentTryClaimQuest(questId);   // 旧父页无展示板 API → 回落台账原子申领
+}
 // ★ 全局默认 AI 等级：settings.js → qqqideDefaults → 兜底 3
 //   改默认值只改 core/defaults.js
 function _getDefaultTier() {
@@ -145,7 +161,7 @@ function _getDefaultTier() {
         }
     } catch (_) { }
     try {
-        if (parent && parent.window &parent.window.qqqideDefaults) {
+        if (parent && parent.window && parent.window.qqqideDefaults) {
             return parent.window.qqqideDefaults['ai.defaultTier'];
         }
     } catch (_) { }

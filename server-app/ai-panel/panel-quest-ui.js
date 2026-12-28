@@ -208,8 +208,8 @@ async function switchQuest(id) {
         }
     }
     try {
-        // ═══ 所有权检查（同步父注册表） ═══
-        var _syncOwnerPanel = _parentGetQuestOwner(id);
+        // ═══ 展示归属检查（展示板：一板一槽，不可能残留僵尸条目） ═══
+        var _syncOwnerPanel = _parentGetQuestShownOwner(id);
         if (_syncOwnerPanel !== undefined && _syncOwnerPanel !== _panelId) {
             _setPanelFocus(false);
             if (_syncOwnerPanel === 0 || _syncOwnerPanel === 2) {
@@ -297,8 +297,9 @@ async function switchQuest(id) {
         // ★ 重排序：记录 quest 最后点击时间，使最近活跃 quest 浮顶
         questStore.touch(id);
 
-        // ★ 声明所有权（仅父注册表；quest.sq3 不再参与）
+        // ★ 声明所有权（台账）+ 展示板（本面板此刻展示 = id）；quest.sq3 不再参与
         _parentClaimQuest(id);
+        _parentSetQuestShown(id);
         _broadcast('owner-claimed', id);
 
         // \u2550\u2550\u2550 \u4ea4\u6362 active agent \u2550\u2550\u2550
@@ -505,6 +506,7 @@ async function createNewQuest() {
 
 function _unloadQuest() {
     var unloadId = questActiveId;
+    _parentSetQuestShown(null);   // 展示板：本来面板回到草稿（无展示任务）
     if (unloadId && !_isDraft(unloadId)) { _parentReleaseQuest(unloadId); }
     if (unloadId && cardPool) {
         var oldCard = cardPool.getCard(unloadId);
@@ -584,6 +586,7 @@ async function deleteQuest(id) {
         await _restoreAgentFromStore(questActiveId, _activeAgent);
         await restoreQuestUIState(questActiveId);
         _parentClaimQuest(questActiveId);
+        _parentSetQuestShown(questActiveId);
         _broadcast('owner-claimed', questActiveId);
     }
     // 删除非活跃 quest → 保持当前视图不变，仅刷新下拉
@@ -1372,7 +1375,7 @@ window.addEventListener('message', async function (e) {
     //   必须由 quest 当前持有面板执行；请求误投非持有面板时零副作用提前拒绝。
     //   （旧行为：先砍半+播动画，再在 _executeSend 所有权闸门被拦 → qoast/动画/「压缩失败」同屏撕裂，q209 实锤）
     try {
-        var _reqOwner = _parentGetQuestOwner(qid);
+        var _reqOwner = _parentGetQuestShownOwner(qid);
         if (_reqOwner !== undefined && _reqOwner !== _panelId) {
             _respond({ type: 'qqq-compress-res', action: req.action, questId: qid, ok: false, error: _qq('ai.compressErr.notOwner', '该任务由其他面板持有，请在对应面板操作') });
             return;

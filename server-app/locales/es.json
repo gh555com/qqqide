@@ -698,7 +698,11 @@
             "err": "Error al cargar",
             "load": "Cargando...",
             "header": "Mi nivel final la semana pasada: {last}, aumento base esta semana: {rise}. Se prevé que la base aumente la próxima semana: {proj}",
-            "history": "Temporadas anteriores"
+            "history": "Temporadas anteriores",
+            "fbTotal": "Valor gratuito",
+            "fbMint": "Recibido",
+            "fbSaved": "Ahorrado",
+            "fbNonAi": "Cambiar privilegios"
         }
     },
     "ai": {

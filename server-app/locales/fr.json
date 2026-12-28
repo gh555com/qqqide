@@ -698,7 +698,11 @@
             "err": "Échec du chargement",
             "load": "Chargement...",
             "header": "Mon niveau final de la semaine dernière : {last}, augmentation de base cette semaine : {rise}. Augmentation de base prévue pour la semaine prochaine : {proj}",
-            "history": "Saisons précédentes"
+            "history": "Saisons précédentes",
+            "fbTotal": "Valeur gratuite",
+            "fbMint": "Reçu",
+            "fbSaved": "Économisé",
+            "fbNonAi": "Échanger les privilèges"
         }
     },
     "ai": {

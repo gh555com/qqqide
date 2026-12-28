@@ -372,6 +372,33 @@ var _orig={};
     window.__qqq_questOwners[questId] = panelId;
     return true;
   };
+  // ★ 展示板（唯一「哪个面板此刻展示哪个 quest」真值）：panelId → questId，空草稿 = 无键。
+  //   与上面的操作权台账分开：台账允许后台操作（队列排水 / 自动压缩 / 定时发送）claim 非展示中的
+  //   quest 且没有配对的 release → 会留下「面板早已切走、条目还在」的僵尸，拿它判「已在X面板打开」= 假话。
+  //   展示板一板一槽：面板一次只展示一个 quest，换展示即覆写自身槽位，结构上不可能残留僵尸。
+  window.__qqq_questShown = {};
+  window.__qqq_setQuestShown = function(panelId, questId) {
+    if (panelId !== 0 && panelId !== 1 && panelId !== 2) return;
+    if (typeof questId === 'string' && questId) window.__qqq_questShown[panelId] = questId;
+    else delete window.__qqq_questShown[panelId];
+  };
+  window.__qqq_getQuestShownOwner = function(questId) {
+    if (!questId || typeof questId !== 'string') return undefined;
+    for (var p = 0; p <= 2; p++) {
+      if (window.__qqq_questShown[p] === questId) return p;
+    }
+    return undefined;
+  };
+  // 原子占位：别的面板没有展示该 quest 才算抢到（同一行同步完成，跨 iframe 零交错）
+  window.__qqq_tryClaimQuestShown = function(questId, panelId) {
+    if (!questId || typeof questId !== 'string') return false;
+    if (panelId !== 0 && panelId !== 1 && panelId !== 2) return false;
+    for (var p = 0; p <= 2; p++) {
+      if (p !== panelId && window.__qqq_questShown[p] === questId) return false;
+    }
+    window.__qqq_questShown[panelId] = questId;
+    return true;
+  };
   // questId → 是否正在建楼（跨面板共享，引用计数零竞态）
   window.__qqq_runningQuests = {};
   window.__qqq_setQuestRunning = function(questId, isRunning) {

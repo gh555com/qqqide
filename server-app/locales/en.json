@@ -698,7 +698,11 @@
             "err": "Failed to load",
             "load": "Loading...",
             "header": "My final rank last week: {last}. This week's base increased by: {rise}. Next week's base is projected to increase by: {proj}",
-            "history": "Season History"
+            "history": "Season History",
+            "fbTotal": "Free Tier Value",
+            "fbMint": "Claimed",
+            "fbSaved": "Saved",
+            "fbNonAi": "Exchange Privileges"
         }
     },
     "ai": {

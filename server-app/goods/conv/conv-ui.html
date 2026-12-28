@@ -749,14 +749,21 @@ function updateCompressBtns() {
     }
 }
 
-// ★ 2026-09-10 归属面板解析（撕裂修复）：压缩是破坏性操作（砍半饼干+写子弹+建楼），
-//   必须投递给 quest 当前真实持有面板（父窗口所有权注册表），而非本标签创建时记录的面板——
-//   quest 可能已在别的面板打开；误投非持有面板会在发送闸门被拦（动画/失败/qoast 同屏撕裂）
+// ★ 归属面板解析（撕裂修复）：压缩是破坏性操作（砍半饼干+写子弹+建楼），
+//   必须投递给此刻真正展示该 quest 的面板（父窗口展示板；旧父页回落操作权台账），
+//   而非本标签创建时记录的面板——quest 可能已在别的面板打开；误投非此面板会在发送闸门被拦
+//   （动画/失败/qoast 同屏撕裂）
 function resolveOwnerPanel() {
     try {
-        if (window.parent && window.parent.__qqq_getQuestOwner && _questId) {
-            var o = window.parent.__qqq_getQuestOwner(_questId);
-            if (o === 0 || o === 1 || o === 2) return o;
+        if (window.parent && _questId) {
+            if (window.parent.__qqq_getQuestShownOwner) {
+                var so = window.parent.__qqq_getQuestShownOwner(_questId);
+                if (so === 0 || so === 1 || so === 2) return so;
+            }
+            if (window.parent.__qqq_getQuestOwner) {
+                var o = window.parent.__qqq_getQuestOwner(_questId);
+                if (o === 0 || o === 1 || o === 2) return o;
+            }
         }
     } catch (_) {}
     return (_panelId === 0 || _panelId === 2) ? _panelId : 1;

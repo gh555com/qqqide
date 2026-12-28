@@ -698,7 +698,11 @@
             "err": "加载失败",
             "load": "加载中...",
             "header": "我上周最终等级: {last}，本周基座升高: {rise}。 预计下周基座将升高: {proj}",
-            "history": "历史赛季"
+            "history": "历史赛季",
+            "fbTotal": "白嫖值",
+            "fbMint": "领到的",
+            "fbSaved": "省下的",
+            "fbNonAi": "换特权"
         }
     },
     "ai": {

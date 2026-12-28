@@ -698,7 +698,11 @@
             "err": "載入失敗",
             "load": "載入中...",
             "header": "我上週最終等級: {last}，本週基座升高: {rise}。 預計下週基座將升高: {proj}",
-            "history": "歷史賽季"
+            "history": "歷史賽季",
+            "fbTotal": "白嫖值",
+            "fbMint": "領到的",
+            "fbSaved": "省下的",
+            "fbNonAi": "換特權"
         }
     },
     "ai": {

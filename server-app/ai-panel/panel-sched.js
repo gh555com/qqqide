@@ -653,7 +653,7 @@ function _sdPump(now) {
         //   30s 保险：万一某次 _sdFire 挂在桥路上，不许把整条通道永久锁死。
         if (_sdFiringAt && (now - _sdFiringAt) < 30000) continue;
         // 归属优先：任务在别的面板开着 → 让它发（同一条只发一次）
-        var owner = (typeof _parentGetQuestOwner === 'function') ? _parentGetQuestOwner(it.questId) : undefined;
+        var owner = (typeof _parentGetQuestShownOwner === 'function') ? _parentGetQuestShownOwner(it.questId) : undefined;
         if (owner !== undefined && owner !== _panelId) continue;
         if (!_sdClaim(it.sid)) continue;
         _sdInflight[it.sid] = now;        // 时间戳（不是 true）：陈旧在飞由下一拍按 TTL 收回

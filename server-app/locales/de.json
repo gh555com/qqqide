@@ -698,7 +698,11 @@
             "err": "Laden fehlgeschlagen",
             "load": "Wird geladen...",
             "header": "Mein endgültiger Rang letzte Woche: {last}, Basis dieser Woche erhöht um: {rise}. Voraussichtliche Erhöhung der Basis nächste Woche: {proj}",
-            "history": "Saisonverlauf"
+            "history": "Saisonverlauf",
+            "fbTotal": "Gratis-Wert",
+            "fbMint": "Erhalten",
+            "fbSaved": "Ersparnis",
+            "fbNonAi": "Privilegien wechseln"
         }
     },
     "ai": {

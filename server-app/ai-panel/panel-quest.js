@@ -80,8 +80,8 @@ async function _questMetaPatch(qid, patch) {
 })();
 
 // 窗口关闭时刷盘 + 释放所有权（翼板关闭=iframe隐藏，不触发 beforeunload）
-//   应用真正退出 → 释放所有 quest 所有权，防重启后僵尸状态阻塞
-window.addEventListener('beforeunload', function () {
+//   应用真正退出 → 释放所有 quest 所有权，防重启后僵尸状态阻塞window.addEventListener('beforeunload', function () {
+    _parentSetQuestShown(null);   // 展示板：「本面板展示中」声明作废（重载后重新登记）
     if (typeof onlyStore !== 'undefined' && onlyStore.isInited()) {
         saveQuestUIState(questActiveId);
         // ★ 释放所有权（仅父注册表；quest.sq3 不再存储 _owner）
@@ -354,28 +354,30 @@ async function initQuests() {
             // 翼板：无 resume → 直接草稿，不抢中面板的 quest
             questActiveId = _draftId;
         }
-    }
-
-    if (questActiveId && !_isDraft(questActiveId)) {
-        // ★ 原子申领：check+claim 合为一步，消灭「check时无人→claim时已被抢」竞态
-        var _initSyncOwner = _parentGetQuestOwner(questActiveId);
-        if (_initSyncOwner === _panelId) {
-            // 本面板已持有（Ctrl+R 重载场景）→ 直接继续
-        } else if (_initSyncOwner !== undefined) {
-            // 已被其他面板持有 → 自动打开那个翼板 + 跳回草稿
-            if (_initSyncOwner === 0 || _initSyncOwner === 2) {
-                try { parent.postMessage({ type: 'qqq-open-wing', panel: _initSyncOwner }, '*'); } catch (_) { }
-            }
-            questActiveId = _draftId;
-        } else if (!_parentTryClaimQuest(questActiveId)) {
-            // 与另一面板同时竞争 → 败方跳回草稿
-            var _raceOwner = _parentGetQuestOwner(questActiveId);
-            if (_raceOwner === 0 || _raceOwner === 2) {
-                try { parent.postMessage({ type: 'qqq-open-wing', panel: _raceOwner }, '*'); } catch (_) { }
-            }
-            questActiveId = _draftId;
-        }
-        // else: tryClaim 成功 → 本面板已原子持有，继续加载
+    }    if (questActiveId && !_isDraft(questActiveId)) {
+        // ★ 展示归属原子申领（展示板：别的面板此刻展示的才算被占，僵尸台账不算）
+        var _initSyncOwner = _parentGetQuestShownOwner(questActiveId);
+        if (_initSyncOwner === _panelId) {
+            // 本面板已持有（Ctrl+R 重载场景）→ 直接继续
+        } else if (_initSyncOwner !== undefined) {
+            // 已被其他面板展示 → 自动打开那个翼板 + 跳回草稿
+            if (_initSyncOwner === 0 || _initSyncOwner === 2) {
+                try { parent.postMessage({ type: 'qqq-open-wing', panel: _initSyncOwner }, '*'); } catch (_) { }
+            }
+            questActiveId = _draftId;
+            _parentSetQuestShown(null);
+        } else if (!_parentTryClaimQuestShown(questActiveId)) {
+            // 与另一面板同时竞争 → 败方跳回草稿
+            var _raceOwner = _parentGetQuestShownOwner(questActiveId);
+            if (_raceOwner === 0 || _raceOwner === 2) {
+                try { parent.postMessage({ type: 'qqq-open-wing', panel: _raceOwner }, '*'); } catch (_) { }
+            }
+            questActiveId = _draftId;
+            _parentSetQuestShown(null);
+        }
+        // else: tryClaim 成功 → 展示板已登记本面板，继续加载
+    } else {
+        _parentSetQuestShown(null);   // 重载后回到草稿：抹掉本面板旧展示声明
     }
 
     if (questActiveId && !_isDraft(questActiveId)) {
@@ -458,6 +460,7 @@ async function initQuests() {
             renderQueueStrip();
             // ★ 声明所有权（仅父注册表；quest.sq3 不再参与）
             _parentClaimQuest(questActiveId);
+            _parentSetQuestShown(questActiveId);
             _broadcast('owner-claimed', questActiveId);
             updateCostDisplay();
             updateCtxBtn();

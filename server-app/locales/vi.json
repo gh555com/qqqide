@@ -698,7 +698,11 @@
             "err": "Tải thất bại",
             "load": "Đang tải...",
             "header": "Cấp độ cuối cùng của tôi tuần trước: {last}, mức cơ sở tuần này tăng: {rise}. Dự kiến mức cơ sở tuần sau sẽ tăng: {proj}",
-            "history": "Lịch sử mùa giải"
+            "history": "Lịch sử mùa giải",
+            "fbTotal": "Giá trị miễn phí",
+            "fbMint": "Đã nhận",
+            "fbSaved": "Tiết kiệm được",
+            "fbNonAi": "Đổi đặc quyền"
         }
     },
     "ai": {

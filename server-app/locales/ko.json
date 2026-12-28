@@ -698,7 +698,11 @@
             "err": "로드 실패",
             "load": "로딩 중...",
             "header": "지난 주 최종 등급: {last}, 이번 주 베이스 상승: {rise}. 다음 주 예상 베이스 상승: {proj}",
-            "history": "시즌 기록"
+            "history": "시즌 기록",
+            "fbTotal": "무료 혜택 점수",
+            "fbMint": "받은 금액",
+            "fbSaved": "절약한 금액",
+            "fbNonAi": "특권 교환"
         }
     },
     "ai": {
