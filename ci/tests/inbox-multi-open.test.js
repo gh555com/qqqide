@@ -40,10 +40,13 @@ test('徽章单一写者：实例上报真值，父窗按「并集 − 正在看
   assert.ok(!/resetInboxUnread/.test(HOST), 'gaea-host 回潮：resetInboxUnread 未删除（第二套清零入口）');
 });
 
-test('缓存写前并集：另一实例翻页加载的老历史不被整包覆盖', () => {
+test('缓存写前并集 + 服务器权威对账：老历史不被覆盖，服务器已删的信不借缓存复活', () => {
   assert.match(UI, /var _raw0 = localStorage\.getItem\(_CACHE_KEY\)/, '缓存写入未读旧值');
-  assert.match(UI, /msgs\[pid\] = _mergeMsgs\(old, msgs\[pid\] \|\| \[\]\)\.slice\(-_CACHE_MAX_PER_CONV\)/, '消息缓存未并集合并');
+  assert.match(UI, /msgs\[pid\] = _mergeMsgs\(pid, old, msgs\[pid\] \|\| \[\]\)\.slice\(-_CACHE_MAX_PER_CONV\)/, '消息缓存未并集合并');
   assert.match(UI, /convs\[pid\] = _mergeConv\(prev\.convs\[pid\], convs\[pid\]\)/, '会话缓存未合并');
+  assert.match(UI, /function _reconcileMsgs\(peerID, serverMsgs\)/, '缺少服务器回包对账（服务器已删的站内信会永久留在本地缓存）');
+  assert.match(UI, /_reconcileMsgs\(peerID, d\.messages\)/, '消息拉取未走服务器权威对账');
+  assert.match(UI, /dead:_dead/, '墓碑未落盘（另一实例旧缓存回写会复活已删消息）');
 });
 
 test('多开布局持久化：custom tab 收集 + 恢复器 + 回原组 + 会话还原', () => {

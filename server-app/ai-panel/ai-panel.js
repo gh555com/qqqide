@@ -138,8 +138,15 @@
       }
       if (srcFrame) {
         var fr = srcFrame.getBoundingClientRect();
-        tt.style.left = (fr.left + (e.data.clientX || 0)) + 'px';
-        tt.style.top = (fr.top + (e.data.clientY || 0) + 60) + 'px';
+        var mg = 8;
+        var hw = tt.offsetWidth / 2, hh = tt.offsetHeight / 2;
+        var x = fr.left + (e.data.clientX || 0);
+        var y = fr.top + (e.data.clientY || 0) + 60;
+        // 靠边退避：整框（含自身半宽/半高）恒落在窗口内，右边界不再裁切
+        x = Math.max(mg + hw, Math.min(x, window.innerWidth - mg - hw));
+        y = Math.max(mg + hh, Math.min(y, window.innerHeight - mg - hh));
+        tt.style.left = x + 'px';
+        tt.style.top = y + 'px';
         tt.style.transform = 'translate(-50%, -50%)';
       }
     }

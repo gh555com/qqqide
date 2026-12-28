@@ -106,20 +106,61 @@
 
   // ═══ LOCAL CACHE — 会话/消息本地缓存（localStorage 防抖落盘）═══
   // 设计: 服务器 PG 为唯一真理源，本地仅作「秒开 + 离线可读 + 历史分页累积」加速层
-  //   · 启动: 缓存先渲染 → loadConversations/loadMessages 增量合并修正（服务器权威覆盖未读数）
+  //   · 启动: 缓存先渲染 → loadConversations/loadMessages 修正（服务器权威覆盖未读数）
   //   · 历史: 服务器 ?before=<id> 游标分页（handler 已支持），本地按 id 合并去重
+  //   · 撤下: 服务器回包窗口内本地多出来的（服务器已删的站内信）当场剔除并记墓碑 →
+  //           此后任何并集（含另一实例旧缓存回写）都滤掉墓碑，删掉的信不借本地缓存复活
   //   · 容量: 单会话 300 条 / 全会话 3000 条，超限按最后活跃裁剪（localStorage 5MB 安全余量）
   var _CACHE_KEY = 'dm.cache.v1';
   var _CACHE_MAX_PER_CONV = 300;
   var _CACHE_MAX_TOTAL = 3000;
+  var _CACHE_MAX_DEAD = 200;   // 每会话墓碑上限（只留最近撤下的）
+  var _dead = {};              // peerID → { msgId: 1 } 已确认服务器撤下的消息 id
   var _cacheTimer = null;
 
-  function _mergeMsgs(a, b) {
+  function _mergeMsgs(peerID, a, b) {
+    var dead = _dead[peerID] || {};
     var byId = {};
-    (a||[]).forEach(function(m){ if (m && m.id) byId[m.id] = m; });
-    (b||[]).forEach(function(m){ if (m && m.id) byId[m.id] = m; });
+    (a||[]).forEach(function(m){ if (m && m.id && !dead[m.id]) byId[m.id] = m; });
+    (b||[]).forEach(function(m){ if (m && m.id && !dead[m.id]) byId[m.id] = m; });
     return Object.keys(byId).map(function(id){ return byId[id]; })
       .sort(function(x,y){ return x.id - y.id; });
+  }
+
+  function _markDead(peerID, id) {
+    var d = _dead[peerID] || (_dead[peerID] = {});
+    d[id] = 1;
+    var keys = Object.keys(d);
+    if (keys.length > _CACHE_MAX_DEAD) {   // 数值键天然升序 → 掐掉最老的
+      keys.slice(0, keys.length - _CACHE_MAX_DEAD).forEach(function(k){ delete d[k]; });
+    }
+  }
+
+  // 服务器回包即权威：回包覆盖的 id 窗口 [lo,hi] 内，本地有而回包没有的 = 服务器已删
+  //   → 记墓碑并剔除；窗口外的本地更早分页历史原样保留
+  //   serverMsgs 为空数组 = 该会话在服务器一条都没有 → 本地整段作废
+  function _reconcileMsgs(peerID, serverMsgs) {
+    if (!Array.isArray(serverMsgs)) return;
+    var local = _msgCache[peerID] || [];
+    if (!serverMsgs.length) {
+      local.forEach(function(m){ if (m && m.id) _markDead(peerID, m.id); });
+      _msgCache[peerID] = [];
+      return;
+    }
+    var lo = Infinity, hi = -Infinity, have = {};
+    serverMsgs.forEach(function(m){
+      if (!m || !m.id) return;
+      have[m.id] = 1;
+      if (m.id < lo) lo = m.id;
+      if (m.id > hi) hi = m.id;
+    });
+    var kept = [];
+    local.forEach(function(m){
+      if (!m || !m.id) return;
+      if (m.id >= lo && m.id <= hi && !have[m.id]) { _markDead(peerID, m.id); return; }
+      kept.push(m);
+    });
+    _msgCache[peerID] = _mergeMsgs(peerID, kept, serverMsgs);
   }
 
   function _cacheSaveSoon() {
@@ -131,20 +172,26 @@
     _cacheTimer = null;
     try {
       var msgs = {}, convs = {}, total = 0;
+      // ★ 多开合并：另一实例（中间/右侧）的分页历史不能被本次覆盖抹掉——写前读旧值并集
+      //   旧墓碑先吸收（另一实例记的「服务器已删」也要生效）→ 下面两次并集才滤得掉
+      var prev = null;
+      try { var _raw0 = localStorage.getItem(_CACHE_KEY); if (_raw0) prev = JSON.parse(_raw0); } catch(_) { prev = null; }
+      if (prev && prev.dead) {
+        Object.keys(prev.dead).forEach(function(pid){
+          (prev.dead[pid] || []).forEach(function(id){ _markDead(pid, id); });
+        });
+      }
       Object.keys(_msgCache).forEach(function(pid){
         var arr = _msgCache[pid];
         if (!Array.isArray(arr) || !arr.length) return;
-        msgs[pid] = arr.slice(-_CACHE_MAX_PER_CONV);   // 单会话只保最近 N 条
+        msgs[pid] = _mergeMsgs(pid, arr, []).slice(-_CACHE_MAX_PER_CONV);   // 单会话只保最近 N 条（墓碑先滤）
         total += msgs[pid].length;
       });
-      // ★ 多开合并：另一实例（中间/右侧）的分页历史不能被本次覆盖抹掉——写前读旧值并集
-      var prev = null;
-      try { var _raw0 = localStorage.getItem(_CACHE_KEY); if (_raw0) prev = JSON.parse(_raw0); } catch(_) { prev = null; }
       if (prev && prev.msgs) {
         Object.keys(prev.msgs).forEach(function(pid){
           var old = prev.msgs[pid];
           if (!Array.isArray(old) || !old.length) return;
-          msgs[pid] = _mergeMsgs(old, msgs[pid] || []).slice(-_CACHE_MAX_PER_CONV);
+          msgs[pid] = _mergeMsgs(pid, old, msgs[pid] || []).slice(-_CACHE_MAX_PER_CONV);
         });
         total = 0;
         Object.keys(msgs).forEach(function(pid){ total += msgs[pid].length; });
@@ -175,7 +222,7 @@
                       lastTime:c.lastTime||'', peerName:c.peerName||'', phone:c.phone||'', country:c.country||'',
                       nickname:c.nickname||''};
       });
-      localStorage.setItem(_CACHE_KEY, JSON.stringify({convs:convs, msgs:msgs, savedAt:Date.now()}));
+      localStorage.setItem(_CACHE_KEY, JSON.stringify({convs:convs, msgs:msgs, dead:_dead, savedAt:Date.now()}));
     } catch(_) {}   // 超限/不可用 → 放弃缓存，绝不阻塞运行
   }
 
@@ -202,6 +249,11 @@
       if (!d || !d.convs) return;
       _convMap = d.convs || {};
       _msgCache = d.msgs || {};
+      _dead = {};
+      if (d.dead) Object.keys(d.dead).forEach(function(pid){
+        (d.dead[pid] || []).forEach(function(id){ _markDead(pid, id); });
+      });
+      Object.keys(_msgCache).forEach(function(pid){ _msgCache[pid] = _mergeMsgs(pid, _msgCache[pid], []); });
     } catch(_) {}
   }
 
@@ -734,7 +786,7 @@
           if (_activePeer === peerID) _activePeer = d.peer;
           peerID = d.peer;
         }
-        _msgCache[peerID] = _mergeMsgs(_msgCache[peerID] || [], d.messages);   // 服务器最新段 + 本地更早分页历史，按 id 合并去重
+        _reconcileMsgs(peerID, d.messages);   // 服务器最新段权威：窗口内已撤下的就地剔除（记墓碑），窗口外更早分页历史保留
         // 联系人回填：历史消息携带双方手机号/国家码 → 建立联系人+国旗
         d.messages.forEach(function(m){
           var isPeerSide = m.sender_id !== _doerID;
@@ -771,7 +823,7 @@
       headers:{'Authorization':'Bearer '+_token}
     }).then(function(r){return r.json();}).then(function(d){
       if (d.messages) {
-        _msgCache[peerID] = _mergeMsgs(_msgCache[peerID] || [], d.messages);
+        _reconcileMsgs(peerID, d.messages);
         renderMessages(peerID);
         _cacheSaveSoon();
       } else if (!_msgCache[peerID] || !_msgCache[peerID].length) {
@@ -802,7 +854,7 @@
       headers:{'Authorization':'Bearer '+_token}
     }).then(function(r){return r.json();}).then(function(d){
       if (d.messages && d.messages.length) {
-        _msgCache[peerID] = _mergeMsgs(msgs, d.messages);
+        _reconcileMsgs(peerID, d.messages);   // 该页窗口内同样以服务器为准；空回包=没有更早，不清缓存
         if (d.messages.length < 99) _noMoreOld[peerID] = true;   // 不满一页 = 已到底
         renderMessages(peerID, { keepScroll: true });   // 前插历史不能把视野拓到底部
         _cacheSaveSoon();

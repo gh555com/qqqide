@@ -1193,7 +1193,7 @@ var CardPool = (function () {
       if (isFree) {
         aiEl._clockCost.style.color = '#859900';
       } else if (_listWgeR > (fData.costWge || 0)) {
-        aiEl._clockCost.style.color = '#e6b800';
+        aiEl._clockCost.style.color = 'var(--clock-cost-gold,#b58900)';
       } else {
         aiEl._clockCost.style.color = '';
       }

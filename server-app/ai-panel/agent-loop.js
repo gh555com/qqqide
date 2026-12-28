@@ -1330,7 +1330,7 @@ var AgentLoop = (function () {
                         _cElF._rawListGe = (self._floorListWge / 10000).toFixed(4);
                         _cElF._floorListMiss = !!self._floorListMiss;
                         _cElF.textContent = costGe.toFixed(2) + ' ge' + ((self._floorHadBilling && self._floorCostWge === 0) ? ' Free' : '') + (self._floorByokUsed ? ' BYOK' : '');
-                        _cElF.style.color = (self._floorHadBilling && self._floorCostWge === 0) ? '#859900' : ((!self._floorListMiss && self._floorListWge > self._floorCostWge) ? '#e6b800' : '');
+                        _cElF.style.color = (self._floorHadBilling && self._floorCostWge === 0) ? '#859900' : ((!self._floorListMiss && self._floorListWge > self._floorCostWge) ? 'var(--clock-cost-gold,#b58900)' : '');
                         _cElF._houses = self._houses;
                         _cElF._floorNum = self._currentFloorNum;
                         _cElF._passby = { questId: self._questId, floorNum: self._currentFloorNum, houses: (self._passbyBaseHouses || 0) + (self._houses ? self._houses.length : 0), tokens: (self._passbyBaseTokens || 0) + (typeof _computeFloorTokens === 'function' ? _computeFloorTokens(self) : 0), wge: (self._passbyBaseWge || 0) + (self._floorCostWge || 0), drift: self._serverDrift || 0, city: self._serverCity || '' };
@@ -1396,7 +1396,7 @@ var AgentLoop = (function () {
                         if ((self._floorHadBilling && self._floorCostWge === 0)) {
                             _cEl5.style.color = '#859900';
                         } else if (!self._floorListMiss && self._floorListWge > self._floorCostWge) {
-                            _cEl5.style.color = '#e6b800';
+                            _cEl5.style.color = 'var(--clock-cost-gold,#b58900)';
                         } else {
                             _cEl5.style.color = '';
                         }
@@ -1518,7 +1518,7 @@ var AgentLoop = (function () {
                         _cElF2._rawListGe = (self._floorListWge / 10000).toFixed(4);
                         _cElF2._floorListMiss = !!self._floorListMiss;
                         _cElF2.textContent = finalCostGe.toFixed(2) + ' ge' + ((self._floorHadBilling && self._floorCostWge === 0) ? ' Free' : '') + (self._floorByokUsed ? ' BYOK' : '');
-                        _cElF2.style.color = (self._floorHadBilling && self._floorCostWge === 0) ? '#859900' : ((!self._floorListMiss && self._floorListWge > self._floorCostWge) ? '#e6b800' : '');
+                        _cElF2.style.color = (self._floorHadBilling && self._floorCostWge === 0) ? '#859900' : ((!self._floorListMiss && self._floorListWge > self._floorCostWge) ? 'var(--clock-cost-gold,#b58900)' : '');
                         _cElF2._houses = self._houses;
                         _cElF2._floorNum = self._currentFloorNum;
                         _cElF2._passby = { questId: self._questId, floorNum: self._currentFloorNum, houses: (self._passbyBaseHouses || 0) + (self._houses ? self._houses.length : 0), tokens: (self._passbyBaseTokens || 0) + (typeof _computeFloorTokens === 'function' ? _computeFloorTokens(self) : 0), wge: (self._passbyBaseWge || 0) + (self._floorCostWge || 0), drift: self._serverDrift || 0, city: self._serverCity || '' };

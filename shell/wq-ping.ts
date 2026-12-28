@@ -24,7 +24,7 @@ import * as crypto from 'crypto';
 import { app, powerMonitor, safeStorage } from 'electron';
 import { APP_VERSION } from './version';
 import { getDataDir, getAppRoot } from './portable-paths';
-import { getAuthPhone } from './auth-state';
+import { getAuthPhone, getAuthToken } from './auth-state';
 import { mainWindowShownResolved } from './ipc-secure';   // ★ 钥匙串调用窗口门（linux/mac）
 import { getComponentBin } from './component-checker';
 import { resolveGhrunBin } from './bin-resolve';
@@ -559,14 +559,17 @@ type PingResult = {
 
 function sendPingTo(host: string, bodyStr: string): Promise<PingResult> {
     return new Promise((resolve) => {
+        // ★ 身份令牌：doer_id 只有带上登录令牌才被服务端采信（令牌是唯一身份真理）
+        const headers: Record<string, string | number> = {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(bodyStr),
+        };
+        try { const tok = getAuthToken(); if (tok) { headers['Authorization'] = 'Bearer ' + tok; } } catch { /* ignore */ }
         // ★ 一律经 net-link.requestVia：连接方式由线路判定机决定（部件缺席 = 普通 https）
         const req = requestVia('https://' + host, {
             path: PING_API_PATH,
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Content-Length': Buffer.byteLength(bodyStr),
-            },
+            headers,
             timeout: 10_000,
         }, (res: any) => {
             let data = '';
