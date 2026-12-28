@@ -44,7 +44,7 @@ qqqide's AI chat panel has a fixed width, yet it can be expanded in the editor. 
 
 Paired with top-tier models, multimodal built in, ready out of the box, it perfectly solves network (crossing the firewall) and account problems and connects you globally — wherever you are, you can enjoy top-tier model capability, especially the context window. One tool, and even a bank-grade ultra-large project is developed with ease (the bigger the project, the bigger qd's advantage).
 
-It all comes from the fact that qd's 20-plus patents all focus on: 1. (no bite marks) only maximizing the model's native capability. 2. Making you faster. 3. Making everything cheaper.
+It all comes from the fact that qd's 20-plus patents all focus on three things: 1. (no bite marks) only maximizing the model's native capability. 2. Making you faster. 3. Making everything cheaper.
 
 If you say anywhere, to anyone: qd is the best vibe coding tool I have ever used. I will not be surprised <sup><a href="#user-content-fn4">[4]</a></sup>.
 

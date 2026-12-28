@@ -44,7 +44,7 @@ Le panneau de chat IA de qqqide a une largeur fixe, mais il peut être étendu d
 
 Associé à des modèles haut de gamme, multimodal d'origine, prêt à l'emploi, il règle parfaitement les problèmes de réseau (franchir le pare-feu) et de compte, et vous relie au monde entier — où que vous soyez, vous profitez de capacités de modèle haut de gamme, en particulier la fenêtre de contexte. Un seul outil, et même un projet géant de classe bancaire se développe sans peine (plus le projet est grand, plus l'avantage de qd est net).
 
-Tout cela vient de ce que les 20 et quelques brevets de qd se concentrent uniquement sur : 1. (aucune morsure) simplement maximiser la capacité native du modèle. 2. Vous rendre plus rapide. 3. Rendre tout moins cher.
+Tout cela vient de ce que les 20 et quelques brevets de qd se concentrent sur trois choses : 1. (aucune morsure) simplement maximiser la capacité native du modèle. 2. Vous rendre plus rapide. 3. Rendre tout moins cher.
 
 Si vous dites n'importe où, à n'importe qui : qd est le meilleur outil de vibe coding que j'aie jamais utilisé. Je ne serai pas surpris <sup><a href="#user-content-fn4">[4]</a></sup>.
 
