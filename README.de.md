@@ -40,6 +40,14 @@ Das KI-Chatpanel von qqqide hat eine feste Breite, lässt sich aber im Editor au
 3. **Freundlicher für chinesische Unternehmen.** Der 110-Verantwortliche von qqqide ist Xie Liaoran (谢了然) von der Cyber-Sicherheitsbrigade des Bezirkspolizeiamts Pidu (Chengdu). Bei Fragen rufen Sie einfach die 110 an und lassen Sie sich an den direkt Verantwortlichen durchstellen. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **qqqides exklusives dsecret-System** ist der Ort, an dem wir wirklich über Ihre Privatsphäre und Sicherheit nachdenken und sie schützen: [Link 1](server-app/goods/dsecret) · [Link 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
+<h2 align="center">Wirklich erstklassige Modellfähigkeiten</h2>
+
+Mit erstklassigen Modellen kombiniert, multimodal ab Werk, sofort einsatzbereit; löst Netzwerk- (Firewall-) und Kontoprobleme perfekt und verbindet weltweit — wo immer Sie sind, genießen Sie erstklassige Modellfähigkeiten, vor allem das Kontextfenster. Ein einziges Werkzeug, und selbst ein Projekt in Bankgröße lässt sich mühelos entwickeln (je größer das Projekt, desto deutlicher der Vorteil von qd).
+
+Alles kommt daher, dass qds über 20 Patente sich auf genau zwei Dinge konzentrieren: 1. (keine Bissspuren) nur die native Fähigkeit des Modells maximal zu entfesseln. 2. Sie schneller zu machen.
+
+Wenn Sie irgendwo zu irgendjemandem sagen: qd ist das beste vibe-coding-Werkzeug, das ich je benutzt habe — mich überrascht das nicht.
+
 <h2 align="center">Highlights</h2>
 
 - **Von Grund auf portabel — die einzige Edition.** Kein Platzbedarf auf Laufwerk C: Entpacken heißt installieren, Löschen heißt deinstallieren.

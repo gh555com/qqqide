@@ -40,6 +40,14 @@ O painel de chat de IA do qqqide tem largura fixa, mas pode ser expandido no edi
 3. **Mais amigável para empresas chinesas.** O responsável pelo 110 do qqqide é Xie Liaoran (谢了然), da Brigada Cibernética da Delegacia de Segurança Pública do distrito de Pidu (Chengdu). Em qualquer problema, ligue para o 110 e peça para ser transferido ao responsável direto. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **O sistema dsecret, exclusivo do qqqide,** é onde realmente começamos a pensar e a proteger sua privacidade e segurança: [Link 1](server-app/goods/dsecret) · [Link 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
+<h2 align="center">Verdadeiras capacidades de modelo de primeira linha</h2>
+
+Combina com modelos de primeira linha, multimodal de fábrica, pronto para usar; resolve perfeitamente os problemas de rede (atravessar o firewall) e de conta, e conecta você ao mundo todo: onde quer que esteja, você desfruta de capacidades de modelo de primeira linha, sobretudo a janela de contexto. Uma só ferramenta, e até um projeto gigantesco de nível bancário se desenvolve com folga (quanto maior o projeto, mais clara a vantagem do qd).
+
+Tudo vem de que as mais de 20 patentes do qd se concentram em duas coisas: 1. (sem mordidas) apenas maximizar a capacidade nativa do modelo. 2. Deixar você mais rápido.
+
+Se você disser em qualquer lugar, para qualquer pessoa: o qd é a melhor ferramenta de vibe coding que já usei — não vou me surpreender.
+
 <h2 align="center">Destaques</h2>
 
 - **Portátil por concepção — a única edição.** Sem ocupar espaço na unidade C: extrair é instalar, excluir é desinstalar.

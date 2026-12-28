@@ -40,6 +40,14 @@ Bảng trò chuyện AI của qqqide có chiều rộng cố định, nhưng có
 3. **Thân thiện hơn với doanh nghiệp Trung Quốc.** Người phụ trách 110 của qqqide là Xie Liaoran (谢了然), thuộc Đội An ninh mạng, Công an Quận Pidu (Thành Đô). Có bất kỳ vấn đề gì, hãy gọi 110 và đề nghị chuyển đến người phụ trách trực tiếp. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **Hệ thống dsecret độc quyền của qqqide** thực sự bắt đầu suy nghĩ và bảo vệ an toàn riêng tư của người dùng: [Liên kết 1](server-app/goods/dsecret) · [Liên kết 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
+<h2 align="center">Năng lực mô hình đỉnh cao thực sự</h2>
+
+Kết hợp với các mô hình đỉnh cao, đa phương thức có sẵn, dùng được ngay; giải quyết hoàn hảo vấn đề mạng (vượt tường lửa) và tài khoản, kết nối toàn cầu — dù bạn ở đâu cũng tận hưởng năng lực mô hình đỉnh cao, nhất là cửa sổ ngữ cảnh. Một công cụ, và cả dự án siêu lớn cấp ngân hàng cũng phát triển nhẹ nhàng (dự án càng lớn, lợi thế của qd càng rõ).
+
+Tất cả là vì hơn 20 bằng sáng chế của qd đều chỉ tập trung vào hai điều: 1. (không để lại dấu răng) chỉ tối đa hóa năng lực nguyên bản của mô hình. 2. Khiến bạn nhanh hơn.
+
+Nếu bạn nói ở bất cứ đâu, với bất kỳ ai: qd là công cụ vibe coding tuyệt nhất tôi từng dùng — tôi sẽ không ngạc nhiên.
+
 <h2 align="center">Điểm nổi bật</h2>
 
 - **Di động từ thiết kế — bản chính thức chỉ có bản di động.** Không chiếm chỗ trên ổ C: giải nén là cài, xóa là gỡ.

@@ -40,6 +40,14 @@ qqqide's AI chat panel has a fixed width, yet it can be expanded in the editor. 
 3. **Friendlier to Chinese enterprises.** qqqide's 110 responsible officer is Xie Liaoran (谢了然) of the Cybersecurity Brigade, Pidu District Public Security Bureau (Chengdu). If anything comes up, dial 110 and ask to be transferred to the directly responsible officer. [川公网安备51012402001556号](https://beian.mps.gov.cn/#/query/webSearch?code=51012402001556) <sup><a href="#user-content-fn3">[3]</a></sup>
 4. **qqqide's exclusive dsecret system** truly starts thinking about and safeguarding your privacy and security: [Link 1](server-app/goods/dsecret) · [Link 2](https://www.gh555.com/gaea/d/qqqide#docs/secret-redaction)
 
+<h2 align="center">Truly top-tier model capability</h2>
+
+Paired with top-tier models, multimodal built in, ready out of the box; it perfectly solves network (crossing the firewall) and account problems and connects you globally — wherever you are, you can enjoy top-tier model capability, especially the context window. One tool, and even a bank-grade ultra-large project is developed with ease (the bigger the project, the bigger qd's advantage).
+
+It all comes from the fact that qd's 20-plus patents focus on just two things: 1. (no bite marks) only maximizing the model's native capability. 2. Making you faster.
+
+If you say anywhere, to anyone: qd is the best vibe coding tool I have ever used — I will not be surprised.
+
 <h2 align="center">Highlights</h2>
 
 - **Portable by design — the only edition.** No space taken on the C: drive: unzip to install, delete to uninstall.
