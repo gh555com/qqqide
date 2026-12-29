@@ -21,6 +21,9 @@
 //   byok              { n, ok, f, fa, fn, fh, ft, d, r, l, cfg, t0 }
 //                       ← 请求数 n（尝试即计）；成败 ok/f + 失败桶 fa·fn·fh·ft（认证·网络·HTTP·超时中止）；
 //                         通道 d·r·l（直连·平台代理·本地模型）；cfg = 配置启用事件（关→开 +1）
+//   aifeed            { n, d, r, e, o, t0 }
+//                       ← 喂给 AI 的文件数 n（唯一投递管线 ai-viewport _feedToAiPanel 投递成功即计）；
+//                         d = 其中文件夹；来源拆分（⊆ n）：r = Roam 喂给 AI · e = 编辑器右键 · o = 悬浮预览层
 //
 // 语义铁律（老项目对齐）:
 //   · 全量快照不是增量上报——本地只负责累加，幂等覆盖交给服务端 UPSERT
@@ -42,7 +45,7 @@ const MAX_BIG = Number.MAX_SAFE_INTEGER;
 const FLOORS_MAX_ROOTS = 500;     // floors per-root 计数上限（root 数，防 vig.json 无界膨胀）
 
 // 模块白名单（组协议 2.3 字段矩阵）
-const MODS_SIMPLE_N = ['savor', 'savor_radio', 'paste', 'video', 'export_doc', 'export_zip', 'pure', 'byok', 'free'] as const;
+const MODS_SIMPLE_N = ['savor', 'savor_radio', 'paste', 'video', 'export_doc', 'export_zip', 'pure', 'byok', 'aifeed', 'free'] as const;
 const MOD_OPTIONAL_KEYS: Record<string, string[]> = {
   savor: ['ms'],
   savor_radio: ['ms'],
@@ -51,6 +54,8 @@ const MOD_OPTIONAL_KEYS: Record<string, string[]> = {
   roam: ['f', 'fc', 'q', 'w', 'x', 'k'],
   // byok 拆分字段（>0 才上报）：ok=成功 / f=失败总 / fa·fn·fh·ft=失败桶 / d·r·l=通道 / cfg=配置启用
   byok: ['ok', 'f', 'fa', 'fn', 'fh', 'ft', 'd', 'r', 'l', 'cfg'],
+  // aifeed 拆分字段（>0 才上报）：d=文件夹 / r=Roam / e=编辑器 / o=悬浮预览层
+  aifeed: ['d', 'r', 'e', 'o'],
 };
 
 let _vig: VigStore | null = null;
@@ -70,6 +75,7 @@ function _empty(): VigStore {
     export_doc: { n: 0, t0: 0 },
     export_zip: { n: 0, t0: 0 },
     pure: { n: 0, t0: 0 },
+    aifeed: { n: 0, d: 0, r: 0, e: 0, o: 0, t0: 0 },
     card: { times: 0, count: 0 },
     cache: { hit: 0, miss: 0 },
     squad: {},

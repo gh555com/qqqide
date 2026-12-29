@@ -889,6 +889,8 @@
             "onlyfactsBusy": "only facts : cette tâche est en cours de traitement dans un autre panneau, veuillez basculer vers le panneau correspondant ou réessayer plus tard",
             "allocRestored": "— Le contenu a été restauré dans la zone d'édition, veuillez réessayer",
             "sendFailPrefix": "Échec de l'envoi (erreur lors de la création du niveau) : {0}",
+            "sendThrow": "Échec de l'envoi : {0}",
+            "noTargetAgent": "Échec de l'envoi : impossible de trouver l'agent responsable de cette tâche (veuillez changer de tâche et réessayer)",
             "notSent": ". Le contenu suivant n'a pas été envoyé :",
             "allocShown": "— Le contenu non envoyé est affiché dans la zone de messages ci-dessus",
             "allocRequeued": "— Les messages en file d'attente ont été conservés, vous pouvez réessayer",

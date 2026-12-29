@@ -439,7 +439,7 @@ function bootActivityStrip(boot) {
             line.className = 'qqq-act-row';
             var l = document.createElement('span');
             l.className = 'qqq-act-row-l';
-            l.textContent = row.l || '';
+            l.textContent = pick(row.l, '');
             line.appendChild(l);
             if (row.m) {
               var m = document.createElement('span');

@@ -2383,9 +2383,10 @@ function _feedCurrentToAi() {
 		var p = list[i].path;
 		var isDir = !!list[i].isDir;
 		// ★ 唯一真理喂 AI 管线: ai-viewport.js window.__qqq_aiFeedFile (路由到焦点面板)
+		//   src='roam' = 来源标记（履历 aifeed.r 计数；路由仍由管线决定）
 		try {
 			if (window.parent && typeof window.parent.__qqq_aiFeedFile === 'function') {
-				window.parent.__qqq_aiFeedFile(p, isDir, null);
+				window.parent.__qqq_aiFeedFile(p, isDir, null, undefined, 'roam');
 			} else if (window.parent) {
 				window.parent.postMessage({ type: 'qqq-ai-attach', path: p, isDir: isDir }, '*');
 			}
@@ -2399,7 +2400,7 @@ function _feedFolderToAi() {
 	if (!currentPath) return;
 	try {
 		if (window.parent && typeof window.parent.__qqq_aiFeedFile === 'function') {
-			window.parent.__qqq_aiFeedFile(currentPath, true, null);
+			window.parent.__qqq_aiFeedFile(currentPath, true, null, undefined, 'roam');
 		} else if (window.parent) {
 			window.parent.postMessage({ type: 'qqq-ai-attach', path: currentPath, isDir: true }, '*');
 		}

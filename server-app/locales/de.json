@@ -889,6 +889,8 @@
             "onlyfactsBusy": "only facts: Diese Aufgabe wird gerade in einem anderen Panel bearbeitet, bitte wechseln Sie zum entsprechenden Panel oder versuchen Sie es später erneut",
             "allocRestored": "——Inhalt wurde im Bearbeitungsfeld wiederhergestellt, bitte erneut versuchen",
             "sendFailPrefix": "Senden fehlgeschlagen (Fehler beim Erstellen der Ebene): {0}",
+            "sendThrow": "Senden fehlgeschlagen: {0}",
+            "noTargetAgent": "Senden fehlgeschlagen: Kein zuständiger Agent für diese Aufgabe gefunden (bitte wechseln Sie die Aufgabe und versuchen Sie es erneut)",
             "notSent": ". Folgender Inhalt wurde nicht gesendet:",
             "allocShown": "——Nicht gesendeter Inhalt wird oben im Nachrichtenbereich angezeigt",
             "allocRequeued": "——Wartende Nachrichten wurden in der Warteschlange behalten und können erneut gesendet werden",

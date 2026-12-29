@@ -889,6 +889,8 @@
             "onlyfactsBusy": "solo hechos: esta tarea se está procesando en otro panel, cambia al panel correspondiente o inténtalo más tarde",
             "allocRestored": "— El contenido se ha restaurado en el cuadro de edición, por favor inténtalo de nuevo",
             "sendFailPrefix": "Error al enviar (excepción al crear piso): {0}",
+            "sendThrow": "Error al enviar: {0}",
+            "noTargetAgent": "Error al enviar: no se encuentra el agente responsable de esta tarea (cambia de tarea e inténtalo de nuevo)",
             "notSent": ". El siguiente contenido no se envió:",
             "allocShown": "— El contenido no enviado se muestra arriba en el área de mensajes",
             "allocRequeued": "— Los mensajes en cola se han conservado, puedes intentar de nuevo",

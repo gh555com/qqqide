@@ -889,6 +889,8 @@
             "onlyfactsBusy": "only facts：該任務正在其他面板處理，請切換至對應面板或稍後再試",
             "allocRestored": "——內容已恢復至編輯框，請重試",
             "sendFailPrefix": "發送失敗（樓層建立異常）：{0}",
+            "sendThrow": "傳送失敗：{0}",
+            "noTargetAgent": "傳送失敗：找不到該任務的處理主體（請切換一次任務後重試）",
             "notSent": "。以下內容未發出：",
             "allocShown": "——未發出的內容已顯示在上方訊息區",
             "allocRequeued": "——排隊訊息已保留在佇列中，可重試",

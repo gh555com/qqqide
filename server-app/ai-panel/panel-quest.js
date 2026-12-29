@@ -28,24 +28,30 @@ Object.defineProperty(window, 'agent', {
     get: function () { return _activeAgent; },
     set: function (v) { _activeAgent = v; },
     enumerable: true, configurable: true
-});
-
-function _getOrCreateAgent(questId) {
-    var pool = parent.__qqq_agentPool;
-    if (!pool[questId]) {
-        var ag = new AgentLoop({ log: function (msg) { /* agent-loop: only critical */ if (msg.indexOf('\u2717') >= 0 || msg.indexOf('\u26d4') >= 0 || msg.indexOf('\u26a0') >= 0 && msg.indexOf('\u26a0 guide ack:') < 0) console.warn('[ai-agent:' + questId + ']', msg); } });
-        ag._activeAiDiv = null;
-        ag._floorTimerId = null;
-        ag._floorStartPerf = 0;
-        ag._floorCurrentTiming = null;
-        ag._streaming = false;
-        ag._queue = [];
-        ag._queuePaused = false;
-        ag._queuePausedManual = false; // ★ 人工暂停标志（2026-08-20），见 panel-state.js
-        ag._questId = questId;  // ★ per-agent questId for trace/cross-panel isolation
-        pool[questId] = ag;
-    }
-    return pool[questId];
+});function _getOrCreateAgent(questId) {
+    var pool = parent.__qqq_agentPool;
+    var _prev = pool[questId];
+    if (_prev && typeof _prev.setStopState === 'function') return _prev;
+    var ag = new AgentLoop({ log: function (msg) { /* agent-loop: only critical */ if (msg.indexOf('\u2717') >= 0 || msg.indexOf('\u26d4') >= 0 || msg.indexOf('\u26a0') >= 0 && msg.indexOf('\u26a0 guide ack:') < 0) console.warn('[ai-agent:' + questId + ']', msg); } });
+    ag._activeAiDiv = null;
+    ag._floorTimerId = null;
+    ag._floorStartPerf = 0;
+    ag._floorCurrentTiming = null;
+    ag._streaming = false;
+    ag._queue = [];
+    ag._queuePaused = false;
+    ag._queuePausedManual = false; // ★ 人工暂停标志（2026-08-20），见 panel-state.js
+    ag._questId = questId;  // ★ per-agent questId for trace/cross-panel isolation
+    // ★ 池里只允许 agent 本体：_prev 若是 _enqueueSend 在池键缺失时塞的链壳（{_chainBusy,_sendChain}，无 setStopState）
+    //   → 换真身。切任务 / 切面板 / 定时 / 晋升全部经本函数取 agent，这里是占位壳唯一的出口——
+    //   旧实现 `if (!pool[questId])` 把占位壳原样返回 → 切到哪都拿不到真身（切换救不活）。
+    //   必须继承旧链：一个 quest 只有一条串行链，丢链 = 旧链上排队的意图与新对象并行 = 同 quest 双楼。
+    if (_prev) {
+        if (_prev._sendChain && !ag._sendChain) ag._sendChain = _prev._sendChain;
+        if (_prev._chainBusy) ag._chainBusy = true;
+    }
+    pool[questId] = ag;
+    return ag;
 }
 
 // ---- Quest Management ----

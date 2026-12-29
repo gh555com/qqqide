@@ -35,6 +35,40 @@ function _gwIsTransportErr(msg) {
     return /Failed to fetch|NetworkError|network error|ERR_[A-Z0-9_]+|Stream interrupted|connection (?:refused|reset|closed|lost)|socket hang up/i.test(String(msg || ''));
 }
 
+// ═══ 楼层归属（任务编号 / 任务名 / 楼层编号）═══
+// 服务端 floor_meta 的唯一来源：客户端把任务/楼层目录删了，服务端那条对应关系依然在
+// （监控面板悬停的「任务」行）。任务名可能晚于第一间 house 才定（首问后自动命名）→ 每间都带，
+// 服务端只在值变化时补写一次。
+function _floorQuestInfo(ag) {
+    if (!ag) return null;
+    var qid = String(ag._questId || '').trim();
+    if (!qid) return null;
+    var fnum = 0;
+    if (typeof ag._currentFloorNum === 'number' && ag._currentFloorNum > 0) fnum = ag._currentFloorNum;
+    else if (ag._ctx && ag._ctx.totalFloors > 0) fnum = ag._ctx.totalFloors;
+    var title = '';
+    try { if (typeof _favQuestTitle === 'function') title = String(_favQuestTitle(qid) || ''); } catch (_) { }
+    if (!title) {
+        try {
+            var idx = parent && parent.__qqq_questIndex;
+            if (Array.isArray(idx)) {
+                for (var i = 0; i < idx.length; i++) {
+                    var e = idx[i];
+                    if (!e || e.id !== qid) continue;
+                    title = String(e.title || '');
+                    if (!title && e.dirName) {
+                        var dn = String(e.dirName), k = dn.indexOf('.');
+                        if (k > 0) title = dn.slice(k + 1);
+                    }
+                    break;
+                }
+            }
+        } catch (_) { }
+    }
+    if (title.length > 80) title = title.slice(0, 80);
+    return { qid: qid, qname: title, fnum: fnum | 0 };
+}
+
 // ═══ 上游等待可视化（2026-10-01 A 方案：聚合细条）═══
 // 背景：上游高峰期 TTFB 可达 15min，服务器每 25s 心跳保活 → 客户端三道防线全被合法绕过
 //   → 楼层"假死"：钟在走、无报错、无输出（多客户机实锤）。本模块纯展示零副作用：
@@ -359,6 +393,13 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
         floor_id: self._floorId,
         house_hint: houseHint
     };
+    // ★ 楼层归属（任务编号 / 任务名 / 楼层编号）→ 服务端 floor_meta
+    var _qinfo = _floorQuestInfo(self);
+    if (_qinfo) {
+        body.quest_id = _qinfo.qid;
+        body.quest_name = _qinfo.qname;
+        body.floor_num = _qinfo.fnum;
+    }
 
     // ★ 始终发送工具定义：即使 noTools 为 true，也要传 tools 防止模型退化为文本格式
     if (typeof getTools === 'function') {

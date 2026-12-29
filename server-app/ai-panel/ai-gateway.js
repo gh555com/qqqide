@@ -166,11 +166,14 @@
     async function _postJsonWithFailover(primaryUrl, fallbackUrl, body, token, primaryConnTimeout, fallbackTimeout) {
         primaryConnTimeout = primaryConnTimeout || 8000;
         fallbackTimeout = fallbackTimeout || 120000;
+        // D 线：提交类请求（识图等）也带上 X-DLine（服务端按券窗口决定走快档端点/不计费）
+        var _dlHdr = {};
+        try { if (window.qqqDLine && window.qqqDLine.requestOn && window.qqqDLine.requestOn()) _dlHdr['X-DLine'] = '1'; } catch (_) { }
         // Primary
         try {
             var resp = await _fetchWithTimeout(primaryUrl, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                headers: Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token }, _dlHdr),
                 body: JSON.stringify(body),
             }, primaryConnTimeout);
             if (resp && resp.ok) return resp;
@@ -179,7 +182,7 @@
         try {
             return await _fetchWithTimeout(fallbackUrl, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token, 'X-Key-Slot': '1' },
+                headers: Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token, 'X-Key-Slot': '1' }, _dlHdr),
                 body: JSON.stringify(body),
             }, fallbackTimeout);
         } catch (_) {
@@ -316,6 +319,10 @@
             if (opts.keySlot === 1) {
                 headers['X-Key-Slot'] = '1';  // Go 端据此选备用 key
             }
+            // ★ D 线（赞助证明不限量）：当前任务选中了 D 且窗口生效 → 带 X-DLine:1
+            try {
+                if (window.qqqDLine && window.qqqDLine.requestOn && window.qqqDLine.requestOn()) headers['X-DLine'] = '1';
+            } catch (_) { }
 
             return _fetchWithTimeout(url, {
                 method: 'POST',

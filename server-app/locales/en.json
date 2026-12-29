@@ -889,6 +889,8 @@
             "onlyfactsBusy": "Only Facts: This task is being processed in another panel. Switch to that panel or try again later.",
             "allocRestored": "— Content restored to editor. Please retry.",
             "sendFailPrefix": "Send failed (floor creation error): {0}",
+            "sendThrow": "Send failed: {0}",
+            "noTargetAgent": "Send failed: No handler found for this task (please switch tasks and try again)",
             "notSent": ". The following content was not sent:",
             "allocShown": "— Unsent content is displayed in the message area above.",
             "allocRequeued": "— Queued messages are retained and can be retried.",

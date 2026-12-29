@@ -1370,11 +1370,15 @@
   //   参数：filePath 必填，isDir 可选（默认自动判断），lineRange 可选（如 "L15-L18"），
   //        target 可选（0 左 / 1 中 / 2 右）——显式给了就只喂它，面板缺席也绝不改投别的面板
   //        （悬浮预览层的左/右箭头就是这个语义：用户点的是哪个面板就喂哪个）。
+  //        src 可选 = 来源标记（'roam' 文件漫游 / 'edit' 编辑器右键 / 'ovl' 悬浮预览层）——
+  //        只用于履历（vig aifeed 的来源拆分），不参与路由
   //   将来要改目标面板路由/格式，只改这一处
   //   ★ 冷开翼不丢件（2026-12-13）：掰开翼板首建的 iframe 里脚本可能还没挂上 → 轮询等
   //     qqqideAiAttach 就位（≤5s）再投；5s 还没就位则如实上屏报错
   //     （禁旧写法「postMessage 一发了之」——面板未就绪时那条消息没人接，等于静默丢件）。
-  function _feedToAiPanel(filePath, isDir, lineRange, target) {
+  //   ★ 履历唯一计数点（2026-12-29）：投递成功（chip 真的插进编辑框）这一刻记 aifeed —
+  //     n=文件数 · d=文件夹 · r/e/o=来源；一切喂 AI 入口都走本函数，禁各调用方另记。
+  function _feedToAiPanel(filePath, isDir, lineRange, target, src) {
     if (typeof isDir !== 'boolean') {
       isDir = !filePath.match(/\.[a-zA-Z0-9]+$/);
     }
@@ -1410,6 +1414,13 @@
         try {
           cw.qqqideAiAttach(filePath, isDir, lineRange || null);
         } catch (e) { console.warn('[ai-viewport] feedToAi error:', e); }
+        // 履历：喂给 AI 的文件数（投递成功即计；来源拆分 r=Roam / e=编辑器 / o=悬浮预览层）
+        try {
+          var _afAdd = { n: 1 };
+          if (isDir) _afAdd.d = 1;
+          if (src === 'roam') _afAdd.r = 1; else if (src === 'edit') _afAdd.e = 1; else if (src === 'ovl') _afAdd.o = 1;
+          if (bridge && bridge.vig && typeof bridge.vig.bump === 'function') bridge.vig.bump('aifeed', _afAdd);
+        } catch (_) { }
         // ★ 投递音（2026-12-14 用户定案）：只在「真投进面板」这一刻响一声，且只在这里响——
         //   编辑器右键「附带 / 喂给 AI」、A4 差异窗 op 菜单、Roam a 键、悬浮预览顶行三点
         //   全都是本函数的调用方，一格覆盖全部路径（禁各调用方自写第二套播放）。

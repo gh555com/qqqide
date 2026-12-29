@@ -889,6 +889,8 @@
             "onlyfactsBusy": "only facts: esta tarefa está sendo processada em outro painel, alterne para o painel correspondente ou tente novamente mais tarde",
             "allocRestored": "— O conteúdo foi restaurado na caixa de edição, tente novamente",
             "sendFailPrefix": "Falha no envio (exceção na criação do andar): {0}",
+            "sendThrow": "Falha no envio: {0}",
+            "noTargetAgent": "Falha no envio: não foi possível encontrar o agente responsável por esta tarefa (por favor, alterne para outra tarefa e tente novamente)",
             "notSent": ". O seguinte conteúdo não foi enviado:",
             "allocShown": "— O conteúdo não enviado foi exibido na área de mensagens acima",
             "allocRequeued": "— As mensagens enfileiradas foram mantidas na fila, você pode tentar novamente",

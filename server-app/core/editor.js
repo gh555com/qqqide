@@ -618,7 +618,7 @@
           }
         } catch (_) { }
         if (window.__qqq_aiFeedFile) {
-          window.__qqq_aiFeedFile(fp, false, lineRange);
+          window.__qqq_aiFeedFile(fp, false, lineRange, undefined, 'edit');
         }
       }
     });

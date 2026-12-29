@@ -134,11 +134,34 @@ function _enqueueSend(questId, intent) {
     var _k = _sendLockKey(questId);
     var _pool = parent && parent.__qqq_agentPool;
     if (!_pool) { if (!parent) return Promise.resolve(null); _pool = parent.__qqq_agentPool = {}; }
-    var _ag = _pool[_k];
-    if (!_ag) { _ag = _pool[_k] = { _chainBusy: false, _sendChain: null }; }    var _run = function () {
+    var _ag = _pool[_k];
+
+    // ★ 池条目缺失 / 不是 agent 本体（卡池驱逐后遗留的占位对象）→ 先用本面板真身补回：
+    //   链与锁本就挂在 agent 身上；占位对象占住池键时，_executeSend 会拿它当目标（没有 setStopState）
+    //   → 抛错被下面的 .catch 吞掉 = 气泡上了屏却静默发不出（左面板 q242 实锤）。
+    //   补不回（后台 quest / 草稿）才留占位。
+    if (!_ag || typeof _ag.setStopState !== 'function') {
+        var _selfAg = null;
+        try { if (typeof _activeAgent !== 'undefined' && _activeAgent && typeof _activeAgent.setStopState === 'function' && _activeAgent._questId === questId) _selfAg = _activeAgent; } catch (_) { }
+        if (_selfAg) {
+            if (_ag && _ag._sendChain && !_selfAg._sendChain) _selfAg._sendChain = _ag._sendChain;
+            if (_ag && _ag._chainBusy) _selfAg._chainBusy = true;
+            _ag = _pool[_k] = _selfAg;
+        } else if (!_ag) {
+            _ag = _pool[_k] = { _chainBusy: false, _sendChain: null };
+        }
+    }
+
+    var _run = function () {
         _ag._chainBusy = true;
         return _executeSend(intent).catch(function (err) {
+            // ★ 静默失败 = 事故：发送管线抛错必须留痕 + 上屏（旧实现只 console.warn，
+            //   渲染层控制台没人看 → 气泡在、楼不建、按钮恒 Send、能无限重发）。
             console.warn('[pipeline] send failed:', err && err.message);
+            try { if (_ag && typeof _ag._writeFileLog === 'function') _ag._writeFileLog('✗ SEND-THROW q=' + questId + ' — ' + ((err && (err.stack || err.message)) || err)); } catch (_) { }
+            try {
+                if (parent && parent.qqqideQoast) parent.qqqideQoast.show((typeof _qq === 'function') ? _qq('ai.pipeline.sendThrow', '发送失败：{0}', { 0: ((err && err.message) || err) }) : ('发送失败：' + ((err && err.message) || err)), { type: 'error', duration: 6000 });
+            } catch (_) { }
         }).then(function (result) {
             // ★ 定时发送兵底：跑完了却从未开建楼层（被任何一道闸门拦下 / 楼层分配失败）
             //   → 原路退回定时条（blocking + 5s 重试），绝不静默忾失。唯一兵底点，
@@ -413,9 +436,14 @@ async function _executeSend(intent) {
     var _tgt = null;
     try {
         var _poolTgt = window.parent && window.parent.__qqq_agentPool;
-        if (_poolTgt && _poolTgt[questId]) _tgt = _poolTgt[questId];
+        // ★ 只认 agent 本体（有 setStopState）：池里的占位对象（卡池驱逐后 _enqueueSend 重建的那只）
+        //   不是目标 —— 拿它当 _tgt，下面 _tgt.setStopState 会抛 TypeError（被 _enqueueSend 吞掉）= 静默发不出。
+        if (_poolTgt && _poolTgt[questId] && typeof _poolTgt[questId].setStopState === 'function') _tgt = _poolTgt[questId];
     } catch (_) { }
-    if (!_tgt) { try { _tgt = _activeAgent; } catch (_) { } }
+    if (!_tgt) {
+        // 兜底：本面板真身（必须同 quest —— 跨 quest 的 agent 绝不能顶替目标）
+        try { if (typeof _activeAgent !== 'undefined' && _activeAgent && typeof _activeAgent.setStopState === 'function' && _activeAgent._questId === questId) _tgt = _activeAgent; } catch (_) { }
+    }
 
     // ── 闸门 ──
     var _isCompress = (sendType === 'compress') || intent.compressFloor;
@@ -669,7 +697,13 @@ async function _executeSend(intent) {
             _pressRejectRollback();
             return;
         }
-    }    if (!_tgt) { _clearPromoting(); _pressRejectRollback(); return; }
+    }    if (!_tgt) {
+        // ★ 静默失败 = 事故：拿不到目标 agent（池里没真身、面板真身也不匹配）必须上屏
+        try {
+            if (parent && parent.qqqideQoast) parent.qqqideQoast.show((typeof _qq === 'function') ? _qq('ai.pipeline.noTargetAgent', '发送失败：找不到该任务的处理主体（请切换一次任务后重试）') : '发送失败：找不到该任务的处理主体（请切换一次任务后重试）', { type: 'error', duration: 6000 });
+        } catch (_) { }
+        _clearPromoting(); _pressRejectRollback(); return;
+    }
     if (!_isDraft(questId) && parent && parent.__qqq_agentPool && parent.__qqq_agentPool[questId] !== _tgt) {
         console.warn('[pipeline] target agent stale');
     }

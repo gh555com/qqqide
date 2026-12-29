@@ -185,8 +185,22 @@ var CardPool = (function () {
       return false;
     }
 
+    // ★ 跨面板保护：agentPool 是三面板共享的（parent.__qqq_agentPool），card 池是本面板自己的 LRU。
+    //   别的面板正在展示/持有这个 quest 时删池条目 = 抽掉对方正在用的 agent —— 对方下一次发送
+    //   会在池里重建「占位对象」（没有 setStopState）→ _executeSend 拿它当目标 → 抛错被吞 = 静默发不出。
+    //   此时只回收本面板的 card DOM，共享 agent 留给持有它的面板。
+    var _heldByOther = false;
+    try {
+      var _shownOwner = (typeof _parentGetQuestShownOwner === 'function') ? _parentGetQuestShownOwner(questId) : undefined;
+      if (_shownOwner !== undefined && _shownOwner !== _panelId) _heldByOther = true;
+      if (!_heldByOther && typeof _parentGetQuestOwner === 'function') {
+        var _ownPanel = _parentGetQuestOwner(questId);
+        if (_ownPanel !== undefined && _ownPanel !== _panelId) _heldByOther = true;
+      }
+    } catch (_) { }
+
     // abort 该 quest 的 agent（如果还在跑）
-    if (_evictAgent) {
+    if (_evictAgent && !_heldByOther) {
       if (_evictAgent._floorTimerId) { clearInterval(_evictAgent._floorTimerId); _evictAgent._floorTimerId = null; }
       try { _evictAgent.abort(); } catch (_) { }
       delete parent.__qqq_agentPool[questId];

@@ -889,6 +889,8 @@
             "onlyfactsBusy": "only facts：该任务正在其他面板处理，请切换到对应面板或稍后再试",
             "allocRestored": "——内容已恢复到编辑框，请重试",
             "sendFailPrefix": "发送失败（楼层创建异常）：{0}",
+            "sendThrow": "发送失败：{0}",
+            "noTargetAgent": "发送失败：找不到该任务的处理主体（请切换一次任务后重试）",
             "notSent": "。以下内容未发出：",
             "allocShown": "——未发出的内容已显示在上方消息区",
             "allocRequeued": "——排队消息已保留在队列中，可重试",

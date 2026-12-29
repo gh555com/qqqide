@@ -984,7 +984,7 @@ function bootAiOverlay() {
         _fin(false);
         return;
       }
-      try { window.__qqq_aiFeedFile(p, false, null, target); _fin(true); }   // 投递音由入口自播
+      try { window.__qqq_aiFeedFile(p, false, null, target, 'ovl'); _fin(true); }   // 投递音由入口自播
       catch (_) {
         _ovQoast(window._i('shell.overlay.feedUnavailable', 'AI 面板暂不可用，无法附加'), 'error');
         _fin(false);

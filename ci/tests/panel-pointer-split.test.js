@@ -27,7 +27,8 @@ const SW = fs.readFileSync(path.join(R, 'server-app', 'service-worker.js'), 'utf
 
 test('pipeline: 任务目标恒局部 _tgt —— 禁止把面板指针劫持成任务 agent', () => {
   assert.match(PIPE, /var _tgt = null;/, '缺少任务目标局部指针');
-  assert.match(PIPE, /if \(_poolTgt && _poolTgt\[questId\]\) _tgt = _poolTgt\[questId\];/, '任务目标未从 pool[questId] 解析');
+  // 2026-12-29：目标必须从 pool[questId] 解析，且只认 agent 本体（占位对象没有 setStopState，拿它当目标 = 抛错被吞 = 静默发不出）
+  assert.match(PIPE, /if \(_poolTgt && _poolTgt\[questId\] && typeof _poolTgt\[questId\]\.setStopState === 'function'\) _tgt = _poolTgt\[questId\];/, '任务目标未从 pool[questId] 解析（且须为 agent 本体）');
   assert.ok(!/_activeAgent\s*=\s*_poolTgt\[questId\]/.test(PIPE), '指针劫持回潮（_activeAgent = pool[questId]）');
   assert.ok(!/if \(_poolTgt && _poolTgt\[questId\]\) _activeAgent =/.test(PIPE), '指针劫持回潮（旧写法）');
   // 唯一允许改写面板指针的地方 = 草稿晋升（面板真的换任务了）

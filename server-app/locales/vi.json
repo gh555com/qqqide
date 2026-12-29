@@ -889,6 +889,8 @@
             "onlyfactsBusy": "only facts: Nhiệm vụ này đang được xử lý trên bảng điều khiển khác, vui lòng chuyển sang bảng điều khiển tương ứng hoặc thử lại sau",
             "allocRestored": "—— Nội dung đã được khôi phục vào hộp chỉnh sửa, vui lòng thử lại",
             "sendFailPrefix": "Gửi thất bại (lỗi tạo tầng): {0}",
+            "sendThrow": "Gửi thất bại: {0}",
+            "noTargetAgent": "Gửi thất bại: Không tìm thấy tác nhân xử lý cho nhiệm vụ này (vui lòng chuyển đổi nhiệm vụ rồi thử lại)",
             "notSent": ". Nội dung sau chưa được gửi:",
             "allocShown": "—— Nội dung chưa gửi đã được hiển thị trong khu vực tin nhắn phía trên",
             "allocRequeued": "—— Tin nhắn xếp hàng vẫn được giữ trong hàng đợi, có thể thử lại",

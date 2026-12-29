@@ -170,17 +170,249 @@ function selectTier(tierIndex) {
 // 初始化选中态
 (function initTierUI() {
     selectTier((typeof _getDefaultTier === 'function') ? _getDefaultTier() : 3);
-})();
-
-// ★ A 按钮：通知父窗口弹出等级说明
-//    弹出窗在 parent window（同设置按钮），不在 AI iframe 内
-document.getElementById('tier-a').onclick = function () {
-    try { if (parent && parent.window && parent.window.openTierPopup) parent.window.openTierPopup(); } catch (_) { }
-};
-// ★ 三键档位绑定等级选择（显示 1/2/3 = 组代表 1/3/5；2026-09-16）
-document.querySelectorAll('.tier-btn[data-tier]').forEach(function (btn) {
-    btn.onclick = function () { selectTier(parseInt(btn.dataset.tier)); };
-});
+})();// ★ 三键档位绑定等级选择（显示 1/2/3 = 组代表 1/3/5；2026-09-16）
+document.querySelectorAll('.tier-btn[data-tier]').forEach(function (btn) {
+    btn.onclick = function () { _dSetSelected(false); selectTier(parseInt(btn.dataset.tier)); };
+});
+
+// ═══ D 线（赞助证明不限量）—— dz 区 D 按钮 / 兑换卡片 / 剩余分钟 ══════════
+// 服务端真理：GET /api/qqqide/voucher（未生效 D{券数}／生效中 D{剩余分钟}+细虚线滚动）
+//   · 窗口内点 D = 选中／取消 D 线（不再扣费）
+//   · 窗口外点 D = 弹兑换卡片：1 ge + 1 张赞助证明 → 60 分钟（原料不足则「是」置灰）
+//   · 选择态 per-quest（ai.questDL.{questId}）：三面板、每个任务各自一份
+var _dVoucher = null;
+var _dAt = 0;            // 上次拉取 voucher 状态的本机时刻（倒计时基线：只用增量，不信绝对时钟）
+var _dSelQuest = null;
+var _dPollTimer = null, _dTickTimer = null, _dCutToastAt = 0, _dExpireProbeAt = 0, _dCard = null, _dCardBusy = false;
+var _dSelWas = false;   // 上一次渲染的选中态（true→false 时要回补 1/2/3 的高亮）
+function _dLeftSec() {
+    var v = _dVoucher;
+    if (!v || !v.active) return 0;
+    var el = Math.floor((Date.now() - _dAt) / 1000);
+    if (el < 0) el = 0;
+    return Math.max(0, (v.remain_sec || 0) - el);
+}
+
+function _dKey(qid) { return 'ai.questDL.' + qid; }
+function _dSelOf(qid) {
+    if (!qid || typeof onlyStore === 'undefined' || !onlyStore.isInited()) return false;
+    return !!onlyStore.get(_dKey(qid), 0);
+}
+function _dSelected() {
+    return (typeof questActiveId !== 'undefined' && questActiveId) ? _dSelOf(questActiveId) : false;
+}
+function _dSetSelected(on) {
+    if (typeof questActiveId === 'undefined' || !questActiveId) return;
+    try { if (typeof onlyStore !== 'undefined' && onlyStore.isInited()) onlyStore.set(_dKey(questActiveId), on ? 1 : 0); } catch (_) { }
+    _dRender();
+}
+function _dBase() {
+    try { return String(GATEWAY_URL_PRIMARY || '').replace('/api/v3/ai/chat', ''); } catch (_) { return ''; }
+}
+function _dToken() {
+    try {
+        if (parent && parent.window && parent.window.qqqLogin && parent.window.qqqLogin.getAuthToken) return parent.window.qqqLogin.getAuthToken() || '';
+    } catch (_) { }
+    return '';
+}
+function _dAppVer() {
+    try {
+        if (parent && parent.window && parent.window.qqqBootInfo && parent.window.qqqBootInfo.version) return String(parent.window.qqqBootInfo.version).replace(/^v/i, '');
+    } catch (_) { }
+    return '';
+}
+function _dToast(msg, type) {
+    try {
+        var q = parent && parent.window && parent.window.qqqideQoast;
+        if (q && q.show) { q.show(msg, { type: type || 'info' }); return; }
+    } catch (_) { }
+}
+function _dJSON(path, method, body) {
+    var base = _dBase();
+    if (!base) return Promise.reject(new Error('no base'));
+    var headers = { 'Content-Type': 'application/json' };
+    var t = _dToken(); if (t) headers['Authorization'] = 'Bearer ' + t;
+    var av = _dAppVer(); if (av) headers['X-App-Version'] = av;
+    var opt = { method: method || 'GET', headers: headers };
+    if (body) opt.body = JSON.stringify(body);
+    return fetch(base + path, opt).then(function (r) {
+        return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; })
+            .catch(function () { return { ok: r.ok, status: r.status, j: null }; });
+    });
+}
+function _dRefresh() {
+    if (!_dToken()) { _dVoucher = { count: 0, active: false }; _dAt = Date.now(); _dRender(); return Promise.resolve(); }
+    return _dJSON('/api/qqqide/voucher').then(function (res) {
+        if (!res.ok || !res.j || !res.j.ok || !res.j.voucher) return;
+        var prev = _dVoucher;
+        _dVoucher = res.j.voucher || {};
+        _dAt = Date.now();
+        if (typeof res.j.balance_wge === 'number') _dVoucher.balance_wge = res.j.balance_wge;
+        // 硬掰断：只在「刚被服务端封口」的 2 分钟内且第一次见到时提示（close_reason 会留在链行上，不能每开一次面板都弹）
+        var cutAt = (_dVoucher.close_reason === 'room_cap') ? (_dVoucher.closed_at || 0) : 0;
+        var cutAge = Date.now() / 1000 - cutAt;
+        if (cutAt && cutAge >= -5 && cutAge < 120 && (!prev || prev.closed_at !== cutAt) && Date.now() - _dCutToastAt > 60000) {
+            _dCutToastAt = Date.now();
+            _dToast('检测到异常用量，本轮不限量已结束', 'warning');
+        }
+        // 服务端确认已不在窗口：撤掉本任务的 D 选中（D 不能一边亮红、一边按普通档位扣费）
+        if (!_dVoucher.active && _dSelected()) _dSetSelected(false);
+        _dRender();
+        _dEnsureTimers();
+    }).catch(function () { });
+}
+function _dEnsureTimers() {
+    if (!_dTickTimer) {
+        _dTickTimer = setInterval(function () {
+            // 只做本地倒计时显示；active 永远听服务端的（客户端时钟快/慢不能决定是否在窗口内）
+            // 本地算到 0 就向服务端对一次账（节流 5s），由服务端决定窗口是否真的结束
+            if (_dVoucher && _dVoucher.active && _dLeftSec() <= 0 && Date.now() - _dExpireProbeAt > 5000) {
+                _dExpireProbeAt = Date.now();
+                _dRefresh();
+            }
+            _dRender();
+        }, 1000);
+    }
+    if (!_dPollTimer) {
+        _dPollTimer = setInterval(function () { if (!document.hidden) _dRefresh(); }, 30000);
+    }
+}
+function _dRender() {
+    var b = document.getElementById('tier-d');
+    if (!b) return;
+    var q = (typeof questActiveId !== 'undefined') ? questActiveId : '';
+    var qChanged = (q !== _dSelQuest);
+    _dSelQuest = q;
+    // 切到一个还残留着「D 选中」的旧任务：窗口已不在 → 清掉这个任务的选中态（不能一边不亮红、一边带 X-DLine 发请求）
+    if (qChanged && _dVoucher && !_dVoucher.active && _dSelOf(q) && typeof onlyStore !== 'undefined' && onlyStore.isInited()) {
+        try { onlyStore.set(_dKey(q), 0); } catch (_) { }
+    }
+    var v = _dVoucher || { count: 0, active: false };
+    var txt, sm = false;
+    if (v.active) {
+        var m = Math.ceil(_dLeftSec() / 60);
+        if (m < 0) m = 0;
+        if (m > 9999) { txt = 'D9999+'; sm = true; } else { txt = 'D' + m; if (m > 999) sm = true; }
+    } else {
+        var c = v.count || 0;
+        txt = 'D' + (c > 999 ? 999 : c);
+        if (c > 999) sm = true;
+    }
+    if (b.textContent !== txt) b.textContent = txt;
+    if (b.classList.contains('sm') !== sm) b.classList.toggle('sm', sm);
+    if (b.classList.contains('run') !== !!v.active) b.classList.toggle('run', !!v.active);
+    var sel = _dSelected();
+    if (sel && _dVoucher && !_dVoucher.active) sel = false; // 服务端说不在窗口内 → 不显示选中
+    if (b.classList.contains('sel') !== sel) b.classList.toggle('sel', sel);
+    if (sel) {
+        document.querySelectorAll('.tier-btn[data-tier]').forEach(function (x) { x.classList.remove('sel'); });
+        _dSelWas = true;
+    } else {
+        // 切任务，或 D 选中刚被撤掉（到期 / 硬掰断）→ 把 1/2/3 的高亮补回来
+        if ((qChanged || _dSelWas) && typeof updateTierButtons === 'function' && typeof selectedTier === 'number') {
+            updateTierButtons(selectedTier);
+        }
+        _dSelWas = false;
+    }
+}
+
+// ── 兑换卡片（qd 风格内嵌弹层）──
+function _dCardBuild() {
+    if (_dCard) return;
+    var ov = document.createElement('div');
+    ov.id = 'dline-card-ov';
+    ov.style.cssText = 'display:none;position:fixed;inset:0;z-index:9997;background:rgba(0,0,0,0.45);';
+    var pn = document.createElement('div');
+    pn.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:300px;max-width:90vw;z-index:9998;background:var(--card-bg);border:1px solid var(--border-color);border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,0.35);padding:16px 18px;color:var(--text-primary);font-size:13px;line-height:1.7;';
+    pn.innerHTML = '<div style="font-size:14px;font-weight:700;margin-bottom:8px;" id="dline-card-title"></div>' +
+        '<div id="dline-card-sub" style="opacity:.85;"></div>' +
+        '<div id="dline-card-num" style="text-align:center;font-size:30px;font-weight:800;color:var(--red);line-height:1.3;margin:10px 0 0;">0</div>' +
+        '<div id="dline-card-numcap" style="text-align:center;opacity:.65;font-size:12px;margin-bottom:10px;"></div>' +
+        '<div id="dline-card-why" style="text-align:center;color:var(--red);font-size:12px;min-height:18px;margin-bottom:6px;"></div>' +
+        '<div style="display:flex;gap:8px;justify-content:center;">' +
+        '<button id="dline-card-yes" style="min-width:76px;"></button>' +
+        '<button id="dline-card-no" style="min-width:76px;"></button></div>';
+    ov.appendChild(pn);
+    (document.body || document.documentElement).appendChild(ov);
+    ov.addEventListener('click', function (e) { if (e.target === ov) _dCardClose(); });
+    pn.querySelector('#dline-card-no').onclick = _dCardClose;
+    pn.querySelector('#dline-card-yes').onclick = _dRedeem;
+    _dCard = ov;
+}
+function _dCardClose() { if (_dCard) _dCard.style.display = 'none'; }
+function _dCardPaint() {
+    if (!_dCard) return;
+    var v = _dVoucher || { count: 0 };
+    var cnt = v.count || 0;
+    var bal = (typeof v.balance_wge === 'number') ? v.balance_wge : null;
+    var noV = cnt <= 0;
+    var noGe = (bal != null && bal < 10000);
+    _dCard.querySelector('#dline-card-title').textContent = 'D 线不限量 · 1 小时';
+    _dCard.querySelector('#dline-card-sub').textContent = '消耗 1 ge + 1 张赞助证明，换取 1 小时 D 线不限量';
+    _dCard.querySelector('#dline-card-num').textContent = String(cnt);
+    _dCard.querySelector('#dline-card-numcap').textContent = '赞助证明剩余';
+    _dCard.querySelector('#dline-card-why').textContent = noV ? '缺少赞助证明' : (noGe ? 'ge 余额不足 1 ge' : '');
+    var yes = _dCard.querySelector('#dline-card-yes');
+    yes.textContent = '是';
+    yes.disabled = noV || noGe || _dCardBusy;
+    _dCard.querySelector('#dline-card-no').textContent = '取消';
+}
+function _dCardOpen() {
+    _dCardBuild();
+    _dCard.style.display = '';
+    _dCardPaint();
+    _dRefresh().then(function () { _dCardPaint(); });
+}
+function _dRedeem() {
+    if (_dCardBusy) return;
+    _dCardBusy = true;
+    _dCardPaint();
+    _dJSON('/api/qqqide/voucher/redeem', 'POST', {}).then(function (res) {
+        _dCardBusy = false;
+        if (res.ok && res.j && res.j.ok) {
+            _dVoucher = res.j.voucher || _dVoucher;
+            _dAt = Date.now();
+            if (typeof res.j.balance_wge === 'number') _dVoucher.balance_wge = res.j.balance_wge;
+            _dCardClose();
+            _dSetSelected(true);   // 一旦切过去 = 立即成交
+            _dRender();
+            _dEnsureTimers();
+        } else {
+            var code = (res.j && (res.j.code || res.j.error)) || '';
+            var why = _dCard && _dCard.querySelector('#dline-card-why');
+            if (why) why.textContent = (code === 'NO_VOUCHER') ? '缺少赞助证明' : (code === 'NO_GE' ? 'ge 余额不足 1 ge' : '兑换失败，请稍后重试');
+            _dRefresh().then(function () { _dCardPaint(); });
+        }
+    }).catch(function () {
+        _dCardBusy = false;
+        var why = _dCard && _dCard.querySelector('#dline-card-why');
+        if (why) why.textContent = '网络异常，请稍后重试';
+        _dCardPaint();
+    });
+}
+
+(function initDLine() {
+    var b = document.getElementById('tier-d');
+    if (!b) return;
+    b.onclick = function () {
+        var v = _dVoucher || { count: 0, active: false };
+        if (v.active) { _dSetSelected(!_dSelected()); return; }
+        _dCardOpen();
+    };
+    _dRender();
+    _dRefresh();
+    _dEnsureTimers();
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) _dRefresh(); });
+})();
+
+// AiGateway 消费：本请求是否走 D 线（选中 + 服务端窗口生效）
+window.qqqDLine = {
+    selected: function () { return _dSelected(); },
+    active: function () { return !!(_dVoucher && _dVoucher.active); },
+    // 服务端权威：只要本任务选中了 D 就带 X-DLine（窗口没生效时服务端会静默回落普通档）——
+    // 不再用客户端缓存/时钟判断窗口（首帧未拉回、时钟偏差都会让刚生效的 D 被当成普通档扣钱）
+    requestOn: function () { return _dSelected(); }
+};
 // ═══ 登录守卫：无登录不许聊天 ═══
 function _isLoggedIn() {
     try {
