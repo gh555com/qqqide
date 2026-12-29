@@ -23,7 +23,7 @@ Ein Werkzeug ersetzt [ Codex (Workbuddy) **+** VS Code ] und ähnliche Szenarien
 
 Stellen Sie sich vor: Heute nutzen Sie Doubao, morgen GPT, übermorgen Qwen. Wenn Sie nur ein oder zwei Stichwörter aus Ihrer gesamten Historie finden wollen — wie würden Sie das anstellen? Sie können es nicht — es gibt keinen Rohstoff. **qqqide kann es.**
 
-[qqqide wurde von Anfang an entworfen, um genau dieses Problem zu lösen.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Es lässt sich an jedes große Modell anbinden, und seine zum Patent angemeldete fünfstufig adressierbare Struktur **project → quest → floor → house → room** bewahrt Ihre gesamte Historie als Rohstoff auf: die Überlegungen der KI, Ihren Dialog mit ihr, jeden Befehl, den die KI ausgeführt hat. Sie können jene Aufgabe sogar anhand eines oder zweier Befehlsparameter aus einem Meer von Historie wiederfinden.
+[qqqide wurde von Anfang an entworfen, um genau dieses Problem zu lösen.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Es lässt sich an jedes große Modell anbinden, und seine zum Patent angemeldete fünfstufig adressierbare Struktur **project → quest → floor → house → room** ([Paper](https://www.gh555.com/gaea/d/qqqide#docs/project--quest--floor--house--room)) bewahrt Ihre gesamte Historie als Rohstoff auf: die Überlegungen der KI, Ihren Dialog mit ihr, jeden Befehl, den die KI ausgeführt hat. Sie können jene Aufgabe sogar anhand eines oder zweier Befehlsparameter aus einem Meer von Historie wiederfinden.
 
 **Wirklich das ultimative Durchsuchen der gesamten Historie.**
 

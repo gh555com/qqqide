@@ -23,7 +23,7 @@ Một công cụ thay thế [ Codex (Workbuddy) **+** VS Code ] và những kị
 
 Hãy hình dung: hôm nay bạn dùng Doubao, mai dùng GPT, ngày kia dùng Qwen. Nếu bạn chỉ muốn tìm một hai từ khóa trong toàn bộ lịch sử của mình, bạn sẽ làm thế nào? Không thể — vì không có nguyên liệu. **qqqide làm được.**
 
-[qqqide được thiết kế ngay từ đầu để giải quyết chính bài toán này.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Nó kết nối được với bất kỳ mô hình lớn nào, và cấu trúc định địa chỉ năm cấp **project → quest → floor → house → room** (đã nộp đơn xin bằng sáng chế) lưu giữ toàn bộ lịch sử của bạn như nguyên liệu: từ lập luận của AI, cuộc trò chuyện giữa hai bên, đến từng lệnh mà AI đã thực thi. Bạn thậm chí có thể dùng một hai tham số lệnh để tìm lại nhiệm vụ đó giữa biển lịch sử.
+[qqqide được thiết kế ngay từ đầu để giải quyết chính bài toán này.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Nó kết nối được với bất kỳ mô hình lớn nào, và cấu trúc định địa chỉ năm cấp **project → quest → floor → house → room** (đã nộp đơn xin bằng sáng chế; [bài báo](https://www.gh555.com/gaea/d/qqqide#docs/project--quest--floor--house--room)) lưu giữ toàn bộ lịch sử của bạn như nguyên liệu: từ lập luận của AI, cuộc trò chuyện giữa hai bên, đến từng lệnh mà AI đã thực thi. Bạn thậm chí có thể dùng một hai tham số lệnh để tìm lại nhiệm vụ đó giữa biển lịch sử.
 
 **Thực sự là truy xuất toàn bộ lịch sử tối thượng.**
 

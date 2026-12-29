@@ -23,7 +23,7 @@
 
 상상해 보세요: 오늘은 Doubao, 내일은 GPT, 모레는 Qwen을 씁니다. 그 모든 기록에서 키워드 한두 개만 찾고 싶다면 어떻게 하시겠습니까? 할 수 없습니다 — 원료가 없기 때문입니다. **qqqide는 할 수 있습니다.**
 
-[qqqide는 바로 이 문제를 해결하기 위해 처음부터 설계되었습니다.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) 어떤 대형 모델에도 연결할 수 있고, 특허 출원된 **project → quest → floor → house → room** 5단계 주소 지정 구조로 모든 기록을 원료로 보존합니다. AI의 추론, 여러분과의 대화, AI가 실행한 모든 명령까지. 명령 인자 한두 개만으로도 방대한 기록 속에서 그 작업을 되찾아낼 수 있습니다.
+[qqqide는 바로 이 문제를 해결하기 위해 처음부터 설계되었습니다.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) 어떤 대형 모델에도 연결할 수 있고, 특허 출원된 **project → quest → floor → house → room** 5단계 주소 지정 구조[(논문)](https://www.gh555.com/gaea/d/qqqide#docs/project--quest--floor--house--room)로 모든 기록을 원료로 보존합니다. AI의 추론, 여러분과의 대화, AI가 실행한 모든 명령까지. 명령 인자 한두 개만으로도 방대한 기록 속에서 그 작업을 되찾아낼 수 있습니다.
 
 **진정한 궁극의 전체 기록 검색.**
 

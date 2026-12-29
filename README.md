@@ -23,7 +23,7 @@ One tool replaces the [ Codex (Workbuddy) **+** VS Code ] kind of setup. One qd 
 
 Picture this: today you use Doubao, tomorrow GPT, the day after tomorrow Qwen. If all you want is to find one or two keywords out of all your history, how would you do it? You can't — there is no raw material. **qqqide can.**
 
-[qqqide was designed from the very beginning to solve that problem.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) It connects to any large model, and its patent-pending **project → quest → floor → house → room** five-level addressable structure preserves all of your history as raw material: the AI's reasoning, your dialogue with it, every command the AI executed. You can even recover that one task from a sea of history by one or two command parameters.
+[qqqide was designed from the very beginning to solve that problem.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) It connects to any large model, and its patent-pending **project → quest → floor → house → room** five-level addressable structure ([paper](https://www.gh555.com/gaea/d/qqqide#docs/project--quest--floor--house--room)) preserves all of your history as raw material: the AI's reasoning, your dialogue with it, every command the AI executed. You can even recover that one task from a sea of history by one or two command parameters.
 
 **Truly the ultimate full-history retrieval.**
 

@@ -23,7 +23,7 @@ Uma ferramenta substitui [ Codex (Workbuddy) **+** VS Code ] e esse tipo de cen�
 
 Pense assim: hoje você usa o Doubao, amanhã o GPT, depois de amanhã o Qwen. Se você só quer encontrar uma ou duas palavras-chave em todo o seu histórico, como faria? Não consegue — não há matéria-prima. **O qqqide consegue.**
 
-[O qqqide foi projetado desde o início para resolver esse problema.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Ele se conecta a qualquer modelo grande e sua estrutura endereçável de cinco níveis **project → quest → floor → house → room**, com patente requerida, preserva todo o seu histórico como matéria-prima: o raciocínio da IA, o diálogo de vocês, cada comando executado pela IA. Você pode até recuperar aquela tarefa de um mar de histórico com um ou dois parâmetros de comando.
+[O qqqide foi projetado desde o início para resolver esse problema.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Ele se conecta a qualquer modelo grande e sua estrutura endereçável de cinco níveis **project → quest → floor → house → room**, com patente requerida ([artigo](https://www.gh555.com/gaea/d/qqqide#docs/project--quest--floor--house--room)), preserva todo o seu histórico como matéria-prima: o raciocínio da IA, o diálogo de vocês, cada comando executado pela IA. Você pode até recuperar aquela tarefa de um mar de histórico com um ou dois parâmetros de comando.
 
 **Verdadeiramente a recuperação definitiva de todo o histórico.**
 

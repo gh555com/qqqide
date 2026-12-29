@@ -23,7 +23,7 @@
 
 試想一種情境：你今天用豆包、明天用 GPT、後天用千問。如果只是想從全部歷史中找出一兩個關鍵字，你要怎樣才能做到？做不到——因為沒有原料。**qqqide 能做到。**
 
-[qqqide 從設計之初就是為了解決這個問題。](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) 它能接任意大模型，並依據已申請專利的 **project → quest → floor → house → room** 五級可定址結構，為你留存一切歷史原料：從 AI 的推理、你們的問答，到 AI 執行的每一條命令。你甚至能憑一兩條命令參數，從海量歷史中找回那個任務。
+[qqqide 從設計之初就是為了解決這問題。](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) 它能接任意大模型，並依據已申請專利的 **project → quest → floor → house → room** 五級可定址結構[（論文）](https://www.gh555.com/gaea/d/qqqide#docs/project--quest--floor--house--room)，為你留存一切歷史原料：從 AI 的推理、你們的問答，到 AI 執行的每一條命令。你甚至能憑一兩條命令參數，從海量歷史中找回那個任務。
 
 **真正終極的全歷史檢索。**
 

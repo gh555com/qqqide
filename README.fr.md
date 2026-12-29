@@ -23,7 +23,7 @@ Un seul outil remplace [ Codex (Workbuddy) **+** VS Code ] et ce genre de scéna
 
 Imaginez : aujourd'hui vous utilisez Doubao, demain GPT, après-demain Qwen. Si vous voulez simplement retrouver un ou deux mots-clés dans toute votre histoire, comment feriez-vous ? Vous ne pouvez pas — il n'y a pas de matière première. **qqqide le peut.**
 
-[qqqide a été conçu dès le départ pour résoudre ce problème.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Il peut se connecter à n'importe quel grand modèle, et sa structure adressable à cinq niveaux **project → quest → floor → house → room**, objet d'une demande de brevet, conserve toute votre histoire comme matière première : le raisonnement de l'IA, vos échanges avec elle, chaque commande exécutée par l'IA. Vous pouvez même retrouver cette tâche au milieu d'une mer d'historique à partir d'un ou deux paramètres de commande.
+[qqqide a été conçu dès le départ pour résoudre ce problème.](https://www.gh555.com/gaea/d/qqqide#docs/context-ownership) Il peut se connecter à n'importe quel grand modèle, et sa structure adressable à cinq niveaux **project → quest → floor → house → room**, objet d'une demande de brevet ([article](https://www.gh555.com/gaea/d/qqqide#docs/project--quest--floor--house--room)), conserve toute votre histoire comme matière première : le raisonnement de l'IA, vos échanges avec elle, chaque commande exécutée par l'IA. Vous pouvez même retrouver cette tâche au milieu d'une mer d'historique à partir d'un ou deux paramètres de commande.
 
 **Vraiment la recherche ultime dans tout l'historique.**
 
