@@ -37,3 +37,6 @@
 *.sqlite binary
 *.sq3 binary
 *.db binary
+
+# 文档修订存档：逐字节保留站点修订原文（md5 == 修订 hash），禁换行归一
+docs/papers/revisions/** -text
