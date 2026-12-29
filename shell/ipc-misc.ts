@@ -6,6 +6,7 @@
 
 import { app, ipcMain, BrowserWindow, clipboard, dialog, shell as electronShell, nativeImage } from 'electron';
 import { openUrl } from './browser-launcher';
+import { isOpenPathAllowed } from './ext-scheme';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as cp from 'child_process';
@@ -409,6 +410,10 @@ if (-not $ok) { throw 'SetFileDropList failed' }
     //   → win32 改 cmd 短命 relay：目标 PPID = 已死 cmd 天然孤儿永不进圈；POSIX（open/xdg-open）
     //   天然同语义。/normal 覆盖 windowsHide 的 SW_HIDE 继承（F148 实测定案）。
     ipcMain.handle('qqqide:shell:openPath', async (_e, p: string) => {
+        if (!isOpenPathAllowed(p)) {
+            console.warn('[shell:openPath] denied (not an absolute local path)');
+            return 'not allowed';
+        }
         if (process.platform === 'win32' && typeof p === 'string' && p) {
             try {
                 // ★ 转义铁律（2026-09-12）：路径必须双引号包裹 + windowsVerbatimArguments（防 & 等字符被 cmd 当分隔符截断）
@@ -429,9 +434,8 @@ if (-not $ok) { throw 'SetFileDropList failed' }
         }
         try { return await electronShell.openPath(p); } catch (e) { console.warn('[shell:openPath]', e); return ''; }
     });
-    ipcMain.handle('qqqide:shell:openExternal', async (_e, url: string) => {
-        openUrl(url, _e.sender);
-    });
+    // 闸门在 openUrl 里（ext-scheme.ts）；这里只把结果透给渲染层
+    ipcMain.handle('qqqide:shell:openExternal', async (_e, url: string) => openUrl(url, _e.sender));
 
     // ★ 定位文件（下载完成后「打开文件夹」）：SHOpenFolderAndSelectItems 语义，explorer 单例激活零新进程
     //   2026-12-11 现场：载荷传的是正斜杠路径（面板自己拼的），Windows shell API 拿到非原生分隔符会静默什么都不做；

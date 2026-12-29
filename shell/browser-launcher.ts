@@ -22,6 +22,7 @@
 import { shell as electronShell, dialog, clipboard, app } from 'electron';
 import { spawn, execSync } from 'child_process';
 import { mi } from './main-i18n';
+import { isExternalSchemeAllowed } from './ext-scheme';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
@@ -53,7 +54,12 @@ function diag(msg: string): void {
 
 // ═══ 公开 API ═══
 
-export function openUrl(url: string, sender?: Electron.WebContents): void {
+// 唯一闸门：非 http/https/mailto/tel 一律拒（file: 走 ShellExecute = 直接执行本机程序）。
+export function openUrl(url: string, sender?: Electron.WebContents): boolean {
+    if (!isExternalSchemeAllowed(url)) {
+        diag(`denied (scheme not allowed): ${String(url).slice(0, 120)}`);
+        return false;
+    }
     if (process.platform === 'win32') {
         openUrlWindows(url, sender);
     } else {
@@ -62,6 +68,7 @@ export function openUrl(url: string, sender?: Electron.WebContents): void {
             diag(`shell.openExternal failed: ${err}`)
         );
     }
+    return true;
 }
 
 // ═══ Windows 实现 — 单发 + 延迟兜底 ═══

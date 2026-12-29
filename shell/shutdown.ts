@@ -6,6 +6,7 @@
 
 import { app, BrowserWindow, session, shell as electronShell } from 'electron';
 import { openUrl } from './browser-launcher';
+import { isExternalSchemeAllowed } from './ext-scheme';
 import * as path from 'path';
 import * as fs from 'fs';
 import { URL } from 'url';
@@ -403,16 +404,10 @@ export function registerExitHandlers(
 //   setWindowOpenHandler → 点击 target=_blank 链接 → Electron 默认创建裸 BrowserWindow → 新窗口
 //   will-navigate 拦截 + openUrl（用户看到「外部浏览器 + 空窗口」双开）。
 //   调用时机：main.ts 在 createWindow 之前调用 hardenWebContents(bootConfig)。
-// 外部移交白名单（window.open / 主帧导航的唯一放行面）：仅四种协议交系统浏览器/邮件客户端；
-// file:/data:/自定义协议一律静默拦下——远程内容（iframe 页面）可借 window.open 触发本机协议
-// 处理器（实测 window.open('file:///…') 可达），白名单是唯一边界；应用自身打开本地文件的通道
-// 不经此处（bridge.shell.openExternal → ipc-misc，独立路径，不受影响）。
-function isExternalSchemeAllowed(url: string): boolean {
-    try {
-        const p = new URL(url).protocol;
-        return p === 'http:' || p === 'https:' || p === 'mailto:' || p === 'tel:';
-    } catch { return false; }
-}
+// 外部移交白名单（window.open / 主帧导航 / qqqide:shell:openExternal 的唯一放行面，判据在 ext-scheme.ts）：
+// 仅 http/https/mailto/tel 交系统浏览器/邮件客户端；file:/data:/自定义协议一律静默拦下——
+// 远程内容（iframe 页面）可借 window.open 触发本机协议处理器（实测 window.open('file:///…') 可达）。
+// 应用自身打开本地文件走 bridge.shell.openPath（独立通道，只收绝对路径）。
 
 export function hardenWebContents(bootConfig: BootConfig): void {
     app.on('web-contents-created', (_e, contents) => {

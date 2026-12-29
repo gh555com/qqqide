@@ -62,6 +62,15 @@ denied** — the only exception is a reload of the exact URL the page already
 - The payload is served from the app's own origin/protocol; pages declare a
   Content-Security-Policy meta tag.
 
+### Opening links and files
+- External links are opened through one gate (`shell/ext-scheme.ts`): only
+  `http`, `https`, `mailto` and `tel` are handed to the OS. `file:`, `data:` and
+  custom schemes are refused on every route — the window-open handler,
+  main-frame navigation, and the renderer `openExternal` channel — for both the
+  main window and the player host process.
+- Opening a local file goes through a separate channel (`openPath`) that accepts
+  an absolute local path only; anything that parses as a URL scheme is refused.
+
 ### Debug port
 - A Chromium remote-debugging (CDP) port is **off in packaged builds**. It is
   opened automatically only when running unpacked (development), and a packaged

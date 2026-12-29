@@ -30,6 +30,7 @@ import { getDataDir } from './portable-paths';
 import { pickRevealWindowId, pickOpenTargetId, revealReqStale } from './player-reveal';
 import { isWindowHiddenInTray, revealWindow } from './tray';
 import { resolveEngineDir, platformKey } from './bin-resolve';
+import { isExternalSchemeAllowed, isOpenPathAllowed } from './ext-scheme';
 
 let _mode: boolean | null = null;
 /** 本进程是否为播放器宿主域（--qqqide-play；含 --qqqide-play= 前缀式）。 */
@@ -673,10 +674,12 @@ export function registerHostShellIpc(): void {
         return true;
     });
     ipcMain.handle('qqqide:shell:openExternal', async (_e, url: string) => {
+        if (!isExternalSchemeAllowed(url)) { return { ok: false, error: 'scheme-not-allowed' }; }
         try { await shell.openExternal(String(url || '')); return { ok: true }; }
         catch (e: any) { return { ok: false, error: (e && e.message) || 'open-failed' }; }
     });
     ipcMain.handle('qqqide:shell:openPath', async (_e, p: string) => {
+        if (!isOpenPathAllowed(p)) { return { ok: false, error: 'path-not-allowed' }; }
         try { return { ok: true, result: await shell.openPath(String(p || '')) }; }
         catch (e: any) { return { ok: false, error: (e && e.message) || 'open-failed' }; }
     });
