@@ -108,7 +108,7 @@ shell-build/      Build scripts: esbuild bundling, dev server, packaging
 engines/          Component manifest + prebuilt binaries (process runner, ripgrep) + Python bridges
 assets/           App-local VC++ runtime DLLs (Windows 7 compatibility)
 ci/               Static checks (node --check) and unit tests (node:test)
-docs/             Glossary and public-facing notes
+docs/             Glossary, public-facing notes, papers/ (design docs, patents, software copyright)
 .github/          CI workflows
 ```
 

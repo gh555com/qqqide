@@ -108,7 +108,7 @@ shell-build/      ビルドスクリプト：esbuild バンドル、開発サー
 engines/          コンポーネントマニフェスト + 事前ビルド済みバイナリ（プロセスランナー、ripgrep）+ Python ブリッジ
 assets/           アプリ同梱の VC++ ランタイム DLL（Windows 7 互換）
 ci/               静的チェック（node --check）とユニットテスト（node:test）
-docs/             用語集と公開向けメモ
+docs/             用語集、公開向けメモ、papers/（設計・論文、特許、ソフトウェア著作権）
 .github/          CI ワークフロー
 ```
 

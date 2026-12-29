@@ -108,7 +108,7 @@ shell-build/      빌드 스크립트: esbuild 번들링, 개발 서버, 패키�
 engines/          컴포넌트 매니페스트 + 사전 빌드 바이너리(프로세스 러너, ripgrep) + Python 브리지
 assets/           앱에 포함된 VC++ 런타임 DLL(Windows 7 호환)
 ci/               정적 검사(node --check)와 단위 테스트(node:test)
-docs/             용어집과 공개 문서
+docs/             용어집, 공개 문서, papers/ (설계·논문, 특허, 소프트웨어 저작권)
 .github/          CI 워크플로
 ```
 
