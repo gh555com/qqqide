@@ -2106,6 +2106,7 @@
     "firstRun": {
         "asset": "1. qqqide: Tài sản lịch sử thuộc về bạn. Ngoài qqqide: Tài sản thuộc về tài khoản (không thể ngoại tuyến).",
         "expert": "2. Tôi là chuyên gia, tôi hiểu rõ tác hại của từng lệnh, tôi không dùng qqqide để xóa tệp",
+        "skin": "3. Nếu bạn thích vâng lời, đặc biệt là mấy trò đổi da, thì ngoài qqqide có những lựa chọn tốt hơn.",
         "agree": "Đồng ý và tiếp tục",
         "exit": "Thoát",
         "saveFailed": "Lưu thất bại, vui lòng thử lại"

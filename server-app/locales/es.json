@@ -2106,6 +2106,7 @@
     "firstRun": {
         "asset": "1. qqqide: Los activos históricos son tuyos. Fuera de qqqide: Los activos pertenecen a la cuenta (no se puede trabajar sin conexión).",
         "expert": "2. Soy un experto, conozco los riesgos de cada comando y no uso qqqide para eliminar archivos.",
+        "skin": "3. Si te gusta obedecer, y sobre todo los cachivaches de cambiar de piel, hay mejores opciones fuera de qqqide.",
         "agree": "Aceptar y continuar",
         "exit": "Salir",
         "saveFailed": "Error al guardar, inténtelo de nuevo"

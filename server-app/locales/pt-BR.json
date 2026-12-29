@@ -2106,6 +2106,7 @@
     "firstRun": {
         "asset": "1. qqqide: Os ativos históricos pertencem a você. Fora do qqqide: os ativos pertencem à conta (não podem ficar offline).",
         "expert": "2. Sou um especialista, conheço os riscos de cada comando e não uso o qqqide para excluir arquivos.",
+        "skin": "3. Se você gosta de obedecer, especialmente de trocar de pele, há opções melhores fora do qqqide.",
         "agree": "Concordar e continuar",
         "exit": "Sair",
         "saveFailed": "Falha ao salvar, tente novamente"

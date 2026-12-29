@@ -2106,6 +2106,7 @@
     "firstRun": {
         "asset": "1. qqqide : les actifs historiques vous appartiennent. Hors qqqide : les actifs sont liés au compte (pas d'utilisation hors ligne).",
         "expert": "2. Je suis un expert, je connais les risques de chaque commande, je n'utilise pas qqqide pour supprimer des fichiers.",
+        "skin": "3. Si vous aimez obéir, et surtout les gadgets de changement de peau, il existe de meilleures options en dehors de qqqide.",
         "agree": "Accepter et continuer",
         "exit": "Quitter",
         "saveFailed": "Échec de l'enregistrement, veuillez réessayer"

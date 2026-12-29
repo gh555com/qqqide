@@ -2106,6 +2106,7 @@
     "firstRun": {
         "asset": "1. qqqide: Historical assets belong to you. Outside qqqide: Assets belong to the account (cannot be used offline).",
         "expert": "2. I am an expert. I understand the risks of every command. I do not use qqqide to delete files.",
+        "skin": "3. If you like being told what to do, especially if you're into skin-swapping gimmicks, there are better options outside qqqide.",
         "agree": "Agree and Continue",
         "exit": "Exit",
         "saveFailed": "Save failed, please retry"

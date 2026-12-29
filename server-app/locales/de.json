@@ -2106,6 +2106,7 @@
     "firstRun": {
         "asset": "1. qqqide: Historische Vermögenswerte gehören dir. Außerhalb von qqqide: Vermögenswerte gehören zum Konto (können nicht offline sein).",
         "expert": "2. Ich bin ein Experte, ich kenne die Gefahren jedes Befehls, ich lösche keine Dateien mit qqqide.",
+        "skin": "3. Wenn du gern gehorchst und besonders auf Skin-Wechsel-Spielzeug stehst, gibt es außerhalb von qqqide bessere Optionen.",
         "agree": "Zustimmen und fortfahren",
         "exit": "Beenden",
         "saveFailed": "Speichern fehlgeschlagen, bitte erneut versuchen"
