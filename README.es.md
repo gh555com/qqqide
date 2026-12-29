@@ -44,7 +44,7 @@ El panel de chat de IA de qqqide tiene un ancho fijo, pero puede expandirse en e
 
 Se combina con modelos de primer nivel, multimodal de serie, listo para usar, resuelve a la perfección los problemas de red (franquear el cortafuegos) y de cuenta, y te conecta con todo el mundo: estés donde estés, disfrutas de capacidades de modelo de primer nivel, sobre todo la ventana de contexto. Una sola herramienta, y hasta un proyecto gigantesco de nivel bancario se desarrolla con holgura (cuanto más grande el proyecto, más clara la ventaja de qd).
 
-Todo se debe a que las más de 20 patentes de qd se centran en tres cosas: 1. (sin mordiscos) solo maximizar la capacidad nativa del modelo. 2. Hacerte más rápido. 3. Hacerlo todo más barato.
+Todo se debe a que las más de 20 patentes de qd se centran solo en esto: 1. (sin mordiscos) solo maximizar la capacidad nativa del modelo. 2. Hacerte más rápido. 3. Hacerlo todo más barato.
 
 Si dices en cualquier sitio, a cualquiera: qd es la mejor herramienta de vibe coding que he usado. No me sorprenderá <sup><a href="#user-content-fn4">[4]</a></sup>.
 

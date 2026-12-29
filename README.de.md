@@ -44,7 +44,7 @@ Das KI-Chatpanel von qqqide hat eine feste Breite, lässt sich aber im Editor au
 
 Mit erstklassigen Modellen kombiniert, multimodal ab Werk, sofort einsatzbereit, löst Netzwerk- (Firewall-) und Kontoprobleme perfekt und verbindet weltweit — wo immer Sie sind, genießen Sie erstklassige Modellfähigkeiten, vor allem das Kontextfenster. Ein einziges Werkzeug, und selbst ein Projekt in Bankgröße lässt sich mühelos entwickeln (je größer das Projekt, desto deutlicher der Vorteil von qd).
 
-Alles kommt daher, dass qds über 20 Patente sich auf drei Dinge konzentrieren: 1. (keine Bissspuren) nur die native Fähigkeit des Modells maximal zu entfesseln. 2. Sie schneller zu machen. 3. Alles billiger zu machen.
+Alles kommt daher, dass qds über 20 Patente sich nur auf Folgendes konzentrieren: 1. (keine Bissspuren) nur die native Fähigkeit des Modells maximal zu entfesseln. 2. Sie schneller zu machen. 3. Alles billiger zu machen.
 
 Wenn Sie irgendwo zu irgendjemandem sagen: qd ist das beste vibe-coding-Werkzeug, das ich je benutzt habe. Mich überrascht das nicht <sup><a href="#user-content-fn4">[4]</a></sup>.
 

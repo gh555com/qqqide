@@ -44,7 +44,7 @@ Bảng trò chuyện AI của qqqide có chiều rộng cố định, nhưng có
 
 Kết hợp với các mô hình đỉnh cao, đa phương thức có sẵn, dùng được ngay, giải quyết hoàn hảo vấn đề mạng (vượt tường lửa) và tài khoản, kết nối toàn cầu — dù bạn ở đâu cũng tận hưởng năng lực mô hình đỉnh cao, nhất là cửa sổ ngữ cảnh. Một công cụ, và cả dự án siêu lớn cấp ngân hàng cũng phát triển nhẹ nhàng (dự án càng lớn, lợi thế của qd càng rõ).
 
-Tất cả là vì hơn 20 bằng sáng chế của qd đều tập trung vào ba điều: 1. (không để lại dấu răng) chỉ tối đa hóa năng lực nguyên bản của mô hình. 2. Khiến bạn nhanh hơn. 3. Khiến mọi thứ rẻ hơn.
+Tất cả là vì hơn 20 bằng sáng chế của qd đều chỉ tập trung vào: 1. (không để lại dấu răng) chỉ tối đa hóa năng lực nguyên bản của mô hình. 2. Khiến bạn nhanh hơn. 3. Khiến mọi thứ rẻ hơn.
 
 Nếu bạn nói ở bất cứ đâu, với bất kỳ ai: qd là công cụ vibe coding tuyệt nhất tôi từng dùng. Tôi sẽ không ngạc nhiên <sup><a href="#user-content-fn4">[4]</a></sup>.
 
