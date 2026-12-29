@@ -108,7 +108,7 @@ shell-build/      Tập lệnh build: đóng gói esbuild, máy chủ dev, đón
 engines/          Bảng kê thành phần + binary dựng sẵn (trình chạy tiến trình, ripgrep) + cầu Python
 assets/           DLL runtime VC++ cục bộ của ứng dụng (tương thích Windows 7)
 ci/               Kiểm tra tĩnh (node --check) và kiểm thử đơn vị (node:test)
-docs/             Thuật ngữ, ghi chú công khai, papers/ (thiết kế & bài viết, bằng sáng chế, quyền tác giả phần mềm)
+docs/             Thuật ngữ, ghi chú công khai, papers/ (thiết kế & bài viết, bằng sáng chế, quyền tác giả phần mềm), guides/ (hướng dẫn sử dụng)
 .github/          Quy trình CI
 ```
 

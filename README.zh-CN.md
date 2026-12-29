@@ -108,7 +108,7 @@ shell-build/      构建脚本：esbuild 打包、开发服务器、发版打包
 engines/          组件清单 + 预编译二进制（进程运行器、ripgrep）+ Python 桥
 assets/           应用本地 VC++ 运行库 DLL（Windows 7 兼容）
 ci/               静态检查（node --check）与单元测试（node:test）
-docs/             术语表、对外说明、papers/（设计与论文、专利、软件著作）
+docs/             术语表、对外说明、papers/（设计与论文、专利、软件著作）、guides/（使用说明）
 .github/          CI 工作流
 ```
 

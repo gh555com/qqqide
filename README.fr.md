@@ -108,7 +108,7 @@ shell-build/      Scripts de construction : bundling esbuild, serveur de dev, pa
 engines/          Manifeste des composants + binaires précompilés (lanceur de processus, ripgrep) + ponts Python
 assets/           DLL de runtime VC++ locales à l'application (compatibilité Windows 7)
 ci/               Vérifications statiques (node --check) et tests unitaires (node:test)
-docs/             Glossaire, notes publiques, papers/ (conception et articles, brevets, droit d'auteur logiciel)
+docs/             Glossaire, notes publiques, papers/ (conception et articles, brevets, droit d'auteur logiciel), guides/ (guides d'utilisation)
 .github/          Workflows CI
 ```
 

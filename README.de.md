@@ -108,7 +108,7 @@ shell-build/      Build-Skripte: esbuild-Bundling, Dev-Server, Packaging
 engines/          Komponentenmanifest + vorgebaute Binärdateien (Prozessrunner, ripgrep) + Python-Brücken
 assets/           App-lokale VC++-Runtime-DLLs (Windows-7-Kompatibilität)
 ci/               Statische Prüfungen (node --check) und Unit-Tests (node:test)
-docs/             Glossar, öffentliche Hinweise, papers/ (Design & Papers, Patente, Software-Urheberrecht)
+docs/             Glossar, öffentliche Hinweise, papers/ (Design & Papers, Patente, Software-Urheberrecht), guides/ (Benutzerhandbücher)
 .github/          CI-Workflows
 ```
 
