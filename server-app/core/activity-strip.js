@@ -286,7 +286,7 @@ function bootActivityStrip(boot) {
     _acts = [];
     var tint = card.tint || (slot && slot.tint) || 'green';
     _modal.setAttribute('data-tint', tint);
-    var w = Math.max(320, Math.min(720, card.w || 520));
+    var w = Math.max(320, Math.min(720, card.w || 560));
     _modal.style.width = w + 'px';
     while (_modal.firstChild) _modal.removeChild(_modal.firstChild);
 
@@ -401,6 +401,12 @@ function bootActivityStrip(boot) {
             a.textContent = txt;
             (function (u) { a.addEventListener('click', function (e) { e.preventDefault(); openExternal(u); }); })(pt.url);
             el.appendChild(a);
+          } else if (pt.c) {
+            // 服务端下发的颜色 token（ok = 绿 / bad = 红）：只上色，色值归主题
+            var cs = document.createElement('span');
+            cs.className = 'qqq-act-hl ' + (pt.c === 'ok' ? 'qqq-act-hl-ok' : 'qqq-act-hl-bad');
+            cs.textContent = txt;
+            el.appendChild(cs);
           } else {
             el.appendChild(document.createTextNode(txt));
           }

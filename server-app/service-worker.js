@@ -2,7 +2,7 @@
 
 // 变更日志已归档：do/change-log/sw-changelog.md（v333 … v1415）。改 server-app 任意 js/css 时把下一行版本号 +1。
 
-const CACHE_NAME = 'qqq-shell-v1470';
+const CACHE_NAME = 'qqq-shell-v1474';
 
 const PRECACHE_URLS = [
 
@@ -43,6 +43,8 @@ const PRECACHE_URLS = [
 	'./core/activity-strip.js',
 	// D 线兑换卡片（整窗居中 · 用户级；v1469）
 	'./core/dline-card.js',
+	// 年龄申报卡片（整窗居中 · 用户级；v1472）
+	'./core/age-card.js',
 
   './core/shell-rpc.js',
 

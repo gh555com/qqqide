@@ -18,9 +18,23 @@
 //   拿到完整响应即清，每层楼开头复位；用户 Stop 在每次等待后立即生效。
 // ═══ 年龄申报（未成年人模式，2026-12-30）═══
 // 服务端对带 X-AgeUI:1 的客户端启用 428 NEED_AGE_DECLARE（未申报时）。
-// 这里弹本机对话框问一次「是否已满 18 周岁」→ POST /api/v3/me/age 落库（只存一位布尔）。
-// 返回 true = 已申报，调用方原样重试请求；false = 用户取消 / 宿主无对话框能力。
+// ① 主窗口年龄卡片（core/age-card.js · qd 卡片居中）：单击「是/否」即提交（submit 回调 = AiGateway.ageDeclare，
+//    只存一位布尔），第二张卡片显示结果；返回 true = 已申报，调用方原样重试请求；false = 未完成 / 宿主无卡片能力。
+// ② 回退：老主窗口没有 qqqAgeCard 时，走本机原生对话框（保证老壳仍可用）。
 async function _ageDeclareAsk() {
+    function submit(adult) {
+        if (typeof AiGateway !== 'undefined' && AiGateway.ageDeclare) {
+            return AiGateway.ageDeclare(adult);
+        }
+        return false;
+    }
+    try {
+        var pw = parent && parent.window;
+        if (pw && pw.qqqAgeCard && typeof pw.qqqAgeCard.ask === 'function') {
+            var ok = await pw.qqqAgeCard.ask(submit);
+            return !!ok;
+        }
+    } catch (_) { }
     var br = null;
     try { br = parent.window.qqqideBridge; } catch (_) { br = null; }
     if (!br || !br.dialog || typeof br.dialog.message !== 'function') return false;
@@ -37,9 +51,7 @@ async function _ageDeclareAsk() {
     });
     if (!r || (r.response !== 0 && r.response !== 1)) return false;
     try {
-        if (typeof AiGateway !== 'undefined' && AiGateway.ageDeclare) {
-            return await AiGateway.ageDeclare(r.response === 0);
-        }
+        return !!(await submit(r.response === 0));
     } catch (_) { }
     return false;
 }
@@ -469,6 +481,7 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
     var _keyRotations = 0;
     var _lineSwitches = 0;
     var _ttfbAccum = 0;
+    var _dBusyTried = 0;  // D 线并发满（429 D_BUSY）只补一次重试（禁落入通用 429 退避风暴）
     for (var retry = 0; retry <= MAX_RETRIES; retry++) {
         // ★ Stop 守卫：_stopCtrl 已 abort → 立即退出（替代散落 _floorKilled）
         if (self._stopCtrl.signal.aborted) { clearTimeout(_fetchDeadline); return null; }
@@ -617,6 +630,38 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
                     if (self._stopCtrl.signal.aborted) { clearTimeout(_fetchDeadline); return null; }
                     retry = -1;
                     continue;
+                }
+                // ★ 未成年人模式每日上限（429 MINOR_TIME_LIMIT）：楼层终态（禁换 key、禁重试）
+                //   —— 服务端 aiAgeGate 返回该码；不拦就会被下面当成限流换 key / 退避重试
+                if (resp.status === 429 && _json && _json.code === 'MINOR_TIME_LIMIT') {
+                    self._lastGatewayError = 429;
+                    self._sendTerminated = true;
+                    self._exitReason = 'minor_time_limit';
+                    self._lastGatewayMessage = _qq('ai.age.minorTimeLimit', '未成年人模式每日累计使用已达 2 小时，请明日再试');
+                    clearTimeout(_fetchDeadline);
+                    _gwEndWait(self);
+                    return null;
+                }
+                // ★ D 线并发满（429 D_BUSY）：只在服务端排队超时才会出现 → 最多补一次重试（服务端再排 ≤20s）；
+                //   第二次仍满 = 楼层终态，把服务端原文如实上屏并停止（旧：被当普通 429 → 换 key + 4 轮退避 × 60s
+                //   排队 = 最坏 5 分钟静默等待，且最后只显示“请求过于频繁”）
+                if (!_isByok && resp.status === 429 && _json && _json.code === 'D_BUSY') {
+                    if (_dBusyTried < 1) {
+                        _dBusyTried++;
+                        retry = -1;  // 不耗常规重试预算
+                        self._log('  gateway 429 D_BUSY → retry once');
+                        if (typeof self._writeFileLog === 'function') self._writeFileLog('↻ GW 429 D_BUSY retry-once floor=' + (self._ctx ? self._ctx.totalFloors : '?'));
+                        if (self._stopCtrl.signal.aborted) { clearTimeout(_fetchDeadline); return null; }
+                        continue;
+                    }
+                    self._lastGatewayError = 429;
+                    self._lastHttpStatus = 429;
+                    self._exitReason = 'd_busy';
+                    self._sendTerminated = true;
+                    self._lastGatewayMessage = _serverMsg || _qq('ai.gw.tooFrequent', '请求过于频繁，请稍后再试');
+                    clearTimeout(_fetchDeadline);
+                    _gwEndWait(self);
+                    return null;
                 }
                 // ★ 429 限流：先换 key slot（0 → 1，与 402 同一套机制），换到就重来；
                 //   两把都在限流 → 落入下方普通退避重试（自带密钥无 slot 可换 → 直接退避）

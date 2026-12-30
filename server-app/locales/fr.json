@@ -710,7 +710,8 @@
     },
     "ai": {
         "age": {
-            "needDeclare": "Avant d'utiliser les fonctions génératives pour la première fois, veuillez déclarer si vous avez 18 ans ou plus"
+            "needDeclare": "Avant d'utiliser les fonctions génératives pour la première fois, veuillez déclarer si vous avez 18 ans ou plus",
+            "minorTimeLimit": "Mode mineur : la limite quotidienne de 2 heures est atteinte. Veuillez réessayer demain."
         },
         "run": {
             "stop": "Arrêter",
@@ -2883,5 +2884,21 @@
     "uiZoom": {
         "qoast": "Zoom de l'interface {p}% ({k} pour réinitialiser)",
         "hotkeys": "{m}= Agrandir · {m}- Réduire · {m}0 Réinitialiser"
+    },
+    "age": {
+        "title": "Confirmation de l'âge",
+        "lead": "Conformément aux « Mesures provisoires pour la gestion des services d'IA générative », à la norme nationale GB/T 45654-2025 « Cybersécurité — Exigences de sécurité de base pour les services d'IA générative » et aux exigences du Bureau de l'administration du cyberespace de la province du Sichuan, nous devons confirmer que vous avez 18 ans ou plus avant la première utilisation du service d'IA générative.",
+        "question": "Avez-vous 18 ans ou plus ?",
+        "yes": "Oui · 18 ans ou plus",
+        "no": "Non · moins de 18 ans",
+        "adultTitle": "18 ans ou plus",
+        "adultBody": "Vous avez choisi « Oui » : vous avez 18 ans ou plus. Le service sera fourni en mode standard.",
+        "minorTitle": "Mode mineur",
+        "minorBody": "Vous avez choisi « Non » : vous avez moins de 18 ans. Le service passera en mode mineur avec les restrictions suivantes :",
+        "minorLimit1": "Pas de fonctions payantes : l'échange de codes d'activation et de justificatifs de parrainage est suspendu ;",
+        "minorLimit2": "Utilisation cumulée limitée à 2 heures par jour ; la génération s'arrête pour la journée et reprend le lendemain.",
+        "contact": "Pour modifier cette information, contactez info@gh555.com ou +86 19232854249.",
+        "submitting": "Envoi…",
+        "fail": "Échec de l'envoi. Veuillez réessayer."
     }
 }

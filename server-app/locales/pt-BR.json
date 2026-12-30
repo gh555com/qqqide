@@ -710,7 +710,8 @@
     },
     "ai": {
         "age": {
-            "needDeclare": "Antes de usar recursos generativos pela primeira vez, declare se você tem 18 anos ou mais"
+            "needDeclare": "Antes de usar recursos generativos pela primeira vez, declare se você tem 18 anos ou mais",
+            "minorTimeLimit": "Modo menor de idade: o limite diário de 2 horas foi atingido. Tente novamente amanhã."
         },
         "run": {
             "stop": "Parar",
@@ -2883,5 +2884,21 @@
     "uiZoom": {
         "qoast": "Zoom da interface {p}% ({k} para redefinir)",
         "hotkeys": "{m}= Aumentar · {m}- Diminuir · {m}0 Redefinir"
+    },
+    "age": {
+        "title": "Confirmação de idade",
+        "lead": "De acordo com as «Medidas Provisórias para a Administração de Serviços de IA Generativa», a norma nacional GB/T 45654-2025 «Cibersegurança — Requisitos básicos de segurança para serviços de IA generativa» e as exigências do Departamento de Administração do Ciberespaço da Província de Sichuan, precisamos confirmar se você tem 18 anos ou mais antes do primeiro uso do serviço de IA generativa.",
+        "question": "Você tem 18 anos ou mais?",
+        "yes": "Sim · 18 anos ou mais",
+        "no": "Não · menos de 18 anos",
+        "adultTitle": "18 anos ou mais",
+        "adultBody": "Você escolheu \"Sim\", ou seja, tem 18 anos ou mais. O serviço será oferecido no modo padrão.",
+        "minorTitle": "Modo menor de idade",
+        "minorBody": "Você escolheu \"Não\", ou seja, tem menos de 18 anos. O serviço entrará no modo menor de idade com as seguintes restrições:",
+        "minorLimit1": "Sem recursos pagos: o resgate de códigos de ativação e comprovantes de patrocínio fica suspenso;",
+        "minorLimit2": "Uso acumulado de 2 horas por dia; ao atingir o limite, a geração pausa no dia e retoma no dia seguinte.",
+        "contact": "Para alterar esta informação, contate info@gh555.com ou +86 19232854249.",
+        "submitting": "Enviando…",
+        "fail": "Falha no envio. Tente novamente."
     }
 }

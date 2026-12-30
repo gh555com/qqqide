@@ -710,7 +710,8 @@
     },
     "ai": {
         "age": {
-            "needDeclare": "Vor der ersten Nutzung generativer Funktionen müssen Sie angeben, ob Sie mindestens 18 Jahre alt sind"
+            "needDeclare": "Vor der ersten Nutzung generativer Funktionen müssen Sie angeben, ob Sie mindestens 18 Jahre alt sind",
+            "minorTimeLimit": "Im Minderjährigenmodus ist das Tageslimit von 2 Stunden erreicht. Bitte morgen erneut versuchen."
         },
         "run": {
             "stop": "Beenden",
@@ -2883,5 +2884,21 @@
     "uiZoom": {
         "qoast": "Benutzeroberflächen-Zoom {p}% ({k} zum Zurücksetzen)",
         "hotkeys": "{m}= Vergrößern · {m}- Verkleinern · {m}0 Zurücksetzen"
+    },
+    "age": {
+        "title": "Altersbestätigung",
+        "lead": "Nach den „Vorläufigen Maßnahmen zur Verwaltung generativer KI-Dienste“, der nationalen Norm GB/T 45654-2025 „Cybersicherheitstechnik – Grundlegende Sicherheitsanforderungen für generative KI-Dienste“ und den Vorgaben der Cyberspace-Behörde der Provinz Sichuan müssen wir vor der ersten Nutzung des generativen KI-Dienstes bestätigen, ob Sie mindestens 18 Jahre alt sind.",
+        "question": "Sind Sie mindestens 18 Jahre alt?",
+        "yes": "Ja · mindestens 18 Jahre",
+        "no": "Nein · unter 18 Jahre",
+        "adultTitle": "Mindestens 18 Jahre",
+        "adultBody": "Sie haben „Ja“ gewählt – Sie sind mindestens 18 Jahre alt. Der Dienst wird im Standardmodus bereitgestellt.",
+        "minorTitle": "Minderjährigenmodus",
+        "minorBody": "Sie haben „Nein“ gewählt – Sie sind unter 18 Jahre alt. Der Dienst wechselt in den Minderjährigenmodus mit folgenden Einschränkungen:",
+        "minorLimit1": "Keine kostenpflichtigen Funktionen: Aktivierungscodes und Sponsorennachweise können nicht eingelöst werden;",
+        "minorLimit2": "Maximal 2 Stunden Nutzung pro Tag; danach wird die Generierung für diesen Tag pausiert und am nächsten Tag fortgesetzt.",
+        "contact": "Um diese Angabe zu ändern, kontaktieren Sie info@gh555.com oder +86 19232854249.",
+        "submitting": "Wird übermittelt…",
+        "fail": "Übermittlung fehlgeschlagen. Bitte erneut versuchen."
     }
 }

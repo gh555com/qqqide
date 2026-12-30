@@ -710,7 +710,8 @@
     },
     "ai": {
         "age": {
-            "needDeclare": "Trước khi dùng tính năng tạo sinh lần đầu, vui lòng khai báo bạn đã đủ 18 tuổi hay chưa"
+            "needDeclare": "Trước khi dùng tính năng tạo sinh lần đầu, vui lòng khai báo bạn đã đủ 18 tuổi hay chưa",
+            "minorTimeLimit": "Chế độ vị thành niên đã đạt giới hạn 2 giờ mỗi ngày. Vui lòng thử lại vào ngày mai."
         },
         "run": {
             "stop": "Dừng",
@@ -2883,5 +2884,21 @@
     "uiZoom": {
         "qoast": "Thu phóng giao diện {p}% ({k} để đặt lại)",
         "hotkeys": "{m}= Phóng to · {m}- Thu nhỏ · {m}0 Đặt lại"
+    },
+    "age": {
+        "title": "Xác nhận độ tuổi",
+        "lead": "Theo 《Biện pháp tạm thời về quản lý dịch vụ trí tuệ nhân tạo tạo sinh》, tiêu chuẩn quốc gia GB/T 45654-2025 《An toàn an ninh mạng — Yêu cầu an toàn cơ bản đối với dịch vụ trí tuệ nhân tạo tạo sinh》 và yêu cầu của Văn phòng Thông tin Internet tỉnh Tứ Xuyên, trước khi dùng dịch vụ AI tạo sinh lần đầu cần xác nhận người dùng đã đủ 18 tuổi hay chưa.",
+        "question": "Bạn đã đủ 18 tuổi chưa?",
+        "yes": "Có · Đủ 18 tuổi",
+        "no": "Không · Chưa đủ 18 tuổi",
+        "adultTitle": "Đủ 18 tuổi",
+        "adultBody": "Bạn đã chọn \"Có\", nghĩa là bạn đã đủ 18 tuổi. Dịch vụ sẽ được cung cấp ở chế độ tiêu chuẩn.",
+        "minorTitle": "Chế độ vị thành niên",
+        "minorBody": "Bạn đã chọn \"Không\", nghĩa là bạn chưa đủ 18 tuổi. Dịch vụ sẽ chuyển sang chế độ vị thành niên với các giới hạn sau:",
+        "minorLimit1": "Không mở tính năng trả phí: tạm dừng đổi mã kích hoạt và chứng nhận tài trợ;",
+        "minorLimit2": "Tổng thời gian sử dụng 2 giờ mỗi ngày; khi đạt giới hạn sẽ tạm dừng tạo nội dung trong ngày và tự động tiếp tục vào hôm sau.",
+        "contact": "Để thay đổi thông tin này, vui lòng liên hệ info@gh555.com hoặc +86 19232854249.",
+        "submitting": "Đang gửi…",
+        "fail": "Gửi thất bại. Vui lòng thử lại."
     }
 }

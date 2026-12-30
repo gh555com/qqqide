@@ -8,10 +8,11 @@
 
 // ═══ 视觉预分析：图像 → 文本 ═══
 // 并行分析所有图片，MD5 缓存
-// 返回 [{id, description, cached}] — 失败图片静默跳过
+// 返回成功的 [{id, description, cached}]；失败的进 self._visionFailed [{id, error}]（由调用方如实告知用户，禁静默）
 AgentLoop.prototype._analyzeImages = async function (images, token, userContent) {
     var self = this;
     var results = [];
+    self._visionFailed = [];
 
     // 构造视觉 prompt：把用户问题原文带上，做针对性识别
     var visionPrompt = '';
@@ -35,17 +36,19 @@ AgentLoop.prototype._analyzeImages = async function (images, token, userContent)
         var cached = self._visionCache.get(hash);
         if (cached) {
             self._log('  ✓ vision #' + img.id + ' cached (' + hash.slice(0, 8) + ')');
-            return { id: img.id, description: cached.description, cached: true };
+            return { id: img.id, description: cached.description, cached: true, error: '' };
         }
         try {
-            var desc = await self._callVision(img.base64, token, visionPrompt, userContent);
+            var _fail = {};
+            var desc = await self._callVision(img.base64, token, visionPrompt, userContent, _fail);
             if (desc) {
                 self._visionCache.set(hash, { description: desc, ts: Date.now() });
+                return { id: img.id, description: desc, cached: false, error: '' };
             }
-            return { id: img.id, description: desc, cached: false };
+            return { id: img.id, description: null, cached: false, error: _fail.error || '' };
         } catch (err) {
             self._log('  ✗ vision #' + img.id + ' failed: ' + (err.message || err));
-            return { id: img.id, description: null, cached: false };
+            return { id: img.id, description: null, cached: false, error: (err && err.message) || String(err) };
         }
     };
 
@@ -56,15 +59,18 @@ AgentLoop.prototype._analyzeImages = async function (images, token, userContent)
         if (r.description) {
             results.push({ id: r.id, description: r.description, cached: r.cached });
         } else {
-            self._log('  ⚠ vision #' + r.id + ' skipped (no description)');
+            var _verr = r.error || '';
+            self._visionFailed.push({ id: r.id, error: _verr });
+            self._log('  ⚠ vision #' + r.id + ' failed' + (_verr ? ': ' + _verr : ' (no description)'));
         }
     }
     return results;
 };
 
 // ---- 调用 /api/v3/ai/vision（经 AiGateway 统一代理）----
-AgentLoop.prototype._callVision = async function (base64, token, prompt, userContent) {
+AgentLoop.prototype._callVision = async function (base64, token, prompt, userContent, failInfo) {
     var self = this;
+    var _fail = function (msg) { if (failInfo) failInfo.error = String(msg || ''); };
 
     // signal 取「本楼层真理源」`_stopCtrl`——agent-loop `send()` 每层楼创建、已前移至贴图
     // 预分析之前（2026-10-14）：预分析取到的恒为本楼层干净信号，不再被上一楼层残留的
@@ -98,7 +104,7 @@ AgentLoop.prototype._callVision = async function (base64, token, prompt, userCon
             self._log('  \u2713 vision \u8d70\u4f60\u7684\u6a21\u578b (' + _vr.model + ', ' + (_vr.route || 'direct') + ', 0 ge)');
             return _vr.text;
         }
-        if (_vr && _vr.error === 'aborted') { self._log('  \u26a0 vision \u5df2\u88ab\u505c\u6b62'); return null; }
+        if (_vr && _vr.error === 'aborted') { self._log('  \u26a0 vision \u5df2\u88ab\u505c\u6b62'); _fail('已停止'); return null; }
         self._log('  \u26a0 vision \u4f60\u7684\u6a21\u578b\u5931\u8d25 \u2192 \u56de\u843d\u4e91\u7aef: ' + ((_vr && _vr.error) || 'unknown'));
     } else {
         // voff：贴图预分析「根本没尝试」你的模型（未勾选 / 未启用 / cfg 尚未加载完）。
@@ -109,6 +115,7 @@ AgentLoop.prototype._callVision = async function (base64, token, prompt, userCon
     // ═══ Step 1: 云端提交（未勾选 / 你的模型本次失败才到这里；经 AiGateway） ═══
     if (typeof AiGateway === 'undefined' || !AiGateway.visionSubmit) {
         self._log('  ✗ vision: AiGateway not available');
+        _fail('视觉服务不可用');
         return null;
     }
 
@@ -127,6 +134,7 @@ AgentLoop.prototype._callVision = async function (base64, token, prompt, userCon
     var result = await AiGateway.visionSubmit(base64, token, submitOpts);
     if (!result) {
         self._log('  ✗ vision submit failed');
+        _fail('视觉服务暂不可用');
         return null;
     }
 
@@ -142,6 +150,7 @@ AgentLoop.prototype._callVision = async function (base64, token, prompt, userCon
 
     if (!result.task_id) {
         self._log('  ✗ vision: no task_id');
+        _fail('视觉服务返回异常');
         return null;
     }
 
@@ -161,9 +170,11 @@ AgentLoop.prototype._callVision = async function (base64, token, prompt, userCon
     // 服务端终态错误：如实透传原因（如「视觉服务暂不可用」），不再折叠成 poll failed
     if (pollResult && pollResult.error) {
         self._log('  ✗ vision error: ' + pollResult.error);
+        _fail(pollResult.error);
         return null;
     }
 
     self._log('  ✗ vision poll failed');
+    _fail('视觉分析超时');
     return null;
 };

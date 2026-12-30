@@ -710,7 +710,8 @@
     },
     "ai": {
         "age": {
-            "needDeclare": "Before using generative features for the first time, please declare whether you are 18 or older"
+            "needDeclare": "Before using generative features for the first time, please declare whether you are 18 or older",
+            "minorTimeLimit": "Minor Mode: the daily limit of 2 hours has been reached. Please try again tomorrow."
         },
         "run": {
             "stop": "Stop",
@@ -2883,5 +2884,21 @@
     "uiZoom": {
         "qoast": "UI zoom {p}% ({k} to reset)",
         "hotkeys": "{m}= Zoom in · {m}- Zoom out · {m}0 Reset"
+    },
+    "age": {
+        "title": "Age Confirmation",
+        "lead": "Under the Interim Measures for the Management of Generative Artificial Intelligence Services, the national standard GB/T 45654-2025 Cybersecurity Technology — Basic Security Requirements for Generative Artificial Intelligence Services, and the requirements of the Sichuan Provincial Cyberspace Administration, we must confirm that you are 18 or older before you first use the generative AI service.",
+        "question": "Are you 18 or older?",
+        "yes": "Yes · 18 or older",
+        "no": "No · Under 18",
+        "adultTitle": "18 or Older",
+        "adultBody": "You selected “Yes”, which means you are 18 or older. This service will be provided to you in standard mode.",
+        "minorTitle": "Minor Mode",
+        "minorBody": "You selected “No”, which means you are under 18. This service will enter Minor Mode with the following restrictions:",
+        "minorLimit1": "No paid features: redeeming activation codes or sponsor vouchers is suspended;",
+        "minorLimit2": "Cumulative use is limited to 2 hours per day; generation pauses for the rest of the day and resumes the next day.",
+        "contact": "To change this information, contact info@gh555.com or +86 19232854249.",
+        "submitting": "Submitting…",
+        "fail": "Submission failed. Please try again."
     }
 }

@@ -44,7 +44,8 @@ AgentLoop.prototype._processBillingEvent = function (parsed) {
                 prompt_tokens: parsed.usage.prompt_tokens || 0,
                 completion_tokens: parsed.usage.completion_tokens || 0,
                 cached_tokens: parsed.usage.cached_tokens || 0,
-                non_cached_tokens: parsed.usage.non_cached_tokens || 0
+                non_cached_tokens: parsed.usage.non_cached_tokens || 0,
+                reasoning_tokens: (typeof parsed.usage.reasoning_tokens === 'number') ? parsed.usage.reasoning_tokens : undefined
             };
         }
     } else {
@@ -59,7 +60,8 @@ AgentLoop.prototype._processBillingEvent = function (parsed) {
                 prompt_tokens: parsed.usage.prompt_tokens || 0,
                 completion_tokens: parsed.usage.completion_tokens || 0,
                 cached_tokens: parsed.usage.cached_tokens || 0,
-                non_cached_tokens: parsed.usage.non_cached_tokens || 0
+                non_cached_tokens: parsed.usage.non_cached_tokens || 0,
+                reasoning_tokens: (typeof parsed.usage.reasoning_tokens === 'number') ? parsed.usage.reasoning_tokens : undefined
             } : null,
             freeWindow: parsed.free_window || false,
             requestId: parsed.request_id || '',

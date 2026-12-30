@@ -645,6 +645,15 @@ var AgentLoop = (function () {
                 }
                 visionText = '\n\n━━━ VISION ANALYSIS RESULTS (already completed, DO NOT call analyze_image again) ━━━\n' + parts.join('\n\n') + '\n━━━ END VISION RESULTS ━━━\n[person_identity field above identifies who is in the image. Use it.\n IF user asked for background removal: call remove_background ONCE using the PASTED IMAGES path. DO NOT write Python/image-processing code.]';
             }
+            // ★ 没看见的图 = 必须如实告知：把失败原因拼进视觉段，由模型明确告诉用户（禁静默跳过 → 用户以为图被看过）
+            if (self._visionFailed && self._visionFailed.length > 0) {
+                var _vFailParts = [];
+                for (var _vfi = 0; _vfi < self._visionFailed.length; _vfi++) {
+                    _vFailParts.push('[图#' + self._visionFailed[_vfi].id + ' 视觉分析失败]: ' + (self._visionFailed[_vfi].error || '未知原因'));
+                }
+                visionText += '\n\n━━━ VISION ANALYSIS FAILED (these images could NOT be seen) ━━━\n' + _vFailParts.join('\n') + '\n━━━ END VISION FAILED ━━━\nTell the user plainly which image(s) could not be analyzed and the reason; do NOT guess their content. If the cause looks transient (busy / timeout), say it can be retried.';
+                self._log('⚠ vision failed: ' + self._visionFailed.length + ' image(s) — ' + _vFailParts.join(' | '));
+            }
             // 视觉计费计入本轮 → 建 house（含缓存命中 0 费用）
             if (visionResults.length > 0) {
                 var _visionMs = Math.round(performance.now() - _visionStart);

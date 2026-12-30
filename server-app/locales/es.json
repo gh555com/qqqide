@@ -710,7 +710,8 @@
     },
     "ai": {
         "age": {
-            "needDeclare": "Antes de usar funciones generativas por primera vez, declara si tienes 18 años o más"
+            "needDeclare": "Antes de usar funciones generativas por primera vez, declara si tienes 18 años o más",
+            "minorTimeLimit": "Modo menor de edad: se alcanzó el límite diario de 2 horas. Inténtalo de nuevo mañana."
         },
         "run": {
             "stop": "Detener",
@@ -2883,5 +2884,21 @@
     "uiZoom": {
         "qoast": "Zoom de interfaz {p}% ({k} para restablecer)",
         "hotkeys": "{m}= Aumentar · {m}- Reducir · {m}0 Restablecer"
+    },
+    "age": {
+        "title": "Confirmación de edad",
+        "lead": "De acuerdo con las «Medidas provisionales para la administración de servicios de IA generativa», la norma nacional GB/T 45654-2025 «Ciberseguridad — Requisitos básicos de seguridad para servicios de IA generativa» y los requisitos de la Oficina de Administración del Ciberespacio de la provincia de Sichuan, debemos confirmar que tienes 18 años o más antes de usar por primera vez el servicio de IA generativa.",
+        "question": "¿Tienes 18 años o más?",
+        "yes": "Sí · 18 años o más",
+        "no": "No · menos de 18 años",
+        "adultTitle": "18 años o más",
+        "adultBody": "Elegiste «Sí», lo que indica que tienes 18 años o más. El servicio se prestará en modo estándar.",
+        "minorTitle": "Modo menor de edad",
+        "minorBody": "Elegiste «No», lo que indica que tienes menos de 18 años. El servicio pasará a modo menor de edad con las siguientes restricciones:",
+        "minorLimit1": "Sin funciones de pago: se suspende el canje de códigos de activación y comprobantes de patrocinio;",
+        "minorLimit2": "Uso acumulado de 2 horas al día; al alcanzarlo, la generación se pausa ese día y se reanuda al siguiente.",
+        "contact": "Para cambiar esta información, contacta con info@gh555.com o +86 19232854249.",
+        "submitting": "Enviando…",
+        "fail": "Error al enviar. Inténtalo de nuevo."
     }
 }
