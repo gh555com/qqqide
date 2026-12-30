@@ -549,6 +549,8 @@ function _unloadQuest() {
     renderTabs();
     // ★ 回到空白草稿 → 重判任务卡可见性（卡已全部移除）
     try { if (window.qqqTaskPane) window.qqqTaskPane.refresh(); } catch (_) { }
+    // ★ 可见内容换成草稿（旧卡已隐藏/驱逐）→ 小搜索重算
+    try { if (typeof window._panelSearchRefresh === 'function') window._panelSearchRefresh(); } catch (_sr) { }
 }
 
 async function deleteQuest(id) {

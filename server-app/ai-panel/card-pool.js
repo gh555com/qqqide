@@ -321,6 +321,9 @@ var CardPool = (function () {
       container.scrollTop = card._scrollTop || 0;
     }
 
+    // ★ 可见内容换了（切任务）→ 小搜索在新卡上重算（旧 marks 属于上一个任务的 DOM）
+    try { if (typeof window._panelSearchRefresh === 'function') window._panelSearchRefresh(); } catch (_sr) { }
+
     return card;
   };
 
@@ -411,6 +414,13 @@ var CardPool = (function () {
       // 防御：标记 card 为已尝试加载，避免 switchTo 死循环重试
       card.totalFloors = -1;
     }
+    // ★ 活跃卡内容刚重建（跨面板 floor-completed / floorCap 调整 / 陈旧卡重载）→ 小搜索重算。
+    //   隐藏卡不动：切到它时由 switchTo 末尾统一重算。
+    try {
+      if (this._activeId === card.id && card.dom && card.dom.style.display !== 'none' && typeof window._panelSearchRefresh === 'function') {
+        window._panelSearchRefresh();
+      }
+    } catch (_sr) { }
   };
 
   // ═══════════════════════════════════════════════════════════════

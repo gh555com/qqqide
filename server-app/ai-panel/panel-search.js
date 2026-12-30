@@ -38,14 +38,23 @@
         $searchInput.style.height = nh + 'px';
     }
 
+    // ★ 搜索根 = 当前可见的那张卡；没有可见卡（草稿态 / 任务已卸载）才回退 $messages。
+    //   $messages 里还留着池里其它任务的隐藏卡（display:none，最多 10 张）——它们不是「面板内」，
+    //   靠 _draftRoot 过滤掉：否则命中的全是看不见的旧任务（计数虚高、高亮永远不显）。
+    function _searchRoot() {
+        var card = cardPool ? cardPool.getActive() : null;
+        if (card && card._contentWrap && card.dom && card.dom.style.display !== 'none') return card._contentWrap;
+        return $messages;
+    }
+
     function _doSearch(text) {
         _clearMarks();
         if (!text || text.length < 1) { _updateNav(); return; }
         // Normalize CRLF → LF (Windows clipboard paste has \r\n, DOM text has \n)
         text = text.replace(/\r/g, '');
         _searchText = text;
-        var card = cardPool ? cardPool.getActive() : null;
-        var root = card && card._contentWrap ? card._contentWrap : $messages;
+        var root = _searchRoot();
+        var _draftRoot = root === $messages;
 
         // ── 多行搜索：用连续文本找匹配，块级元素间插 \n 再映射回各文本节点 ──
         var BLOCK_TAGS = { P:1, DIV:1, LI:1, PRE:1, H1:1, H2:1, H3:1, H4:1, H5:1, H6:1, BLOCKQUOTE:1, SECTION:1, ARTICLE:1, UL:1, OL:1, TABLE:1, TR:1, HR:1, BR:1 };
@@ -61,6 +70,7 @@
             var node = walker.currentNode;
             if (!node.textContent) continue;
             if (node.parentElement && node.parentElement.closest('#search-bar')) continue;
+            if (_draftRoot && node.parentElement && node.parentElement.closest('.card')) continue;
             if (node.parentElement && node.parentElement.closest('.msg-ai-clock')) continue;
             if (!_hlApi) {
                 if (node.parentElement && node.parentElement.closest('.search-mark')) continue;
@@ -141,6 +151,15 @@
         _scrollToActive();
         _refreshSearchMarks();
     }
+
+    // ★ 可见内容换了（切任务 / 卡重建 / 回草稿）→ 用当前查询词在新 DOM 上重算。
+    //   旧实现只在 input/Enter 里算：_marks 是上一个任务 DOM 的 Range，切完任务计数照旧、高亮不显。
+    window._panelSearchRefresh = function () {
+        if (!$searchBar.classList.contains('show')) return;
+        var _q = $searchInput.value;
+        if (!_q) return;
+        _doSearch(_q);
+    };
 
     function _updateNav() {
         if (_marks.length === 0) { $searchNav.textContent = _searchText ? _qq('ai.search.noMatch', '无匹配') : ''; }

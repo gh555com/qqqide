@@ -134,6 +134,8 @@ function _reapplyFloorCap() {
             })(card, _cont, _st, qid);
         }
     }
+    // ★ 裁剪分支删了楼层 DOM（重载分支由 _loadCardData 末尾自会重算）→ 小搜索重算
+    try { if (typeof window._panelSearchRefresh === 'function') window._panelSearchRefresh(); } catch (_sr) { }
 }
 
 // 初始化工作空间
