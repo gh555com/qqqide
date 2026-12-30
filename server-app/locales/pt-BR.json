@@ -702,10 +702,16 @@
             "fbTotal": "Valor gratuito",
             "fbMint": "Recebido",
             "fbSaved": "Economizado",
-            "fbNonAi": "Trocar privilégios"
+            "fbNonAi": "Trocar privilégios",
+            "spend": "Gasto",
+            "spendAi": "Consumo IA",
+            "spendCard": "Cartão"
         }
     },
     "ai": {
+        "age": {
+            "needDeclare": "Antes de usar recursos generativos pela primeira vez, declare se você tem 18 anos ou mais"
+        },
         "run": {
             "stop": "Parar",
             "stopping": "Parando…",
@@ -985,11 +991,14 @@
             "testNeedFill": "Preencha o endereço e o nome do modelo primeiro (a chave de modelos locais pode ser deixada em branco)",
             "testing": "Testando…",
             "testOk": "Conexão bem-sucedida",
-            "tipOn": "API Key própria: ativada",
-            "tipOff": "API Key própria: desativada (clique para configurar)",
+            "tipOn": "Sua chave de API: ativada nesta tarefa (clique = desativar · clique direito = configurações)",
+            "tipOff": "Sua chave de API: desativada nesta tarefa (clique = ativar · clique direito = configurações)",
+            "tipNone": "Sua chave de API: não configurada (clique = configurar)",
+            "onState": "Ativada nesta tarefa",
             "title": "API Key própria",
             "subtitle": "Configure seu próprio endpoint de IA; as solicitações de conversa conectam-se diretamente ao seu provedor",
-            "enable": "Ativar (as conversas usam sua chave, sem cobrar ge)",
+            "enable": "Ativar nesta tarefa (o chat usa sua chave, sem taxas ge)",
+            "zScope": "“Esta tarefa”: cada tarefa tem sua própria escolha (mesma granularidade de 1/2/3 e D); URL / chave / modelo são globais.",
             "baseUrl": "Endereço da interface (compatível com OpenAI)",
             "apiKey": "API Key",
             "showKey": "Mostrar/Ocultar",
@@ -2686,7 +2695,7 @@
     },
     "squad": {
         "tipActive": "Esquadrão {sq} — Espaço+{sq} para recuperar (clique para alterar o esquadrão)",
-        "tipNone": "Esquadrão none (não recuperável) — clique para selecionar o grupo",
+        "tipNone": "Esquadrão none (não recuperável) — clique para escolher um grupo",
         "tipFull": "Nenhum esquadrão disponível (mais de 8 janelas, não recuperável) — clique para selecionar o grupo",
         "idle": "Ocioso",
         "windowN": "Janela #{n}",

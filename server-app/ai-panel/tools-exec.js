@@ -206,6 +206,8 @@ function _findBestClean(versions, tagMap) {
 // ============================================================
 
 async function executeTool(name, args, ownerAgent) {
+    // ★ AI 交互遥测：AI 工具调用计数（每次进入即计，含同楼同参缓存命中——那仍是 AI 调了一次）
+    try { if (typeof _aiVig === 'function') _aiVig({ tool: 1 }); } catch (_) { }
     // ★ Floor 级泛化 READ 缓存 — 消灭同 floor 内重搜索/重列目录死循环
     //   缓存 key = toolName + 规范化参数 JSON（剔除 null/undefined）
     //   每层楼由 agent-loop.js 复位: window._qqqToolCacheThisFloor = {}

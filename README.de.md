@@ -166,7 +166,7 @@ Neu bei der Terminologie (`floor`, `house`, `goods`, `qgs`, …)? Siehe `docs/GL
 - Offizielle Seite: <https://www.gh555.com/qd> · Downloads: <https://www.gh555.com/dl/qqqide>
 - Entwicklungsfortschritt seit 2026.05.16: <https://github.com/gh555com/qqq/discussions/7>
 - Änderungsprotokoll: <https://www.gh555.com/gaea/d/qqqide#changelog>
-- E-Mail: **ky@gh555.com** (allgemein) · **29492511@qq.com** (Sicherheit)
+- E-Mail: **info@gh555.com** (allgemein) · **29492511@qq.com** (Sicherheit)
 
 <p align="center">
 Sichuan Dream Technology Co., Ltd. · Chengdu, China

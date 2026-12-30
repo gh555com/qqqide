@@ -159,6 +159,7 @@ function _mkAiCopyBtn(el) {
             // 已复制 = 同一枚图标转绿 1.5s（不换图标：三钮恒为同一套笔触）
             btn.classList.add('copied');
             setTimeout(function () { btn.classList.remove('copied'); }, 1500);
+            try { if (typeof _aiVig === 'function') _aiVig({ copy: 1 }); } catch (_) { }
         }).catch(function () {
             var range = document.createRange();
             range.selectNodeContents(el);

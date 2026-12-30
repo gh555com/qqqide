@@ -252,7 +252,7 @@ function bootActivityStrip(boot) {
       el.setAttribute('data-cdfmt', v.fmt || 'hms');
       el.textContent = fmtLeft(v.to, v.fmt);
     } else {
-      el.textContent = String(v.v === undefined || v.v === null ? '' : v.v);
+      el.textContent = (v.v !== null && typeof v.v === 'object') ? pick(v.v, '') : String(v.v === undefined || v.v === null ? '' : v.v);
     }
     return el;
   }

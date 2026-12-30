@@ -899,7 +899,7 @@ async function executeAnalyzeImage(args, ownerAgent) {
         // 3. 取视觉结果：「你的模型」通道优先（BYOK 多模态，2026-10-14），失败如实回落云端
         //    开启条件：自带密钥已启用 + 勾选「视觉走你的模型」（自带密钥面板 Z 按钮）
         var content = '';
-        if (typeof qqqByok !== 'undefined' && qqqByok && qqqByok.visionActive && qqqByok.visionActive()) {
+        if (typeof qqqByok !== 'undefined' && qqqByok && qqqByok.visionActive && qqqByok.visionActive(ownerAgent && ownerAgent._questId)) {
             // 信号唯一源：本楼层 _stopCtrl（agent-loop 每层楼在预分析前创建）——abortController 仅兜底
             //   （agent-gateway 逐请求重建，可能带上一个请求的残留状态；2026-10-14 与贴图预分析同式）
             var _floorSig = null;
@@ -912,6 +912,7 @@ async function executeAnalyzeImage(args, ownerAgent) {
                 base64: b64,
                 mime: (mimeInfo && mimeInfo.mime) || undefined,
                 prompt: question,
+                questId: (ownerAgent && ownerAgent._questId) || '',
                 floorId: _resolveFloorId(ownerAgent),
                 signal: _floorSig || undefined
             });

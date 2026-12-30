@@ -24,6 +24,10 @@
 //   aifeed            { n, d, r, e, o, t0 }
 //                       ← 喂给 AI 的文件数 n（唯一投递管线 ai-viewport _feedToAiPanel 投递成功即计）；
 //                         d = 其中文件夹；来源拆分（⊆ n）：r = Roam 喂给 AI · e = 编辑器右键 · o = 悬浮预览层
+//   ai                { n, tool, stop, copy, img, guide, t0 }
+//                       ← AI 交互（2026-12-30）：n = 用户向 AI 发出的消息轮数（真实开楼；不含 compress/recovery）·
+//                         tool = AI 工具调用次数（executeTool 每次进入即计）· stop = 用户点停止次数 ·
+//                         copy = 复制 AI 回答次数（整条 / 代码块）· img = 图片喂给 AI 张数 · guide = 中途引导注入次数
 //
 // 语义铁律（老项目对齐）:
 //   · 全量快照不是增量上报——本地只负责累加，幂等覆盖交给服务端 UPSERT
@@ -45,7 +49,7 @@ const MAX_BIG = Number.MAX_SAFE_INTEGER;
 const FLOORS_MAX_ROOTS = 500;     // floors per-root 计数上限（root 数，防 vig.json 无界膨胀）
 
 // 模块白名单（组协议 2.3 字段矩阵）
-const MODS_SIMPLE_N = ['savor', 'savor_radio', 'paste', 'video', 'export_doc', 'export_zip', 'pure', 'byok', 'aifeed', 'free'] as const;
+const MODS_SIMPLE_N = ['savor', 'savor_radio', 'paste', 'video', 'export_doc', 'export_zip', 'pure', 'byok', 'aifeed', 'ai', 'free'] as const;
 const MOD_OPTIONAL_KEYS: Record<string, string[]> = {
   savor: ['ms'],
   savor_radio: ['ms'],
@@ -56,6 +60,8 @@ const MOD_OPTIONAL_KEYS: Record<string, string[]> = {
   byok: ['ok', 'f', 'fa', 'fn', 'fh', 'ft', 'd', 'r', 'l', 'cfg'],
   // aifeed 拆分字段（>0 才上报）：d=文件夹 / r=Roam / e=编辑器 / o=悬浮预览层
   aifeed: ['d', 'r', 'e', 'o'],
+  // ai 交互拆分字段（>0 才上报）：tool / stop / copy / img / guide
+  ai: ['tool', 'stop', 'copy', 'img', 'guide'],
 };
 
 let _vig: VigStore | null = null;
@@ -76,6 +82,7 @@ function _empty(): VigStore {
     export_zip: { n: 0, t0: 0 },
     pure: { n: 0, t0: 0 },
     aifeed: { n: 0, d: 0, r: 0, e: 0, o: 0, t0: 0 },
+    ai: { n: 0, tool: 0, stop: 0, copy: 0, img: 0, guide: 0, t0: 0 },
     card: { times: 0, count: 0 },
     cache: { hit: 0, miss: 0 },
     squad: {},

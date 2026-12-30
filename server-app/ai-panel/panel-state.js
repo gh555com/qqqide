@@ -35,6 +35,16 @@ function _panelAgent() {
     } catch (_) { }
     return null;
 }
+
+// ═══ AI 交互遥测唯一出口（vig 模块 `ai`）═══
+// 一切 AI 交互计数都经这里 → 壳层 vig 采集机（ipc qqqide:vig:bump）→ ping 搭便车上报。
+// add: {n:1} 提问轮 · {tool:1} 工具调用 · {stop:1} 停止 · {copy:1} 复制回答 · {img:N} 图片 · {guide:1} 引导
+function _aiVig(add) {
+    try {
+        var _b = (window.parent && window.parent.qqqideBridge) || window.qqqideBridge;
+        if (_b && _b.vig && typeof _b.vig.bump === 'function') _b.vig.bump('ai', add);
+    } catch (_) { }
+}
 var _qa = function () { return _panelAgent(); };
 Object.defineProperty(window, '_queuePaused', {
     get: function () { return _qa() ? _qa()._queuePaused : _queuePausedFallback; },

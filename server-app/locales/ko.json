@@ -702,10 +702,16 @@
             "fbTotal": "무료 혜택 점수",
             "fbMint": "받은 금액",
             "fbSaved": "절약한 금액",
-            "fbNonAi": "특권 교환"
+            "fbNonAi": "특권 교환",
+            "spend": "지출",
+            "spendAi": "AI 사용",
+            "spendCard": "카드 지출"
         }
     },
     "ai": {
+        "age": {
+            "needDeclare": "생성 기능을 처음 사용하기 전에 만 18세 이상인지 신고해야 합니다"
+        },
         "run": {
             "stop": "종료",
             "stopping": "종료 중…",
@@ -985,11 +991,14 @@
             "testNeedFill": "주소와 모델 이름을 먼저 입력하세요 (로컬 모델 Key는 비워둘 수 있음)",
             "testing": "테스트 중…",
             "testOk": "연결 성공",
-            "tipOn": "직접 API Key: 활성화됨",
-            "tipOff": "직접 API Key: 비활성화됨 (설정을 클릭)",
+            "tipOn": "자체 API Key: 이 작업에서 사용 중 (클릭 시 끄기 · 우클릭 시 설정)",
+            "tipOff": "자체 API Key: 이 작업에서 꺼짐 (클릭 시 켜기 · 우클릭 시 설정)",
+            "tipNone": "자체 API Key: 미설정 (클릭하여 설정)",
+            "onState": "이 작업에서 사용 중",
             "title": "직접 API Key 사용",
             "subtitle": "자체 AI 서비스 엔드포인트를 구성하여 대화 요청을 직접 서비스 제공업체로 전송합니다",
-            "enable": "활성화 (대화에 내 Key 사용, ge 비용 미포함)",
+            "enable": "이 작업에서 사용 (대화는 내 Key 사용, ge 요금 없음)",
+            "zScope": "「이 작업」: 작업마다 별도 선택(1/2/3·D와 같은 단위); 주소 / Key / 모델은 전역 설정입니다.",
             "baseUrl": "인터페이스 주소 (OpenAI 호환)",
             "apiKey": "API Key",
             "showKey": "표시/숨기기",
@@ -2686,7 +2695,7 @@
     },
     "squad": {
         "tipActive": "편대 {sq} — 스페이스+{sq}로 호출 (클릭하여 편대 변경)",
-        "tipNone": "편대 none (호출 불가) — 클릭하여 그룹 선택",
+        "tipNone": "편성 none(소환 불가) — 클릭하여 그룹 선택",
         "tipFull": "사용 가능한 편대 없음 (창이 8개 초과되어 호출 불가) — 클릭하여 그룹 선택",
         "idle": "대기 중",
         "windowN": "창 #{n}",

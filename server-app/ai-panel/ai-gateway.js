@@ -44,6 +44,7 @@
         search: '/api/v3/search/web',
         fetch: '/api/v3/fetch/webpage',
         segment: '/api/v3/ai/segment',
+        age: '/api/v3/me/age',
     };
     var _ORIGIN_RE = /^https:\/\/[A-Za-z0-9.\-]+$/;
 
@@ -323,6 +324,14 @@
             try {
                 if (window.qqqDLine && window.qqqDLine.requestOn && window.qqqDLine.requestOn()) headers['X-DLine'] = '1';
             } catch (_) { }
+            // ⚠ 年龄申报闸门（未成年人模式）：只有宿主提供本机对话框能力时才声明 X-AgeUI:1——
+            //   服务端只对这个客户端启用 428 NEED_AGE_DECLARE，老客户端直通不受影响
+            try {
+                if (parent && parent.window && parent.window.qqqideBridge && parent.window.qqqideBridge.dialog
+                    && typeof parent.window.qqqideBridge.dialog.message === 'function') {
+                    headers['X-AgeUI'] = '1';
+                }
+            } catch (_) { }
 
             return _fetchWithTimeout(url, {
                 method: 'POST',
@@ -330,6 +339,25 @@
                 body: JSON.stringify(body),
                 signal: opts.signal || null,
             }, _CHAT_TIMEOUT);
+        },
+
+        // ──────────────────────────────────────────────
+        // 年龄申报（未成年人模式）：POST /api/v3/me/age {"adult":true|false}
+        // 只存「是否已满 18 周岁」一位布尔（服务端 doers.is_minor）——不收集出生日期/证件号
+        // ──────────────────────────────────────────────
+        ageDeclare: async function (adult) {
+            var _tk = _getToken();
+            if (!_tk) return false;
+            var _u = _URLS.agePrimary ||
+                String(_URLS.chatPrimary || '').replace('/api/v3/ai/chat', '/api/v3/me/age');
+            try {
+                var _r = await _fetchWithTimeout(_u, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + _tk },
+                    body: JSON.stringify({ adult: !!adult }),
+                }, 15000);
+                return !!(_r && _r.ok);
+            } catch (_) { return false; }
         },
 
         // ──────────────────────────────────────────────

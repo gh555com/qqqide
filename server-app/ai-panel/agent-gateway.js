@@ -16,6 +16,34 @@
 //   「等待」处理：每 2.5s 原样重试，不消耗 retry / 线路切换预算（也不弹线路切换提示）；
 //   窗口耗尽 → 落回原有终态（该报错报错）。窗口锚 = ag._gwRestartSince（跨 agent-loop 重试共享），
 //   拿到完整响应即清，每层楼开头复位；用户 Stop 在每次等待后立即生效。
+// ═══ 年龄申报（未成年人模式，2026-12-30）═══
+// 服务端对带 X-AgeUI:1 的客户端启用 428 NEED_AGE_DECLARE（未申报时）。
+// 这里弹本机对话框问一次「是否已满 18 周岁」→ POST /api/v3/me/age 落库（只存一位布尔）。
+// 返回 true = 已申报，调用方原样重试请求；false = 用户取消 / 宿主无对话框能力。
+async function _ageDeclareAsk() {
+    var br = null;
+    try { br = parent.window.qqqideBridge; } catch (_) { br = null; }
+    if (!br || !br.dialog || typeof br.dialog.message !== 'function') return false;
+    var r = await br.dialog.message({
+        type: 'question',
+        buttons: ['已满 18 周岁', '未满 18 周岁', '取消'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+        title: '年龄申报',
+        message: '您是否已满 18 周岁？',
+        detail: '首次使用生成式功能需申报年龄，仅用于未成年人模式判定；不收集出生日期、身份证件号码。\n'
+            + '未满 18 周岁将进入未成年人模式：不开放付费，每日累计使用 2 小时。'
+    });
+    if (!r || (r.response !== 0 && r.response !== 1)) return false;
+    try {
+        if (typeof AiGateway !== 'undefined' && AiGateway.ageDeclare) {
+            return await AiGateway.ageDeclare(r.response === 0);
+        }
+    } catch (_) { }
+    return false;
+}
+
 var GW_RESTART_TOLERANCE_MS = 40000;
 var GW_RESTART_RETRY_MS = 2500;
 
@@ -300,7 +328,7 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
 
     // ★ 自带 API Key 通道（byok.js）判定：key 轮换 / 线路切换 / 欠费换 key 均为平台专属语义，BYOK 下全部跳过
     var _isByok = false;
-    try { _isByok = !!(window.qqqByok && window.qqqByok.isActive && window.qqqByok.isActive()); } catch (_) { }
+    try { _isByok = !!(window.qqqByok && window.qqqByok.isActive && window.qqqByok.isActive(self._questId)); } catch (_) { }
 
     self.abortController = new AbortController();
 
@@ -475,7 +503,8 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
                     signal: self.abortController.signal,
                     tier: parseInt(tier.label) || 6,
                     isFallback: GATEWAY_URL === GATEWAY_URL_FALLBACK,
-                    keySlot: self._questKeySlot  // ★ quest 级固定 key，不随 URL 线路变化
+                    keySlot: self._questKeySlot,  // ★ quest 级固定 key，不随 URL 线路变化
+                    questId: self._questId        // ★ Z 按任务：BYOK 判定取本任务的选择（后台任务不受面板切任务影响）
                 });
             } else {
                 // 兜底：AiGateway 未加载（不应发生）
@@ -620,6 +649,24 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
                         continue;
                     }
                 }
+                // ★ 年龄申报（未成年人模式）：428 NEED_AGE_DECLARE → 本机对话框问一次 → POST 落库 → 原样重试
+                //   只有带 X-AgeUI:1 的新客户端会拿到 428（老客户端直通）
+                if (resp.status === 428 && _json && _json.code === 'NEED_AGE_DECLARE') {
+                    var _ageOk = false;
+                    try { _ageOk = await _ageDeclareAsk(); } catch (_) { _ageOk = false; }
+                    if (_ageOk) {
+                        retry = -1;  // 申报成功后原样重试，不耗重试预算
+                        continue;
+                    }
+                    self._lastGatewayError = 428;
+                    self._exitReason = 'age_declare_declined';
+                    self._sendTerminated = true;
+                    self._lastGatewayMessage = _qq('ai.age.needDeclare', '首次使用生成式功能需先申报是否已满 18 周岁');
+                    clearTimeout(_fetchDeadline);
+                    _gwEndWait(self);
+                    return null;
+                }
+
                 // ★ 402：账号级欠费（服务器 INSUFFICIENT_GE）= 楼层终态（2026-09-17 修复）
                 //   旧实现 return null 时漏设 _lastGatewayError → agent-loop 误判「网络掉线」无限自动重试
                 //   （实锤：账户欠费后 718 发 / 32 分钟风暴，只能靠 20min 停滞看门狗强杀）；

@@ -81,7 +81,7 @@ AgentLoop.prototype._callVision = async function (base64, token, prompt, userCon
     //   开启条件：自带密钥已启用 + 勾选「视觉走你的模型」（自带密钥面板 Z 按钮）
     //   语义：图片直接交给用户所配端点的多模态模型看，不经平台云端 /api/v3/ai/vision，不计 ge
     //   失败不阻断：如实记一行日志后回落云端（禁砖化）；用户 Stop 不回落
-    if (typeof qqqByok !== 'undefined' && qqqByok && qqqByok.visionActive && qqqByok.visionActive()) {
+    if (typeof qqqByok !== 'undefined' && qqqByok && qqqByok.visionActive && qqqByok.visionActive(self._questId)) {
         var _vprompt = (prompt && String(prompt).trim()) ? prompt : (
             'Analyze this image factually.' +
             (userContent && String(userContent).trim() ? '\nThe user asks: ' + String(userContent).trim().slice(0, 300) : ''));
@@ -89,6 +89,7 @@ AgentLoop.prototype._callVision = async function (base64, token, prompt, userCon
             base64: base64,
             prompt: _vprompt,
             floorId: self._floorId || '',
+            questId: self._questId || '',
             signal: _floorSig || undefined
         });
         if (_vr && _vr.ok && _vr.text) {

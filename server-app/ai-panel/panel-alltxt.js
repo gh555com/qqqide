@@ -10,6 +10,8 @@ function stopStream() {
     //   UX (按钮/A3时钟/队列/持久化) 由 send 收尾 finally 统一处理；卡死时由 10s 兜底强杀
     var _ag = (typeof _resolveBtnAgent === 'function') ? _resolveBtnAgent() : _activeAgent;
     if (!_ag) return;
+    // ★ AI 交互遥测：用户点「停止」（truth 机里 Stop 只对 sending 可点；stopping 是 inert）
+    if (_ag._stopState === 'sending') { try { if (typeof _aiVig === 'function') _aiVig({ stop: 1 }); } catch (_) { } }
     try { if (typeof _ag._writeFileLog === 'function') _ag._writeFileLog('⚑ STOP requested floor=' + (_ag._currentFloorNum || '?') + ' state=' + _ag._stopState + ' streaming=' + !!_ag._streaming); } catch (_) { }
     _ag.stop();
     // ★ 停止 = 树杀在飞工具子进程（标签登记于 executeRunCommand；不再等 15min 失速看门狗）

@@ -22,7 +22,7 @@ is representing the project.
 
 ## Enforcement
 
-Report a problem to **ky@gh555.com**. Reports are read by the maintainers only.
+Report a problem to **info@gh555.com**. Reports are read by the maintainers only.
 
 Responses escalate with severity and repetition: a private word → a public
 correction → a temporary block from the repository → a permanent ban. We will not

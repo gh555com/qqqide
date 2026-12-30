@@ -144,6 +144,18 @@ function updateTierButtons(tierIndex) {
         var btn = document.querySelector('.tier-btn[data-tier="' + _rep + '"]');
         if (btn) btn.classList.add('sel');
     }
+    // Z 的选中态是按任务的（byok cfg.questZ）→ 切任务（本函数是唯一喉道）后重画它
+    try { if (window.qqqByok && window.qqqByok.refreshButton) window.qqqByok.refreshButton(); } catch (_) { }
+}
+
+// dz 区同一格单选：1/2/3 与 D 都抢“这个任务走哪条通道”——走了它们，本任务的 Z 就让位
+// （唯一写入口仍是 qqqByok.setQuestZ：它内部会再守住配置/激活两道门）
+function _zSetOff() {
+    try {
+        if (window.qqqByok && window.qqqByok.isActive && window.qqqByok.isActive() && window.qqqByok.setQuestZ) {
+            window.qqqByok.setQuestZ(false);
+        }
+    } catch (_) { }
 }
 
 function selectTier(tierIndex) {
@@ -172,18 +184,18 @@ function selectTier(tierIndex) {
     selectTier((typeof _getDefaultTier === 'function') ? _getDefaultTier() : 3);
 })();// ★ 三键档位绑定等级选择（显示 1/2/3 = 组代表 1/3/5；2026-09-16）
 document.querySelectorAll('.tier-btn[data-tier]').forEach(function (btn) {
-    btn.onclick = function () { _dSetSelected(false); selectTier(parseInt(btn.dataset.tier)); };
+    btn.onclick = function () { _dSetSelected(false); _zSetOff(); selectTier(parseInt(btn.dataset.tier)); };
 });
 
 // ═══ D 线（赞助证明不限量）—— dz 区 D 按钮 / 兑换卡片 / 剩余分钟 ══════════
 // 服务端真理：GET /api/qqqide/voucher（未生效 D{券数}／生效中 D{剩余分钟}+细虚线滚动）
 //   · 窗口内点 D = 选中／取消 D 线（不再扣费）
-//   · 窗口外点 D = 弹兑换卡片：1 ge + 1 张赞助证明 → 60 分钟（原料不足则「是」置灰）
+//   · 窗口外点 D = 请主窗口弹兑换卡片（整窗居中 · core/dline-card.js）：1 ge + 1 张赞助证明 → 60 分钟
 //   · 选择态 per-quest（ai.questDL.{questId}）：三面板、每个任务各自一份
 var _dVoucher = null;
 var _dAt = 0;            // 上次拉取 voucher 状态的本机时刻（倒计时基线：只用增量，不信绝对时钟）
 var _dSelQuest = null;
-var _dPollTimer = null, _dTickTimer = null, _dCutToastAt = 0, _dExpireProbeAt = 0, _dCard = null, _dCardBusy = false;
+var _dPollTimer = null, _dTickTimer = null, _dCutToastAt = 0, _dExpireProbeAt = 0;
 var _dSelWas = false;   // 上一次渲染的选中态（true→false 时要回补 1/2/3 的高亮）
 function _dLeftSec() {
     var v = _dVoucher;
@@ -204,6 +216,7 @@ function _dSelected() {
 function _dSetSelected(on) {
     if (typeof questActiveId === 'undefined' || !questActiveId) return;
     try { if (typeof onlyStore !== 'undefined' && onlyStore.isInited()) onlyStore.set(_dKey(questActiveId), on ? 1 : 0); } catch (_) { }
+    if (on) _zSetOff();   // 选 D 线 = 同一格单选的另一条路 → 本任务 Z 让位（Z 开着时 X-DLine 永远轮不到）
     _dRender();
 }
 function _dBase() {
@@ -316,79 +329,14 @@ function _dRender() {
     }
 }
 
-// ── 兑换卡片（qd 风格内嵌弹层）──
-function _dCardBuild() {
-    if (_dCard) return;
-    var ov = document.createElement('div');
-    ov.id = 'dline-card-ov';
-    ov.style.cssText = 'display:none;position:fixed;inset:0;z-index:9997;background:rgba(0,0,0,0.45);';
-    var pn = document.createElement('div');
-    pn.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:300px;max-width:90vw;z-index:9998;background:var(--card-bg);border:1px solid var(--border-color);border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,0.35);padding:16px 18px;color:var(--text-primary);font-size:13px;line-height:1.7;';
-    pn.innerHTML = '<div style="font-size:14px;font-weight:700;margin-bottom:8px;" id="dline-card-title"></div>' +
-        '<div id="dline-card-sub" style="opacity:.85;"></div>' +
-        '<div id="dline-card-num" style="text-align:center;font-size:30px;font-weight:800;color:var(--red);line-height:1.3;margin:10px 0 0;">0</div>' +
-        '<div id="dline-card-numcap" style="text-align:center;opacity:.65;font-size:12px;margin-bottom:10px;"></div>' +
-        '<div id="dline-card-why" style="text-align:center;color:var(--red);font-size:12px;min-height:18px;margin-bottom:6px;"></div>' +
-        '<div style="display:flex;gap:8px;justify-content:center;">' +
-        '<button id="dline-card-yes" style="min-width:76px;"></button>' +
-        '<button id="dline-card-no" style="min-width:76px;"></button></div>';
-    ov.appendChild(pn);
-    (document.body || document.documentElement).appendChild(ov);
-    ov.addEventListener('click', function (e) { if (e.target === ov) _dCardClose(); });
-    pn.querySelector('#dline-card-no').onclick = _dCardClose;
-    pn.querySelector('#dline-card-yes').onclick = _dRedeem;
-    _dCard = ov;
-}
-function _dCardClose() { if (_dCard) _dCard.style.display = 'none'; }
-function _dCardPaint() {
-    if (!_dCard) return;
-    var v = _dVoucher || { count: 0 };
-    var cnt = v.count || 0;
-    var bal = (typeof v.balance_wge === 'number') ? v.balance_wge : null;
-    var noV = cnt <= 0;
-    var noGe = (bal != null && bal < 10000);
-    _dCard.querySelector('#dline-card-title').textContent = 'D 线不限量 · 1 小时';
-    _dCard.querySelector('#dline-card-sub').textContent = '消耗 1 ge + 1 张赞助证明，换取 1 小时 D 线不限量';
-    _dCard.querySelector('#dline-card-num').textContent = String(cnt);
-    _dCard.querySelector('#dline-card-numcap').textContent = '赞助证明剩余';
-    _dCard.querySelector('#dline-card-why').textContent = noV ? '缺少赞助证明' : (noGe ? 'ge 余额不足 1 ge' : '');
-    var yes = _dCard.querySelector('#dline-card-yes');
-    yes.textContent = '是';
-    yes.disabled = noV || noGe || _dCardBusy;
-    _dCard.querySelector('#dline-card-no').textContent = '取消';
-}
-function _dCardOpen() {
-    _dCardBuild();
-    _dCard.style.display = '';
-    _dCardPaint();
-    _dRefresh().then(function () { _dCardPaint(); });
-}
-function _dRedeem() {
-    if (_dCardBusy) return;
-    _dCardBusy = true;
-    _dCardPaint();
-    _dJSON('/api/qqqide/voucher/redeem', 'POST', {}).then(function (res) {
-        _dCardBusy = false;
-        if (res.ok && res.j && res.j.ok) {
-            _dVoucher = res.j.voucher || _dVoucher;
-            _dAt = Date.now();
-            if (typeof res.j.balance_wge === 'number') _dVoucher.balance_wge = res.j.balance_wge;
-            _dCardClose();
-            _dSetSelected(true);   // 一旦切过去 = 立即成交
-            _dRender();
-            _dEnsureTimers();
-        } else {
-            var code = (res.j && (res.j.code || res.j.error)) || '';
-            var why = _dCard && _dCard.querySelector('#dline-card-why');
-            if (why) why.textContent = (code === 'NO_VOUCHER') ? '缺少赞助证明' : (code === 'NO_GE' ? 'ge 余额不足 1 ge' : '兑换失败，请稍后重试');
-            _dRefresh().then(function () { _dCardPaint(); });
+// ── 兑换卡片不在面板里：兑换是账号级动作（不是某个面板/某个任务的事），
+//    弹层必须落在整个窗口正中 → 交主窗口 core/dline-card.js 画（本窗只发一句请求）。
+function _dCardAsk() {
+    try {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'qqq-dline-card' }, '*');
         }
-    }).catch(function () {
-        _dCardBusy = false;
-        var why = _dCard && _dCard.querySelector('#dline-card-why');
-        if (why) why.textContent = '网络异常，请稍后重试';
-        _dCardPaint();
-    });
+    } catch (_) { }
 }
 
 (function initDLine() {
@@ -397,13 +345,28 @@ function _dRedeem() {
     b.onclick = function () {
         var v = _dVoucher || { count: 0, active: false };
         if (v.active) { _dSetSelected(!_dSelected()); return; }
-        _dCardOpen();
+        _dCardAsk();
     };
     _dRender();
     _dRefresh();
     _dEnsureTimers();
     document.addEventListener('visibilitychange', function () { if (!document.hidden) _dRefresh(); });
 })();
+
+// 主窗口回投（core/dline-card.js）：
+//   qqq-dline-redeemed = 本窗发起的兑换成交（→ 选中 D）；qqq-dline-voucher = 别的面板成交，只同步数字
+window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || (d.type !== 'qqq-dline-redeemed' && d.type !== 'qqq-dline-voucher')) return;
+    if (d.voucher) {
+        _dVoucher = d.voucher;
+        _dAt = Date.now();
+        if (typeof d.balance_wge === 'number') _dVoucher.balance_wge = d.balance_wge;
+    }
+    if (d.type === 'qqq-dline-redeemed') _dSetSelected(true);   // 一旦切过去 = 立即成交
+    _dRender();
+    _dEnsureTimers();
+});
 
 // AiGateway 消费：本请求是否走 D 线（选中 + 服务端窗口生效）
 window.qqqDLine = {

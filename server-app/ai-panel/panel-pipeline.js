@@ -1428,8 +1428,13 @@ async function _executeSend(intent) {
     };
      _touchCap();
     try {
-        var token = getLoginToken();
-        // ★ V15: compress 楼层强制 tier 4（facts 提取）
+        var token = getLoginToken();        // ★ AI 交互遥测（2026-12-30）：真实发出的一轮（不含 compress / recovery）——与楼层分配同一次发送
+        if (!isRecovery && !_isCompress) {
+            var _aiV = { n: 1 };
+            if (_images && _images.length > 0) _aiV.img = _images.length;
+            if (typeof _aiVig === 'function') _aiVig(_aiV);
+        }
+        // ★ V15: compress 楼层强制 tier 4（facts 提取）
         var _actualTier = _isCompress ? TIER_LIST[4] : (selectedTier ? TIER_LIST[selectedTier] : null);        await agent.send(userContent, {
             images: _images,
             token: token,

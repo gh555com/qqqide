@@ -702,10 +702,16 @@
             "fbTotal": "白嫖值",
             "fbMint": "領到的",
             "fbSaved": "省下的",
-            "fbNonAi": "換特權"
+            "fbNonAi": "換特權",
+            "spend": "支出",
+            "spendAi": "AI 消費",
+            "spendCard": "卡支出"
         }
     },
     "ai": {
+        "age": {
+            "needDeclare": "首次使用生成式功能需先申報是否已滿 18 歲"
+        },
         "run": {
             "stop": "結束",
             "stopping": "正在結束…",
@@ -985,11 +991,14 @@
             "testNeedFill": "請先填寫位址與模型名稱（本機模型 Key 可留空）",
             "testing": "測試中…",
             "testOk": "連線成功",
-            "tipOn": "自帶 API Key：已啟用",
-            "tipOff": "自帶 API Key：未啟用（點擊設定）",
+            "tipOn": "自帶 API Key：本任務已啟用（點擊停用 · 右鍵設定）",
+            "tipOff": "自帶 API Key：本任務未啟用（點擊啟用 · 右鍵設定）",
+            "tipNone": "自帶 API Key：未設定（點擊設定）",
+            "onState": "已在本任務啟用",
             "title": "自帶 API Key",
             "subtitle": "設定你自己的 AI 服務端點，對話請求直連你的服務商",
-            "enable": "啟用（對話使用你的 Key，不計 ge 費用）",
+            "enable": "本任務啟用（對話走你的 Key，不計 ge 費用）",
+            "zScope": "「本任務」：每個任務各自一份選擇（與 1/2/3、D 同粒度）；位址 / Key / 模型是全域設定。",
             "baseUrl": "介面位址（OpenAI 相容）",
             "apiKey": "API Key",
             "showKey": "顯示／隱藏",
@@ -2686,7 +2695,7 @@
     },
     "squad": {
         "tipActive": "編隊 {sq} — 按空格+{sq} 召回（點擊切換編隊）",
-        "tipNone": "編隊 none（無法召回）— 點擊選擇群組",
+        "tipNone": "編隊 none（不可召回）— 點擊選擇分組",
         "tipFull": "無可用編隊（視窗超過 8 個，無法召回）— 點擊選擇群組",
         "idle": "閒置",
         "windowN": "視窗 #{n}",

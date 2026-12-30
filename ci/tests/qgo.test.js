@@ -215,10 +215,10 @@ test('qgo ④：购买 = 赞助卡片（金额档位 / 未登录导流 / 登录�
   const up = d.querySelector('.qgo-upload');
   up.dispatchEvent(new w.MouseEvent('mouseenter'));
   const tip = d.getElementById('qgo-tip');
-  assert.ok(tip && tip.classList.contains('qgo-tip-on') && tip.textContent.indexOf('ky@gh555.com') >= 0);
+  assert.ok(tip && tip.classList.contains('qgo-tip-on') && tip.textContent.indexOf('info@gh555.com') >= 0);
   up.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
   await tick(20);
-  assert.strictEqual(state.copied, 'ky@gh555.com');
+  assert.strictEqual(state.copied, 'info@gh555.com');
 });
 
 test('qgo ⑤：中心右缘 = 中间面板右缘（关闭钮） + 金虚线集合描边 + 皮肤正方形恒定圆图标', async () => {

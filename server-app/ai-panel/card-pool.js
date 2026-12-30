@@ -622,6 +622,8 @@ var CardPool = (function () {
     if (!text) return;
     var done = function (ok) {
       if (!ok || !btn) return;
+      // ★ AI 交互遥测：复制 AI 回答的代码块/表格（与整条回答复制同计 `copy`）
+      try { if (typeof _aiVig === 'function') _aiVig({ copy: 1 }); } catch (_) { }
       var ico = btn._qqiIco || btn.querySelector('.qqi');
       btn.textContent = '✓';
       setTimeout(function () { btn.textContent = ''; if (ico) btn.appendChild(ico); }, 800);

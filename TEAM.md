@@ -24,7 +24,7 @@ changes from month to month.
 
 ## Contact
 
-- General: **ky@gh555.com**
+- General: **info@gh555.com**
 - Security: see `SECURITY.md` (private channel; please do not open a public issue)
 - Sales / licensing: via <https://www.gh555.com/qd>
 

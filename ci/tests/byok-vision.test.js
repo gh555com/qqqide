@@ -30,7 +30,8 @@ test('agent-vision: _callVision 信号优先本楼层 _stopCtrl', () => {
 });
 
 test('tools-exec-effect: analyze_image BYOK 分叉信号同源 + 视觉 max_tokens 显式才发', () => {
-  const i = TOOLS.indexOf('qqqByok.visionActive && qqqByok.visionActive()');
+  // 2026-12-30：visionActive 加了任务参数（Z 按任务）——只锁「分叉存在」，不锁参数形状
+  const i = TOOLS.search(/qqqByok\.visionActive && qqqByok\.visionActive\(/);
   assert.ok(i > -1, '缺少 analyze_image 的 BYOK 视觉分叉');
   const seg = TOOLS.slice(i, i + 1400);
   assert.ok(seg.indexOf('qqqByok.visionChat({') > -1, '缺失 visionChat 调用');

@@ -702,10 +702,16 @@
             "fbTotal": "Valeur gratuite",
             "fbMint": "Reçu",
             "fbSaved": "Économisé",
-            "fbNonAi": "Échanger les privilèges"
+            "fbNonAi": "Échanger les privilèges",
+            "spend": "Dépenses",
+            "spendAi": "Consommation IA",
+            "spendCard": "Carte"
         }
     },
     "ai": {
+        "age": {
+            "needDeclare": "Avant d'utiliser les fonctions génératives pour la première fois, veuillez déclarer si vous avez 18 ans ou plus"
+        },
         "run": {
             "stop": "Arrêter",
             "stopping": "Arrêt…",
@@ -985,11 +991,14 @@
             "testNeedFill": "Veuillez d'abord saisir l'adresse et le nom du modèle (la clé du modèle local peut être laissée vide)",
             "testing": "Test en cours…",
             "testOk": "Connexion réussie",
-            "tipOn": "Clé API personnelle : activée",
-            "tipOff": "Clé API personnelle : désactivée (cliquez pour configurer)",
+            "tipOn": "Clé API personnelle : activée pour cette tâche (clic = désactiver · clic droit = réglages)",
+            "tipOff": "Clé API personnelle : désactivée pour cette tâche (clic = activer · clic droit = réglages)",
+            "tipNone": "Clé API personnelle : non configurée (clic = configurer)",
+            "onState": "Activée pour cette tâche",
             "title": "Apportez votre propre clé API",
             "subtitle": "Configurez votre propre point de terminaison AI, les demandes de conversation sont directement connectées à votre fournisseur de services",
-            "enable": "Activer (la conversation utilise votre clé, sans frais ge)",
+            "enable": "Activer pour cette tâche (les chats utilisent votre clé, sans frais ge)",
+            "zScope": "« Cette tâche » : chaque tâche a son propre choix (même granularité que 1/2/3 et D) ; URL / clé / modèle sont globaux.",
             "baseUrl": "Adresse de l'interface (compatible OpenAI)",
             "apiKey": "Clé API",
             "showKey": "Afficher/Masquer",
@@ -2686,7 +2695,7 @@
     },
     "squad": {
         "tipActive": "Escouade {sq} — Espace+{sq} pour rappeler (cliquer pour changer d'escouade)",
-        "tipNone": "Escouade none (rappel impossible) — Cliquer pour sélectionner un groupe",
+        "tipNone": "Escouade none (non rappelable) — cliquez pour choisir un groupe",
         "tipFull": "Aucune escouade disponible (plus de 8 fenêtres, rappel impossible) — Cliquer pour sélectionner un groupe",
         "idle": "Inactif",
         "windowN": "Fenêtre #{n}",

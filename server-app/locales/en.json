@@ -702,10 +702,16 @@
             "fbTotal": "Free Tier Value",
             "fbMint": "Claimed",
             "fbSaved": "Saved",
-            "fbNonAi": "Exchange Privileges"
+            "fbNonAi": "Exchange Privileges",
+            "spend": "Spend",
+            "spendAi": "AI usage",
+            "spendCard": "Card"
         }
     },
     "ai": {
+        "age": {
+            "needDeclare": "Before using generative features for the first time, please declare whether you are 18 or older"
+        },
         "run": {
             "stop": "Stop",
             "stopping": "Stopping…",
@@ -985,11 +991,14 @@
             "testNeedFill": "Please enter the endpoint URL and model name first (API Key can be left blank for local models)",
             "testing": "Testing…",
             "testOk": "Connection successful",
-            "tipOn": "Bring Your Own API Key: Enabled",
-            "tipOff": "Bring Your Own API Key: Disabled (Click to configure)",
+            "tipOn": "Bring Your Own API Key: enabled for this task (click to disable · right-click for settings)",
+            "tipOff": "Bring Your Own API Key: off for this task (click to enable · right-click for settings)",
+            "tipNone": "Bring Your Own API Key: not configured (click to set up)",
+            "onState": "Enabled for this task",
             "title": "Bring Your Own API Key",
             "subtitle": "Configure your own AI service endpoint; chat requests will connect directly to your provider",
-            "enable": "Enable (Chats use your Key, no ge fees incurred)",
+            "enable": "Enable for this task (chats use your Key, no ge fees)",
+            "zScope": "“This task”: every task has its own choice (same granularity as 1/2/3 and D); URL / Key / model are global settings.",
             "baseUrl": "Endpoint URL (OpenAI compatible)",
             "apiKey": "API Key",
             "showKey": "Show/Hide",
@@ -2686,7 +2695,7 @@
     },
     "squad": {
         "tipActive": "Squad {sq} — Press Space+{sq} to recall (click to change squad)",
-        "tipNone": "Squad none (cannot recall) — Click to select a group",
+        "tipNone": "Squad none (not recallable) — click to choose a group",
         "tipFull": "No squads available (more than 8 windows; recall disabled) — Click to select a group",
         "idle": "Idle",
         "windowN": "Window #{n}",

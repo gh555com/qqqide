@@ -702,10 +702,16 @@
             "fbTotal": "白嫖值",
             "fbMint": "领到的",
             "fbSaved": "省下的",
-            "fbNonAi": "换特权"
+            "fbNonAi": "换特权",
+            "spend": "支出",
+            "spendAi": "AI 消费",
+            "spendCard": "卡支出"
         }
     },
     "ai": {
+        "age": {
+            "needDeclare": "首次使用生成式功能需先申报是否已满 18 周岁"
+        },
         "run": {
             "stop": "结束",
             "stopping": "正在结束…",
@@ -985,11 +991,14 @@
             "testNeedFill": "请先填写地址与模型名（本地模型 Key 可留空）",
             "testing": "测试中…",
             "testOk": "连接成功",
-            "tipOn": "自带 API Key：已启用",
-            "tipOff": "自带 API Key：未启用（点击设置）",
+            "tipOn": "自带 API Key：本任务已启用（点击停用 · 右键设置）",
+            "tipOff": "自带 API Key：本任务未启用（点击启用 · 右键设置）",
+            "tipNone": "自带 API Key：未配置（点击设置）",
+            "onState": "已在本任务启用",
             "title": "自带 API Key",
             "subtitle": "配置你自己的 AI 服务端点，对话请求直连你的服务商",
-            "enable": "启用（对话走你的 Key，不计 ge 费用）",
+            "enable": "本任务启用（对话走你的 Key，不计 ge 费用）",
+            "zScope": "「本任务」：每个任务各自一份选择（与 1/2/3、D 同粒度）；地址 / Key / 模型是全局配置。",
             "baseUrl": "接口地址（OpenAI 兼容）",
             "apiKey": "API Key",
             "showKey": "显示/隐藏",

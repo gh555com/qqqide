@@ -702,10 +702,16 @@
             "fbTotal": "Gratis-Wert",
             "fbMint": "Erhalten",
             "fbSaved": "Ersparnis",
-            "fbNonAi": "Privilegien wechseln"
+            "fbNonAi": "Privilegien wechseln",
+            "spend": "Ausgaben",
+            "spendAi": "AI-Verbrauch",
+            "spendCard": "Karte"
         }
     },
     "ai": {
+        "age": {
+            "needDeclare": "Vor der ersten Nutzung generativer Funktionen müssen Sie angeben, ob Sie mindestens 18 Jahre alt sind"
+        },
         "run": {
             "stop": "Beenden",
             "stopping": "Wird beendet…",
@@ -985,11 +991,14 @@
             "testNeedFill": "Bitte zuerst Adresse und Modellnamen eingeben (Schlüssel für lokale Modelle kann leer bleiben)",
             "testing": "Test läuft…",
             "testOk": "Verbindung erfolgreich",
-            "tipOn": "Eigener API-Schlüssel: Aktiviert",
-            "tipOff": "Eigener API-Schlüssel: Deaktiviert (klicken zum Einstellen)",
+            "tipOn": "Eigener API-Key: für diese Aufgabe aktiv (Klick = aus · Rechtsklick = Einstellungen)",
+            "tipOff": "Eigener API-Key: für diese Aufgabe aus (Klick = ein · Rechtsklick = Einstellungen)",
+            "tipNone": "Eigener API-Key: nicht konfiguriert (Klick = einrichten)",
+            "onState": "Für diese Aufgabe aktiv",
             "title": "Eigener API-Schlüssel",
             "subtitle": "Konfiguriere deinen eigenen AI-Server-Endpunkt; Chat-Anfragen gehen direkt an deinen Anbieter",
-            "enable": "Aktivieren (Chat nutzt deinen Schlüssel, keine ge-Kosten)",
+            "enable": "Für diese Aufgabe aktivieren (Chats nutzen deinen Key, keine ge-Kosten)",
+            "zScope": "„Diese Aufgabe“: jede Aufgabe hat ihre eigene Wahl (gleiche Ebene wie 1/2/3 und D); URL / Key / Modell gelten global.",
             "baseUrl": "Endpunkt-Adresse (OpenAI-kompatibel)",
             "apiKey": "API-Schlüssel",
             "showKey": "Anzeigen/Ausblenden",
@@ -2686,7 +2695,7 @@
     },
     "squad": {
         "tipActive": "Gruppe {sq} — Leertaste+{sq} zum Aufrufen (Klicken zum Wechseln der Gruppe)",
-        "tipNone": "Gruppe none (nicht aufrufbar) — Klicken zum Auswählen der Gruppe",
+        "tipNone": "Gruppe none (nicht abrufbar) — klicken, um eine Gruppe zu wählen",
         "tipFull": "Keine verfügbare Gruppe (mehr als 8 Fenster, nicht aufrufbar) — Klicken zum Auswählen der Gruppe",
         "idle": "Leerlauf",
         "windowN": "Fenster #{n}",

@@ -655,13 +655,22 @@
     return s.slice(0, dot) + '<span style="font-weight:normal;font-size:11px;opacity:0.8;">' + s.slice(dot) + '</span>';
   }
 
-  var LDR_ROW_HTML = '<div style="display:flex;align-items:center;padding:5px 0;font-size:12px;gap:6px;">' +
+  // 行 = 主行（名次/国旗/号码/支出/等级）+ 可选第二行（已返徽章——改下面一行，否则带徽章的行会把号码挤没）
+  var LDR_ROW_HTML = '<div style="padding:5px 0;font-size:12px;">' +
+    '<div style="display:flex;align-items:center;gap:6px;">' +
     '<span style="width:24px;color:var(--text-dim,#888);text-align:right;">#{rank}</span>' +
     '<span style="width:18px;">{flag}</span>' +
-    '<span style="flex:1;">{phone}</span>' +
+    '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{phone}</span>' +
+    '{spend}' +
     '<span style="min-width:70px;text-align:right;font-weight:bold;">Lv{lv}</span>' +
-    '{refund}' +
-    '</div>';
+    '</div>' + '{refund}' + '</div>';
+
+  // 支出列（= AI 实扣 + 卡费；服务端 total_ge / card_ge）：列上只印一个数，hover 拆两行
+  function _ldrSpendHtml(e) {
+    var n = parseInt(e && e.total_ge, 10);
+    if (!isFinite(n) || n <= 0) return '';
+    return '<span data-sg="' + n + '" data-sc="' + (parseInt(e.card_ge, 10) || 0) + '" style="flex:0 0 auto;min-width:46px;text-align:right;font-size:10.5px;color:var(--text-dim,#888);font-variant-numeric:tabular-nums;cursor:default;">' + n + ' ge</span>';
+  }
 
   function _ldrBuildRows(list) {
     var s = '';
@@ -674,10 +683,10 @@
       // ★ F110: 上赛季行结算后显示「已返 X ge」徽章
       var refundBadge = '';
       if (e.refund_ge !== undefined && e.refund_ge !== null && e.refund_ge !== '') {
-        refundBadge = '<span style="min-width:66px;text-align:right;font-size:11px;color:var(--text-dim,#888);white-space:nowrap;">' + _i18('login.lbr.refunded', '已返 {v}', { v: '<b style="color:#b58900;">' + _ldrFmtGe(e.refund_ge) + 'ge</b>' }) + '</span>';
+        refundBadge = '<div style="text-align:right;font-size:11px;color:var(--text-dim,#888);white-space:nowrap;padding-right:2px;">' + _i18('login.lbr.refunded', '已返 {v}', { v: '<b style="color:#b58900;">' + _ldrFmtGe(e.refund_ge) + 'ge</b>' }) + '</div>';
       }
       s += LDR_ROW_HTML.replace('{rank}', e.rank).replace('{flag}', fl).replace('{phone}', _ldrPhone(e.phone))
-        .replace('{lv}', _ldrLvHtml(lvDisplay)).replace('{refund}', refundBadge);
+        .replace('{spend}', _ldrSpendHtml(e)).replace('{lv}', _ldrLvHtml(lvDisplay)).replace('{refund}', refundBadge);
     }
     return s;
   }
@@ -739,6 +748,40 @@
     if (_$ldrFbTip) _$ldrFbTip.style.display = 'none';
   }
 
+  // ★ 支出列 hover 拆行（service 已发 total_ge / card_ge）：支出 = AI 消费 + 卡支出
+  var _$ldrSpTip = null;
+  function _ldrSpTipShow(e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-sg]') : null;
+    if (!t) return;
+    var total = parseFloat(t.getAttribute('data-sg'));
+    if (isNaN(total)) return;
+    var card = parseFloat(t.getAttribute('data-sc')) || 0;
+    if (card > total) card = total;
+    var ai = total - card;
+    if (!_$ldrSpTip) {
+      _$ldrSpTip = document.createElement('div');
+      _$ldrSpTip.style.cssText = 'position:fixed;z-index:99999;padding:7px 12px;font-size:12px;line-height:1.7;color:#93a1a1;background:rgba(0,0,0,0.92);border:1px solid #444;border-radius:4px;pointer-events:none;white-space:nowrap;display:none;font-variant-numeric:tabular-nums;';
+      document.body.appendChild(_$ldrSpTip);
+    }
+    var row = function (label, val) {
+      return '<div style="display:flex;justify-content:space-between;gap:18px;"><span>' + label + '</span><span style="color:#dcd8d0;">' + val + '</span></div>';
+    };
+    var h = '<div style="color:#b58900;font-weight:bold;">' + _i18('login.lbr.spend', '支出') + ' ' + total.toFixed(2) + ' ge</div>';
+    h += row(_i18('login.lbr.spendAi', 'AI 消费'), ai.toFixed(2) + ' ge');
+    if (card > 0) h += row(_i18('login.lbr.spendCard', '卡支出'), card.toFixed(2) + ' ge');
+    _$ldrSpTip.innerHTML = h;
+    _$ldrSpTip.style.display = '';
+    var rect = t.getBoundingClientRect();
+    var w = _$ldrSpTip.offsetWidth || 180;
+    _$ldrSpTip.style.left = Math.max(8, Math.min(rect.right - w, window.innerWidth - w - 8)) + 'px';
+    _$ldrSpTip.style.top = (rect.bottom + 4) + 'px';
+  }
+  function _ldrSpTipHide(e) {
+    var t = e && e.target && e.target.closest ? e.target.closest('[data-sg]') : null;
+    if (t && e.relatedTarget && t.contains(e.relatedTarget)) return;
+    if (_$ldrSpTip) _$ldrSpTip.style.display = 'none';
+  }
+
   // ★ F110: 本周（未决算）实时榜 —— 两行式行（第二行 = 返现实时预计；第 1~10 名才有）
   function _ldrFmtGe(s) {
     var n = parseFloat(s);
@@ -768,6 +811,7 @@
         + '<span style="width:24px;color:var(--text-dim,#888);text-align:right;">#' + e.rank + '</span>'
         + '<span style="width:18px;">' + fl + '</span>'
         + '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' + (e.me ? 'font-weight:bold;' : '') + '">' + _ldrPhone(e.phone) + '</span>'
+        + _ldrSpendHtml(e)
         + '<span style="min-width:70px;text-align:right;font-weight:bold;">Lv' + _ldrLvHtml(lvDisplay) + '</span>'
         + '</div>' + refundLine + '</div>';
     }
@@ -1063,6 +1107,8 @@
       $fbList.addEventListener('mouseover', _ldrFbTipShow);
       $fbList.addEventListener('mouseout', _ldrFbTipHide);
     }
+    // 支出列 hover 拆行（四列同挂——绑定在面板体上，列表重绘不用重绑）
+    if (_$ldrPanel) { _$ldrPanel.addEventListener('mouseover', _ldrSpTipShow); _$ldrPanel.addEventListener('mouseout', _ldrSpTipHide); }
   }
 
   // ── ★ 身份链 B+：显式授权屏（账号落盘的唯一入口）──

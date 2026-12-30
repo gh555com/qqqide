@@ -702,10 +702,16 @@
             "fbTotal": "Giá trị miễn phí",
             "fbMint": "Đã nhận",
             "fbSaved": "Tiết kiệm được",
-            "fbNonAi": "Đổi đặc quyền"
+            "fbNonAi": "Đổi đặc quyền",
+            "spend": "Chi tiêu",
+            "spendAi": "Tiêu thụ AI",
+            "spendCard": "Thẻ"
         }
     },
     "ai": {
+        "age": {
+            "needDeclare": "Trước khi dùng tính năng tạo sinh lần đầu, vui lòng khai báo bạn đã đủ 18 tuổi hay chưa"
+        },
         "run": {
             "stop": "Dừng",
             "stopping": "Đang dừng…",
@@ -985,11 +991,14 @@
             "testNeedFill": "Vui lòng điền địa chỉ và tên mô hình trước (khóa mô hình cục bộ có thể để trống)",
             "testing": "Đang kiểm tra…",
             "testOk": "Kết nối thành công",
-            "tipOn": "API Key riêng: Đã bật",
-            "tipOff": "API Key riêng: Chưa bật (nhấp để cài đặt)",
+            "tipOn": "Khóa API riêng: đang bật cho tác vụ này (nhấp = tắt · nhấp phải = cài đặt)",
+            "tipOff": "Khóa API riêng: đang tắt cho tác vụ này (nhấp = bật · nhấp phải = cài đặt)",
+            "tipNone": "Khóa API riêng: chưa cấu hình (nhấp = thiết lập)",
+            "onState": "Đã bật cho tác vụ này",
             "title": "Sử dụng API Key riêng",
             "subtitle": "Cấu hình điểm cuối AI của riêng bạn, yêu cầu trò chuyện sẽ kết nối trực tiếp với nhà cung cấp dịch vụ của bạn",
-            "enable": "Bật (cuộc trò chuyện sử dụng Key của bạn, không tính phí ge)",
+            "enable": "Bật cho tác vụ này (chat dùng khóa của bạn, không tính phí ge)",
+            "zScope": "「Tác vụ này」: mỗi tác vụ có lựa chọn riêng (cùng mức với 1/2/3 và D); URL / khóa / mô hình là cấu hình chung.",
             "baseUrl": "Địa chỉ giao diện (tương thích OpenAI)",
             "apiKey": "API Key",
             "showKey": "Hiển thị/Ẩn",
@@ -2686,7 +2695,7 @@
     },
     "squad": {
         "tipActive": "Biên đội {sq} — Space+{sq} để gọi lại (nhấp để đổi biên đội)",
-        "tipNone": "Biên đội none (không thể gọi lại) — Nhấp để chọn nhóm",
+        "tipNone": "Đội none (không thể triệu hồi) — nhấp để chọn nhóm",
         "tipFull": "Không có biên đội khả dụng (vượt quá 8 cửa sổ, không thể gọi lại) — Nhấp để chọn nhóm",
         "idle": "Nhàn rỗi",
         "windowN": "Cửa sổ #{n}",

@@ -1921,6 +1921,14 @@ async function _runGuideClick() {
         _closeUndelivered();
         return;
     }
+    // ★ AI 交互遥测：中途引导注入成功（引导图片同样喂给了 AI，计入 img）
+    try {
+        if (typeof _aiVig === 'function') {
+            var _gv = { guide: 1 };
+            if (capturedImages.length > 0) _gv.img = capturedImages.length;
+            _aiVig(_gv);
+        }
+    } catch (_) { }
 
     saveQuestData(_gAg, _gFloorNum).catch(function () { });
     updateQueueBtn();

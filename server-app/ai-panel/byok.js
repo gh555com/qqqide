@@ -66,7 +66,7 @@
     var _chgSub = null;      // onChange 订阅
 
     function _emptyCfg() {
-        return { enabled: false, baseUrl: '', apiKey: '', apiKeyEnc: '', model: '', sendThinking: false, thinkLevel: 'high', thinkJson: '', maxTokens: 0, route: 'direct', visionUse: false, visionModel: '', testedAt: 0, _locked: '' };
+        return { enabled: false, baseUrl: '', apiKey: '', apiKeyEnc: '', model: '', sendThinking: false, thinkLevel: 'high', thinkJson: '', maxTokens: 0, route: 'direct', visionUse: false, visionModel: '', testedAt: 0, _locked: '', questZ: {} };
     }
 
     function _qgsSimple() {
@@ -116,6 +116,14 @@
             if (typeof raw.maxTokens === 'number' && isFinite(raw.maxTokens) && raw.maxTokens > 0) c.maxTokens = Math.floor(raw.maxTokens);
             if (raw.route === 'relay' || raw.route === 'direct') c.route = raw.route;
             if (typeof raw.testedAt === 'number') c.testedAt = raw.testedAt;
+            if (raw.questZ && typeof raw.questZ === 'object') {
+                var _qz = {}, _qzk = Object.keys(raw.questZ);
+                for (var _qi = 0; _qi < _qzk.length; _qi++) {
+                    var _qv = raw.questZ[_qzk[_qi]];
+                    if (_qv === 0 || _qv === 1 || _qv === false || _qv === true) _qz[_qzk[_qi]] = _qv ? 1 : 0;
+                }
+                c.questZ = _qz;
+            }
         }
         return c;
     }
@@ -186,9 +194,61 @@
         // Key 可留空（本地模型：Ollama/LM Studio 等不校验授权）；地址/模型名必填
         return !!(c.model && c.baseUrl);
     }
-    function isActive() { var c = get(); return !!(c.enabled && _isConfigured(c)); }
-    // 视觉通道是否以「你的模型」服务：启用 + 已配 + 用户勾选 + 激活门（与对话同一条门）
-    function _visionOn(c) { c = c || get(); return !!(c.enabled && _isConfigured(c) && c.visionUse && _actOk()); }
+
+    // ── per-quest Z 选择（2026-12-30）────────────────────────────────
+    //   · 配置（地址 / Key / 模型 / 通道 / 思考 / 视觉）仍是全局：一份 Key 一台设备
+    //   · 「这个任务走不走你的 Key」是任务级 —— 与 1/2/3、D 同一个粒度
+    //   · 存储 cfg.questZ = { '<项目根>|<questId>': 0|1 }（带项目前缀：qid 按项目编号，防跨项目撞号）
+    //   · 无记录 = 跟随 cfg.enabled（老用户零迁移：原本启用的照旧在每个任务生效）
+    function _curQid() {
+        try { if (typeof questActiveId !== 'undefined' && questActiveId) return String(questActiveId); } catch (_) { }
+        return '';
+    }
+    function _zKeyOf(qid) {
+        var root = '';
+        try {
+            if (typeof questStore !== 'undefined' && questStore && questStore.getProjectRoot) {
+                root = String(questStore.getProjectRoot() || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+            }
+        } catch (_) { }
+        return root + '|' + String(qid || '');
+    }
+    function _zOn(c, qid) {
+        c = c || get();
+        if (!qid) return !!c.enabled;
+        var m = c.questZ || {};
+        var v = m[_zKeyOf(qid)];
+        if (v === 0 || v === 1) return v === 1;
+        return !!c.enabled;
+    }
+    function isActive(qid) {
+        var c = get();
+        return !!(c && _isConfigured(c) && _zOn(c, qid || _curQid()));
+    }
+    // 视觉通道是否以「你的模型」服务：本任务 Z 生效 + 已配 + 用户勾选 + 激活门（与对话同一条门）
+    function _visionOn(c, qid) { c = c || get(); return !!(_isConfigured(c) && c.visionUse && _actOk() && _zOn(c, qid || _curQid())); }
+    // 本任务 Z 开/关（唯一写入口）：已配置 + 已激活才能置 1；开 Z 同时让出 D 线（同一格单选）
+    async function setQuestZ(on, qid) {
+        await _load();
+        qid = qid || _curQid();
+        if (!qid) return false;
+        var want = on ? 1 : 0;
+        var c = get();
+        if (_zOn(c, qid) === !!want) { _refreshButton(); return true; }
+        if (want === 1 && (!_isConfigured(c) || !_actOk())) { _refreshButton(); return false; }
+        var m = {}, src = c.questZ || {}, ks = Object.keys(src);
+        for (var i = 0; i < ks.length; i++) m[ks[i]] = src[ks[i]];
+        m[_zKeyOf(qid)] = want;
+        // 上限 1000 条（对象键序 = 最近写入序；超限丢最旧 200 条）——设备全局状态不许无限膨胀
+        var mk = Object.keys(m);
+        if (mk.length > 1000) { for (var j = 0; j < 200; j++) delete m[mk[j]]; }
+        await save({ questZ: m });
+        if (want === 1) {
+            try { if (typeof window._dSetSelected === 'function') window._dSetSelected(false); } catch (_) { }
+        }
+        _refreshButton();
+        return true;
+    }
 
     // ════════════════════════════════════════════════════════════
     // 激活门（2026-10-06）：自带 API Key / 本地模型 = 激活用户专享
@@ -242,7 +302,8 @@
             thinkJson: String(next.thinkJson || '').trim(),
             maxTokens: (typeof next.maxTokens === 'number' && isFinite(next.maxTokens) && next.maxTokens > 0) ? Math.floor(next.maxTokens) : 0,
             route: (next.route === 'relay') ? 'relay' : 'direct',
-            testedAt: (typeof next.testedAt === 'number' && next.testedAt > 0) ? next.testedAt : 0
+            testedAt: (typeof next.testedAt === 'number' && next.testedAt > 0) ? next.testedAt : 0,
+            questZ: (next.questZ && typeof next.questZ === 'object') ? next.questZ : {}
         };
         if (next.apiKey) {
             var usable = await _secureUsable();
@@ -622,7 +683,7 @@
     async function intercept(body, opts) {
         await _load();
         var cfg = get();
-        if (!cfg.enabled || !_isConfigured(cfg)) return null;
+        if (!isActive((opts && opts.questId) || _curQid())) return null;
         // ★ 激活门（2026-10-06 纵深防线）：enabled 仅在激活态可成立——换号/掉激活残余态在此拦下；
         //   不静默回落平台通道（会悄悄计 ge），如实返回 403 由楼层呈现
         if (!_actOk()) {
@@ -819,7 +880,7 @@
         var cfg = get();
         if (!_isConfigured(cfg)) return _fail('byok not configured');
         if (!_actOk()) return _fail('byok needs activation');
-        if (!opts.probe && !cfg.enabled) return _fail('byok disabled');
+        if (!opts.probe && !_zOn(cfg, opts.questId || _curQid())) return _fail('byok disabled');
         if (!opts.probe && !cfg.visionUse) return _fail('vision channel off');
         var b64 = String(opts.base64 || '');
         if (!b64) return _fail('no image');
@@ -1028,12 +1089,16 @@
         var btn = document.getElementById('byok-btn');
         if (!btn) return;
         var c = get();
-        if (isActive()) {
+        var qid = _curQid();
+        if (!_isConfigured(c)) {
+            btn.classList.remove('byok-on');
+            btn.title = _t('ai.byok.tipNone', '自带 API Key：未配置（点击设置）');
+        } else if (isActive(qid)) {
             btn.classList.add('byok-on');
-            btn.title = _t('ai.byok.tipOn', '自带 API Key：已启用') + ' · ' + c.model;
+            btn.title = _t('ai.byok.tipOn', '自带 API Key：本任务已启用（点击停用 · 右键设置）') + ' · ' + c.model;
         } else {
             btn.classList.remove('byok-on');
-            btn.title = _t('ai.byok.tipOff', '自带 API Key：未启用（点击设置）');
+            btn.title = _t('ai.byok.tipOff', '自带 API Key：本任务未启用（点击启用 · 右键设置）');
         }
     }
 
@@ -1255,7 +1320,9 @@
             '<div class="bk-title"><span>' + _t('ai.byok.title', '自带 API Key') + '</span></div>' +
             '<div class="bk-hint" style="margin-top:2px">' + _t('ai.byok.subtitle', '配置你自己的 AI 服务端点，对话请求直连你的服务商') + '</div>' +
             '<div class="bk-row"><label class="bk-chk"><input type="checkbox" id="byok-enable"><span>' +
-            _t('ai.byok.enable', '启用（对话走你的 Key，不计 ge 费用）') + '</span></label></div>' +
+            _t('ai.byok.enable', '本任务启用（对话走你的 Key，不计 ge 费用）') + '</span></label></div>' +
+            '<div class="bk-hint" style="margin-top:4px">' +
+            _t('ai.byok.zScope', '「本任务」：每个任务各自一份选择（与 1/2/3、D 同粒度）；地址 / Key / 模型是全局配置。') + '</div>' +
             '<div class="bk-hint" id="byok-act-hint" style="display:none;margin-top:4px"></div>' +
             '<div class="bk-row"><label class="bk-label">' + _t('ai.byok.baseUrl', '接口地址（OpenAI 兼容）') + '</label>' +
             '<input type="text" id="byok-baseurl" placeholder="https://…/v1" spellcheck="false"></div>' +
@@ -1341,7 +1408,7 @@
                 st.style.color = 'var(--red)';
                 return;
             }
-            await save({ enabled: on });
+            await setQuestZ(on);
         };
         $('byok-save').onclick = async function () {
             await _saveForm();
@@ -1379,7 +1446,7 @@
             }
             _syncVisionVis();
             await save({ visionUse: on });
-            if (on && st && !get().enabled) {
+            if (on && st && !isActive(_curQid())) {
                 st.textContent = _t('ai.byok.visionNeedEnable', '视觉已设为走你的模型，但未启用自带 Key 时对话仍走平台通道（视觉会静默不生效）');
                 st.style.color = 'var(--gold,#b58900)';
             }
@@ -1479,7 +1546,7 @@
         _buildPopup();
         var $ = function (id) { return document.getElementById(id); };
         var c = get();
-        $('byok-enable').checked = !!c.enabled;
+        $('byok-enable').checked = _zOn(c, _curQid());
         $('byok-baseurl').value = c.baseUrl || '';
         $('byok-key').value = c.apiKey || '';
         $('byok-model').value = c.model || '';
@@ -1501,7 +1568,7 @@
         } else if (c._locked === 'decrypt') {
             st.textContent = '🔒 ' + _t('ai.byok.lockedDecrypt', '密钥无法在本机解密（可能来自其他设备），请重新输入');
         } else {
-            st.textContent = c.enabled ? ('● ' + _t('ai.byok.tipOn', '自带 API Key：已启用')) : '';
+            st.textContent = isActive(_curQid()) ? ('● ' + _t('ai.byok.onState', '已在本任务启用')) : '';
         }
         st.style.color = 'var(--base01)';
         _syncActHint();   // ★ 激活门（2026-10-06）：锁提示随激活态现算
@@ -1558,7 +1625,13 @@
         btn.className = 'tier-btn';
         btn.id = 'byok-btn';
         btn.textContent = 'Z';  // ★ 2026-09-16 用户定：按钮名 K → Z
-        btn.onclick = _openPopup;
+        // 点击 = 本任务开/关（高频；与 1/2/3、D 同一个手势）；未配置/未激活 → 弹设置；右键 = 设置
+        btn.onclick = function () {
+            var c = get();
+            if (!_isConfigured(c) || !_actOk()) { _openPopup(); return; }
+            setQuestZ(!isActive(_curQid()));
+        };
+        btn.oncontextmenu = function (e) { try { e.preventDefault(); } catch (_) { } _openPopup(); };
         group.appendChild(btn);
         _refreshButton();
     }
@@ -1587,6 +1660,9 @@
     window.qqqByok = {
         intercept: intercept,
         isActive: isActive,
+        setQuestZ: setQuestZ,            // 本任务 Z 开/关（唯一写入口；D 选中时由面板层调它互斥）
+        questZOn: function (qid) { return _zOn(get(), qid || _curQid()); },
+        refreshButton: _refreshButton,   // 任务切换后重画按钮态（updateTierButtons 挂它）
         isConfigured: _isConfigured,
         get: get,
         save: save,
@@ -1599,7 +1675,7 @@
         fetchModels: _fetchModels,         // 供测试/审计
         isLocalBase: _isLocalBase,   // 供测试/审计
         buildBody: _buildBody,  // 供测试/审计
-        visionActive: _visionOn,   // 视觉是否走「你的模型」（agent-vision.js / tools-exec-effect.js 消费）
+        visionActive: function (qid) { return _visionOn(null, qid); },   // 视觉是否走「你的模型」（agent-vision.js / tools-exec-effect.js 消费；qid 可省=当前任务）
         vig: _vigTop,               // 供调用方计「BYOK 门未开」等分支（voff 桶），与 v/vok/vf 同 ns
         visionChat: visionChat     // 单次多模态问答；失败 {ok:false,error} 由调用方回落云端
     };

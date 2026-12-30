@@ -25,6 +25,9 @@
   'use strict';
   if (window.qqqQgo) return;
 
+  // 二创投稿联系邮箱（唯一真理源）
+  var CONTACT_EMAIL = 'info@gh555.com';
+
   // ── go 注册表（唯一真理源；将来加皮肤只在这里加一条 + 对应皮肤素材/样式）──
   var GOS = [
     {
@@ -37,7 +40,6 @@
       lines: ['shell.qgo.muya.l1', 'shell.qgo.muya.l2', 'shell.qgo.muya.l3'],
       skipLineWhenEquipped: 1,   // 已装配时不说第 2 句（「你会跟我连接吗？」）
       skipLineOnFirstOpen: 2,    // 第一次 hover 不说第 3 句（「你刚来过」——那之前根本没人来过）
-      email: 'ky@gh555.com',
     },
   ];
 
@@ -571,7 +573,7 @@
     btn.type = 'button';
     btn.className = 'qgo-upload';
     btn.textContent = _i('shell.qgo.upload', '上传二创作品');
-    var email = go.email || 'ky@gh555.com';
+    var email = go.email || CONTACT_EMAIL;
     function showTip() {
       var tip = ensureTip();
       tip.textContent = _T('shell.qgo.uploadTip',
