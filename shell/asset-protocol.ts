@@ -11,6 +11,7 @@ import * as os from 'os';
 import { URL } from 'url';
 import { ChildProcess, spawn as cpSpawn } from 'child_process';
 import { StateStore } from './state-sqlite';
+import { canonPath, withinRoot } from './asset-allow';
 import { getDataDir } from './portable-paths';
 import { resolvePythonPath } from './py-broker';
 import { resolveEngineFile } from './bin-resolve';
@@ -95,13 +96,25 @@ export function addAssetRoot(absDir: string, stateStore: StateStore): boolean {
     return true;
 }
 
+// ★ 判据全在 asset-allow.ts（realpath + 分隔符边界）；这里只负责「根集合」与它的 realpath 缓存。
+let _canonRootKey = '';
+let _canonRootList: string[] = [];
+function _canonRoots(): string[] {
+    const key = _assetFileBuiltinRoots.join('\u0001') + '\u0002' + Array.from(_assetFileWorkspaceRoots).join('\u0001');
+    if (key === _canonRootKey) { return _canonRootList; }
+    const out: string[] = [];
+    for (const r of _assetFileBuiltinRoots) { const c = canonPath(r); if (c) { out.push(c); } }
+    for (const r of _assetFileWorkspaceRoots) { const c = canonPath(r); if (c) { out.push(c); } }
+    _canonRootKey = key;
+    _canonRootList = out;
+    return out;
+}
+
 export function isPathAllowed(abs: string): boolean {
-    const norm = path.normalize(abs);
-    for (const root of _assetFileBuiltinRoots) {
-        if (norm === root || norm.startsWith(root + path.sep)) { return true; }
-    }
-    for (const root of _assetFileWorkspaceRoots) {
-        if (norm === root || norm.startsWith(root + path.sep)) { return true; }
+    const target = canonPath(abs);
+    if (!target) { return false; }
+    for (const root of _canonRoots()) {
+        if (withinRoot(root, target)) { return true; }
     }
     return false;
 }
