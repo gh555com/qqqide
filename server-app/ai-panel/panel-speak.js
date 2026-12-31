@@ -1,0 +1,428 @@
+// Copyright (C) 2025-2026 Sichuan Dream Technology Co., Ltd. All Rights Reserved.
+
+// ════════════════════════════════════════════════════════════════════════════
+// panel-speak.js — 朗读（每条消息一枚按钮）
+//   用户可见面只有一枚扬声器图标：语种判断 / 引擎与声音包下载 / 选音色 全在壳层做。
+//   点击 = 从头读这一条（提问读提问，回复读回复）；再点 = 停。
+//   分块合成 + 预取下一块：块与块之间用引擎的 speech_done 事件衔接（不靠计时器）。
+// ════════════════════════════════════════════════════════════════════════════
+
+(function () {
+    'use strict';
+    if (window.qqqSpeak) return;
+
+    // ── 桥 ──
+    function _br() {
+        try { if (window.parent && window.parent !== window && window.parent.qqqideBridge) return window.parent.qqqideBridge; } catch (_) { }
+        try { if (window.qqqideBridge) return window.qqqideBridge; } catch (_) { }
+        return null;
+    }
+    // 朗读音量固定 = 1（不跟设置主音量）；响度靠壳层合成后的归一 + 限幅
+    var SPEAK_VOLUME = 1.0;
+
+    // ── 状态 ──
+    var S = {
+        el: null,        // 正在朗读的消息元素（null = 空闲）
+        chunks: [],
+        idx: 0,
+        token: 0,        // 每次开始/停止自增；异步回调对不上号即作废
+        speed: 1,
+        prefetch: null,  // { i, p }
+        waiters: {},     // seq → resolve(speech_done)
+        seq: 0,
+        bound: false,
+        loadBtn: null,
+        loadPct: 0,
+    };
+
+    (function _loadSpeed() {
+        try {
+            var v = parseFloat(localStorage.getItem('qqq.speak.rate') || '');
+            if (isFinite(v) && v >= 0.5 && v <= 3) S.speed = v;
+        } catch (_) { }
+    })();
+
+    // ── 文本净化 ──
+    function _mdToSpeech(md) {
+        var t = String(md || '');
+        t = t.replace(/```[\s\S]*?```/g, '\n');                     // 围栏代码块不念
+        t = t.replace(/`([^`]*)`/g, '$1');
+        t = t.replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+        t = t.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+        t = t.replace(/<\/?[a-zA-Z][^>]*>/g, '');
+        t = t.replace(/^\s{0,3}#{1,6}\s*/gm, '');
+        t = t.replace(/^\s{0,3}>\s?/gm, '');
+        t = t.replace(/^\s*[-*+]\s+/gm, '');
+        t = t.replace(/^\s*\|?[\s:|-]+\|[\s:|-]*$/gm, '');
+        t = t.replace(/\|/g, '，');
+        t = t.replace(/\*\*|__|~~/g, '');
+        t = t.replace(/(^|\s)\*(\S[^*]*)\*/g, '$1$2');
+        t = t.replace(/^\s*(-{3,}|\*{3,})\s*$/gm, '');
+        t = t.replace(/\s+/g, ' ');
+        return t.trim();
+    }
+
+    function _speechTextFromUserEl(el) {
+        try {
+            var clone = el.cloneNode(true);
+            var junk = clone.querySelectorAll('.msg-user-copy,.msg-user-speak');
+            for (var i = 0; i < junk.length; i++) junk[i].parentNode.removeChild(junk[i]);
+            return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+        } catch (_) { return ''; }
+    }
+
+    function _speechTextFromAiEl(el) {
+        var md = el && el._rawMarkdown ? String(el._rawMarkdown) : '';
+        if (md) {
+            var t = _mdToSpeech(md);
+            if (t) return t;
+        }
+        try {
+            var host = el._contentWrap || el;
+            var clone = host.cloneNode(true);
+            var junk = clone.querySelectorAll('.msg-ai-acts,.msg-ai-clock,.ai-acts-row,.ai-az-row,.ai-gen-mark,.msg-user-copy,.msg-user-speak,.msg-ai-speak');
+            for (var i = 0; i < junk.length; i++) junk[i].parentNode.removeChild(junk[i]);
+            return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+        } catch (_) { return ''; }
+    }
+
+    // ── 语种提示（仅给壳层当「纯数字/标点」时的兵底；真正切段在壳层 tts.ts langRuns）──
+    function _detectLang(text) {
+        var s = String(text || '');
+        var kana = (s.match(/[\u3040-\u30ff]/g) || []).length;
+        var hangul = (s.match(/[\uac00-\ud7af]/g) || []).length;
+        var cjk = (s.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length;
+        var latin = (s.match(/[A-Za-z]/g) || []).length;
+        if (kana > 0) return 'ja';
+        if (hangul > 0) return 'ko';
+        if (cjk > 0 && cjk >= latin * 0.5) return 'zh';
+        if (latin > 0) return 'en';
+        return cjk > 0 ? 'zh' : 'en';
+    }
+
+    // ── 切句 / 分块（首块小 → 打开快；其后大块 → 少起进程） ──
+    function _sentences(text) {
+        var out = [], cur = '';
+        for (var i = 0; i < text.length; i++) {
+            var ch = text.charAt(i);
+            cur += ch;
+            var cut = false;
+            if ('。！？；!?;'.indexOf(ch) >= 0) cut = true;
+            else if (ch === '\n') cut = true;
+            else if (ch === '.' && (i + 1 >= text.length || /[\s"')\]]/.test(text.charAt(i + 1)))) cut = true;
+            if (cut) { if (cur.trim()) out.push(cur.trim()); cur = ''; }
+        }
+        if (cur.trim()) out.push(cur.trim());
+        return out;
+    }
+
+    function _hardCut(s, max) {
+        var out = [];
+        while (s.length > max) {
+            var cut = -1;
+            for (var i = max; i > max * 0.5; i--) {
+                var c = s.charAt(i);
+                if (c === '，' || c === ',' || c === '、' || c === ' ') { cut = i + 1; break; }
+            }
+            if (cut < 0) cut = max;
+            out.push(s.slice(0, cut).trim());
+            s = s.slice(cut).trim();
+        }
+        if (s) out.push(s);
+        return out;
+    }
+
+    function _chunks(text) {
+        var sents = _sentences(text);
+        var out = [], cur = '';
+        var FIRST_MAX = 60, MAX = 240;
+        for (var i = 0; i < sents.length; i++) {
+            var s = sents[i];
+            if (s.length > MAX) {
+                var pieces = _hardCut(s, MAX);
+                for (var j = 0; j < pieces.length; j++) {
+                    if (cur && (cur.length + pieces[j].length) > (out.length === 0 ? FIRST_MAX : MAX)) { out.push(cur); cur = ''; }
+                    cur += (cur ? ' ' : '') + pieces[j];
+                }
+                continue;
+            }
+            var limit = out.length === 0 ? FIRST_MAX : MAX;
+            if (cur && (cur.length + s.length) > limit) { out.push(cur); cur = ''; }
+            cur += (cur ? ' ' : '') + s;
+        }
+        if (cur) out.push(cur);
+        return out;
+    }
+
+    // ── 按钮 ──
+    function _titleText() {
+        return typeof _i === 'function' ? _i('qqq.say.read', '朗读') : '朗读';
+    }
+
+    function _mkBtn(cls) {
+        var btn = document.createElement('span');
+        btn.className = cls;
+        btn.innerHTML = '<span class="qqi qqi-act-speak"></span>';
+        btn.title = _titleText();
+        btn.setAttribute('data-i18n-title', 'qqq.say.read');
+        btn.onclick = function (e) { e.stopPropagation(); _onClick(btn); };
+        return btn;
+    }
+
+    function _btnOf(el) { return el && el.querySelector ? el.querySelector('.msg-user-speak,.msg-ai-speak') : null; }
+
+    function _markOn(el, on) {
+        var b = _btnOf(el);
+        if (!b) return;
+        b.classList.toggle('sp-on', !!on);
+        var q = b.firstChild;
+        if (q && q.classList) {
+            q.classList.toggle('qqi-act-speak', !on);
+            q.classList.toggle('qqi-act-speak-on', !!on);
+        }
+        if (!on) { b.classList.remove('sp-load'); b.title = _titleText(); b.style.removeProperty('--sp-p'); }
+    }
+
+    function _markLoad(btn, on) {
+        if (!btn) return;
+        btn.classList.toggle('sp-load', !!on);
+        if (!on) { btn.title = _titleText(); btn.style.removeProperty('--sp-p'); }
+    }
+
+    // ── 语速条（只在朗读进行中露出） ──
+    var _bar = null;
+    function _barEl() {
+        if (_bar) return _bar;
+        _bar = document.createElement('div');
+        _bar.id = 'speak-bar';
+        _bar.innerHTML =
+            '<button type="button" data-k="down" title="-">\u2212</button>' +
+            '<span class="sp-rate" data-k="rate"></span>' +
+            '<button type="button" data-k="up" title="+">+</button>' +
+            '<button type="button" data-k="stop" title="\u505c\u6b62">\u25a0</button>' +
+            '<span class="sp-msg"></span>';
+        _bar.addEventListener('click', function (e) {
+            var t = e.target && e.target.closest ? e.target.closest('[data-k]') : null;
+            if (!t) return;
+            var k = t.getAttribute('data-k');
+            if (k === 'down') _setSpeed(S.speed - 0.1);
+            else if (k === 'up') _setSpeed(S.speed + 0.1);
+            else if (k === 'rate') _setSpeed(1);
+            else if (k === 'stop') _stop();
+        });
+        document.body.appendChild(_bar);
+        return _bar;
+    }
+
+    function _setSpeed(v) {
+        v = Math.round(Math.max(0.5, Math.min(3, v)) * 10) / 10;
+        if (v === S.speed) return;
+        S.speed = v;
+        S.prefetch = null;   // 下一块起用新语速（已合成好的那一块照常播完）
+        try { localStorage.setItem('qqq.speak.rate', String(v)); } catch (_) { }
+        var r = _bar && _bar.querySelector('.sp-rate');
+        if (r) r.textContent = v.toFixed(1) + '\u00d7';
+    }
+
+    function _barShow(on) {
+        var b = _barEl();
+        b.classList.toggle('show', !!on);
+        if (on) {
+            var r = b.querySelector('.sp-rate');
+            if (r) r.textContent = S.speed.toFixed(1) + '\u00d7';
+            var m = b.querySelector('.sp-msg');
+            if (m) { m.textContent = ''; m.classList.remove('err'); }
+            _barTimer && clearTimeout(_barTimer);
+        }
+    }
+
+    var _barTimer = null;
+    function _notice(msg, isErr) {
+        var b = _barEl();
+        b.classList.add('show');
+        var m = b.querySelector('.sp-msg');
+        if (m) { m.textContent = msg || ''; m.classList.toggle('err', !!isErr); }
+        _barTimer && clearTimeout(_barTimer);
+        _barTimer = setTimeout(function () {
+            if (!S.el) b.classList.remove('show');
+            if (m) m.textContent = '';
+        }, 5000);
+    }
+
+    // ── 与壳层通信 ──
+    function _bind() {
+        if (S.bound) return;
+        var br = _br();
+        if (!br) return;
+        S.bound = true;
+        try {
+            if (br.audio && br.audio.onEvent) {
+                br.audio.onEvent(function (evt) {
+                    if (!evt || evt.event !== 'speech_done') return;
+                    var r = S.waiters[evt.seq];
+                    if (r) { delete S.waiters[evt.seq]; try { r(); } catch (_) { } }
+                });
+            }
+        } catch (_) { }
+        try {
+            if (br.tts && br.tts.onEvent) {
+                br.tts.onEvent(function (evt) {
+                    if (!evt || evt.type !== 'progress') return;
+                    S.loadPct = evt.total ? Math.min(100, Math.round(evt.got / evt.total * 100)) : 0;
+                    if (S.loadBtn) {
+                        S.loadBtn.style.setProperty('--sp-p', S.loadPct + '%');
+                        S.loadBtn.title = '\u6b63\u5728\u51c6\u5907\u8bed\u97f3 ' + S.loadPct + '%';
+                    }
+                    if (evt.phase === 'voice') _notice('\u6b63\u5728\u51c6\u5907\u8bed\u97f3 ' + S.loadPct + '%', false);
+                });
+            }
+        } catch (_) { }
+    }
+
+    async function _synthChunk(text, btn) {
+        var br = _br();
+        if (!br || !br.tts) return { ok: false, code: 'no_bridge' };
+        var hint = _detectLang(text);
+        var res = await br.tts.synth({ text: text, lang: hint, speed: S.speed });
+        if (res && res.ok) return res;
+        if (res && (res.code === 'need_voice' || res.code === 'need_engine')) {
+            S.loadBtn = btn;
+            if (btn) btn.classList.add('sp-load');
+            try {
+                // 按整段文字备包（中英混排 → 两个声音包都备）
+                var prep = await br.tts.prepare({ text: text, lang: hint });
+                if (!prep || !prep.ok) {
+                    if (prep && prep.code === 'unsupported_lang') return { ok: false, code: 'unsupported_lang', lang: prep.lang };
+                    return { ok: false, code: 'prepare_failed', detail: prep && prep.error };
+                }
+                return await br.tts.synth({ text: text, lang: hint, speed: S.speed });
+            } finally {
+                if (btn) btn.classList.remove('sp-load');
+                S.loadBtn = null;
+            }
+        }
+        return res || { ok: false, code: 'unknown' };
+    }
+
+    var _ERR_TEXT = {
+        unsupported_lang: '\u6682\u65f6\u4e0d\u652f\u6301\u8fd9\u79cd\u8bed\u8a00',
+        prepare_failed: '\u8bed\u97f3\u8d44\u6e90\u4e0b\u8f7d\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u518d\u8bd5',
+        synth_failed: '\u8bed\u97f3\u5408\u6210\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u518d\u8bd5',
+        no_bridge: '\u5f53\u524d\u73af\u5883\u4e0d\u652f\u6301\u6717\u8bfb',
+    };
+
+    // ── 主流程 ──
+    async function _run(tok) {
+        while (tok === S.token && S.idx < S.chunks.length) {
+            var i = S.idx;
+            var chunk = S.chunks[i];
+            var btn = _btnOf(S.el);
+            var res;
+            try {
+                res = (S.prefetch && S.prefetch.i === i) ? await S.prefetch.p : await _synthChunk(chunk, btn);
+            } catch (e) {
+                res = { ok: false, code: 'exception', error: String((e && e.message) || e) };
+            }
+            if (tok !== S.token) return;
+            if (!res || !res.ok) {
+                _notice(_ERR_TEXT[res && res.code] || ('\u6717\u8bfb\u5931\u8d25\uff1a' + ((res && (res.error || res.code)) || 'unknown')), true);
+                _finish();
+                return;
+            }
+            S.idx = i + 1;
+            if (S.idx < S.chunks.length) {
+                var ni = S.idx;
+                S.prefetch = { i: ni, p: _synthChunk(S.chunks[ni], btn) };
+                try { S.prefetch.p.catch(function () { }); } catch (_) { }
+            } else {
+                S.prefetch = null;
+            }
+            var seq = ++S.seq;
+            var wait = new Promise(function (resolve) {
+                S.waiters[seq] = resolve;
+                setTimeout(function () {
+                    if (S.waiters[seq]) { delete S.waiters[seq]; resolve(); }
+                }, (res.durMs || 0) + 8000);
+            });
+            try {
+                await _br().audio.invoke('speak', { path: res.wav, volume: SPEAK_VOLUME, seq: seq });
+            } catch (_) { delete S.waiters[seq]; _finish(); return; }
+            await wait;
+            if (tok !== S.token) return;
+        }
+        if (tok === S.token) _finish();
+    }
+
+    function _start(el, text) {
+        _bind();
+        var chunks = _chunks(text);
+        if (!chunks.length) return;
+        S.token++;
+        S.el = el;
+        S.chunks = chunks;
+        S.idx = 0;
+        S.prefetch = null;
+        S.waiters = {};
+        _markOn(el, true);
+        _barShow(true);
+        _run(S.token);
+    }
+
+    function _finish() {
+        var el = S.el;
+        S.token++;
+        S.el = null;
+        S.chunks = [];
+        S.prefetch = null;
+        S.waiters = {};
+        if (el) _markOn(el, false);
+        _barShow(false);
+    }
+
+    function _stop() {
+        if (!S.el) { _barShow(false); return; }
+        var el = S.el;
+        S.token++;
+        S.el = null;
+        S.chunks = [];
+        S.prefetch = null;
+        S.waiters = {};
+        _markOn(el, false);
+        _barShow(false);
+        try { var br = _br(); if (br && br.audio) br.audio.invoke('speak_stop', {}); } catch (_) { }
+    }
+
+    function _onClick(btn) {
+        var el = btn.closest ? btn.closest('.msg') : null;
+        if (!el) return;
+        if (S.el === el) { _stop(); return; }
+        var text = el.classList.contains('msg-user') ? _speechTextFromUserEl(el) : _speechTextFromAiEl(el);
+        if (!text) return;
+        _start(el, text);
+    }
+
+    // ── 对外挂载点（panel-render.js 调用） ──
+    window._addSpeakBtnToUserMsg = function (el) {
+        try {
+            if (el.querySelector(':scope > .msg-user-speak')) return;
+            var btn = _mkBtn('msg-user-speak');
+            var copy = el.querySelector(':scope > .msg-user-copy');
+            if (copy && copy.parentNode) copy.parentNode.insertBefore(btn, copy.nextSibling);
+            else if (el.firstChild) el.insertBefore(btn, el.firstChild);
+            else el.appendChild(btn);
+        } catch (_) { }
+    };
+
+    window._mkAiSpeakBtn = function (el) {
+        var btn = _mkBtn('msg-ai-speak');
+        return btn;
+    };
+
+    window.qqqSpeak = {
+        toggle: function (el) { var b = _btnOf(el); if (b) _onClick(b); },
+        stop: _stop,
+        speed: function (v) { if (v === undefined) return S.speed; _setSpeed(v); },
+        _chunks: _chunks,
+        _detectLang: _detectLang,
+    };
+})();

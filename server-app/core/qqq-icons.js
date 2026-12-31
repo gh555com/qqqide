@@ -123,6 +123,13 @@
       '<path d="M5.88 7.06L10.12 4.94M5.88 8.94L10.12 11.06" fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round"/>',
     'act-star': '<path d="M8 1.9l1.5 4.24 4.49.11-3.56 2.74 1.27 4.31L8 10.75l-3.7 2.55 1.27-4.31-3.56-2.74 4.49-.11z" fill="none" stroke="#000" stroke-width="0.9" stroke-linejoin="round"/>',
     'act-star-on': '<path d="M8 1.9l1.5 4.24 4.49.11-3.56 2.74 1.27 4.31L8 10.75l-3.7 2.55 1.27-4.31-3.56-2.74 4.49-.11z" fill="#000" stroke="#000" stroke-width="0.9" stroke-linejoin="round"/>',
+    // 朗读（同楼层动作组笔触：16 网格 · stroke 0.9 · 圆端点）——空 = 待机，实心 = 正在读
+    'act-speak': '<path d="M2.2 6.4h2.3L7.9 3.6v8.8l-3.4-2.8H2.2z" fill="none" stroke="#000" stroke-width="0.9" stroke-linejoin="round"/>' +
+      '<path d="M10.1 6.2a2.6 2.6 0 0 1 0 3.6" fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round"/>' +
+      '<path d="M11.9 4.7a4.8 4.8 0 0 1 0 6.6" fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round"/>',
+    'act-speak-on': '<path d="M2.2 6.4h2.3L7.9 3.6v8.8l-3.4-2.8H2.2z" fill="#000" stroke="#000" stroke-width="0.9" stroke-linejoin="round"/>' +
+      '<path d="M10.1 6.2a2.6 2.6 0 0 1 0 3.6" fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round"/>' +
+      '<path d="M11.9 4.7a4.8 4.8 0 0 1 0 6.6" fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round"/>',
     // 工具栏「我的分享」专用·实心版（2026-12-18 用户定案：菜单行2 的 ★ 是实心字重，空心三环并排显得轻一档）
     //   与 act-share 同一套 16 网格坐标（圆心/连杆端点一字不改，r 2.1 正好等于连杆端点落在圆上）——只把三个节点填实
     //   禁改回空心、禁另画形状；按钮无文字（只此一枚图形），tooltip 说人话
@@ -153,16 +160,24 @@
     // 发送（收件盘 + 上行箭头）
     'send': '<path d="M2.4 9.6v2.7a1.4 1.4 0 0 0 1.4 1.4h8.4a1.4 1.4 0 0 0 1.4-1.4V9.6" fill="none" stroke="#000" stroke-width="1.25" stroke-linecap="round"/>' +
       '<path d="M8 10V2.4M4.9 5.5L8 2.4l3.1 3.1" fill="none" stroke="#000" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>',
-    // 雪花（活动块：清爽从2026）
+    // 雪花（AI 面板一键任务 startup-clean；活动区已改用 px-* 像素图标）
     'snow': '<path d="M8 1.7v12.6M2.55 4.85l10.9 6.3M2.55 11.15l10.9-6.3" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"/>',
-    // 礼物（活动块：原料与基本权利）
+    // 礼物（登录面板白嫖榜标题；活动区用 px-gift）
     'gift': '<rect x="2" y="5.6" width="12" height="2.7" rx=".7" fill="none" stroke="#000" stroke-width="1.2"/>' +
       '<path d="M3.3 8.3h9.4v4.8a1.2 1.2 0 0 1-1.2 1.2H4.5a1.2 1.2 0 0 1-1.2-1.2z" fill="none" stroke="#000" stroke-width="1.2"/>' +
       '<path d="M8 5v9.3" fill="none" stroke="#000" stroke-width="1.2"/>' +
       '<path d="M8 4.2c-1-.1-2.4-.7-2.4-1.7 0-.9.9-1.3 2.4 0 1.5-1.3 2.4-.9 2.4 0 0 1-1.4 1.6-2.4 1.7z" fill="none" stroke="#000" stroke-width="1.1"/>',
-    // 钻石（活动块：vibe coding）
+    // 钻石（设置中心分组图标；活动区用 px-gem）
     'gem': '<path d="M5.2 2.1h5.6l3.3 4.1L8 13.9 1.9 6.2z" fill="none" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/>' +
       '<path d="M1.9 6.2h12.2M8 6.2L5.5 2.1M8 6.2l2.5-4.1" fill="none" stroke="#000" stroke-width="1"/>',
+    // ── 活动区·像素风四件套（2026-12-31 定案：活动区默认绘制风格 = 像素风）——
+    //   13 网格 @1:1 · 全整数坐标横向游程（同 clock / theme-half 配方，crispEdges 零灰边）·
+    //   四枚与 clock 一样铺满 1em 盒 ⇒ 展开卡片里图标大小恒等（禁改回 16 网格留边线画，那会让各卡图标显小）。
+    //   px-leaf = 树叶（清爽/Zephyr）· px-flower = 五瓣花（L·O·V·E）· px-gift = 礼物盒（原料与基本权利）· px-gem = 钻石（vibe coding）
+    'px-leaf': 'M8 0h4v1h-4z M6 1h7v1h-7z M5 2h8v1h-8z M4 3h5v1h-5z M10 3h3v1h-3z M3 4h5v1h-5z M9 4h4v1h-4z M3 5h4v1h-4z M8 5h4v1h-4z M3 6h3v1h-3z M7 6h5v1h-5z M3 7h2v1h-2z M6 7h5v1h-5z M3 8h1v1h-1z M5 8h5v1h-5z M3 9h6v1h-6z M2 10h1v1h-1z M1 11h1v1h-1z M0 12h1v1h-1z',
+    'px-flower': 'M4 0h5v1h-5z M4 1h5v1h-5z M4 2h5v1h-5z M0 3h4v1h-4z M5 3h3v1h-3z M9 3h4v1h-4z M0 4h4v1h-4z M9 4h4v1h-4z M0 5h4v1h-4z M6 5h1v1h-1z M9 5h4v1h-4z M0 6h4v1h-4z M5 6h3v1h-3z M9 6h4v1h-4z M6 7h1v1h-1z M2 8h3v1h-3z M8 8h3v1h-3z M1 9h5v1h-5z M7 9h5v1h-5z M1 10h5v1h-5z M7 10h5v1h-5z M1 11h5v1h-5z M7 11h5v1h-5z M2 12h3v1h-3z M8 12h3v1h-3z',
+    'px-gift': 'M2 0h2v1h-2z M9 0h2v1h-2z M1 1h4v1h-4z M6 1h1v1h-1z M8 1h4v1h-4z M2 2h3v1h-3z M6 2h1v1h-1z M8 2h3v1h-3z M6 3h1v1h-1z M0 4h13v1h-13z M0 5h13v1h-13z M1 7h5v1h-5z M7 7h5v1h-5z M1 8h5v1h-5z M7 8h5v1h-5z M1 9h5v1h-5z M7 9h5v1h-5z M1 10h5v1h-5z M7 10h5v1h-5z M1 11h5v1h-5z M7 11h5v1h-5z M1 12h5v1h-5z M7 12h5v1h-5z',
+    'px-gem': 'M3 0h7v1h-7z M2 1h1v1h-1z M5 1h1v1h-1z M7 1h1v1h-1z M10 1h1v1h-1z M1 2h1v1h-1z M5 2h1v1h-1z M7 2h1v1h-1z M11 2h1v1h-1z M0 3h1v1h-1z M5 3h1v1h-1z M7 3h1v1h-1z M12 3h1v1h-1z M0 4h1v1h-1z M5 4h1v1h-1z M7 4h1v1h-1z M12 4h1v1h-1z M0 5h13v1h-13z M1 6h1v1h-1z M11 6h1v1h-1z M2 7h1v1h-1z M10 7h1v1h-1z M3 8h1v1h-1z M9 8h1v1h-1z M3 9h1v1h-1z M9 9h1v1h-1z M4 10h1v1h-1z M8 10h1v1h-1z M5 11h1v1h-1z M7 11h1v1h-1z M6 12h1v1h-1z',
     // 眼睛（Markdown 预览入口）
     'eye': '<path d="M1.7 8S4.2 3.9 8 3.9 14.3 8 14.3 8 11.8 12.1 8 12.1 1.7 8 1.7 8z" fill="none" stroke="#000" stroke-width="1.25"/>' +
       '<circle cx="8" cy="8" r="1.9"/>',
@@ -276,12 +291,12 @@
   // crispEdges 白名单：纯直线/像素台阶图标才可关抗锯齿（真曲线禁入）；像素吸附让边缘完全实色
   //   folder-r / file-r（全直线；file-r 45° 对角切口 = 三阶直角阶梯，f49 定案）；clock / mail-r 像素台阶（f52/f51）
   //   ★ 本白名单同时是「零抗锯齿」准入：纯直线/像素台阶/多边形才可入（真曲线禁入——关了抗锯齿就是台阶渣）
-  var CRISP = { copy: 1, shield: 1, git: 1, 'folder-r': 1, 'file-r': 1, 'mail-r': 1, 'clock': 1, 'theme-half': 1 };
-  // 非 16 网格形状的 viewBox 覆盖（Roam 13 网格 / mail-r 12 / copy·clock 11——详 SHAPES 头注）
-  var VB = { 'folder-r': 13, 'file-r': 13, 'mail-r': 12, 'copy': 11, 'clock': 11 };
+  var CRISP = { copy: 1, shield: 1, git: 1, 'folder-r': 1, 'file-r': 1, 'mail-r': 1, 'clock': 1, 'theme-half': 1, 'px-leaf': 1, 'px-flower': 1, 'px-gift': 1, 'px-gem': 1 };
+  // 非 16 网格形状的 viewBox 覆盖（Roam 13 网格 / mail-r 12 / copy·clock 11 / 活动区像素四件套 13——详 SHAPES 头注）
+  var VB = { 'folder-r': 13, 'file-r': 13, 'mail-r': 12, 'copy': 11, 'clock': 11, 'px-leaf': 13, 'px-flower': 13, 'px-gift': 13, 'px-gem': 13 };
 
   // 悬停加粗档（同一份 path 只乘 stroke 系数 → 独立 mask）：消费方 CSS 用 var(--qqq-m-bold) 切换
-  var HOVER_BOLD = { 'act-copy': 1.8, 'act-share': 1.8, 'act-star': 1.8, 'act-star-on': 1.8, 'act-share-on': 1.8 };
+  var HOVER_BOLD = { 'act-copy': 1.8, 'act-share': 1.8, 'act-star': 1.8, 'act-star-on': 1.8, 'act-share-on': 1.8, 'act-speak': 1.8, 'act-speak-on': 1.8 };
 
   function _uri(name, k) {
     var vb = VB[name] || 16;

@@ -329,6 +329,32 @@ def handle(msg):
         volume = float(msg.get("volume") or 1.0)
         HUB.play_sfx(path, volume)
         return {"ok": True}
+    # ★ 朗读：逐块独占 SFX 混合器；声部播完回调 → 主动推 speech_done 事件（渲染层靠它接下一块）
+    if action == "speak":
+        sfx = getattr(HUB, "sfx", None)
+        if sfx is None:
+            return {"error": "sfx_unavailable"}
+        path = msg.get("path") or ""
+        volume = float(msg.get("volume") or 1.0)
+        seq = msg.get("seq")
+        try:
+            sfx.stop_all()
+        except Exception:
+            pass
+
+        def _done(_seq=seq):
+            _emit_event({"event": "speech_done", "seq": _seq})
+
+        sfx.play(path, volume, done=_done)
+        return {"ok": True}
+    if action == "speak_stop":
+        sfx = getattr(HUB, "sfx", None)
+        if sfx is not None:
+            try:
+                sfx.stop_all()
+            except Exception:
+                pass
+        return {"ok": True}
     if action == "prime_sfx":
         paths = msg.get("paths") or []
         if isinstance(paths, str):

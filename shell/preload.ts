@@ -267,6 +267,18 @@ const QQQ = {    // ---- app info ----
         },
     },
 
+    // ---- tts（朗读：离线合成，按需下载引擎与语种声音包）----
+    tts: {
+        status: () => ipcRenderer.invoke('qqqide:tts:status'),
+        prepare: (req?: any) => ipcRenderer.invoke('qqqide:tts:prepare', req),
+        synth: (req: any) => ipcRenderer.invoke('qqqide:tts:synth', req),
+        onEvent: (cb: (evt: any) => void) => {
+            const handler = (_e: any, evt: any) => { try { cb(evt); } catch { /* ignore */ } };
+            ipcRenderer.on('qqqide:tts:event', handler);
+            return () => ipcRenderer.removeListener('qqqide:tts:event', handler);
+        },
+    },
+
     // ---- wq 统计上报（Savor 偿还 ping: playing 标记 + 立即补发） ----
     wq: {
         playing: (on: boolean) => ipcRenderer.invoke('qqqide:wq:playing', !!on),

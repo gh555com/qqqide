@@ -27,7 +27,10 @@ function bootActivityStrip(boot) {
   var $strip = document.getElementById('qqq-act-strip');
   if (!$strip) return;
 
-  var API_BASES = ['https://www.gh555.com/api', 'https://direct-cn.gh555.com/api'];
+  // 本地 dev-server（npm run dev，http 回环）→ 同源 /api：dev-server 拿 gaea 源码现场拼 UI（改完刷新即可见）；
+  // 生产恒走正式 API（webapp 协议 / https 域不可能是回环，判定恒假）。
+  var _dev = location.protocol === 'http:' && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+  var API_BASES = _dev ? ['/api'] : ['https://www.gh555.com/api', 'https://direct-cn.gh555.com/api'];
   var MIN_GAP_MS = 20000;   // 任何自动刷新最密 20s（多窗口广播风暴闸门）
   var POLL_MS = 120000;     // 服务端没给 ttl 时的默认轮询
 
@@ -119,10 +122,10 @@ function bootActivityStrip(boot) {
   // ── 网络 ────────────────────────────────────────────────────────────────
   function apiFetch(path, opts) {
     var t = token();
-    if (!t) return Promise.resolve(null);
+    if (!t && !_dev) return Promise.resolve(null);
     opts = opts || {};
     opts.headers = opts.headers || {};
-    opts.headers['Authorization'] = 'Bearer ' + t;
+    if (t) opts.headers['Authorization'] = 'Bearer ' + t;
     opts.cache = 'no-cache';
     var i = 0;
     function once() {
@@ -142,7 +145,7 @@ function bootActivityStrip(boot) {
     if (!urgent && now - _lastFetch < MIN_GAP_MS) return Promise.resolve(null);
     if (_inflight) return _inflight;
     _lastFetch = now;
-    if (!token()) { applyUI(null); return Promise.resolve(null); }
+    if (!token() && !_dev) { applyUI(null); return Promise.resolve(null); }
     var tz = -new Date().getTimezoneOffset();
     var path = '/qqqide/activity?ui=1&lang=' + encodeURIComponent(lang()) + '&tz=' + tz;
     _inflight = apiFetch(path).then(function (r) {
@@ -209,7 +212,7 @@ function bootActivityStrip(boot) {
     if (s.icon && hasIcon(s.icon)) {
       var ic = document.createElement('span');
       ic.className = 'qqq-act-icon';
-      ic.appendChild(window.qqqIcons.el(s.icon, 'font-size:12px'));
+      ic.appendChild(window.qqqIcons.el(s.icon, 'font-size:13px'));
       head.appendChild(ic);
     }
     var name = document.createElement('span');
@@ -308,12 +311,30 @@ function bootActivityStrip(boot) {
       sub.textContent = pick(card.sub);
       _modal.appendChild(sub);
     }
- 	    var blocks = card.blocks || [];
+   	    var blocks = card.blocks || [];
 	    for (var i = 0; i < blocks.length; i++) {
 	      var el = blockEl(blocks[i]);
 	      if (el) _modal.appendChild(el);
 	    }
 	  }
+
+  // 卡片内折叠区开关（纯本地：只切 hidden，零请求）
+  function toggleFold(id) {
+    if (!_modal || !id) return;
+    var folds = _modal.querySelectorAll('.qqq-act-fold');
+    var box = null;
+    for (var i = 0; i < folds.length; i++) {
+      if (folds[i].getAttribute('data-fold') === String(id)) { box = folds[i]; break; }
+    }
+    if (!box) return;
+    box.hidden = !box.hidden;
+    var links = _modal.querySelectorAll('.qqq-act-fold-link');
+    for (var j = 0; j < links.length; j++) {
+      if (links[j].getAttribute('data-fold-link') === String(id)) {
+        links[j].setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+      }
+    }
+  }
 
 	  function _onCardClick(e) {
 	    var t = e.target;
@@ -373,6 +394,17 @@ function bootActivityStrip(boot) {
         el = document.createElement('div');
         el.className = 'qqq-act-hr';
         return el;
+      case 'fold':
+        el = document.createElement('div');
+        el.className = 'qqq-act-fold';
+        el.setAttribute('data-fold', String(b.id || ''));
+        el.hidden = !b.open;
+        var fbs = b.blocks || [];
+        for (var fi = 0; fi < fbs.length; fi++) {
+          var fel = blockEl(fbs[fi]);
+          if (fel) el.appendChild(fel);
+        }
+        return el;
       case 'p':
         el = document.createElement('p');
         el.className = 'qqq-act-p';
@@ -401,6 +433,16 @@ function bootActivityStrip(boot) {
             a.textContent = txt;
             (function (u) { a.addEventListener('click', function (e) { e.preventDefault(); openExternal(u); }); })(pt.url);
             el.appendChild(a);
+          } else if (pt.fold) {
+            // 折叠触发片段：点它展开/收起同卡片内的 {t:"fold",id} 块
+            var fl = document.createElement('a');
+            fl.className = 'qqq-act-link qqq-act-fold-link';
+            fl.href = 'javascript:void(0)';
+            fl.setAttribute('data-fold-link', String(pt.fold));
+            fl.setAttribute('aria-expanded', 'false');
+            fl.textContent = txt;
+            fl.addEventListener('click', function (e) { e.preventDefault(); toggleFold(this.getAttribute('data-fold-link')); });
+            el.appendChild(fl);
           } else if (pt.c) {
             // 服务端下发的颜色 token（ok = 绿 / bad = 红）：只上色，色值归主题
             var cs = document.createElement('span');

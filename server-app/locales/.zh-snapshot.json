@@ -111,13 +111,13 @@
             "fileOk": "文件已复制，可直接粘贴",
             "noLocalFile": "该图片无本地文件，无法复制文件",
             "noLocalPath": "该图片无本地路径",
-            "feedUnavailable": "AI 面板暂不可用，无法附加",
+            "feedUnavailable": "AI 面板暂时中断，无法附加",
             "feedLeft": "把这张图附加到左面板（Shift+A）",
             "feedCenter": "把这张图附加到中面板（A）",
             "feedRight": "把这张图附加到右面板（Alt+A）",
             "revealInRoam": "在 Roam 中定位这个文件（并关闭预览）",
             "roamNoFile": "该图片无本地文件，无法在 Roam 定位",
-            "roamUnavailable": "Roam 定位暂不可用，请稍后再试",
+            "roamUnavailable": "Roam 定位暂时中断，请稍后再试",
             "roamNoPath": "该路径无本地文件，无法在 Roam 定位",
             "roamMoved": "路径已不存在（可能被移动/删除）：",
             "roamMoved2": " → 已定位到最近目录 ",
@@ -221,7 +221,7 @@
                 "title": "媒体信息",
                 "loading": "正在读取媒体信息…",
                 "failed": "无法读取媒体信息",
-                "probeNA": "编码信息不可用（媒体组件未就绪）",
+                "probeNA": "编码信息获取失败（媒体组件未就绪）",
                 "noFile": "没有正在播放的媒体文件",
                 "sec": {
                     "video": "视频",
@@ -257,7 +257,7 @@
             }
         },
         "savor": {
-            "bridgeUnavailable": "音频桥不可用（需重启实例）",
+            "bridgeUnavailable": "音频桥中断（需重启实例）",
             "playFailed": "播放失败（需重启实例）",
             "moduleMissing": "模块未加载（需刷新）"
         },
@@ -433,7 +433,7 @@
             "ok": "关闭此窗口"
         },
         "tray": {
-            "unavailable": "系统托盘不可用，窗口已留在屏幕上"
+            "unavailable": "系统托盘中断，窗口已留在屏幕上"
         },
         "wq": {
             "title": "wq 探针",
@@ -490,10 +490,10 @@
     },
     "editor": {
         "copyPath": "复制路径",
-        "timelineNoRoot": "无法确定该文件的项目根目录，时间线不可用",
+        "timelineNoRoot": "无法确定该文件的项目根目录，时间线暂停",
         "timelineOpenFail": "时间线窗口打开失败，请稍后重试",
         "timelineOpenTimeout": "版本比较窗口打开超时（暂无响应），请稍后重试",
-        "timelineNoBridge": "版本比较不可用：时间线桥未就绪，请重启实例后重试",
+        "timelineNoBridge": "版本比较暂停：时间线桥未就绪，请重启实例后重试",
         "minimap": "小地图",
         "run": "运行",
         "runNoInterp": "内置解释器未就绪（组件缺失）",
@@ -620,7 +620,7 @@
         "loggedOut": "已退出登录",
         "sessionExpired": "本机登录凭证已失效，请重新登录",
         "sessionExpiredBtn": "重新登录",
-        "persistFailed": "登录状态无法保存到本机（系统安全存储不可用），重启后需要重新登录",
+        "persistFailed": "登录状态无法保存到本机（系统安全存储异常），重启后需要重新登录",
         "btn": "登录",
         "loggingIn": "登录中",
         "loggingInTip": "登录中，点击重新打开浏览器",
@@ -637,7 +637,7 @@
         "linkCopied": "链接已复制，请粘贴到浏览器地址栏",
         "browserOpened": "浏览器已打开，如未自动登录请复制链接",
         "timeoutRetry": "登录超时，请检查网络连接后重试",
-        "unavailable": "登录功能暂时不可用，请重启 IDE",
+        "unavailable": "登录功能暂时中断，请重启 IDE",
         "openFail": "登录窗口无法打开，请检查网络连接",
         "logoutPartial": "本机已退出；服务端设备注销未完成（联网后再点一次退出）",
         "confirm": {
@@ -702,10 +702,17 @@
             "fbTotal": "白嫖值",
             "fbMint": "领到的",
             "fbSaved": "省下的",
-            "fbNonAi": "换特权"
+            "fbNonAi": "换特权",
+            "spend": "支出",
+            "spendAi": "AI 消费",
+            "spendCard": "卡支出"
         }
     },
     "ai": {
+        "age": {
+            "needDeclare": "首次使用生成式功能需先申报是否已满 18 周岁",
+            "minorTimeLimit": "未成年人模式每日累计使用已达 2 小时，请明日再试"
+        },
         "run": {
             "stop": "结束",
             "stopping": "正在结束…",
@@ -985,11 +992,14 @@
             "testNeedFill": "请先填写地址与模型名（本地模型 Key 可留空）",
             "testing": "测试中…",
             "testOk": "连接成功",
-            "tipOn": "自带 API Key：已启用",
-            "tipOff": "自带 API Key：未启用（点击设置）",
+            "tipOn": "自带 API Key：本任务已启用（点击停用 · 右键设置）",
+            "tipOff": "自带 API Key：本任务未启用（点击启用 · 右键设置）",
+            "tipNone": "自带 API Key：未配置（点击设置）",
+            "onState": "已在本任务启用",
             "title": "自带 API Key",
             "subtitle": "配置你自己的 AI 服务端点，对话请求直连你的服务商",
-            "enable": "启用（对话走你的 Key，不计 ge 费用）",
+            "enable": "本任务启用（对话走你的 Key，不计 ge 费用）",
+            "zScope": "「本任务」：每个任务各自一份选择（与 1/2/3、D 同粒度）；地址 / Key / 模型是全局配置。",
             "baseUrl": "接口地址（OpenAI 兼容）",
             "apiKey": "API Key",
             "showKey": "显示/隐藏",
@@ -1026,7 +1036,7 @@
             "relayNote": "经我们服务器转发（Key 仅随请求过境、不落盘）。推广期免费；需登录。建议优先直连。",
             "relayNeedLogin": "平台代理需先登录（或改用直连）",
             "relayUnreachable": "平台代理连接失败",
-            "relayDown": "平台代理暂不可用，请稍后重试或改用直连",
+            "relayDown": "平台代理暂时中断，请稍后重试或改用直连",
             "relayCap": "今日平台代理额度已用完，可改用直连或明天再试",
             "relayBadTarget": "该地址不在平台代理名单内（仅海外主流服务商），建议改用直连",
             "relayRate": "请求过于频繁，请稍后再试",
@@ -1068,7 +1078,7 @@
             "geInsufficient": "ge 余额不足，请赞助",
             "geTopupHint": "（充值后点击「继续任务」可从断点续跑）",
             "tooFrequent": "请求过于频繁，请稍后再试",
-            "serviceUnavailable": "服务暂时不可用 ({0}) — 可能是计费/配额耗尽或服务器过载",
+            "serviceUnavailable": "服务暂时中断 ({0}) — 可能是计费/配额耗尽或服务器过载",
             "allLinesDown": "，所有线路均未可达",
             "retriedSuffix": "（已重试{0}次 + 切换{1}条线路，对话已保存）"
         },
@@ -1122,7 +1132,7 @@
                 "fatal": "目标任务已中断：先点楼层红框「继续任务」，定时消息随后自动发出",
                 "busy": "上一楼层还在建：完成后自动发出",
                 "stopping": "正在停止上一条：稍后自动发出",
-                "noproject": "主文件夹不可用：恢复后自动发出",
+                "noproject": "主文件夹尚未就绪：恢复后自动发出",
                 "owner": "目标任务在其他面板：由那边发出",
                 "switching": "任务切换中：稍后自动发出",
                 "other": "条件不足：稍后自动重试"
@@ -1195,7 +1205,7 @@
             "pwPh": "设置口令（至少 4 位）",
             "tier": "期限",
             "pricing": "按分享条数计费：一次生成 = 一条快照（与楼层数 / 文件数无关）；图片随租约，到期或删除即真删；永久档正文 ≤512 KB",
-            "foreverTooBig": "内容超过 512 KB，永久档不可用：请选 1 年档，或缩小范围",
+            "foreverTooBig": "内容超过 512 KB，永久档不支持：请选 1 年档，或缩小范围",
             "redact": "自动脱敏（本机路径 / IP / 密钥 / 令牌）",
             "cancel": "取消",
             "go": "生成链接",
@@ -1389,7 +1399,7 @@
             "hunkStage": "暂存此块",
             "failed": "失败",
             "unknownErr": "未知错误",
-            "gitUnavailable": "Git 不可用",
+            "gitUnavailable": "Git 中断",
             "refreshing": "刷新提交历史...",
             "noCommits": "暂无提交",
             "loading": "⏳ 加载中...",
@@ -1788,7 +1798,7 @@
             "titleStartupError": "kqs 窗口布局 - 启动错误",
             "mutexFail": "创建互斥锁失败，无法启动。\n错误码: {code}",
             "titleLimitedSupport": "kqs 窗口布局 - 有限支持",
-            "waylandLimited": "检测到 Wayland 显示服务器，但检测到 XWayland 支持。\n\n程序将以有限模式运行，仅支持 XWayland 应用程序。\n\n对于原生 Wayland 应用程序，窗口管理功能可能不可用。",
+            "waylandLimited": "检测到 Wayland 显示服务器，但检测到 XWayland 支持。\n\n程序将以有限模式运行，仅支持 XWayland 应用程序。\n\n对于原生 Wayland 应用程序，窗口管理功能可能受限。",
             "titleIncompatible": "kqs 窗口布局 - 不兼容",
             "waylandNoSupport": "检测到 Wayland 显示服务器，且未检测到 XWayland 支持。\n\nWayland 的安全策略禁止本程序抓取其他窗口信息和监听全局按键。\n\n请尝试在登录界面切换到 X11 (X.Org) 会话以使用本程序。\n\n或者，您可以尝试安装 XWayland 以获得有限支持。",
             "titleMissingDep": "kqs 窗口布局 - 缺少依赖",
@@ -1807,7 +1817,7 @@
         "scanning": "正在读取目录…",
         "scanFail": "读取目录失败",
         "mdUnreadable": "读不到这个 Markdown 文件",
-        "noBridge": "主进程接口不可用（请重启实例）",
+        "noBridge": "主进程接口中断（请重启实例）",
         "fail": "发布失败",
         "ok": "已发布",
         "expiry": "30 天后自动删除（含全部字节）",
@@ -2175,7 +2185,7 @@
         "includesRefs": "（包含 {0} 个引用项）",
         "zipExportFailed": "qqq: ZIP 导出失败: {0}",
         "userCancelled": "用户取消",
-        "bridgeMissing": "qqq: 导出服务不可用（需重启实例）"
+        "bridgeMissing": "qqq: 导出服务中断（需重启实例）"
     },
     "sync": {
         "uploadTitle": "上传到云端",
@@ -2203,7 +2213,7 @@
         "errNetwork": "网络错误，请检查网络连接",
         "errServer": "服务端错误，请稍后再试",
         "lok": "正在同步中，请稍候…",
-        "bridgeMissing": "云同步不可用（需重启实例）"
+        "bridgeMissing": "云同步中断（需重启实例）"
     },
     "prefs": {
         "title": "qqq 设置",
@@ -2675,7 +2685,7 @@
             "mNone": "本项目：白纸",
             "docOpen": "官方文档",
             "loading": "读取中…",
-            "noBridge": "当前客户端没有文件访问能力，管理不可用",
+            "noBridge": "当前客户端没有文件访问能力，管理无法进行",
             "noDataRoot": "拿不到用户级目录",
             "noCore": "内核没加载（eflow/eflow-core.js 缺失），这一步做不了",
             "noRoot": "没有打开的项目",
@@ -2700,6 +2710,9 @@
         "ai": {
             "copy": "复制 Markdown",
             "share": "分享此回答"
+        },
+        "say": {
+            "read": "朗读"
         }
     },
     "main": {
@@ -2762,7 +2775,7 @@
         "term": {
             "noBash": "未找到可用的 Git Bash（git 组件缺失，重启 IDE 自动修复）",
             "bashBroken": "检测到 bash 但无法运行（git 组件异常，重启 IDE 自动修复）",
-            "unavailable": "不可用"
+            "unavailable": "中断"
         },
         "gaea": {
             "anotherRunning": "另一实例正在运行，请稍后再试",
@@ -2851,7 +2864,7 @@
         "errHeader": "请求头非法",
         "errWrite": "写入被拒绝",
         "errHttp": "服务器拒绝下载（HTTP {code}）",
-        "errUnavailable": "功能暂不可用（需重启实例）",
+        "errUnavailable": "功能暂时中断（需重启实例）",
         "errCancelled": "已取消",
         "installYtdlp": "安装 yt-dlp",
         "installingYtdlp": "正在安装 yt-dlp 组件…",
@@ -2872,5 +2885,21 @@
     "uiZoom": {
         "qoast": "界面缩放 {p}%（{k} 复位）",
         "hotkeys": "{m}= 放大 · {m}- 缩小 · {m}0 复位"
+    },
+    "age": {
+        "title": "年龄确认",
+        "lead": "根据《生成式人工智能服务管理暂行办法》、国家标准 GB/T 45654-2025《网络安全技术 生成式人工智能服务安全基本要求》及四川省互联网信息办公室有关要求，首次使用生成式人工智能服务前须确认使用者是否已满 18 周岁。",
+        "question": "你是否已满 18 周岁？",
+        "yes": "是 · 已满 18 周岁",
+        "no": "否 · 未满 18 周岁",
+        "adultTitle": "已满 18 周岁",
+        "adultBody": "你选择了「是」，代表你已满 18 周岁。本服务将按标准模式为你提供生成式人工智能服务。",
+        "minorTitle": "未成年人模式",
+        "minorBody": "你选择了「否」，代表你未满 18 周岁。本服务将进入未成年人模式，并作以下限制：",
+        "minorLimit1": "不开放付费：激活码兑换、赞助证明兑换一律暂停；",
+        "minorLimit2": "每日累计使用 2 小时，达到后当日暂停生成，次日自动恢复。",
+        "contact": "如需更改本信息，请联系 info@gh555.com 或 +86 19232854249。",
+        "submitting": "正在提交…",
+        "fail": "提交失败，请重试"
     }
 }

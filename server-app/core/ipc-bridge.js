@@ -53,6 +53,13 @@
       stop: () => Promise.resolve(true),
       invoke: () => Promise.reject(new Error('not in shell')),
       isAlive: () => Promise.resolve(false),
+      onEvent: () => () => { },
+    },
+    tts: {
+      status: () => Promise.resolve({ ok: false, engine: false }),
+      prepare: () => Promise.reject(new Error('not in shell')),
+      synth: () => Promise.reject(new Error('not in shell')),
+      onEvent: () => () => { },
     },
     clipboard: {
       probe: () => Promise.resolve({ hasText: false, hasHtml: false, hasImage: false, hasFile: false, _rawFormats: [] }),

@@ -2337,6 +2337,54 @@ var QuestStore = (function () {
             console.warn('[quest-store] loadAllFloors: ' + missingFloorNums.length + ' floor(s) listed but data missing in q' + questId + ': ' + _fmtNums(missingFloorNums) + ' — sq3 entries cleaned');
         }
 
+        // ★ 幽灵零房死楼自愈（2026-12-31 · q297 f151 实锤）
+        //   指纹（全中才动手）：末层 0 房 + floorFatal；前一层有房、非 fatal，且前一层 savedAt 比末层新。
+        //   来由：恢复楼（新楼层）0 房失败后，0-house 重试的 forceFloorNum 打到了上一栋旧楼层（origin）
+        //   → 旧楼层被整层重跑、savedAt 变新；恢复楼这层从此无人再写，只剩恢复文案 + 一行错误。
+        //   后果：任何面板 restore 都以「末层 fatal」把整个任务判死胡同 —— 已完成的旧楼后凭空冒出红框
+        //   「继续任务」（用户读作「成果凭空没了」）。
+        //   处置：整目录归档 .trash（可还原，不硬删）+ 摘掉 sq3 楼层记录 / floors[] / floorTimings 那条；
+        //   floor_hwm 不动（楼号永不复用）。只认末层：历史中间层的同型残骸不翻旧账。
+        try {
+            if (floors.length >= 2 && qData) {
+                var _ghSorted = floors.slice().sort(function (a, b) { return (a.floorNum || 0) - (b.floorNum || 0); });
+                var _gh = _ghSorted[_ghSorted.length - 1];
+                var _ghPrev = _ghSorted[_ghSorted.length - 2];
+                var _ghD = _gh.data || {};
+                var _ghP = _ghPrev.data || {};
+                if (_ghD.floorFatal && !(_ghD.houses && _ghD.houses.length)
+                    && _ghP.houses && _ghP.houses.length && !_ghP.floorFatal
+                    && (_ghP.savedAt || 0) > (_ghD.savedAt || 0)
+                    && _gh.floorNum > _ghPrev.floorNum) {
+                    var _ghNum = _gh.floorNum;
+                    var _ghDir = await _resolveFloorDir(questId, _ghNum);
+                    var _ghQName = await _resolveQuestDirName(questId);
+                    var _ghBfs = _bridgeFs();
+                    var _ghLeaf = _ghDir ? String(_ghDir).replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop() : '';
+                    var _ghMoved = false;
+                    if (_ghBfs && _ghDir && _ghLeaf && _ghQName) {
+                        var _ghTrash = _rootDir + '/_qqq/quests/.trash/' + _ghQName;
+                        try {
+                            await _ghBfs.mkdir(_ghTrash);
+                            await _ghBfs.rename(String(_ghDir).replace(/\/+$/, ''), _ghTrash + '/' + _ghLeaf);
+                            _ghMoved = true;
+                        } catch (_ghMvErr) { _ghMoved = false; }
+                    }
+                    if (_ghMoved) {
+                        var _ghB = _bridge();
+                        if (_ghB) { try { await _ghB.del(FLOOR_NS + '.' + questId + '.' + _ghNum); } catch (_) { } }
+                        qData.floors = (qData.floors || []).filter(function (x) { return x.n !== _ghNum; });
+                        if (qData.floorTimings) qData.floorTimings = qData.floorTimings.filter(function (t) { return t.floorIndex !== _ghNum; });
+                        await _setNow(QUEST_NS + '.' + questId, qData);
+                        floors = floors.filter(function (f) { return f.floorNum !== _ghNum; });
+                        _invalidateFloorEntry(questId, _ghNum);
+                        console.log('[quest-store] loadAllFloors: archived ghost 0-house fatal floor f' + _ghNum + ' (q' + questId + ') — prev f' + _ghPrev.floorNum + ' was re-saved later → .trash');
+                        try { if (window.__crashNet) window.__crashNet.log({ kind: 'ghost-floor-archived', q: questId, f: _ghNum }); } catch (_) { }
+                    }
+                }
+            }
+        } catch (_ghErr) { /* 自愈失败不影响读取 */ }
+
         // ★ 清理失败的楼层 sq3 条目 + 重建 quest 元数据（仅包含成功加载的楼层）
         if (missingFloorNums.length) {
             var b2 = _bridge();

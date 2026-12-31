@@ -122,6 +122,8 @@ function _addCopyBtnToUserMsg(el) {
     } else {
         el.appendChild(btn);
     }
+    // 朗读钮（紧随复制钮；唯一实现 panel-speak.js）
+    try { if (typeof window._addSpeakBtnToUserMsg === 'function') window._addSpeakBtnToUserMsg(el); } catch (_) { }
 }
 
 // ═══ 楼层动作（复制 / 分享）——唯一真理机：只活在动作行 .ai-acts-row 内（时钟行上方、左端起排） ═══
@@ -214,6 +216,8 @@ function _ensureAiActs(el) {
     }
     if (!grp.querySelector('.msg-ai-copy')) grp.appendChild(_mkAiCopyBtn(el));
     if (!grp.querySelector('.msg-ai-share')) grp.appendChild(_mkAiShareBtn(el));
+    // 朗读钮（唯一实现 panel-speak.js）
+    if (!grp.querySelector('.msg-ai-speak') && typeof window._mkAiSpeakBtn === 'function') grp.appendChild(window._mkAiSpeakBtn(el));
     return grp;
 }
 

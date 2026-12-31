@@ -492,6 +492,13 @@ async function _attemptRecoverySendNewFloor(questId, agent, linkEl) {
 //   上限 3 次，超限永久封顶红框不再显示"继续任务"
 async function _retrySameFloor(questId, agent, linkEl) {
     var _originFloor = agent._recoveryOriginFloor || agent._currentFloorNum || 0;
+    // ★ 同层重试的「同层」= 当前这栋 0 房死楼（_currentFloorNum），不是红框归属的 origin（2026-12-31 · q297 f150→f151 实锤）
+    //   _recoveryOriginFloor 是「这一轮恢复挂在哪个红框上」的账（恢复楼失败时错误也垒在它头上，见 panel-pipeline onError）；
+    //   恢复楼（新楼层）自己 0 房失败后 _currentFloorNum 已经变成新楼，两者分叉 ——
+    //   旧写法拿 origin 当 forceFloorNum → 把上一栋**已完成**的旧楼层整层重跑（钱与时间白花），
+    //   建过号的恢复楼从此没人再写 → 沉成末层「0 房 + floorFatal」幽灵：
+    //   任何面板 restore 都以末层判死胡同，已完成的旧楼后凭空长出红框「继续任务」。
+    var _retryFloor = agent._currentFloorNum || _originFloor;
 
     // 1. 次数守卫
     if (!agent._recoveryRetryCount) agent._recoveryRetryCount = 0;
@@ -590,7 +597,7 @@ async function _retrySameFloor(questId, agent, linkEl) {
         var _intent = _buildSendIntent(questId, _userContent2, {
             type: 'recovery',
             isRecovery: true,
-            forceFloorNum: _originFloor,  // ★ 同层重试：跳过 nextFloorNum
+            forceFloorNum: _retryFloor,  // ★ 同层重试：跳过 nextFloorNum（目标是当前这栋零房死楼，不是 origin）
             images: _origImgs,            // ★ 2026-09-26: 原消息自带图片随行（intent.images 恒优先于草稿）
         });
         await _executeSend(_intent);

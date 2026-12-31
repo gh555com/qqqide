@@ -992,13 +992,13 @@
             "testNeedFill": "Vui lòng điền địa chỉ và tên mô hình trước (khóa mô hình cục bộ có thể để trống)",
             "testing": "Đang kiểm tra…",
             "testOk": "Kết nối thành công",
-            "tipOn": "Khóa API riêng: đang bật cho tác vụ này (nhấp = tắt · nhấp phải = cài đặt)",
-            "tipOff": "Khóa API riêng: đang tắt cho tác vụ này (nhấp = bật · nhấp phải = cài đặt)",
+            "tipOn": "Sử dụng API Key của riêng bạn: Tác vụ này đã được bật (nhấp để tắt · nhấp chuột phải để cài đặt)",
+            "tipOff": "Sử dụng API Key của riêng bạn: Tác vụ này chưa được bật (nhấp để bật · nhấp chuột phải để cài đặt)",
             "tipNone": "Khóa API riêng: chưa cấu hình (nhấp = thiết lập)",
             "onState": "Đã bật cho tác vụ này",
             "title": "Sử dụng API Key riêng",
             "subtitle": "Cấu hình điểm cuối AI của riêng bạn, yêu cầu trò chuyện sẽ kết nối trực tiếp với nhà cung cấp dịch vụ của bạn",
-            "enable": "Bật cho tác vụ này (chat dùng khóa của bạn, không tính phí ge)",
+            "enable": "Bật tác vụ này (cuộc trò chuyện sử dụng Key của bạn, không tính phí ge)",
             "zScope": "「Tác vụ này」: mỗi tác vụ có lựa chọn riêng (cùng mức với 1/2/3 và D); URL / khóa / mô hình là cấu hình chung.",
             "baseUrl": "Địa chỉ giao diện (tương thích OpenAI)",
             "apiKey": "API Key",
@@ -2712,6 +2712,9 @@
         "ai": {
             "copy": "Sao chép Markdown",
             "share": "Chia sẻ câu trả lời này"
+        },
+        "say": {
+            "read": "Đọc to"
         }
     },
     "main": {

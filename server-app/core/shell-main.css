@@ -931,8 +931,9 @@
   color: var(--text-primary);
 }
 
+/* 状态区图标 13px = 像素活动图标 13 网格 @1:1（1 格 1px 零灰边；卡片内 26px = 2×） */
 .qqq-act-icon {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .qqq-act-track {
@@ -1044,7 +1045,7 @@
   color: var(--text-primary, #e6e6e6);
   border: 1px solid var(--act-c);
   box-shadow: 0 10px 40px rgba(0, 0, 0, .5), 0 0 20px rgba(0, 0, 0, .35);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.75;
   user-select: text;
   -webkit-user-select: text;
@@ -1057,8 +1058,8 @@
 .qqq-act-modal[data-tint="rose"]  { --act-c: #e8829e; --act-c2: #f2a6ba; }
 
 .qqq-act-card-icon { text-align: center; color: var(--act-c); margin-bottom: 2px; }
-.qqq-act-card-title { font-size: 21px; font-weight: 800; text-align: center; color: var(--act-c); }
-.qqq-act-card-sub { font-size: 13px; text-align: center; color: var(--text-secondary, #9aa0b5); margin: 2px 0 10px; }
+.qqq-act-card-title { font-size: 23px; font-weight: 800; text-align: center; color: var(--act-c); }
+.qqq-act-card-sub { font-size: 14px; text-align: center; color: var(--text-secondary, #9aa0b5); margin: 2px 0 10px; }
 
 .qqq-act-bar {
   height: 14px;
@@ -1082,7 +1083,7 @@
 
 .qqq-act-line {
   text-align: center;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--text-secondary, #9aa0b5);
   font-family: ui-monospace, Consolas, monospace;
   font-variant-numeric: tabular-nums;
@@ -1091,7 +1092,7 @@
 
 .qqq-act-big {
   text-align: center;
-  font-size: 33px;
+  font-size: 36px;
   font-weight: 900;
   line-height: 1.2;
   color: var(--act-c);
@@ -1099,12 +1100,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.qqq-act-big-unit { font-size: 15px; font-weight: 700; }
+.qqq-act-big-unit { font-size: 16px; font-weight: 700; }
 
 .qqq-act-p {
   margin: 10px 0;
   text-align: center;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.85;
   color: var(--text-primary, #d8d8e4);
 }
@@ -1112,13 +1113,19 @@
 .qqq-act-link { color: var(--act-c2); text-decoration: underline; cursor: pointer; }
 .qqq-act-link:hover { filter: brightness(1.2); }
 
+/* 卡片内折叠区（{t:"fold"}）：初始 hidden；点带 fold 的片段展开/收起，卡片随之上下变高 */
+.qqq-act-fold { margin: 2px 0 4px; }
+.qqq-act-fold[hidden] { display: none; }
+.qqq-act-fold .qqq-act-p { text-align: left; margin: 6px 0; }
+.qqq-act-fold .qqq-act-note { font-weight: 800; }
+
 /* 段落内显式配色片段（服务端下发 token：ok = 绿 / bad = 红；色值跟主题） */
 .qqq-act-hl { font-weight: 800; }
 .qqq-act-hl-ok { color: var(--green, #859900); }
 .qqq-act-hl-bad { color: var(--red, #dc322f); }
 
 .qqq-act-note {
-  font-size: 13px;
+  font-size: 14px;
   text-align: center;
   color: var(--text-secondary, #9aa0b5);
   margin: 6px 0;
@@ -1129,9 +1136,9 @@
 .qqq-act-cells { display: flex; gap: 4px; justify-content: center; margin: 8px 0; }
 
 .qqq-act-cell {
-  flex: 0 0 58px;
-  width: 58px;
-  height: 30px;
+  flex: 0 0 62px;
+  width: 62px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1143,7 +1150,7 @@
 }
 
 .qqq-act-cell-num {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 800;
   color: #fff;
   font-family: ui-monospace, Consolas, monospace;
@@ -1159,11 +1166,11 @@
   border-radius: 8px;
   background: rgba(128, 128, 128, .12);
   border: 1px solid rgba(128, 128, 128, .18);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .qqq-act-row-l { min-width: 56px; font-weight: 800; color: var(--act-c2); }
-.qqq-act-row-m { flex: 1; font-size: 13px; color: var(--text-secondary, #9aa0b5); }
+.qqq-act-row-m { flex: 1; font-size: 14px; color: var(--text-secondary, #9aa0b5); }
 .qqq-act-row-r { margin-left: auto; font-variant-numeric: tabular-nums; }
 
 .qqq-act-tasks { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
@@ -1176,21 +1183,21 @@
   border-radius: 9px;
   background: rgba(128, 128, 128, .12);
   border: 1px solid rgba(128, 128, 128, .18);
-  font-size: 14px;
+  font-size: 15px;
   color: var(--text-primary, #d8d8e4);
 }
 
 .qqq-act-task-on { border-color: var(--act-c); }
 
 .qqq-act-check {
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 900;
   color: transparent;
   border: 1.5px solid rgba(128, 128, 128, .55);
@@ -1199,7 +1206,7 @@
 .qqq-act-task-on .qqq-act-check { border-color: var(--act-c); background: var(--act-c); color: #0d0d0d; }
 
 .qqq-act-task-tx { flex: 1; }
-.qqq-act-task-go { font-size: 13px; font-weight: 800; color: var(--act-c2); white-space: nowrap; }
+.qqq-act-task-go { font-size: 14px; font-weight: 800; color: var(--act-c2); white-space: nowrap; }
 .qqq-act-task-link { cursor: pointer; }
 .qqq-act-task-link:hover { background: rgba(128, 128, 128, .2); }
 
@@ -1207,10 +1214,10 @@
   display: block;
   width: 100%;
   margin-top: 14px;
-  padding: 12px 0;
+  padding: 13px 0;
   border: none;
   border-radius: 10px;
-  font-size: 16px;
+  font-size: 17.5px;
   font-weight: 800;
   cursor: pointer;
   background: var(--act-c);
@@ -1226,30 +1233,30 @@
 /* ── D 线兑换卡片（整窗居中 · 用户级；core/dline-card.js）──
    复用上面的 .qqq-act-overlay / .qqq-act-modal（qd 卡片），这里只补卡片内部件。 */
 .qqq-dl-card { width: 340px; max-width: 92vw; padding: 20px 22px 18px; }
-.qqq-dl-num { margin: 10px 0 0; text-align: center; font-size: 36px; font-weight: 800; line-height: 1.25; color: var(--red); }
-.qqq-dl-cap { margin-bottom: 8px; text-align: center; font-size: 13px; color: var(--text-secondary, #9aa0b5); }
-.qqq-dl-why { min-height: 18px; text-align: center; font-size: 13px; color: var(--red); }
+.qqq-dl-num { margin: 10px 0 0; text-align: center; font-size: 38px; font-weight: 800; line-height: 1.25; color: var(--red); }
+.qqq-dl-cap { margin-bottom: 8px; text-align: center; font-size: 14px; color: var(--text-secondary, #9aa0b5); }
+.qqq-dl-why { min-height: 18px; text-align: center; font-size: 14px; color: var(--red); }
 .qqq-dl-btns { display: flex; gap: 10px; justify-content: center; margin-top: 6px; }
-.qqq-dl-btns .qqq-act-cta { width: auto; min-width: 84px; margin-top: 0; padding: 8px 16px; font-size: 14.5px; }
+.qqq-dl-btns .qqq-act-cta { width: auto; min-width: 84px; margin-top: 0; padding: 8px 16px; font-size: 15.5px; }
 
 /* ── 年龄申报卡片（整窗居中 · 用户级；core/age-card.js）──
    复用 .qqq-act-overlay / .qqq-act-modal（qd 卡片），这里只补 .qqq-age-* 内部件。 */
 .qqq-age-card { width: 480px; max-width: 92vw; padding: 24px 26px 20px; }
-.qqq-age-lead { margin: 10px 0 0; text-align: center; font-size: 14px; line-height: 1.85; color: var(--text-secondary, #9aa0b5); }
-.qqq-age-question { margin: 14px 0 0; text-align: center; font-size: 16.5px; font-weight: 800; color: var(--text-primary, #e6e6e6); }
+.qqq-age-lead { margin: 10px 0 0; text-align: center; font-size: 15px; line-height: 1.85; color: var(--text-secondary, #9aa0b5); }
+.qqq-age-question { margin: 14px 0 0; text-align: center; font-size: 17.5px; font-weight: 800; color: var(--text-primary, #e6e6e6); }
 .qqq-age-actions { display: flex; gap: 12px; justify-content: center; margin-top: 14px; }
-.qqq-age-actions .qqq-act-cta { width: auto; min-width: 132px; margin-top: 0; padding: 9px 18px; font-size: 14.5px; }
+.qqq-age-actions .qqq-act-cta { width: auto; min-width: 132px; margin-top: 0; padding: 9px 18px; font-size: 15.5px; }
 
-.qqq-age-err { min-height: 16px; margin-top: 8px; text-align: center; font-size: 13px; color: var(--red); }
-.qqq-age-limits { margin: 12px 0 0; padding: 10px 14px 10px 30px; border-radius: 8px; background: rgba(128, 128, 128, .14); font-size: 14px; line-height: 1.9; color: var(--text-primary, #e6e6e6); text-align: left; }
+.qqq-age-err { min-height: 16px; margin-top: 8px; text-align: center; font-size: 14px; color: var(--red); }
+.qqq-age-limits { margin: 12px 0 0; padding: 10px 14px 10px 30px; border-radius: 8px; background: rgba(128, 128, 128, .14); font-size: 15px; line-height: 1.9; color: var(--text-primary, #e6e6e6); text-align: left; }
 .qqq-age-limits li { margin: 2px 0; }
-.qqq-age-contact { margin-top: 12px; text-align: center; font-size: 13.5px; line-height: 1.7; color: var(--text-secondary, #9aa0b5); word-break: break-word; }
+.qqq-age-contact { margin-top: 12px; text-align: center; font-size: 14.5px; line-height: 1.7; color: var(--text-secondary, #9aa0b5); word-break: break-word; }
 
 .qqq-act-mini {
   padding: 6px 12px;
   border: none;
   border-radius: 7px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   cursor: pointer;
   background: var(--act-c);

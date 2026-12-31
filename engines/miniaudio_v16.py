@@ -2479,13 +2479,18 @@ class UltraFastConcurrentSFX:
         self._dispatch_thread.start()
         self._start_watchdog()
 
-    def play(self, path: str, volume: float = 1.0):
+    def play(self, path: str, volume: float = 1.0, done=None):
         if not path:
             return
         try:
-            self._submit_q.put_nowait((path, float(volume) if volume is not None else 1.0))
+            self._submit_q.put_nowait((path, float(volume) if volume is not None else 1.0, done))
         except queue.Full:
             pass
+
+    def stop_all(self):
+        """清空全部在播声部（只清 SFX 混合器，不动 music）。"""
+        with self._voices_lock:
+            self._voices = []
 
     def prime(self, paths):
         for p in paths:
@@ -2530,15 +2535,19 @@ class UltraFastConcurrentSFX:
             item = self._submit_q.get()
             if item is _SENTINEL:
                 break
-            path, vol = item if isinstance(item, tuple) else (item, 1.0)
-            self._add_voice(path, vol)
+            if isinstance(item, tuple):
+                path, vol = item[0], item[1]
+                done = item[2] if len(item) > 2 else None
+            else:
+                path, vol, done = item, 1.0, None
+            self._add_voice(path, vol, done)
 
-    def _add_voice(self, path, volume=1.0):
+    def _add_voice(self, path, volume=1.0, done=None):
         cached = self._decode_cache(path)
         if not cached:
             return
         pcm_bytes, duration = cached
-        voice = {"pcm": pcm_bytes, "offset": 0, "length": len(pcm_bytes), "volume": max(0.0, min(1.0, float(volume)))}
+        voice = {"pcm": pcm_bytes, "offset": 0, "length": len(pcm_bytes), "volume": max(0.0, min(1.0, float(volume))), "done": done}
         with self._voices_lock:
             # ★ Limit concurrent voices to prevent memory bloat
             if len(self._voices) >= self._max_voices:
@@ -2641,9 +2650,18 @@ class UltraFastConcurrentSFX:
             chunk_bytes = framecount * frame_size
 
             with self._voices_lock:
-                active = [v for v in self._voices if v["offset"] < v["length"]]
+                prev_voices = self._voices
+                active = [v for v in prev_voices if v["offset"] < v["length"]]
                 # Remove finished voices
                 self._voices = active
+            for _v in prev_voices:
+                if _v["offset"] >= _v["length"]:
+                    _cb = _v.get("done")
+                    if _cb is not None:
+                        try:
+                            _cb()
+                        except Exception:
+                            pass
 
             if not active:
                 silence_frames += framecount

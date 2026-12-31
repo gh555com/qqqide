@@ -992,13 +992,13 @@
             "testNeedFill": "Please enter the endpoint URL and model name first (API Key can be left blank for local models)",
             "testing": "Testing…",
             "testOk": "Connection successful",
-            "tipOn": "Bring Your Own API Key: enabled for this task (click to disable · right-click for settings)",
-            "tipOff": "Bring Your Own API Key: off for this task (click to enable · right-click for settings)",
+            "tipOn": "Bring Your Own API Key: Enabled for this task (Click to disable · Right-click for settings)",
+            "tipOff": "Bring Your Own API Key: Disabled for this task (Click to enable · Right-click for settings)",
             "tipNone": "Bring Your Own API Key: not configured (click to set up)",
             "onState": "Enabled for this task",
             "title": "Bring Your Own API Key",
             "subtitle": "Configure your own AI service endpoint; chat requests will connect directly to your provider",
-            "enable": "Enable for this task (chats use your Key, no ge fees)",
+            "enable": "Enable for this task (Uses your key for conversations, no ge charges)",
             "zScope": "“This task”: every task has its own choice (same granularity as 1/2/3 and D); URL / Key / model are global settings.",
             "baseUrl": "Endpoint URL (OpenAI compatible)",
             "apiKey": "API Key",
@@ -2712,6 +2712,9 @@
         "ai": {
             "copy": "Copy Markdown",
             "share": "Share this answer"
+        },
+        "say": {
+            "read": "Read Aloud"
         }
     },
     "main": {

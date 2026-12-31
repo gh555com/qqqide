@@ -130,6 +130,7 @@ import { startMacUpdater, registerMacUpdateIpc, maybeAutoApplyOnQuit } from './m
 
 import { AudioEngine } from './audio-engine';
 import { registerAudioIpc, playSfxFile } from './ipc-audio';
+import { TtsService, registerTtsIpc } from './tts';
 import { registerSquadIpc } from './ipc-squads';
 import { focusWindowBySlot } from './squad-manager';
 import { registerSecureIpc } from './ipc-secure';
@@ -602,6 +603,7 @@ function registerAllIpc(): void {
     registerMacUpdateIpc();
     registerUpdateHealthIpc(portable.root);   // 升级健康快照（设置面板「升级健康位」数据源）
     registerAudioIpc(audioEngine, portable.root);
+    registerTtsIpc(new TtsService(portable.root, portable.cache, qzSpawn));
     registerWqPlayingIpc();
     registerVigIpc();
     registerPlayerVigIpc(false);   // 播放器履历埋点（IDE 域 → vig.json 'player'；宿主域在启动分支注册）

@@ -38,6 +38,7 @@ const ENTRIES = [
   { name: 'download-service', src: path.join(ROOT, 'shell', 'download-service.ts') },
   { name: 'ext-scheme', src: path.join(ROOT, 'shell', 'ext-scheme.ts') },
   { name: 'asset-allow', src: path.join(ROOT, 'shell', 'asset-allow.ts') },
+  { name: 'tts', src: path.join(ROOT, 'shell', 'tts.ts') },
 ];
 
 async function buildAll() {

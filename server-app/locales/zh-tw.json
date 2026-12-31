@@ -117,7 +117,7 @@
             "feedRight": "將此圖片附加至右側面板（Alt+A）",
             "revealInRoam": "在 Roam 中定位此檔案（並關閉預覽）",
             "roamNoFile": "該圖片無本機檔案，無法在 Roam 定位",
-            "roamUnavailable": "Roam 定位暫不可用，請稍後再試",
+            "roamUnavailable": "Roam 定位暫時中斷，請稍後再試",
             "roamNoPath": "該路徑無本機檔案，無法在 Roam 定位",
             "roamMoved": "路徑已不存在（可能被移動/刪除）：",
             "roamMoved2": " → 已定位到最近目錄 ",
@@ -221,7 +221,7 @@
                 "title": "媒體資訊",
                 "loading": "正在讀取媒體資訊…",
                 "failed": "無法讀取媒體資訊",
-                "probeNA": "編碼資訊不可用（媒體元件未就緒）",
+                "probeNA": "編碼資訊取得失敗（媒體元件未就緒）",
                 "noFile": "沒有正在播放的媒體檔案",
                 "sec": {
                     "video": "視訊",
@@ -257,7 +257,7 @@
             }
         },
         "savor": {
-            "bridgeUnavailable": "音訊橋接器不可用（需重新啟動執行個體）",
+            "bridgeUnavailable": "音訊橋接器中斷（需重新啟動執行個體）",
             "playFailed": "播放失敗（需重新啟動執行個體）",
             "moduleMissing": "模組未載入（需重新整理）"
         },
@@ -433,7 +433,7 @@
             "ok": "關閉此視窗"
         },
         "tray": {
-            "unavailable": "系統匣不可用，視窗已保留在螢幕上"
+            "unavailable": "系統匣中斷，視窗已保留在螢幕上"
         },
         "wq": {
             "title": "wq 探針",
@@ -490,10 +490,10 @@
     },
     "editor": {
         "copyPath": "複製路徑",
-        "timelineNoRoot": "無法確定該檔案的專案根目錄，時間軸不可用",
+        "timelineNoRoot": "無法確定該檔案的專案根目錄，時間軸暫停",
         "timelineOpenFail": "時間軸視窗開啟失敗，請稍後再試",
         "timelineOpenTimeout": "版本比較視窗開啟逾時（暫無回應），請稍後再試",
-        "timelineNoBridge": "版本比較不可用：時間軸橋接器未就緒，請重新啟動執行個體後再試",
+        "timelineNoBridge": "版本比較暫停：時間軸橋接器未就緒，請重新啟動執行個體後再試",
         "minimap": "縮略圖",
         "run": "執行",
         "runNoInterp": "內建直譯器未就緒（元件缺失）",
@@ -620,7 +620,7 @@
         "loggedOut": "已登出",
         "sessionExpired": "本機登入憑證已失效，請重新登入",
         "sessionExpiredBtn": "重新登入",
-        "persistFailed": "登入狀態無法儲存到本機（系統安全儲存不可用），重新啟動後需要重新登入",
+        "persistFailed": "登入狀態無法儲存到本機（系統安全儲存異常），重新啟動後需要重新登入",
         "btn": "登入",
         "loggingIn": "登入中",
         "loggingInTip": "登入中，點擊以重新開啟瀏覽器",
@@ -998,7 +998,7 @@
             "onState": "已在本任務啟用",
             "title": "自帶 API Key",
             "subtitle": "設定你自己的 AI 服務端點，對話請求直連你的服務商",
-            "enable": "本任務啟用（對話走你的 Key，不計 ge 費用）",
+            "enable": "本任務啟用（對話使用您的 Key，不計 ge 費用）",
             "zScope": "「本任務」：每個任務各自一份選擇（與 1/2/3、D 同粒度）；位址 / Key / 模型是全域設定。",
             "baseUrl": "介面位址（OpenAI 相容）",
             "apiKey": "API Key",
@@ -1036,7 +1036,7 @@
             "relayNote": "經我們伺服器轉發（Key 僅隨請求過境、不落盤）。推廣期免費；需登入。建議優先直連。",
             "relayNeedLogin": "平台代理需先登入（或改用直連）",
             "relayUnreachable": "平台代理連線失敗",
-            "relayDown": "平台代理暫不可用，請稍後重試或改用直連",
+            "relayDown": "平台代理暫時中斷，請稍後重試或改用直連",
             "relayCap": "今日平台代理額度已用完，可改用直連或明天再試",
             "relayBadTarget": "該位址不在平台代理名單內（僅海外主流服務商），建議改用直連",
             "relayRate": "請求過於頻繁，請稍後再試",
@@ -1078,7 +1078,7 @@
             "geInsufficient": "ge 餘額不足，請贊助",
             "geTopupHint": "（充值後點擊「繼續任務」可從斷點續跑）",
             "tooFrequent": "請求過於頻繁，請稍後再試",
-            "serviceUnavailable": "服務暫時不可用 ({0}) — 可能是計費/配額耗盡或伺服器過載",
+            "serviceUnavailable": "服務暫時中斷 ({0}) — 可能是計費/配額耗盡或伺服器過載",
             "allLinesDown": "，所有線路均未可達",
             "retriedSuffix": "（已重試{0}次 + 切換{1}條線路，對話已儲存）"
         },
@@ -1132,7 +1132,7 @@
                 "fatal": "目標任務已中斷：先點樓層紅框「繼續任務」，定時消息隨後自動發出",
                 "busy": "上一樓層還在建：完成後自動發出",
                 "stopping": "正在停止上一條：稍後自動發出",
-                "noproject": "主資料夾不可用：恢復後自動發出",
+                "noproject": "主資料夾尚未就緒：恢復後自動發出",
                 "owner": "目標任務在其他面板：由那邊發出",
                 "switching": "任務切換中：稍後自動發出",
                 "other": "條件不足：稍後自動重試"
@@ -1205,7 +1205,7 @@
             "pwPh": "設定口令（至少 4 位）",
             "tier": "期限",
             "pricing": "按分享條數計費：一次生成 = 一條快照（與樓層數 / 檔案數無關）；圖片隨租約，到期或刪除即真刪；永久檔正文 ≤512 KB",
-            "foreverTooBig": "內容超過 512 KB，永久檔不可用：請選 1 年檔，或縮小範圍",
+            "foreverTooBig": "內容超過 512 KB，永久檔不支援：請選 1 年檔，或縮小範圍",
             "redact": "自動脫敏（本機路徑 / IP / 金鑰 / 權杖）",
             "cancel": "取消",
             "go": "產生連結",
@@ -1817,7 +1817,7 @@
         "scanning": "正在讀取目錄…",
         "scanFail": "讀取目錄失敗",
         "mdUnreadable": "無法讀取此 Markdown 檔案",
-        "noBridge": "主處理序介面不可用（請重新啟動執行個體）",
+        "noBridge": "主處理序介面中斷（請重新啟動執行個體）",
         "fail": "發布失敗",
         "ok": "已發布",
         "expiry": "30 天後自動刪除（包含所有位元組）",
@@ -2712,6 +2712,9 @@
         "ai": {
             "copy": "複製 Markdown",
             "share": "分享此回答"
+        },
+        "say": {
+            "read": "朗讀"
         }
     },
     "main": {
@@ -2774,7 +2777,7 @@
         "term": {
             "noBash": "未找到可用的 Git Bash（git 元件缺失，重啟 IDE 將自動修復）",
             "bashBroken": "偵測到 bash 但無法執行（git 元件異常，重啟 IDE 將自動修復）",
-            "unavailable": "不可用"
+            "unavailable": "中斷"
         },
         "gaea": {
             "anotherRunning": "另一個執行個體正在運行中，請稍後再試",
@@ -2863,7 +2866,7 @@
         "errHeader": "請求標頭非法",
         "errWrite": "寫入被拒絕",
         "errHttp": "伺服器拒絕下載（HTTP {code}）",
-        "errUnavailable": "功能暫時不可用（需重新啟動執行個體）",
+        "errUnavailable": "功能暫時中斷（需重新啟動執行個體）",
         "errCancelled": "已取消",
         "installYtdlp": "安裝 yt-dlp",
         "installingYtdlp": "正在安裝 yt-dlp 元件…",

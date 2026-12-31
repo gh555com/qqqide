@@ -807,6 +807,15 @@ async function _restoreAgentFromStore(questId, ag) {
                 if (!ag._currentFloorNum || ag._currentFloorNum < _lastFloor.floorNum) {
                     ag._currentFloorNum = _lastFloor.floorNum;
                 }
+                // ★ 同批换血（2026-12-31 · q297 f151 实锤）：fatal 层就是当前层 —— 上文那轮「按 meta.currentFloorNum 恢复」
+                //   拿的是上一层的 _houses / 费用。meta 滞后时楼层号抬到 fatal 层、数据却没跟着换：
+                //   0 房死楼背着上一层的 17 间房 → _is0House 判 false → 点「继续任务」不去重试这栋零房死楼，
+                //   另开一层新楼。以 fatal 层自己的 all.json 为准重灌（空就置空）。
+                ag._houses = (_lfData.houses || []).slice();
+                ag._houseIndex = ag._houses.length;
+                ag._floorCostWge = _lfData.costWge || 0;
+                ag._floorListWge = _lfData.listWge || 0;
+                if (_lfData.lastUserInput) ag._lastUserInput = _lfData.lastUserInput;
                 // ★ 2026-08-11: exitReason 空（abort 等路径未写）且楼层无 error log → 合成一条。
                 //   否则 _questErrorLogByFloor 空 → _renderAllErrorBoxes 空 log continue → 红框
                 //   +「继续任务」链接不渲染 → 用户无恢复入口，Enter 又被 fatal 闸门静默吞

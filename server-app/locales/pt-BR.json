@@ -992,13 +992,13 @@
             "testNeedFill": "Preencha o endereço e o nome do modelo primeiro (a chave de modelos locais pode ser deixada em branco)",
             "testing": "Testando…",
             "testOk": "Conexão bem-sucedida",
-            "tipOn": "Sua chave de API: ativada nesta tarefa (clique = desativar · clique direito = configurações)",
-            "tipOff": "Sua chave de API: desativada nesta tarefa (clique = ativar · clique direito = configurações)",
+            "tipOn": "Chave de API própria: esta tarefa está ativada (clique para desativar · clique com o botão direito para configurar)",
+            "tipOff": "Chave de API própria: esta tarefa está desativada (clique para ativar · clique com o botão direito para configurar)",
             "tipNone": "Sua chave de API: não configurada (clique = configurar)",
             "onState": "Ativada nesta tarefa",
             "title": "API Key própria",
             "subtitle": "Configure seu próprio endpoint de IA; as solicitações de conversa conectam-se diretamente ao seu provedor",
-            "enable": "Ativar nesta tarefa (o chat usa sua chave, sem taxas ge)",
+            "enable": "Ativar esta tarefa (o diálogo usará sua chave, sem custos em ge)",
             "zScope": "“Esta tarefa”: cada tarefa tem sua própria escolha (mesma granularidade de 1/2/3 e D); URL / chave / modelo são globais.",
             "baseUrl": "Endereço da interface (compatível com OpenAI)",
             "apiKey": "API Key",
@@ -2712,6 +2712,9 @@
         "ai": {
             "copy": "Copiar Markdown",
             "share": "Compartilhar esta resposta"
+        },
+        "say": {
+            "read": "Ler em voz alta"
         }
     },
     "main": {
