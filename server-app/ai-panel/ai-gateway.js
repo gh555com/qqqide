@@ -261,6 +261,22 @@
     // 公有 API
     // ═══════════════════════════════════════════════════════════════════
 
+    // ── wire v2：平台通道把 assistant 的思考链从 reasoning_content 换成中性键 thinking ──
+    //    只换发送视图（复制消息对象，绝不原地改 conversation）；无思考链 / 已换过 → 原数组原样返回。
+    function _wireV2Messages(ms) {
+        var out = null;
+        for (var i = 0; i < ms.length; i++) {
+            var m = ms[i];
+            if (!m || m.role !== 'assistant' || typeof m.reasoning_content !== 'string') continue;
+            if (!out) out = ms.slice();
+            var c = Object.assign({}, m);
+            c.thinking = m.reasoning_content;
+            delete c.reasoning_content;
+            out[i] = c;
+        }
+        return out || ms;
+    }
+
     var AiGateway = {
 
         // ──────────────────────────────────────────────
@@ -282,6 +298,9 @@
                 if (_byokResp) return _byokResp;
             }
 
+            // ★ wire v2：平台通道思考链换中性键（服务端映射回上游键）；BYOK 在上方已返回、保持原键
+            if (body && body.messages) body.messages = _wireV2Messages(body.messages);
+
             var token = opts.token || _getToken();
             if (!token) throw new Error('No token');
 
@@ -295,7 +314,7 @@
                 var _compactTier = body.tier || opts.tier || 4;
                 body.tier = _compactTier;
                 if (!body.model) body.model = _tierToModel(_compactTier);
-                var _hdrs = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+                var _hdrs = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token, 'X-Wire': '2' };
                 if (opts.keySlot === 1) _hdrs['X-Key-Slot'] = '1';
                 else if (_isFallback) _hdrs['X-Key-Slot'] = '1';
                 return _fetchWithTimeout(_url, { method: 'POST', headers: _hdrs, body: JSON.stringify(body) }, 600000);
@@ -315,6 +334,7 @@
             var headers = {
                 'Content-Type': 'application/json',
                 'Authorization': 'Bearer ' + token,
+                'X-Wire': '2',   // 线协议 v2：出站/入站思考链键名 = thinking
             };
             // ★ keySlot 决定 key（quest 级固定，不随 URL 线路变化）
             if (opts.keySlot === 1) {

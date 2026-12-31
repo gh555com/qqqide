@@ -621,7 +621,10 @@ var AgentLoop = (function () {
         self._floorByokRoute = '';       // 'direct' | 'relay'
         self._floorId = 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + ((typeof _panelId !== 'undefined') ? ['_L', '_C', '_R'][_panelId] || '' : '');
         self._currentFloorSummary = (userContent || '').replace(/\s+/g, ' ').trim().slice(0, 200);
-        self._floorTiming = { networkMs: 0, aiMs: 0, floorStartPerf: performance.now(), floorStartServerMs: Date.now() + (self._serverDrift || 0) };
+        // ★ 续建分段接力（startFloorTimer 开楼时挂的种子）：同一楼层重试时把上一纪元已入账的 network/ai 段带进新桶
+        var _segCarry = self._floorTimingCarry || null;
+        self._floorTimingCarry = null;
+        self._floorTiming = { networkMs: (_segCarry && _segCarry.networkMs) || 0, aiMs: (_segCarry && _segCarry.aiMs) || 0, floorStartPerf: performance.now(), floorStartServerMs: Date.now() + (self._serverDrift || 0) };
         self._floorStartServerMs = self._floorTiming.floorStartServerMs;  // 兼容旧引用
 
         // ★ 终极 Stop 闭环：本楼层真理源——预分析之前创建（2026-10-14 前移）

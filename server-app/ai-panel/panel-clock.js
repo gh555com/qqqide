@@ -618,6 +618,7 @@ function startFloorTimer(aiDiv, ag, resume) {
     //   推掉空档 ⇒ 钟从停住的那个值接着走（零落差），落盘 durationMs = 真实在建时长（不含等待）。
     //   返回非 null ⇒ 本次刚作废过（每纪元只消费一次，重复 resume 不会重复扣减）。
     var _staleRec = _invalidateFinishedRecords(ag, _buildFloorNum);
+    ag._floorTimingCarry = null;
     if (_staleRec && !_freshBase) {
         var _staleEnd = Date.parse(_staleRec.finishedAt || '');
         var _deadMs = (_staleEnd > 0) ? (Date.now() - _staleEnd) : 0;
@@ -627,14 +628,12 @@ function startFloorTimer(aiDiv, ag, resume) {
         }
         // ★ 分段桶接力：agent.send 每次尝试都会重建 _floorTiming（networkMs/aiMs 归零），
         //   推掉空档后 elapsed 已含中断前的在建时长 → 不把旧段搬回来，整段会被算成「本地处理」（黄饼吞掉红绿）。
+        //   开楼在 agent.send 之前 → 种子挂 _floorTimingCarry，由 send 建新 _floorTiming 时取走；
         //   以记录自身 durationMs 封顶，防旧脏数据把 n+d 顶过 elapsed（饼图越界）。
-        if (ag._floorTiming) {
-            var _prevDur = (typeof _staleRec.durationMs === 'number' && isFinite(_staleRec.durationMs)) ? Math.max(0, _staleRec.durationMs) : 0;
-            var _seedN = Math.min(Math.max(0, _staleRec.networkMs || 0), _prevDur);
-            var _seedD = Math.min(Math.max(0, _staleRec.aiMs || 0), Math.max(0, _prevDur - _seedN));
-            ag._floorTiming.networkMs = (ag._floorTiming.networkMs || 0) + _seedN;
-            ag._floorTiming.aiMs = (ag._floorTiming.aiMs || 0) + _seedD;
-        }
+        var _prevDur = (typeof _staleRec.durationMs === 'number' && isFinite(_staleRec.durationMs)) ? Math.max(0, _staleRec.durationMs) : 0;
+        var _seedN = Math.min(Math.max(0, _staleRec.networkMs || 0), _prevDur);
+        var _seedD = Math.min(Math.max(0, _staleRec.aiMs || 0), Math.max(0, _prevDur - _seedN));
+        ag._floorTimingCarry = { networkMs: _seedN, aiMs: _seedD };
     }
     ag._floorCurrentTiming = null;
     // ★ 悬停第二行时间态（详 _initClockBlock/_floorTipTimeText）：新楼/续建 = 未完态
@@ -796,6 +795,8 @@ function stopFloorTimer(timing, ag) {
     // ★ 完结：最后一笔未入账阶段就地结算（中途叫停/停滞时在飞流式段不被吞 → 分段定格不回落），再清零
     _livePhaseSet(ag, 'other');
     ag._livePhase = null;
+    // ★ 异常收尾（onError / 停滞终止）调用方传 null：旧实现照 null 记 → 记录里 networkMs/aiMs 恒 0（阶段机明明有累计）
+    if (!timing) timing = ag._floorTiming || null;
     ag._floorCurrentTiming = timing;
     // ★ wall-clock 基准（2026-09-06）：与 startFloorTimer 同轴；从未 start（perf=0）→ 0，防 epoch/NaN 写盘
     var _doneMs = Date.now();   // ★ 尘埃落定时刻（悬停第二行 + timing 记录同源同刻）

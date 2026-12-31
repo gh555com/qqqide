@@ -1186,9 +1186,13 @@ async function _executeSend(intent) {
         agent._aiBackpackEst = intent.backpackEstK || Math.round(_bpChars / _CPT / 1000);
     }    // ★ 即时同步按钮 UI：建楼开始 → 按钮变红 Stop（必须在 agent._streaming 之后）
     //   携任务 agent：后台楼不得动本面板的电子钟（按钮外观恒从面板真身推导，与传入 agent 无关）
-    setStreaming(true, agent);
-    if (sendType !== 'recovery') {
-        if (typeof startFloorTimer === 'function') startFloorTimer(aiDiv, agent);
+    setStreaming(true, agent);
+    // ★ 开楼即认领本层时钟基准（含 recovery）：旧实现把恢复楼的 startFloorTimer 推到首个内容 token（_deferRenderUntilHouse1 块），
+    //   「一个字没吐就 504」的恢复楼（0 房 / 只有思考+工具、无正文 token）从未认领 → stopFloorTimer 拿上一层的 _floorStartPerf
+    //   算差值（q204：f6 报 96m、f5 二跑报 114m，实际 3.5m / 6.1m），_floorEndSfxDone 也没复位（收尾音丢失）。
+    //   resume 只给同层重试（forceFloorNum）：沿用原基准并推掉等待空档；新楼层（含 recovery 新楼）一律重置。
+    if (typeof startFloorTimer === 'function') startFloorTimer(aiDiv, agent, sendType === 'recovery' && !!forceFloorNum);
+    if (sendType !== 'recovery') {
         if (typeof _startAllTxtStream === 'function') _startAllTxtStream(aiDiv, _allTxtPathLocal, agent, floorNum, text, '');
         // ★ aq1 tier indicator: insert between user bubble and AI reply (live building path)
         if (agent._aiStartTime && agent._aiTierLabel) {
@@ -1516,8 +1520,6 @@ async function _executeSend(intent) {
                         }
                     }
                     // ★ Path B: 不在此封顶 — onToken 只揭示，_finishRecovery(true) 独家 cap
-                    //   ★ resume=true：恢复续建沿用原基准（时钟连续、不归零）；基准重置+旧桶残留会让分段和顶过 elapsed（饼图越界全红实锤载体）。
-                    if (typeof startFloorTimer === 'function') startFloorTimer(aiDiv, agent, true);
                     if (typeof _startAllTxtStream === 'function') _startAllTxtStream(aiDiv, _allTxtPathLocal, agent, floorNum, '', '');
                     if (typeof updateGuideBtn === 'function') updateGuideBtn();
                     if (typeof updateQueueBtn === 'function') updateQueueBtn();
@@ -1628,8 +1630,6 @@ async function _executeSend(intent) {
                     agent._deferredUserEl = null;
                     agent._deferredAiDiv = null;
                     // ★ Path B: 封顶由 _finishRecovery(true) 独家负责（onDone 提前 cap 会导致 double-cap → fallback 误伤 recovery 楼层 → 空红框刀疤）
-                    //   ★ resume=true：恢复续建沿用原基准（时钟连续、不归零）；基准重置+旧桶残留会让分段和顶过 elapsed（饼图越界全红实锤载体）。
-                    if (typeof startFloorTimer === 'function') startFloorTimer(aiDiv, agent, true);
                     if (typeof _startAllTxtStream === 'function') _startAllTxtStream(aiDiv, _allTxtPathLocal, agent, floorNum, '', '');
                     if (typeof updateGuideBtn === 'function') updateGuideBtn();
                     if (typeof updateQueueBtn === 'function') updateQueueBtn();

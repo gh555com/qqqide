@@ -152,9 +152,12 @@ test('clock: 中断 → 点继续任务 的等待空档不计入在建时长', (
   const body = slice(CLOCK, 'function startFloorTimer(aiDiv, ag, resume) {', 'ag._xPieShown = false;');
   assert.match(body, /ag\._floorStartPerf \+= _deadMs;/, '空档未从基准里推掉（续建一开屏就跳过等待时长）');
   assert.match(body, /if \(_deadMs > 1000\)/, '空档阈值缺失（毫秒级抖动会误推基准）');
-  // 分段桶接力：不搬回旧段，中断前那段会被算成“本地处理”（黄饼吞掉红绿）
-  assert.match(body, /ag\._floorTiming\.networkMs = \(ag\._floorTiming\.networkMs \|\| 0\) \+ _seedN;/, '旧分段未接力');
+  // 分段桶接力：不搬回旧段，中断前那段会被算成“本地处理”（黄饼吞掉红绿）。
+  // 开楼在 agent.send 之前 → 种子挂 _floorTimingCarry，由 agent.send 建新 _floorTiming 时取走。
+  assert.match(body, /ag\._floorTimingCarry = \{ networkMs: _seedN, aiMs: _seedD \};/, '旧分段未接力（开楼未挂种子）');
   assert.match(body, /_prevDur - _seedN/, '分段接力未按记录自身 durationMs 封顶（旧脏数据会顶过 elapsed）');
+  const LOOP = fs.readFileSync(path.join(PANEL, 'agent-loop.js'), 'utf8');
+  assert.match(LOOP, /self\._floorTiming = \{ networkMs: \(_segCarry && _segCarry\.networkMs\) \|\| 0, aiMs: \(_segCarry && _segCarry\.aiMs\) \|\| 0,/, 'agent.send 未取走接力种子（旧分段又归零）');
 });
 
 test('clock: 计时记录只有一个 push 点（一层楼一条，禁第二份写入）', () => {
@@ -166,4 +169,21 @@ test('clock: 计时记录只有一个 push 点（一层楼一条，禁第二份�
     assert.ok(n === 0 || f === 'panel-clock.js', f + ' 里出现了第二处计时记录写入');
   }
   assert.equal(pushes, 1, '计时记录应只由 stopFloorTimer 写入（实得 ' + pushes + ' 处）');
+});
+
+// ═══ ⑤ 恢复楼（recovery）开楼即认领时钟基准 ═══
+// q204 f6 / f5 二跑实锤：恢复楼把 startFloorTimer 推到首个内容 token → 0 房或只有思考+工具（无正文 token）的
+// 恢复楼从未认领基准 → stopFloorTimer 拿上一层的 _floorStartPerf 算差值（96m / 114m，实际 3.5m / 6.1m），
+// 且 _floorEndSfxDone 未复位（收尾音丢失）。定式：开楼统一 startFloorTimer，resume 只给同层重试。
+test('clock: 恢复楼开楼即 startFloorTimer（resume 只给同层重试），揭示块不再二次起钟', () => {
+  const PIPE = fs.readFileSync(path.join(PANEL, 'panel-pipeline.js'), 'utf8');
+  assert.match(PIPE, /if \(typeof startFloorTimer === 'function'\) startFloorTimer\(aiDiv, agent, sendType === 'recovery' && !!forceFloorNum\);/,
+    '开楼处的 startFloorTimer 未对 recovery 放行 / resume 判据不对');
+  assert.equal((PIPE.match(/startFloorTimer\(aiDiv, agent/g) || []).length, 1,
+    '揭示块（_deferRenderUntilHouse1）里还留着第二处 startFloorTimer（会把 ai 段切成 other，且开楼已认领）');
+});
+
+test('clock: 异常收尾（onError / 停滞）也带分段耗时，不得记 0', () => {
+  const STOP = slice(CLOCK, 'function stopFloorTimer(timing, ag) {', 'var _tmDone');
+  assert.match(STOP, /if \(!timing\) timing = ag\._floorTiming \|\| null;/, 'stopFloorTimer 丢了 null-timing 回落（fatal 记录 network/ai 恒 0）');
 });

@@ -249,8 +249,10 @@ AgentLoop.prototype._parseSSE = async function (body, onToken, onReasoning) {
             var delta = choice0 && choice0.delta;
             if (!delta) continue;
 
+            // ★ 思考链键名两版：线协议 v2 发 thinking（中性键），老服务端发 reasoning_content
+            var _dThink = delta.thinking || delta.reasoning_content;
             // ★ 2026-09-06 首字信号：reasoning/content/tool_calls 任一到达 = 上游已开始产出 → 熄灭等待卡
-            if (delta.reasoning_content || delta.content || delta.tool_calls) {
+            if (_dThink || delta.content || delta.tool_calls) {
                 if (!self._gwGotContent) {
                     self._gwGotContent = true;
                     self._gwWaitStart = 0;
@@ -258,9 +260,9 @@ AgentLoop.prototype._parseSSE = async function (body, onToken, onReasoning) {
                 }
             }
 
-            if (delta.reasoning_content) {
-                reasoningContent += delta.reasoning_content;
-                onReasoning(delta.reasoning_content);
+            if (_dThink) {
+                reasoningContent += _dThink;
+                onReasoning(_dThink);
             }
             if (delta.content) {
                 stripper.push(delta.content);
