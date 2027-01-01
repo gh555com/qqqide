@@ -217,7 +217,24 @@ function bootActivityStrip(boot) {
     }
     var name = document.createElement('span');
     name.className = 'qqq-act-name';
-    name.textContent = pick(s.name);
+    // nameParts（可选）：[{s:"文本"} | {i:"图标名"}] 行内混排（如 L·♥·V·E 的空心心形）；没给就读纯文本 name
+    if (s.nameParts && s.nameParts.length) {
+      for (var pi = 0; pi < s.nameParts.length; pi++) {
+        var np = s.nameParts[pi];
+        if (!np) continue;
+        if (np.i) {
+          if (!hasIcon(np.i)) continue;
+          var nic = document.createElement('span');
+          nic.className = 'qqq-act-nic';
+          nic.appendChild(window.qqqIcons.el(np.i));
+          name.appendChild(nic);
+        } else if (np.s) {
+          name.appendChild(document.createTextNode(pick(np.s)));
+        }
+      }
+    } else {
+      name.textContent = pick(s.name);
+    }
     head.appendChild(name);
     el.appendChild(head);
 

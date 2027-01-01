@@ -65,8 +65,8 @@
     _pn.className = 'qqq-act-modal qqq-dl-card';
     _pn.setAttribute('data-tint', 'gold');
     _pn.innerHTML =
-      '<div class="qqq-act-card-title">D 线不限量 · 1 小时</div>' +
-      '<div class="qqq-act-card-sub">消耗 1 ge + 1 张赞助证明，换取 1 小时 D 线不限量</div>' +
+      '<div class="qqq-act-card-title">DeepSeekv4.1flash 1214 满血</div>' +
+      '<div class="qqq-act-card-sub">消耗 1 ge + 1 张赞助证明，换取 1 小时 DeepSeekv4.1flash 1214 满血</div>' +
       '<div class="qqq-dl-num" id="qqq-dl-num">0</div>' +
       '<div class="qqq-dl-cap">赞助证明剩余</div>' +
       '<div class="qqq-dl-why" id="qqq-dl-why"></div>' +

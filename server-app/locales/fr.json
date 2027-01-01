@@ -2895,7 +2895,7 @@
         "yes": "Oui · 18 ans ou plus",
         "no": "Non · moins de 18 ans",
         "adultTitle": "18 ans ou plus",
-        "adultBody": "Vous avez choisi « Oui » : vous avez 18 ans ou plus. Le service sera fourni en mode standard.",
+        "adultBody": "Vous avez sélectionné « Oui », ce qui signifie que vous avez au moins 18 ans. GH Health vous fournira des services d'intelligence artificielle générative en mode standard.",
         "minorTitle": "Mode mineur",
         "minorBody": "Vous avez choisi « Non » : vous avez moins de 18 ans. Le service passera en mode mineur avec les restrictions suivantes :",
         "minorLimit1": "Pas de fonctions payantes : l'échange de codes d'activation et de justificatifs de parrainage est suspendu ;",

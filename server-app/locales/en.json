@@ -2895,7 +2895,7 @@
         "yes": "Yes · 18 or older",
         "no": "No · Under 18",
         "adultTitle": "18 or Older",
-        "adultBody": "You selected “Yes”, which means you are 18 or older. This service will be provided to you in standard mode.",
+        "adultBody": "You selected \"Yes,\" indicating that you are at least 18 years old. GH Health will provide you with generative AI services in standard mode.",
         "minorTitle": "Minor Mode",
         "minorBody": "You selected “No”, which means you are under 18. This service will enter Minor Mode with the following restrictions:",
         "minorLimit1": "No paid features: redeeming activation codes or sponsor vouchers is suspended;",

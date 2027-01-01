@@ -1017,7 +1017,7 @@
       var senderHtml = (isG && !isSelf) ? '<div class="msg-sender">'+senderNameHtml(m)+'</div>' : '';
       // 已读回执（仅私聊自己的消息）：read_at 由对方拉取会话时服务端标记
       var readHtml = (!isG && isSelf) ? '<span class="msg-read">'+(m.read_at?_kk('goods.dm.read','已读'):_kk('goods.dm.unread','未读'))+'</span>' : '';
-      row.innerHTML = senderHtml + '<div class="msg-bubble">'+attachHtml(m.attachments)+escHtml(m.content)+'</div>' +
+      row.innerHTML = senderHtml + '<div class="msg-bubble">'+attachHtml(m.attachments)+msgBodyHtml(m.content)+'</div>' +
         (grouped ? '' : '<div class="msg-time">'+fmtTime(d)+'</div>'+readHtml);
       $msgList.appendChild(row);
 
@@ -1051,7 +1051,7 @@
     row.className = 'msg-row '+(isSelf?'self':'other')+(grouped?(isSelf?' self-grouped':' other-grouped'):'');
     var senderHtml = (isG && !isSelf) ? '<div class="msg-sender">'+senderNameHtml(m)+'</div>' : '';
     var readHtml = (!isG && isSelf) ? '<span class="msg-read">'+(m.read_at?_kk('goods.dm.read','已读'):_kk('goods.dm.unread','未读'))+'</span>' : '';
-    row.innerHTML = senderHtml + '<div class="msg-bubble">'+attachHtml(m.attachments)+escHtml(m.content)+'</div>' +
+    row.innerHTML = senderHtml + '<div class="msg-bubble">'+attachHtml(m.attachments)+msgBodyHtml(m.content)+'</div>' +
       (grouped?'':'<div class="msg-time">'+fmtTime(d)+'</div>'+readHtml);
     $msgList.appendChild(row);
   }
@@ -2124,6 +2124,13 @@
     if (im) {
       ev.preventDefault();
       openImgLb(im.getAttribute('data-lb'), im.getAttribute('data-lbname') || '', parseInt(im.getAttribute('data-lbsize') || '0', 10) || 0);
+      return;
+    }
+    // ④ 正文外链（msg-link）：一律系统外部浏览器打开，绝不在 iframe 内导航
+    var ml = t.closest('a.msg-link');
+    if (ml) {
+      ev.preventDefault(); ev.stopPropagation();
+      attExternal(ml.getAttribute('href') || '');
     }
   }, true);
   // ★ 图片加载失败（bed 已删/网络）→「附件已删除」占位：capture 阶段捕获（资源 error 不冒泡），
@@ -2212,6 +2219,16 @@
   function escHtml(s) {
     if (!s) return '';
     return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // 正文外链（2027-01-01）：escHtml 之后识别 http(s) URL → 可点击外链（点击走上方 ④ 委托，外部浏览器打开）
+  function msgBodyHtml(s) {
+    return escHtml(s).replace(/https?:\/\/[^\s<>"']+/g, function(u){
+      var m = u.match(/^(.*?)([.,;:!?)\]}。，；：！？）]+)$/);
+      var core = m ? m[1] : u, tail = m ? m[2] : '';
+      if (!core) return u;
+      return '<a class="msg-link" href="' + core + '" rel="noopener noreferrer">' + core + '</a>' + tail;
+    });
   }
 
 

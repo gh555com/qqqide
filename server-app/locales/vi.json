@@ -2895,7 +2895,7 @@
         "yes": "Có · Đủ 18 tuổi",
         "no": "Không · Chưa đủ 18 tuổi",
         "adultTitle": "Đủ 18 tuổi",
-        "adultBody": "Bạn đã chọn \"Có\", nghĩa là bạn đã đủ 18 tuổi. Dịch vụ sẽ được cung cấp ở chế độ tiêu chuẩn.",
+        "adultBody": "Bạn đã chọn \"Có\", nghĩa là bạn đã đủ 18 tuổi. GH Health sẽ cung cấp dịch vụ trí tuệ nhân tạo tạo sinh cho bạn theo chế độ tiêu chuẩn.",
         "minorTitle": "Chế độ vị thành niên",
         "minorBody": "Bạn đã chọn \"Không\", nghĩa là bạn chưa đủ 18 tuổi. Dịch vụ sẽ chuyển sang chế độ vị thành niên với các giới hạn sau:",
         "minorLimit1": "Không mở tính năng trả phí: tạm dừng đổi mã kích hoạt và chứng nhận tài trợ;",

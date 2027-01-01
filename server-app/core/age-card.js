@@ -88,7 +88,7 @@
   function paintResult() {
     setText('qqq-age-title', _adult ? _i('age.adultTitle', '已满 18 周岁') : _i('age.minorTitle', '未成年人模式'));
     setText('qqq-age-lead', _adult
-      ? _i('age.adultBody', '你选择了「是」，代表你已满 18 周岁。本服务将按标准模式为你提供生成式人工智能服务。')
+      ? _i('age.adultBody', '你选择了「是」，代表你已满 18 周岁。GH Health 将按标准模式为你提供生成式人工智能服务。')
       : _i('age.minorBody', '你选择了「否」，代表你未满 18 周岁。本服务将进入未成年人模式，并作以下限制：'));
     var ul = $('qqq-age-limits');
     if (ul) {
@@ -108,9 +108,79 @@
         ul.style.display = 'none';
       }
     }
-    setText('qqq-age-contact', _i('age.contact', '如需更改本信息，请联系 info@gh555.com 或 +86 19232854249。'));
+    _renderContact(_i('age.contact', '如需更改本信息，请联系 info@gh555.com 或 +86 19232854249。'));
     $('qqq-age-q').style.display = 'none';
     $('qqq-age-r').style.display = '';
+  }
+
+  // ── 联系行：邮箱 / 电话→可点击复制的链接（颜色走卡片超链接色 --act-c2）──
+  var _CONTACT_RE = /([A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)|(\+\d(?:[\d\s()-]{6,}\d))/g;
+
+  function _renderContact(text) {
+    var el = $('qqq-age-contact');
+    if (!el) return;
+    while (el.firstChild) el.removeChild(el.firstChild);
+    var last = 0, m;
+    _CONTACT_RE.lastIndex = 0;
+    while ((m = _CONTACT_RE.exec(text))) {
+      if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
+      el.appendChild(_contactLink(m[0].trim()));
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+  }
+
+  function _contactLink(token) {
+    var a = document.createElement('a');
+    a.className = 'qqq-act-link qqq-age-link';
+    a.href = 'javascript:void(0)';
+    a.textContent = token;
+    a.addEventListener('click', function (e) { e.preventDefault(); _copyText(token); });
+    return a;
+  }
+
+  function _copyText(text) {
+    function ok() { _copyTip(_i('common.copied', '已复制'), 'ok'); }
+    function bad() { _copyTip(_i('shell.overlay.copyFailed', '复制失败'), 'bad'); }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(String(text)).then(ok, function () { if (_legacyCopy(text)) ok(); else bad(); });
+        return;
+      }
+    } catch (e) { }
+    if (_legacyCopy(text)) ok(); else bad();
+  }
+
+  function _legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = String(text);
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      var done = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return !!done;
+    } catch (e) { return false; }
+  }
+
+  function _copyTip(msg, kind) {
+    try {
+      if (window.qqqideQoast && typeof window.qqqideQoast.show === 'function') {
+        window.qqqideQoast.show(msg, { type: kind === 'bad' ? 'error' : 'success', duration: 2000 });
+        return;
+      }
+    } catch (e) { }
+    // 兜底：无 qoast 时把提示落在联系行尾部（禁静默）
+    var el = $('qqq-age-contact');
+    if (!el) return;
+    var old = el.querySelector('.qqq-age-copytip');
+    if (old) el.removeChild(old);
+    var t = document.createElement('span');
+    t.className = 'qqq-age-copytip' + (kind === 'bad' ? ' qqq-age-copytip-bad' : '');
+    t.textContent = msg;
+    el.appendChild(t);
+    setTimeout(function () { if (t.parentNode === el) el.removeChild(t); }, 1800);
   }
 
   function choose(adult) {

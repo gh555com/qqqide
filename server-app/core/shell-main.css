@@ -890,20 +890,19 @@
   box-shadow: 0 0 8px rgba(133, 153, 0, .45);
 }
 
-/* 已完成活动 → 精简豆腐块：只显示活动名 + ✓（进度条/数字/图标隐藏），外边框颜色不变，整体变窄
-   ★ 全场统一：任一活动达标即精简（原料与基本权利同样不再显示满格条） */
+/* 已完成活动 → 精简豆腐块：只显示图标 + 活动名 + ✓（进度条/数字隐藏），外边框颜色不变，整体变窄
+   ★ 全场统一：任一活动达标即精简（原料与基本权利同样不再显示满格条）；图标 2027-01-01 起保留（达标也要认得出是哪张） */
 .qqq-act-widget.qqq-act-compact {
   padding: 3px 8px;
   gap: 0;
 }
 
 .qqq-act-widget.qqq-act-compact .qqq-act-track,
-.qqq-act-widget.qqq-act-compact .qqq-act-num,
-.qqq-act-widget.qqq-act-compact .qqq-act-icon {
+.qqq-act-widget.qqq-act-compact .qqq-act-num {
   display: none;
 }
 
-/* ✓ 的唯一依据 = 达标（qqq-act-done）；qqq-act-compact 只管「精简」（隐藏进度条/数字/图标）。
+/* ✓ 的唯一依据 = 达标（qqq-act-done）；qqq-act-compact 只管「精简」（隐藏进度条/数字）。
    两者语义分离：未达标恒无 ✓，未来任一状态单独变化也不会出现「没达标却有对勾」 */
 .qqq-act-widget.qqq-act-done .qqq-act-head::after {
   content: "✓";
@@ -928,12 +927,20 @@
   gap: 4px;
   font-weight: 700;
   font-size: 11px;
+  font-family: Tahoma, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
   color: var(--text-primary);
 }
 
 /* 状态区图标 13px = 像素活动图标 13 网格 @1:1（1 格 1px 零灰边；卡片内 26px = 2×） */
 .qqq-act-icon {
   font-size: 13px;
+}
+
+/* 豆腐块名里的行内图标（L·♥·V·E 的空心心形）：px-heart 9 网格 → 1em=9px 才 1:1（改网格就改这里） */
+.qqq-act-nic {
+  display: inline-block;
+  font-size: 9px;
+  vertical-align: -1px;
 }
 
 .qqq-act-track {
@@ -1041,8 +1048,12 @@
   overflow-x: hidden;
   padding: 22px 24px 20px;
   border-radius: 14px;
-  background: var(--bg-secondary, #11131a);
-  color: var(--text-primary, #e6e6e6);
+  /* 卡片底色恒暗（--bg-secondary 不存在 → 恒 #11131a）：文字用固定亮墨，不跟主题变量翻转
+     （亮色主题下 --text-primary / --text-secondary 是深色 → 黑底黑字看不清 · 2027-01-01） */
+  --act-ink: #dfdcd5;
+  --act-ink2: #b0b7c7;
+  background: #11131a;
+  color: var(--act-ink);
   border: 1px solid var(--act-c);
   box-shadow: 0 10px 40px rgba(0, 0, 0, .5), 0 0 20px rgba(0, 0, 0, .35);
   font-size: 15px;
@@ -1059,7 +1070,7 @@
 
 .qqq-act-card-icon { text-align: center; color: var(--act-c); margin-bottom: 2px; }
 .qqq-act-card-title { font-size: 23px; font-weight: 800; text-align: center; color: var(--act-c); }
-.qqq-act-card-sub { font-size: 14px; text-align: center; color: var(--text-secondary, #9aa0b5); margin: 2px 0 10px; }
+.qqq-act-card-sub { font-size: 14px; text-align: center; color: var(--act-ink2); margin: 2px 0 10px; }
 
 .qqq-act-bar {
   height: 14px;
@@ -1084,7 +1095,7 @@
 .qqq-act-line {
   text-align: center;
   font-size: 15px;
-  color: var(--text-secondary, #9aa0b5);
+  color: var(--act-ink2);
   font-family: ui-monospace, Consolas, monospace;
   font-variant-numeric: tabular-nums;
   margin: 2px 0 8px;
@@ -1107,7 +1118,7 @@
   text-align: center;
   font-size: 15px;
   line-height: 1.85;
-  color: var(--text-primary, #d8d8e4);
+  color: var(--act-ink);
 }
 
 .qqq-act-link { color: var(--act-c2); text-decoration: underline; cursor: pointer; }
@@ -1127,7 +1138,7 @@
 .qqq-act-note {
   font-size: 14px;
   text-align: center;
-  color: var(--text-secondary, #9aa0b5);
+  color: var(--act-ink2);
   margin: 6px 0;
 }
 
@@ -1170,7 +1181,7 @@
 }
 
 .qqq-act-row-l { min-width: 56px; font-weight: 800; color: var(--act-c2); }
-.qqq-act-row-m { flex: 1; font-size: 14px; color: var(--text-secondary, #9aa0b5); }
+.qqq-act-row-m { flex: 1; font-size: 14px; color: var(--act-ink2); }
 .qqq-act-row-r { margin-left: auto; font-variant-numeric: tabular-nums; }
 
 .qqq-act-tasks { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
@@ -1184,7 +1195,7 @@
   background: rgba(128, 128, 128, .12);
   border: 1px solid rgba(128, 128, 128, .18);
   font-size: 15px;
-  color: var(--text-primary, #d8d8e4);
+  color: var(--act-ink);
 }
 
 .qqq-act-task-on { border-color: var(--act-c); }
@@ -1227,30 +1238,33 @@
 
 .qqq-act-cta:hover { filter: brightness(1.12); }
 .qqq-act-cta:disabled { filter: grayscale(.5); opacity: .75; cursor: default; }
-.qqq-act-cta-dim { background: rgba(128, 128, 128, .18); color: var(--text-secondary, #9aa0b5); }
+.qqq-act-cta-dim { background: rgba(128, 128, 128, .18); color: var(--act-ink2); }
 .qqq-act-cta-ghost { background: transparent; color: var(--act-c); border: 1px solid var(--act-c); }
 
 /* ── D 线兑换卡片（整窗居中 · 用户级；core/dline-card.js）──
    复用上面的 .qqq-act-overlay / .qqq-act-modal（qd 卡片），这里只补卡片内部件。 */
 .qqq-dl-card { width: 340px; max-width: 92vw; padding: 20px 22px 18px; }
 .qqq-dl-num { margin: 10px 0 0; text-align: center; font-size: 38px; font-weight: 800; line-height: 1.25; color: var(--red); }
-.qqq-dl-cap { margin-bottom: 8px; text-align: center; font-size: 14px; color: var(--text-secondary, #9aa0b5); }
+.qqq-dl-cap { margin-bottom: 8px; text-align: center; font-size: 14px; color: var(--act-ink2); }
 .qqq-dl-why { min-height: 18px; text-align: center; font-size: 14px; color: var(--red); }
 .qqq-dl-btns { display: flex; gap: 10px; justify-content: center; margin-top: 6px; }
 .qqq-dl-btns .qqq-act-cta { width: auto; min-width: 84px; margin-top: 0; padding: 8px 16px; font-size: 15.5px; }
 
 /* ── 年龄申报卡片（整窗居中 · 用户级；core/age-card.js）──
    复用 .qqq-act-overlay / .qqq-act-modal（qd 卡片），这里只补 .qqq-age-* 内部件。 */
-.qqq-age-card { width: 480px; max-width: 92vw; padding: 24px 26px 20px; }
-.qqq-age-lead { margin: 10px 0 0; text-align: center; font-size: 15px; line-height: 1.85; color: var(--text-secondary, #9aa0b5); }
-.qqq-age-question { margin: 14px 0 0; text-align: center; font-size: 17.5px; font-weight: 800; color: var(--text-primary, #e6e6e6); }
+.qqq-age-card { width: 480px; max-width: 92vw; padding: 24px 26px 20px; --act-ink2: #b0b7c7; }
+.qqq-age-lead { margin: 10px 0 0; text-align: center; font-size: 15px; line-height: 1.85; color: #c2c7d3; }
+.qqq-age-question { margin: 14px 0 0; text-align: center; font-size: 17.5px; font-weight: 800; color: var(--act-ink); }
 .qqq-age-actions { display: flex; gap: 12px; justify-content: center; margin-top: 14px; }
 .qqq-age-actions .qqq-act-cta { width: auto; min-width: 132px; margin-top: 0; padding: 9px 18px; font-size: 15.5px; }
 
 .qqq-age-err { min-height: 16px; margin-top: 8px; text-align: center; font-size: 14px; color: var(--red); }
-.qqq-age-limits { margin: 12px 0 0; padding: 10px 14px 10px 30px; border-radius: 8px; background: rgba(128, 128, 128, .14); font-size: 15px; line-height: 1.9; color: var(--text-primary, #e6e6e6); text-align: left; }
+.qqq-age-limits { margin: 12px 0 0; padding: 10px 14px 10px 30px; border-radius: 8px; background: rgba(128, 128, 128, .14); font-size: 15px; line-height: 1.9; color: #c2c7d3; text-align: left; }
 .qqq-age-limits li { margin: 2px 0; }
-.qqq-age-contact { margin-top: 12px; text-align: center; font-size: 14.5px; line-height: 1.7; color: var(--text-secondary, #9aa0b5); word-break: break-word; }
+.qqq-age-contact { margin-top: 12px; text-align: center; font-size: 14.5px; line-height: 1.7; color: var(--act-ink2); word-break: break-word; }
+.qqq-age-contact .qqq-act-link { text-underline-offset: 3px; }
+.qqq-age-copytip { margin-left: 4px; font-size: 13px; color: var(--act-c2); }
+.qqq-age-copytip-bad { color: var(--red); }
 
 .qqq-act-mini {
   padding: 6px 12px;

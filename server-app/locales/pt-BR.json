@@ -2895,7 +2895,7 @@
         "yes": "Sim · 18 anos ou mais",
         "no": "Não · menos de 18 anos",
         "adultTitle": "18 anos ou mais",
-        "adultBody": "Você escolheu \"Sim\", ou seja, tem 18 anos ou mais. O serviço será oferecido no modo padrão.",
+        "adultBody": "Você selecionou \"Sim\", indicando que tem 18 anos ou mais. A GH Health fornecerá serviços de inteligência artificial generativa para você no modo padrão.",
         "minorTitle": "Modo menor de idade",
         "minorBody": "Você escolheu \"Não\", ou seja, tem menos de 18 anos. O serviço entrará no modo menor de idade com as seguintes restrições:",
         "minorLimit1": "Sem recursos pagos: o resgate de códigos de ativação e comprovantes de patrocínio fica suspenso;",

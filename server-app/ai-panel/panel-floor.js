@@ -780,7 +780,9 @@ async function _restoreAgentFromStore(questId, ag) {
             }
             if (_hasUserMsg3) {
                 // ★ 恢复 _lastUserMsg（0-house 恢复需要原消息）
-                if (_lastUserContent3) ag._lastUserMsg = _lastUserContent3;
+                //   磁盘里的 user.content 末尾带系统注入的 [CURRENT TIME: …]（agent-loop 发送时追加）——
+                //   原样回放会让重发消息带着旧时间戳（且又追加一次新的）→ 剥掉，只留用户原话。
+                if (_lastUserContent3) ag._lastUserMsg = _lastUserContent3.replace(/\s*\[CURRENT TIME:[^\]]*\]/gi, '');
                 // ★ 若无已有 error log → 合成一条（让红框有内容可渲染）
                 var _b3log = ag.errLog(ag._currentFloorNum);
                 if (_b3log.length === 0) {

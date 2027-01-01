@@ -2895,7 +2895,7 @@
         "yes": "Ja · mindestens 18 Jahre",
         "no": "Nein · unter 18 Jahre",
         "adultTitle": "Mindestens 18 Jahre",
-        "adultBody": "Sie haben „Ja“ gewählt – Sie sind mindestens 18 Jahre alt. Der Dienst wird im Standardmodus bereitgestellt.",
+        "adultBody": "Du hast „Ja“ ausgewählt, was bedeutet, dass du mindestens 18 Jahre alt bist. GH Health wird dir generative KI-Dienste im Standardmodus bereitstellen.",
         "minorTitle": "Minderjährigenmodus",
         "minorBody": "Sie haben „Nein“ gewählt – Sie sind unter 18 Jahre alt. Der Dienst wechselt in den Minderjährigenmodus mit folgenden Einschränkungen:",
         "minorLimit1": "Keine kostenpflichtigen Funktionen: Aktivierungscodes und Sponsorennachweise können nicht eingelöst werden;",
