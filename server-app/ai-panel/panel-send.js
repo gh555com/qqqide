@@ -1318,12 +1318,6 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
         // 非动画时：CSS top:60% 自动跟随，无需 JS 干预
     });
     _bulletResizeObs.observe(_bulletBtn);
-    // ★ qoast「Roam」钮唯一出口：定位机器 = 父窗口 __qqq_roamRevealPath（shell-overlay 定位引擎——
-    //   命中选中+滚动 / 缺失爬升最近祖先 + qoast）；父窗口不可直达 → 同源 postMessage(roam-reveal-path) 通道。
-    function _bulletRoamLocate(p) {
-        try { if (parent && typeof parent.__qqq_roamRevealPath === 'function') { parent.__qqq_roamRevealPath(p); return; } } catch (_) { }
-        try { parent.postMessage({ type: 'qqqide-overlay', action: 'roam-reveal-path', text: p, ctx: '', line: 0 }, '*'); } catch (_) { }
-    }
 
     // ★ qoast「qd」钮唯一出口：直接在右侧编辑器打开子弹文本（父窗标签机；不可直达 → 同源 postMessage 通道）
     function _bulletOpenInEditor(p) {
@@ -1545,7 +1539,7 @@ function _restoreGuideBlocksToContentWrap(contentWrap, conv, floorNum) {
             _bulletToast(msg, {
                 type: 'success', duration: 6000, html: true,
                 actions: [
-                    { label: _qq('ai.bullet.roam', 'Roam'), onClick: function () { _bulletRoamLocate(filePath); } },
+                    { label: _qq('ai.bullet.roam', 'Roam'), onClick: function () { _panelRoamLocate(filePath); } },
                     { label: 'qd', primary: true, onClick: function () { _bulletOpenInEditor(filePath); } }
                 ]
             });

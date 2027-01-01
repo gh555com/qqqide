@@ -7,7 +7,8 @@
 //   ① 钩子 Q：拦截 executeTool，捕获 before/after → 实时记录到 timeline（含 trace + diff stats）
 //   ② 实时渲染 A4 瀑布列表（文件名 + +N -M 行变更 + 行底 1KB/格 体积网格）
 //   ③ 点击文件 → 读内存 blob_hash → openDiffWindow（不补记！钩子 Q 已记全）
-//   ④ 楼层完结 → 打包内存 blob_hash 入 meta → floor payload
+//   ④ 行右侧悬浮 Roam 钮 → 在 Roam 中定位该文件
+//   ⑤ 楼层完结 → 打包内存 blob_hash 入 meta → floor payload
 //
 // 铁律：
 //   - per-floor 状态归属 agent 对象（§36）：agent._a4Snapshots
@@ -563,6 +564,62 @@ function _truncMiddle(text, maxLen) {
     return text.slice(0, keep) + '...' + text.slice(text.length - keep);
 }
 
+// ═══ 本地路径 → Roam 定位（AI 面板唯一出口：主窗 __qqq_roamRevealPath；不可直达 → 同源 postMessage）═══
+function _panelRoamLocate(p) {
+    if (!p) return;
+    try { if (parent && typeof parent.__qqq_roamRevealPath === 'function') { parent.__qqq_roamRevealPath(p); return; } } catch (_) { }
+    try { parent.postMessage({ type: 'qqqide-overlay', action: 'roam-reveal-path', text: p, ctx: '', line: 0 }, '*'); } catch (_) { }
+}
+
+// ═══ 行体积（KB 整数 + 1KB/格网格）唯一落笔点：有 size 直接画；缺 size（老楼层 / 丢失）现问磁盘要一次 ═══
+function _a4ApplyRowSize(row, kbEl, sizeBytes) {
+    var bytes = Number(sizeBytes) || 0;
+    if (bytes <= 0) return false;
+    // KB 数：纯整数（不带单位），四舍五入取整；不足 1KB 也记 1（与格条同一口径：≥1 格）
+    if (kbEl) kbEl.textContent = String(Math.max(1, Math.round(bytes / 1024)));
+    var grid = _a4GridEl(bytes);
+    if (grid) {
+        var old = row.querySelector('.msg-a4-grid');
+        if (old) old.parentNode.removeChild(old);
+        row.insertBefore(grid, row.firstChild);   // 行底背景层：必在文字层之下
+    }
+    return true;
+}
+
+// size 缺失时（老楼层 payload 无 size）→ 现问磁盘要当前大小，拿到就补上；拿不到就不画（不猜）
+function _a4FillRowSize(row, kbEl, filePath, sizeBytes) {
+    if (_a4ApplyRowSize(row, kbEl, sizeBytes)) return;
+    var b = null;
+    try { b = (typeof getBridge === 'function') ? getBridge() : null; } catch (_) { }
+    if (!filePath || !b || !b.fs || typeof b.fs.stat !== 'function') return;
+    Promise.resolve(b.fs.stat(filePath)).then(function (st) {
+        if (st && st.size > 0) _a4ApplyRowSize(row, kbEl, st.size);
+    }).catch(function () { });
+}
+
+// ═══ 行右侧组：KB 数 + Roam 钮 + 修改次数 + 变更明细（同一圆角框，悬浮才显；框宽随内容自适应）═══
+function _a4RightGroup(filePath, countSpan, statsSpan) {
+    var wrap = document.createElement('span');
+    wrap.className = 'msg-a4-right';
+    var kb = document.createElement('span');
+    kb.className = 'msg-a4-kb';
+    wrap.appendChild(kb);
+    wrap._kb = kb;
+    var roam = document.createElement('span');
+    roam.className = 'msg-a4-roam';
+    roam.textContent = 'Roam';
+    roam.title = _qq('ai.roamLocate', '在 Roam 中定位此文件');
+    roam.setAttribute('data-i18n-title', 'ai.roamLocate');   // 语言切换自动保鲜（父窗 updateDom 直刷）
+    wrap.appendChild(roam);
+    wrap.appendChild(countSpan);
+    wrap.appendChild(statsSpan);
+    wrap.addEventListener('click', function (e) {
+        e.stopPropagation();   // 不触发行的开 diff 点击
+        _panelRoamLocate(filePath);
+    });
+    return wrap;
+}
+
 // ---- 渲染实时文件列表 ----
 function _a4RenderLive(ag, _aiDiv) {
     if (!ag) return;
@@ -592,9 +649,7 @@ function _a4RenderLive(ag, _aiDiv) {
         row.dataset.path = snap.path;
         row.dataset.op = snap.op || '';
 
-        // 行底体积网格（1 格 = 1KB）—— 先入行，使其成为文字层下层的背景
-        var _grid = _a4GridEl(snap.size);
-        if (_grid) row.appendChild(_grid);
+
 
 
         // Filename (middle truncation for long names)
@@ -630,8 +685,9 @@ function _a4RenderLive(ag, _aiDiv) {
         else if (snap.added > 0 && snap.deleted > 0) statsSpan.style.color = 'var(--yellow)';
 
         row.appendChild(nameSpan);
-        row.appendChild(countSpan);
-        row.appendChild(statsSpan);
+        var _right = _a4RightGroup(snap.path, countSpan, statsSpan);
+        row.appendChild(_right);
+        _a4FillRowSize(row, _right._kb, snap.path, snap.size);
 
         // Click → open diff in X zone
         (function (s, rEl) {
@@ -853,9 +909,7 @@ function _a4RestoreBlock(aiDiv, a4Meta, questNumericId, floorNum) {
         row.dataset.path = meta.path;
         row.dataset.op = meta.op || '';
 
-        // 行底体积网格（1 格 = 1KB）；老楼层 payload 无 size → 不画（不猜）
-        var _mGrid = _a4GridEl(meta.size);
-        if (_mGrid) row.appendChild(_mGrid);
+
 
 
         var fname = meta.path.replace(/\\/g, '/').split('/').pop() || meta.path;
@@ -888,8 +942,9 @@ function _a4RestoreBlock(aiDiv, a4Meta, questNumericId, floorNum) {
         else if (meta.added > 0 && meta.deleted > 0) statsSpan.style.color = 'var(--yellow)';
 
         row.appendChild(nameSpan);
-        row.appendChild(countSpan);
-        row.appendChild(statsSpan);
+        var _mRight = _a4RightGroup(meta.path, countSpan, statsSpan);
+        row.appendChild(_mRight);
+        _a4FillRowSize(row, _mRight._kb, meta.path, meta.size);
 
         // Click → load from disk + open diff
         (function (m, qId, fNum, rEl) {

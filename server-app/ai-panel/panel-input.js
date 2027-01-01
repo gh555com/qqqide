@@ -146,6 +146,7 @@ function updateTierButtons(tierIndex) {
     }
     // Z 的选中态是按任务的（byok cfg.questZ）→ 切任务（本函数是唯一喉道）后重画它
     try { if (window.qqqByok && window.qqqByok.refreshButton) window.qqqByok.refreshButton(); } catch (_) { }
+    try { if (window.qqqDzSurface) window.qqqDzSurface.sync(); } catch (_) { }
 }
 
 // dz 区同一格单选：1/2/3 与 D 都抢“这个任务走哪条通道”——走了它们，本任务的 Z 就让位
@@ -327,6 +328,7 @@ function _dRender() {
         }
         _dSelWas = false;
     }
+    try { if (window.qqqDzSurface) window.qqqDzSurface.sync(); } catch (_) { }
 }
 
 // ── 兑换卡片不在面板里：兑换是账号级动作（不是某个面板/某个任务的事），

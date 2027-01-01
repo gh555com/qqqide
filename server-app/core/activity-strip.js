@@ -64,6 +64,8 @@ function bootActivityStrip(boot) {
   var _campaignsWant = null; // 服务端最近一次下发的 ui.campaigns
   var _campOpen = false;     // 正在开一条 campaign（防重入）
   var _campFail = {};        // id → rev：本会话内加载失败过的不再每分钟重试
+  var _surfaces = {};        // 表面皮（ui.surfaces）{dline,tier} —— 既有弹层 / dz 区档位组的换脸
+  var _surfaceCbs = [];      // 表面皮订阅者（AI 面板 dz 区等：主窗拿到新 surfaces 就地重挂）
 
   // ── 基础 ────────────────────────────────────────────────────────────────
   function lang() {
@@ -200,9 +202,16 @@ function bootActivityStrip(boot) {
     return _inflight;
   }
 
+  // 表面皮变了（ui.surfaces 每次下发）→ 通知订阅者（跨 iframe：AI 面板 dz 区表面皮靠它重挂）
+  function notifySurfaces() {
+    for (var i = 0; i < _surfaceCbs.length; i++) { try { _surfaceCbs[i](); } catch (e) { } }
+  }
+
   function applyUI(ui) {
-    if (!ui || !ui.slots) { _ui = null; _sig = ''; _promoWant = null; render(); return; }
+    if (!ui || !ui.slots) { _ui = null; _sig = ''; _promoWant = null; _surfaces = {}; notifySurfaces(); render(); return; }
     _ui = ui;
+    _surfaces = ui.surfaces || {};
+    notifySurfaces();
     _skew = (ui.at ? ui.at * 1000 : Date.now()) - Date.now();
     var nxt = 0;
     for (var i = 0; i < ui.slots.length; i++) {
@@ -831,8 +840,14 @@ function bootActivityStrip(boot) {
       fillDoc(box, info);
     }).catch(function () { docFail(box); });
   }
-  function fillDoc(box, info) {
-    var fr = document.createElement('iframe');
+  // ctx（表面皮用，可省）：{ src:{名字→取值函数}, onAct:动作处理器 }
+  //   live 多两种：{t:"v",src} 父层取的活数 · {t:"on",src,dim?} 取真才显示的层（dim = 压暗遮罩）
+  //   样式：fs / fw / c / bg / bd / r（圆角 px）/ op（不透明度）—— 全由文档清单给，父层照抄
+  //   vsrc：on 层的文字源（显隐看 src、文字看 vsrc，如选中态整格盖成「1」/「D12」）
+  // 元素一律建在 box 自己的文档里（AI 面板 iframe 调进来时，样式归那扇文档的 CSS）
+  function fillDoc(box, info, ctx) {
+    var D = box.ownerDocument || document;
+    var fr = D.createElement('iframe');
     fr.className = 'qqq-act-doc-frame';
     fr.setAttribute('sandbox', '');              // 全禁：无脚本 / 无同源 / 无表单 / 无导航
     fr.setAttribute('referrerpolicy', 'no-referrer');
@@ -842,11 +857,15 @@ function bootActivityStrip(boot) {
     for (var i = 0; i < hits.length; i++) {
       (function (h) {
         if (!h || !h.act) return;
-        var b = document.createElement('button');
+        var b = D.createElement('button');
         b.type = 'button';
         b.className = 'qqq-act-doc-hit';
         posBox(b, h);
-        bindAct(b, h.act);
+        if (ctx && ctx.onAct) {
+          b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); ctx.onAct(h.act, b); });
+        } else {
+          bindAct(b, h.act);
+        }
         box.appendChild(b);
       })(hits[i]);
     }
@@ -854,10 +873,21 @@ function bootActivityStrip(boot) {
     for (var j = 0; j < lives.length; j++) {
       (function (l) {
         if (!l) return;
-        var sp = document.createElement('span');
-        sp.className = 'qqq-act-doc-live';
+        var sp = D.createElement('span');
+        sp.className = 'qqq-act-doc-live' + (l.dim ? ' qqq-act-doc-veil' : '');
         posBox(sp, l);
         if (l.fs) sp.style.fontSize = Math.max(8, Math.min(64, Number(l.fs) || 14)) + 'px';
+        if (l.fw) sp.style.fontWeight = String(Math.max(100, Math.min(900, Number(l.fw) || 400)));
+        if (l.c) sp.style.color = String(l.c);
+        if (l.bg) sp.style.background = String(l.bg);
+        if (l.bd) sp.style.border = String(l.bd);
+        if (l.r) sp.style.borderRadius = Math.max(0, Math.min(999, Number(l.r) || 0)) + 'px';
+        if (l.op !== undefined && l.op !== null) sp.style.opacity = String(Math.max(0, Math.min(1, Number(l.op))));
+        if (l.vsrc) sp.setAttribute('data-vsrc', String(l.vsrc));
+        if (l.src) {
+          sp.setAttribute('data-src', String(l.src));
+          if (l.t === 'on') sp.setAttribute('data-src-on', '1');
+        }
         if (l.t === 'cd' && l.to) {
           sp.setAttribute('data-cd', String(l.to));
           sp.setAttribute('data-cdfmt', l.fmt || 'hms');
@@ -868,7 +898,37 @@ function bootActivityStrip(boot) {
         box.appendChild(sp);
       })(lives[j]);
     }
+    box.__docCtx = ctx || null;
     box.classList.add('qqq-act-doc-on');
+    syncDocLive(box);
+  }
+
+  // 表面皮活数刷值：src 名字 → 取值函数；"on" 层看真假决定显隐；vsrc = 该层的文字源
+  function syncDocLive(box) {
+    if (!box) return;
+    var ctx = box.__docCtx;
+    var nodes = box.querySelectorAll('[data-src]');
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      var name = n.getAttribute('data-src');
+      var fn = (ctx && ctx.src) ? ctx.src[name] : null;
+      var v = '';
+      try { v = fn ? fn(name) : ''; } catch (e) { v = ''; }
+      if (n.getAttribute('data-src-on') === '1') {
+        n.style.display = v ? '' : 'none';
+      } else {
+        var t = (v === null || v === undefined) ? '' : String(v);
+        if (n.textContent !== t) n.textContent = t;
+      }
+      var vs = n.getAttribute('data-vsrc');
+      if (vs) {
+        var vf = (ctx && ctx.src) ? ctx.src[vs] : null;
+        var vv = '';
+        try { vv = vf ? vf(vs) : ''; } catch (e2) { vv = ''; }
+        var vt = (vv === null || vv === undefined) ? '' : String(vv);
+        if (n.textContent !== vt) n.textContent = vt;
+      }
+    }
   }
   function posBox(el, r) {
     el.style.left = (Number(r.x) || 0) + '%';
@@ -1031,6 +1091,18 @@ function bootActivityStrip(boot) {
 
   // 免费时段判定出口（ai-panel 白嫖楼层采集机直调；值为服务器下发 + 本地边界推演，禁本地排班表）
   try { window.__qqqIsFreeWindow = function () { return freeNow(); }; } catch (e) { }
+
+  // 表面皮出口（dline-card.js / AI 面板 dz-surface.js）：取服务端下发的表面皮 + 复用同一个文档挂载器
+  //   slot / card / notice = 表面皮热区要用的主窗能力（开活动槽位卡 · 画一张服务端回的卡 · 开通知中心）
+  window.qqqActDoc = {
+    surface: function (id) { return (_surfaces && _surfaces[id]) || null; },
+    onSurface: function (cb) { if (typeof cb === 'function') _surfaceCbs.push(cb); },
+    fill: function (box, info, ctx) { fillDoc(box, info, ctx); return function () { syncDocLive(box); }; },
+    sync: syncDocLive,
+    slot: function (id) { return openSlotCard(String(id || '')); },
+    card: function (card, slot) { if (!card) return false; openCard(card, slot || null); return true; },
+    notice: function (id) { try { if (window.qqqNotice && typeof window.qqqNotice.open === 'function') window.qqqNotice.open(id || ''); } catch (e) { } }
+  };
 
   // ── 每秒 tick：只改倒计时文本；到 next 才重拉 ─────────────────────────
   var _tickTimer = 0;

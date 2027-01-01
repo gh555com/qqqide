@@ -18,6 +18,7 @@ const HTML = path.join(ROOT, 'server-app', 'index.html');
 const PRELOAD = path.join(ROOT, 'shell', 'preload.ts');
 const ADHOST = path.join(ROOT, 'shell', 'ad-host.ts');
 const MAIN = path.join(ROOT, 'shell', 'main.ts');
+const DLINE = path.join(ROOT, 'server-app', 'core', 'dline-card.js');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const mkResponse = (obj, ok = true, status = 200) => ({ ok, status, json: () => Promise.resolve(obj) });

@@ -9,6 +9,10 @@
 // 数据（唯一真理 = 服务端）：
 //   GET  /api/qqqide/voucher         → {voucher:{count,active,...}, balance_wge}
 //   POST /api/qqqide/voucher/redeem  → 1 ge + 1 券 → +60 分钟（可连续累加）
+// 皮（表面皮 surface，2027-01-01）：服务端 ui.surfaces.dline 给一份签名文档时，整张卡画在
+//   <iframe sandbox="">（无脚本）里；活数（券数 / 原因）与热区（是 / 取消）由本文件按百分比叠上去
+//   （activity-strip.js 的同一套文档挂载器）。逻辑（取数 / 兑换 / 回投面板）仍在客户端，文档只画。
+//   服务端不给皮 / 文档加载失败 → 回落内置皮（buildLegacy，就是原来那张卡）。
 // 成交：关闭弹层 → 源面板 {type:'qqq-dline-redeemed'}（选中 D）→ 其余面板 {type:'qqq-dline-voucher'}
 // 样式：复用活动卡片的 .qqq-act-overlay / .qqq-act-modal（qd 卡片居中），只补 .qqq-dl-* 内部件
 // ============================================================================
@@ -18,6 +22,7 @@
 
   var API_BASES = ['https://www.gh555.com/api', 'https://direct-cn.gh555.com/api'];
   var PANEL_ZONES = ['qqq-wing-left', 'qqq-ai-zone', 'qqq-wing-right'];
+  var GE_WGE = 10000;     // 1 ge
 
   var _ov = null;        // 遮罩（单例）
   var _pn = null;        // 卡片
@@ -25,7 +30,9 @@
   var _v = null;         // 最新 voucher 状态（服务端下发）
   var _busy = false;     // 兑换进行中
   var _open = false;
-  var _err = '';        // 本次兑换失败原因（券/余额不足之外的服务端原因）
+  var _err = '';         // 本次兑换失败原因（券/余额不足之外的服务端原因）
+  var _doc = false;      // 这次打开用的是表面皮文档
+  var _docSync = null;   // 表面皮活数刷新（由 activity-strip 的文档挂载器给）
 
   function token() {
     try { return (window.qqqLogin && window.qqqLogin.getAuthToken && window.qqqLogin.getAuthToken()) || ''; } catch (e) { return ''; }
@@ -57,10 +64,33 @@
     return once();
   }
 
-  function build() {
+  function surface() {
+    try { if (window.qqqActDoc && window.qqqActDoc.surface) return window.qqqActDoc.surface('dline'); } catch (e) { }
+    return null;
+  }
+  function docBridge() {
+    try {
+      var ad = window.qqqideBridge && window.qqqideBridge.ad;
+      return (ad && typeof ad.doc === 'function') ? ad : null;
+    } catch (e) { return null; }
+  }
+
+  function ensureOverlay() {
     if (_ov) return;
     _ov = document.createElement('div');
     _ov.className = 'qqq-act-overlay';
+    document.body.appendChild(_ov);
+    _ov.addEventListener('click', function (e) { if (e.target === _ov) close(); });
+  }
+  function clearCard() {
+    if (_pn && _pn.parentNode) _pn.parentNode.removeChild(_pn);
+    _pn = null;
+  }
+
+  // 内置皮（服务端没下发表面皮 / 文档加载失败时的回落）
+  function buildLegacy() {
+    _doc = false; _docSync = null;
+    clearCard();
     _pn = document.createElement('div');
     _pn.className = 'qqq-act-modal qqq-dl-card';
     _pn.setAttribute('data-tint', 'gold');
@@ -75,18 +105,64 @@
       '<button type="button" class="qqq-act-cta qqq-act-cta-ghost" id="qqq-dl-no">取消</button>' +
       '</div>';
     _ov.appendChild(_pn);
-    document.body.appendChild(_ov);
-    _ov.addEventListener('click', function (e) { if (e.target === _ov) close(); });
     el('qqq-dl-no').addEventListener('click', close);
     el('qqq-dl-yes').addEventListener('click', redeem);
   }
 
+  // 表面皮：签名文档整张画（iframe sandbox=""），本文件只叠活数 + 接热区
+  function openDoc(s) {
+    var d = s.doc || {};
+    var ad = docBridge();
+    if (!ad || !d.url || !window.qqqActDoc) { buildLegacy(); return; }
+    _doc = true; _docSync = null;
+    clearCard();
+    var w = Math.max(240, Math.min(640, Number(d.w) || 340));
+    var h = Math.max(140, Math.min((window.innerHeight || 800) - 80, Number(d.h) || 304));
+    _pn = document.createElement('div');
+    _pn.className = 'qqq-act-modal qqq-dl-card qqq-act-docmodal';
+    _pn.style.width = w + 'px';
+    _pn.style.height = h + 'px';
+    var box = document.createElement('div');
+    box.className = 'qqq-act-doc';
+    box.style.height = '100%';
+    _pn.appendChild(box);
+    _ov.appendChild(_pn);
+    Promise.resolve(ad.doc({ url: d.url, id: 'dline' })).then(function (info) {
+      if (!_open || !_doc || box.parentNode !== _pn) return;
+      if (!info || !info.ok || !info.src) { buildLegacy(); paint(); return; }
+      _docSync = window.qqqActDoc.fill(box, info, { src: DLINE_SRC, onAct: onDocAct });
+      paint();
+    }, function () {
+      if (_open && _doc) { buildLegacy(); paint(); }
+    });
+  }
+
+  // 表面皮活数：名字由文档 live[].src 指定（服务端选哪几个、摆哪儿）
+  function dCount() { return Number((_v || {}).count) || 0; }
+  function dBal() { return (typeof (_v || {}).balance_wge === 'number') ? _v.balance_wge : null; }
+  function whyText(cnt, bal) {
+    if (cnt <= 0) return '缺少赞助证明';
+    if (bal != null && bal < GE_WGE) return 'ge 余额不足 1 ge';
+    return _err;
+  }
+  var DLINE_SRC = {
+    'dline.count': function () { return String(dCount()); },
+    'dline.why': function () { return whyText(dCount(), dBal()); },
+    'dline.cant': function () { var b = dBal(); return (dCount() <= 0 || (b != null && b < GE_WGE) || _busy) ? '1' : ''; }
+  };
+  function onDocAct(act) {
+    if (!act) return;
+    if (act.k === 'close') { close(); return; }
+    if (act.k === 'dline' && act.v === 'redeem') redeem();
+  }
+
   function paint() {
+    if (_doc) { if (_docSync) _docSync(); return; }
     if (!_pn) return;
     var cnt = (_v && _v.count) || 0;
     var bal = (_v && typeof _v.balance_wge === 'number') ? _v.balance_wge : null;
     var noV = cnt <= 0;
-    var noGe = (bal != null && bal < 10000);
+    var noGe = (bal != null && bal < GE_WGE);
     setTxt('qqq-dl-num', String(cnt));
     setTxt('qqq-dl-why', noV ? '缺少赞助证明' : (noGe ? 'ge 余额不足 1 ge' : _err));
     var yes = el('qqq-dl-yes');
@@ -95,10 +171,12 @@
 
   function open(srcWin) {
     if (!token()) { toast('请先登录', 'warning'); return; }
-    build();
+    ensureOverlay();
     _srcW = srcWin || null;
-    _v = null; _busy = false; _err = ''; _open = true;
+    _v = null; _busy = false; _err = ''; _open = true; _doc = false; _docSync = null;
     _ov.style.display = '';
+    var s = surface();
+    if (s && s.doc && s.doc.url && docBridge()) { openDoc(s); } else { buildLegacy(); }
     paint();
     api('/qqqide/voucher').then(function (j) {
       if (!_open) return;
@@ -111,7 +189,8 @@
   }
 
   function close() {
-    _open = false; _srcW = null; _busy = false; _err = '';
+    _open = false; _srcW = null; _busy = false; _err = ''; _doc = false; _docSync = null;
+    clearCard();
     if (_ov) _ov.style.display = 'none';
   }
 

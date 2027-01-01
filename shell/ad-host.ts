@@ -32,6 +32,7 @@ export const AD_SCHEME = 'qqqide-ad';
 // 投放面文档（2027-01-01）：签名清单里的 HTML + CSS（+ 仅独立窗可用的 JS）。
 //   qqqide-doc://doc/<sha> → 主窗 <iframe sandbox="">（无脚本）
 //   qqqide-doc://run/<sha> → 独立沙箱窗（可执行脚本：小游戏 / 抽奖 / 交互动效）
+// 主题：ad.doc({theme:'dark'}) → src 带 ?th=dark → 壳层给 <html data-qtheme="dark">（文档 CSS 自己分主题）
 export const DOC_SCHEME = 'qqqide-doc';
 
 const MAX_MANIFEST_BYTES = 256 * 1024;
@@ -63,9 +64,10 @@ interface DocManifest {
 }
 
 // 已验签的文档（内存态：只认本进程验过的 sha；重启后重新拉取）
+// 拼装（无脚本版 / 带脚本版 × 亮/暗主题）留到协议请求时做：文档 CSS 用 html[data-qtheme="dark"] 分主题
 interface DocEntry {
     sha: string; id: string; rev: number; w: number; h: number;
-    htmlInline: string; htmlRun: string;
+    htmlTpl: string; css: string; script: string;
     hits: any[]; live: any[];
 }
 
@@ -191,11 +193,11 @@ async function _ensureMedia(m: AdMedia): Promise<string> {
 // 文档是一份签名的静态清单（.json + .json.sig）。验签失败 = 不渲染；
 // 媒体走同一套下载 + sha256 校验（{{media:id}} 占位符在拼装时换成只读协议 URL）。
 
-function _docHtml(html: string, css: string, script: string, run: boolean): string {
+function _docHtml(html: string, css: string, script: string, run: boolean, dark: boolean): string {
     const csp = "default-src 'none'; style-src 'unsafe-inline'; img-src qqqide-ad: data:; media-src qqqide-ad:; font-src qqqide-ad: data:; base-uri 'none'; form-action 'none'"
         + (run ? "; script-src 'unsafe-inline'" : '');
     const base = 'html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;overflow:hidden}';
-    return '<!doctype html><html><head><meta charset="utf-8">'
+    return '<!doctype html><html' + (dark ? ' data-qtheme="dark"' : '') + '><head><meta charset="utf-8">'
         + '<meta http-equiv="Content-Security-Policy" content="' + csp + '">'
         + '<style>' + base + css + '</style></head><body>' + html
         + (run && script ? '<script>' + script + '</script>' : '')
@@ -242,8 +244,7 @@ async function _loadDoc(manifestUrl: string, wantId: string): Promise<DocEntry> 
         rev: Number(m.rev) || 0,
         w: Math.max(200, Math.min(1400, Number(m.w) || 520)),
         h: Math.max(120, Math.min(1600, Number(m.h) || 400)),
-        htmlInline: _docHtml(htmlTpl, css, '', false),
-        htmlRun: _docHtml(htmlTpl, css, script, true),
+        htmlTpl, css, script,
         hits: Array.isArray(m.hits) ? m.hits.slice(0, 24) : [],
         live: Array.isArray(m.live) ? m.live.slice(0, 24) : [],
     };
@@ -377,8 +378,9 @@ export function registerAdIpc(appRoot: string, cacheRoot: string): void {
                 const e = /^[0-9a-f]{64}$/.test(sha) ? _docs.get(sha) : null;
                 if (!e) { callback({ error: -6 }); return; }
                 let html = '';
-                if (u.hostname === 'doc') { html = e.htmlInline; }
-                else if (u.hostname === 'run') { html = e.htmlRun; }
+                const dark = u.searchParams.get('th') === 'dark';
+                if (u.hostname === 'doc') { html = _docHtml(e.htmlTpl, e.css, '', false, dark); }
+                else if (u.hostname === 'run') { html = _docHtml(e.htmlTpl, e.css, e.script, true, dark); }
                 else { callback({ error: -6 }); return; }
                 callback({ mimeType: 'text/html', data: Buffer.from(html, 'utf8') });
             } catch { callback({ error: -2 }); }
@@ -451,10 +453,12 @@ export function registerAdIpc(appRoot: string, cacheRoot: string): void {
             const id = String((opts && opts.id) || '').trim();
             if (!url) { return { ok: false, error: '参数不完整' }; }
             const d = await _loadDoc(url, id);
+            const dark = String((opts && opts.theme) || '') === 'dark';
             return {
                 ok: true, sha: d.sha, id: d.id, rev: d.rev, w: d.w, h: d.h,
                 hits: d.hits, live: d.live,
-                src: DOC_SCHEME + '://doc/' + d.sha, runSrc: DOC_SCHEME + '://run/' + d.sha,
+                src: DOC_SCHEME + '://doc/' + d.sha + (dark ? '?th=dark' : ''),
+                runSrc: DOC_SCHEME + '://run/' + d.sha,
             };
         } catch (err: any) {
             console.warn('[ad-host] doc failed: ' + String((err && err.message) || err || ''));

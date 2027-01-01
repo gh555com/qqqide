@@ -478,6 +478,18 @@ a.msg-err-recovery-light{display:inline-block;font-size:18px;color:#fff;animatio
 .msg-a4-fname{font-family:ui-monospace,Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:12px;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .msg-a4-count{font-family:ui-monospace,Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0;background:rgba(128,128,128,0.12);color:var(--text-primary);border-radius:3px;padding:0 5px;min-width:16px;text-align:center;line-height:1.8;margin-right:2px}
 .msg-a4-stats{font-family:ui-monospace,Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0}
+/* ── A4 行右侧组：未悬浮零痕迹（版面与旧版逐像素一致）；悬浮时「KB 数 Roam 次数 明细」同处一个圆角框。
+   框 = ::after 绝对定位外扩（左 4px / 右 13px / 上下 2px，不吃布局）—— 明细文字原地不动（禁 padding，padding 会让整组随悬浮位移）。
+   右 13px = 行右内边距 6 + 卡右内边距 8 − 1 → 框右缘几乎贴住 A4 卡内缘。
+   KB 数为纯整数（Math.round(字节/1024)，不带单位），在 Roam 左侧；Roam 不加粗；
+   光标进到按钮响应区（.msg-a4-right）→ 整个框的边框加粗（border-width 1 → 4px；外轮廓不动，零位移，文字不挪）。 ── */
+.msg-a4-right{position:relative;z-index:1;display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.msg-a4-right::after{content:'';position:absolute;left:-4px;right:-13px;top:-2px;bottom:-2px;border:1px solid var(--border-color);border-radius:5px;pointer-events:none;display:none}
+.msg-a4-row:hover .msg-a4-right::after{display:block}
+.msg-a4-kb,.msg-a4-roam{display:none;font-family:ui-monospace,Consolas,monospace,Segoe UI Emoji,Apple Color Emoji,Noto Color Emoji,qd-emoji;font-size:11px;font-weight:400;line-height:1.8;color:var(--text-primary);white-space:nowrap;flex-shrink:0}
+.msg-a4-row:hover .msg-a4-kb,.msg-a4-row:hover .msg-a4-roam{display:inline-block}
+.msg-a4-row:hover .msg-a4-kb:empty{display:none}
+.msg-a4-right:hover::after{border-width:4px}
 /* ── 流式消息气泡（历史楼层对话流）── */
 .msg-flow-guide{display:flex;align-items:center;gap:6px;padding:6px 10px;margin:4px 0;border-left:3px solid var(--green);background:var(--added-bg, rgba(133,153,0,0.08));border-radius:0 4px 4px 0;font-size:13px;color:var(--text-primary)}
 .msg-flow-guide-ack{display:flex;flex-direction:column;gap:2px;padding:6px 10px;margin:4px 0;border-left:3px solid var(--green);background:var(--added-bg, rgba(133,153,0,0.08));border-radius:0 4px 4px 0;font-size:13px;color:var(--text-primary)}
@@ -561,6 +573,16 @@ a.msg-err-recovery-light{display:inline-block;font-size:18px;color:#fff;animatio
 #btn-row .tier-btn:hover{background:var(--base3)}
 #btn-row .tier-btn.sel{background:var(--red);color:#fff;font-weight:800;font-size:12px}
 .tier-bar{display:flex;gap:3px}
+/* ── dz 区表面皮（2027-01-02）：ui.surfaces.tier 的签名文档挂载点——有皮时整格换成 <iframe sandbox="">（无脚本），
+   热区 / 活数由主窗 activity-strip 的同一个 fillDoc 叠在父层（.dz-doc 内）；没皮/失败 → 内置按钮原样（只切显隐）── */
+.dz-doc{display:none;position:relative;flex:0 0 auto;height:25px}
+.tier-group.dz-doc-on>.dz-doc{display:block}
+.tier-group.dz-doc-on>*:not(.dz-doc){display:none!important}
+.dz-doc .qqq-act-doc-frame{display:block;width:100%;height:100%;border:0;background:transparent}
+#btn-row .dz-doc .qqq-act-doc-hit{background:transparent;border:0;padding:0;border-radius:3px;cursor:pointer}
+#btn-row .dz-doc .qqq-act-doc-hit:hover{background:rgba(128,128,128,.14)}
+.dz-doc .qqq-act-doc-live{position:absolute;display:flex;align-items:center;justify-content:center;color:var(--text-primary);font-size:12px;line-height:1;white-space:nowrap;overflow:hidden;pointer-events:none}
+.dz-doc .qqq-act-doc-veil{background:rgba(17,19,26,.62);border-radius:2px}
 /* ★ D 线（赞助证明不限量）—— dz 区 D 按钮：未生效 D{券数} / 生效中 D{剩余分钟}+细虚线滚动 */
 #btn-row #tier-d{width:42px;padding:0 2px;font-size:12px;font-weight:600;letter-spacing:-0.2px;white-space:nowrap;overflow:hidden}
 #btn-row #tier-d.sm{font-size:9px;letter-spacing:-0.5px}
@@ -1131,6 +1153,7 @@ if (!window.parent.__qqq_agentPool) window.parent.__qqq_agentPool = {};
 <script src="panel-registry.js"></script>
 <script src="panel-search.js"></script>
 <script src="panel-input.js"></script>
+<script src="dz-surface.js"></script>
 <script src="../vendor/katex/katex.min.js"></script>
 <!-- ★ Markdown 渲染机（唯一真理源 core/md-render.js；panel-render.js 于 2026-09-20 抽移出此实现，AI 面板与 md 预览同源共享） -->
 <script src="../core/md-render.js"></script>
