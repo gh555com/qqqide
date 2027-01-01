@@ -815,11 +815,17 @@
 
 
 /* ── 窄窗口退避：状态区恒一行，宽度变窄逐级隐藏非核心区块（shell-statusbar.js 加类；2026-10-02 = 8 级 + 增量重算） ──
-   L1 赞助商 → L2 活动名 → L3 wq+陪伴+内存 → L4 在线 → L5~L8 活动条槽位（按槽位 data-imp，服务器决定谁先隐）
+   L1 赞助商 → L2 活动槽位切图标态 → L3 wq+陪伴+内存 → L4 在线 → L5~L8 活动条槽位整块隐藏（按槽位 data-imp，服务器决定谁先隐）
    ★ 驻留集（永不退避）：版本号+通知点（通知中心永远可达）/ 时钟 / 缩放徽章（唯一可见入口）；再窄 = 应用物理下限（≈640 CSS px，兜底裁切）
    ★ 槽位级隐藏恒 !important（display 由 activity-strip.js 管；禁在本文件写死某个活动 id） ── */
 .qqq-status-area.qqq-dense-1 .qqq-status-sponsor { display: none; }
-.qqq-status-area.qqq-dense-2 .qqq-act-name { display: none; }
+/* 2027-01-01 定案：豆腐块「要么只显示文字，要么只显示图标」——
+   宽裕 = 纯文字（iconAlways 槽位例外：2027 Boost 的时钟恒显）；开始回退（dense-2）= 全部切成只画图标。
+   进度条 / ✓ 不参与切换：该画照画（不会因变窄而消失）。 */
+.qqq-status-area.qqq-dense-2 .qqq-act-widget .qqq-act-icon { display: inline-flex; }
+.qqq-status-area.qqq-dense-2 .qqq-act-widget .qqq-act-name,
+.qqq-status-area.qqq-dense-2 .qqq-act-widget .qqq-act-txt,
+.qqq-status-area.qqq-dense-2 .qqq-act-widget .qqq-act-num { display: none; }
 .qqq-status-area.qqq-dense-3 #qqq-status-wq,
 .qqq-status-area.qqq-dense-3 #qqq-status-total,
 .qqq-status-area.qqq-dense-3 #qqq-status-mem,
@@ -931,17 +937,15 @@
   color: var(--text-primary);
 }
 
-/* 状态区图标 13px = 像素活动图标 13 网格 @1:1（1 格 1px 零灰边；卡片内 26px = 2×） */
+/* 状态区图标 13px = 像素活动图标 13 网格 @1:1（1 格 1px 零灰边；卡片内 26px = 2×）
+   ★ 豆腐块默认不画图标（2027-01-01）：只有 iconAlways 槽位（加速卡）常显；回退态（dense-2）一律显形 */
 .qqq-act-icon {
+  display: none;
   font-size: 13px;
 }
+.qqq-act-widget[data-iconalways="1"] .qqq-act-icon { display: inline-flex; }
 
-/* 豆腐块名里的行内图标（L·♥·V·E 的空心心形）：px-heart 9 网格 → 1em=9px 才 1:1（改网格就改这里） */
-.qqq-act-nic {
-  display: inline-block;
-  font-size: 9px;
-  vertical-align: -1px;
-}
+
 
 .qqq-act-track {
   display: inline-block;
@@ -1240,6 +1244,39 @@
 .qqq-act-cta:disabled { filter: grayscale(.5); opacity: .75; cursor: default; }
 .qqq-act-cta-dim { background: rgba(128, 128, 128, .18); color: var(--act-ink2); }
 .qqq-act-cta-ghost { background: transparent; color: var(--act-c); border: 1px solid var(--act-c); }
+
+/* ── 启动弹窗（promo，2027-01-01）：与活动卡片同一套渲染器；尺寸 w / h 由服务端下发 ── */
+.qqq-promo-modal { padding-top: 28px; }
+.qqq-promo-close {
+  position: absolute; top: 10px; right: 12px;
+  width: 30px; height: 30px; padding: 0; line-height: 28px; text-align: center;
+  border: none; border-radius: 50%;
+  background: rgba(128, 128, 128, .18); color: var(--act-ink2);
+  font-size: 20px; font-weight: 700; cursor: pointer;
+  forced-color-adjust: none;
+}
+.qqq-promo-close:hover { background: rgba(128, 128, 128, .34); color: var(--act-ink); }
+
+/* 媒体块（mp4 / mp3 / gif / png）：容器高度可用服务端 h 定；视频 / 图片不超框 */
+.qqq-act-media {
+  display: flex; align-items: center; justify-content: center;
+  margin: 10px 0; overflow: hidden; border-radius: 10px;
+}
+.qqq-act-media video { display: block; width: 100%; max-height: 100%; border-radius: 10px; background: #000; }
+.qqq-act-media img { display: block; max-width: 100%; max-height: 100%; border-radius: 10px; }
+.qqq-act-media audio { display: block; width: 100%; }
+.qqq-act-media-err { color: var(--act-ink2); font-size: 14px; }
+
+/* 沙箱文档块（2027-01-01）：壳层验签的签名文档 → <iframe sandbox="">；热区 / 活数由父层叠 */
+.qqq-act-doc { position: relative; width: 100%; overflow: hidden; border-radius: 10px; margin: 10px 0; }
+.qqq-act-doc-frame { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+.qqq-act-doc-hit { position: absolute; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.qqq-act-doc-live { position: absolute; text-align: center; line-height: 1.2; color: var(--act-ink); pointer-events: none; overflow: hidden; }
+.qqq-act-doc-err { display: flex; align-items: center; justify-content: center; color: var(--act-ink2); font-size: 14px; }
+/* 文档卡（campaign place=modal）：文档铺满整张卡，关钮浮在右上 */
+.qqq-act-docmodal { padding: 0; overflow: hidden; }
+.qqq-act-docmodal .qqq-act-doc { height: 100%; margin: 0; border-radius: inherit; }
+.qqq-act-docmodal .qqq-promo-close { z-index: 3; }
 
 /* ── D 线兑换卡片（整窗居中 · 用户级；core/dline-card.js）──
    复用上面的 .qqq-act-overlay / .qqq-act-modal（qd 卡片），这里只补卡片内部件。 */
@@ -2547,6 +2584,7 @@ html:not([data-theme="dark"]) .qqq-cpu-hover-chart .qqq-mem-bootline {
 }
 .qqq-notice-row + .qqq-notice-row { border-top: 1px solid var(--border-color); }
 .qqq-notice-row.acked { opacity: .55; }
+.qqq-notice-row-focus { background: rgba(128, 128, 128, .14); }
 .qqq-notice-lv {
   width: 8px; height: 8px; border-radius: 50%;
   margin-top: 5px; flex-shrink: 0;

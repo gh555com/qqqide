@@ -14,8 +14,8 @@ const { JSDOM } = require('jsdom');
 const ROOT = path.join(__dirname, '..', '..');
 const ICONS = path.join(ROOT, 'server-app', 'core', 'qqq-icons.js');
 
-// 活动区用到的五枚像素图标 + 时钟（状态区豆腐块 / 卡片都靠它们）
-const ACTIVITY_ICONS = ['px-leaf', 'px-gift', 'px-flower', 'px-gem', 'px-heart', 'clock'];
+// 活动区用到的四枚像素图标 + 时钟（状态区回退图标 / 卡片都靠它们）
+const ACTIVITY_ICONS = ['px-leaf', 'px-gift', 'px-flower', 'px-gem', 'clock'];
 
 function loadIcons() {
   const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { runScripts: 'outside-only' });
@@ -48,11 +48,11 @@ test('每个图标的 mask SVG 必须是合法 XML 且至少含一个元素（�
       assert.ok(seen[n], '活动区图标 ' + n + ' 必须存在且有 mask 样式');
     }
     assert.equal(w.qqqIcons.has('px-leaf'), true, 'has() 必须认活动区图标');
-    assert.equal(w.qqqIcons.has('px-heart'), true, 'has() 必须认 px-heart');
+    assert.equal(w.qqqIcons.has('px-heart'), false, 'px-heart 已删（L·O·V·E 回退为纯文字）');
   } finally { dom.window.close(); }
 });
 
-test('五枚像素图标铺满 1em（px-* 13 网格 / px-heart 9 网格）且走 crispEdges', () => {
+test('四枚像素图标铺满 1em（px-* 13 网格）且走 crispEdges', () => {
   const dom = loadIcons();
   const w = dom.window;
   try {
@@ -65,8 +65,6 @@ test('五枚像素图标铺满 1em（px-* 13 网格 / px-heart 9 网格）且走
       assert.ok(/viewBox="0 0 13 13"/.test(svg), n + ' 必须 13 网格（满幅 1em 盒 → 各卡图标大小一致）');
       assert.ok(/shape-rendering="crispEdges"/.test(svg), n + ' 必须 crispEdges（像素风零灰边）');
     }
-    const hh = css.match(/\.qqi-px-heart\{-webkit-mask-image:url\("data:image\/svg\+xml,([^"]+)"\)/);
-    assert.ok(hh, 'px-heart 要有 mask 样式');
-    assert.ok(/viewBox="0 0 9 9"/.test(decodeURIComponent(hh[1])), 'px-heart 必须 9 网格（行内 1em=9px 才 1:1）');
+
   } finally { dom.window.close(); }
 });

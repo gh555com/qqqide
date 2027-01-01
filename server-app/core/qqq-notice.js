@@ -346,6 +346,7 @@
 
         var row = document.createElement('div');
         row.className = 'qqq-notice-row' + (_acked(it) ? ' acked' : '') + (inModal ? ' in-modal' : '');
+        row.setAttribute('data-nid', it.id);
 
         var lv = document.createElement('span');
         lv.className = 'qqq-notice-lv lv-' + it.level;
@@ -437,6 +438,29 @@
         ov.style.display = 'flex';
         _renderPanelBody();
     }
+
+    // 给 id 就把那条滚进视野并高亮（活动卡片 / 启动弹窗的 {k:"notice",id} 动作）
+    function _focusRow(id) {
+        if (!id || !_overlay) return;
+        var rows = _overlay.querySelectorAll('.qqq-notice-row');
+        for (var i = 0; i < rows.length; i++) {
+            if (rows[i].getAttribute('data-nid') === String(id)) {
+                rows[i].classList.add('qqq-notice-row-focus');
+                try { rows[i].scrollIntoView({ block: 'nearest' }); } catch (e) { }
+                return;
+            }
+        }
+    }
+
+    // 对外唯一入口（qqq-notice 自己管理面板；其它模块只允许调 open）
+    window.qqqNotice = {
+        open: function (id) {
+            var ov = _ensurePanel();
+            ov.style.display = 'flex';
+            _renderPanelBody();
+            _focusRow(id);
+        }
+    };
 
     // ── 紧急模态（一次列出全部未确认 critical）─────────────────────────
     function _ensureModal() {

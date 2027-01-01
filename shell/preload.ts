@@ -295,6 +295,11 @@ const QQQ = {    // ---- app info ----
     // ---- 投放面（独立广告窗：主进程验签/下载/播放；渲染层只发 start 收事件）----
     ad: {
         open: (opts: any) => ipcRenderer.invoke('qqqide:ad:open', opts),
+        // 主窗媒体块：整包下载 + sha256 校验 + 缓存 → 只读协议 URL（qqqide-ad://media/<sha>）
+        media: (m: any) => ipcRenderer.invoke('qqqide:ad:media', m),
+        // 投放面文档（2027-01-01）：验签 + 校验 + 媒体落盘 → 只读协议 URL（主窗 iframe / 独立沙箱窗）
+        doc: (d: any) => ipcRenderer.invoke('qqqide:ad:doc', d),
+        openDoc: (d: any) => ipcRenderer.invoke('qqqide:ad:openDoc', d),
         onEvent: (cb: (ev: any) => void) => {
             const handler = (_e: unknown, ev: any) => { try { cb(ev); } catch (err) { console.warn('[ad.onEvent]', err); } };
             ipcRenderer.on('qqqide:ad:event', handler);

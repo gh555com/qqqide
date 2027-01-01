@@ -108,7 +108,7 @@ import { vigFlush, vigSquadSummon, vigStartFloorsSeed } from './vig';
 import { registerPlayerVigIpc, playerVigFlush } from './player-vig';
 import { registerTmpMachineIpc, startTmpMachine } from './tmp-machine';
 import { registerTaskOpsIpc } from './task-ops';
-import { registerAdIpc, AD_SCHEME } from './ad-host';
+import { registerAdIpc, AD_SCHEME, DOC_SCHEME } from './ad-host';
 import { registerDesktopShortcutIpc, reconcileQdShortcut, readShortcutLedger } from './desktop-shortcut';
 import { registerRoamIpc } from './ipc-roam';
 import { registerAiStateIpc } from './ipc-ai-state';
@@ -538,6 +538,8 @@ protocol.registerSchemesAsPrivileged([
     { scheme: 'qqqide', privileges: { standard: true, secure: true, supportFetchAPI: true } },
     // 投放面（独立广告窗）只读协议：ad.{html,js,css} + 验过的媒体（见 shell/ad-host.ts）
     { scheme: AD_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+    // 投放面文档：qqqide-doc://doc/<sha>（主窗 iframe，无脚本）· run/<sha>（独立沙箱窗）
+    { scheme: DOC_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: false, corsEnabled: false } },
 ]);
 
 // ── Shell state 注册 ──

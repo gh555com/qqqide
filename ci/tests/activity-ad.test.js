@@ -70,14 +70,14 @@ test('能力协商：有广告桥才发 ad1；没有就只有 act1', async () =>
     assert.equal(withBridge.calls.length >= 1, true, '启动必须拉一次活动清单');
     const u = withBridge.calls[0].url;
     assert.ok(/\/qqqide\/activity\?ui=1/.test(u), '清单请求形状不变：' + u);
-    assert.ok(/(\?|&)caps=act1%2Cad1(&|$)/.test(u) || /(\?|&)caps=act1,ad1(&|$)/.test(u), '有桥必须声明 ad1：' + u);
+    assert.ok(/(\?|&)caps=act1%2Cad1%2Cpromo1(&|$)/.test(u) || /(\?|&)caps=act1,ad1,promo1(&|$)/.test(u), '有桥必须声明 ad1 + promo1：' + u);
   } finally { withBridge.dom.window.close(); }
 
   const noBridge = boot({ ui: UI });
   try {
     await sleep(20);
     const u = noBridge.calls[0].url;
-    assert.ok(/(\?|&)caps=act1(&|$)/.test(u), '无桥只能声明 act1：' + u);
+    assert.ok(/(\?|&)caps=act1%2Cpromo1(&|$)/.test(u) || /(\?|&)caps=act1,promo1(&|$)/.test(u), '无桥只能声明 act1 + promo1：' + u);
   } finally { noBridge.dom.window.close(); }
 });
 

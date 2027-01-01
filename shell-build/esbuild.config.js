@@ -33,6 +33,7 @@ const entries = [
   path.join(SRC, 'login-preload.ts'),
   path.join(SRC, 'tray-popup-preload.ts'),
   path.join(SRC, 'ad-preload.ts'),
+  path.join(SRC, 'doc-preload.ts'),
 ];
 
 // ★ 可选网络部件（源在则单独出一份 bundle，由 shell/net-link.ts 运行期按需装载）。

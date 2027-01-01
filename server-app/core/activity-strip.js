@@ -21,8 +21,17 @@
 //     轮询间隔 = 服务端 ttl（默认 120s），隐藏窗口零请求，广播刷新 20s 闸门；
 //   · 内容签名不变 → 零 DOM 写。
 //
-// 能力协商：请求带 caps=act1,ad1（按真实能力拼，不是版本号）——服务端只给有 ad1 的客户端发
-// 投放面槽位；广告窗由壳层独立创建（主进程验签/校验/播放），本文件只发 start / 收事件 / 发 claim。
+// 能力协商：请求带 caps=act1[,ad1][,doc1],promo1（按真实能力拼，不是版本号）+ ver=客户端版本：
+//   · ad1    = 有投放面桥（广告窗由壳层独立创建）——本文件只发 start / 收事件 / 发 claim；
+//   · doc1   = 有沙箱文档桥（桥的 ad.doc 存在）：ui.campaigns 的签名文档 + 卡片里的 {t:"doc"} 块；
+//   · promo1 = 本构建会渲染启动弹窗（ui.promo）——老客户端不带，服务端永不下发。
+// 投放面文档（2027-01-01 · doc1）：服务端给一份签名文档（HTML/CSS，独立窗还能有 JS），
+//   壳层验签 + 校验 + 媒体落盘后给 qqqide-doc://doc/<sha>；主窗用 <iframe sandbox="">（无脚本）渲染，
+//   热区 hits 与活数 live 是父层叠的透明按钮 / 文本（父层才有活动数据与倒计时 ticker）。
+//   ui.campaigns = [{id,rev,place,freq,force?,doc:{url,w,h}}]：place=modal 主窗弹卡 · window 独立沙箱窗。
+// 启动弹窗（promo）：整窗居中的广告卡，内容/尺寸/频控（once|daily|launch）全在服务端；
+// 点击去向与活动卡片同一套 Act（slot = 开某活动卡片 · notice = 开通知中心 · url · close）；
+// 媒体块 {t:"media"} 经壳层 qqqide:ad:media 下载 + sha256 校验 + 缓存后，以只读协议 qqqide-ad://media/<sha> 播放。
 // ============================================================================
 
 function bootActivityStrip(boot) {
@@ -47,6 +56,14 @@ function bootActivityStrip(boot) {
   var _tipEl = null;
   var _fw = null;           // {in:bool, at:ms} 免费时段状态（服务器下发，本地只推边界）
   var _fwPrev = null;       // 上一帧状态（跨边沿进窗口 = 木鱼报喜）
+  var _promo = null;        // 当前打开中的启动弹窗（关掉时按 freq 记账）
+  var _promoWant = null;    // 服务端最近一次下发的 promo（本地频控表未就绪时暂存）
+  var _promoSeen = {};      // 本地频控 {id:{rev,day}}
+  var _promoSeenLoaded = false;
+  var _promoLaunchDone = {}; // id → 本次启动已弹过（launch 频控）
+  var _campaignsWant = null; // 服务端最近一次下发的 ui.campaigns
+  var _campOpen = false;     // 正在开一条 campaign（防重入）
+  var _campFail = {};        // id → rev：本会话内加载失败过的不再每分钟重试
 
   // ── 基础 ────────────────────────────────────────────────────────────────
   function lang() {
@@ -119,11 +136,25 @@ function bootActivityStrip(boot) {
     return pad2(h) + ':' + pad2(m) + ':' + pad2(ss);
   }
 
-  // 能力串：有投放面桥（preload 暴露 qqqideBridge.ad.open）才声明 ad1
+  // 能力串（按真实能力拼，不是版本号）：act1 = 活动清单；ad1 = 有投放面桥；doc1 = 有沙箱文档桥；promo1 = 会渲染启动弹窗
   function caps() {
     var out = 'act1';
     try { if (window.qqqideBridge && window.qqqideBridge.ad && window.qqqideBridge.ad.open) out += ',ad1'; } catch (e) { }
-    return out;
+    try { if (window.qqqideBridge && window.qqqideBridge.ad && window.qqqideBridge.ad.doc) out += ',doc1'; } catch (e) { }
+    return out + ',promo1';
+  }
+  // 客户端版本（启动弹窗的版本窗用；取不到就不带，服务端不会给带版本窗的 promo）
+  function ver() {
+    try {
+      var b = window.qqqBootInfo;
+      if (b && b.version && b.version !== '?') return String(b.version).replace(/^v/i, '');
+    } catch (e) { }
+    var el = document.getElementById('qqq-status-version');
+    if (el) {
+      var t = (el.textContent || '').replace(/^v/i, '');
+      if (t && t !== '0.0.3') return t;
+    }
+    return '';
   }
 
   // ── 网络 ────────────────────────────────────────────────────────────────
@@ -154,7 +185,8 @@ function bootActivityStrip(boot) {
     _lastFetch = now;
     if (!token()) { applyUI(null); return Promise.resolve(null); }
     var tz = -new Date().getTimezoneOffset();
-    var path = '/qqqide/activity?ui=1&lang=' + encodeURIComponent(lang()) + '&tz=' + tz + '&caps=' + encodeURIComponent(caps());
+    var path = '/qqqide/activity?ui=1&lang=' + encodeURIComponent(lang()) + '&tz=' + tz +
+      '&caps=' + encodeURIComponent(caps()) + '&ver=' + encodeURIComponent(ver());
     _inflight = apiFetch(path).then(function (r) {
       if (!r || r.status === 401) return null;
       return r.ok ? r.json() : null;
@@ -169,7 +201,7 @@ function bootActivityStrip(boot) {
   }
 
   function applyUI(ui) {
-    if (!ui || !ui.slots) { _ui = null; _sig = ''; render(); return; }
+    if (!ui || !ui.slots) { _ui = null; _sig = ''; _promoWant = null; render(); return; }
     _ui = ui;
     _skew = (ui.at ? ui.at * 1000 : Date.now()) - Date.now();
     var nxt = 0;
@@ -190,6 +222,10 @@ function bootActivityStrip(boot) {
     }
     render();
     scheduleTick();
+    _campaignsWant = (ui.campaigns && ui.campaigns.length) ? ui.campaigns : null;
+    maybeShowCampaigns();
+    _promoWant = ui.promo || null;
+    maybeShowPromo(_promoWant);
   }
 
   // ── 渲染：槽位 ──────────────────────────────────────────────────────────
@@ -212,6 +248,7 @@ function bootActivityStrip(boot) {
     el.className = 'qqq-act-widget';
     el.setAttribute('data-tint', s.tint || 'green');
     if (s.imp) el.setAttribute('data-imp', String(s.imp));
+    if (s.iconAlways) el.setAttribute('data-iconalways', '1');   // 豆腐块默认只画文字：图标仅 iconAlways 槽位常显
     if (s.done) el.classList.add('qqq-act-done', 'qqq-act-compact');
 
     var head = document.createElement('span');
@@ -224,24 +261,7 @@ function bootActivityStrip(boot) {
     }
     var name = document.createElement('span');
     name.className = 'qqq-act-name';
-    // nameParts（可选）：[{s:"文本"} | {i:"图标名"}] 行内混排（如 L·♥·V·E 的空心心形）；没给就读纯文本 name
-    if (s.nameParts && s.nameParts.length) {
-      for (var pi = 0; pi < s.nameParts.length; pi++) {
-        var np = s.nameParts[pi];
-        if (!np) continue;
-        if (np.i) {
-          if (!hasIcon(np.i)) continue;
-          var nic = document.createElement('span');
-          nic.className = 'qqq-act-nic';
-          nic.appendChild(window.qqqIcons.el(np.i));
-          name.appendChild(nic);
-        } else if (np.s) {
-          name.appendChild(document.createTextNode(pick(np.s)));
-        }
-      }
-    } else {
-      name.textContent = pick(s.name);
-    }
+    name.textContent = pick(s.name);
     head.appendChild(name);
     el.appendChild(head);
 
@@ -285,17 +305,19 @@ function bootActivityStrip(boot) {
   }
 
   // ── 渲染：卡片 ──────────────────────────────────────────────────────────
-  function openCard(card, slot) {
+  // promo 给了就是启动弹窗（同一套渲染器 + 同一套动作，多一个关闭钮和自定义尺寸）
+  function openCard(card, slot, promo) {
     closeCard();
     _overlay = document.createElement('div');
     _overlay.className = 'qqq-act-overlay';
     _modal = document.createElement('div');
-    _modal.className = 'qqq-act-modal';
+    _modal.className = 'qqq-act-modal' + (promo ? ' qqq-promo-modal' : '');
  	    _overlay.appendChild(_modal);
 	    document.body.appendChild(_overlay);
 	    _overlay.addEventListener('click', function (e) { if (e.target === _overlay) closeCard(); });
 	    _modal.addEventListener('click', _onCardClick);
 	    document.addEventListener('keydown', _esc);
+	    _promo = promo || null;
 	    paintCard(card, slot);
   }
 
@@ -306,6 +328,7 @@ function bootActivityStrip(boot) {
     if (_overlay && _overlay.parentNode) _overlay.parentNode.removeChild(_overlay);
     _overlay = null; _modal = null; _acts = [];
     document.removeEventListener('keydown', _esc);
+    if (_promo) { closePromoAck(_promo); _promo = null; }
   }
 
   function paintCard(card, slot) {
@@ -313,8 +336,12 @@ function bootActivityStrip(boot) {
     _acts = [];
     var tint = card.tint || (slot && slot.tint) || 'green';
     _modal.setAttribute('data-tint', tint);
-    var w = Math.max(320, Math.min(720, card.w || 560));
+    var w = Math.max(320, Math.min(_promo ? 1400 : 720, card.w || 560));
     _modal.style.width = w + 'px';
+    if (_promo && card.h) {
+      var maxH = Math.max(240, (window.innerHeight || 800) - 80);
+      _modal.style.height = Math.max(160, Math.min(maxH, card.h)) + 'px';
+    }
     while (_modal.firstChild) _modal.removeChild(_modal.firstChild);
 
     if (card.icon && hasIcon(card.icon)) {
@@ -339,6 +366,15 @@ function bootActivityStrip(boot) {
 	    for (var i = 0; i < blocks.length; i++) {
 	      var el = blockEl(blocks[i]);
 	      if (el) _modal.appendChild(el);
+	    }
+	    if (_promo) {
+	      var xb = document.createElement('button');
+	      xb.type = 'button';
+	      xb.className = 'qqq-promo-close';
+	      xb.setAttribute('aria-label', 'Close');
+	      xb.textContent = '×';
+	      xb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); closeCard(); });
+	      _modal.appendChild(xb);
 	    }
 	  }
 
@@ -564,6 +600,13 @@ function bootActivityStrip(boot) {
           })(ts[t2]);
         }
         return el;
+      case 'media':
+        // 媒体块（mp4 / mp3 / gif / png…）：壳层下载 + sha256 校验 + 缓存 → qqqide-ad://media/<sha>
+        el = document.createElement('div');
+        el.className = 'qqq-act-media';
+        if (b.h) el.style.height = Math.max(60, Math.min(1600, b.h)) + 'px';
+        mountMedia(el, b);
+        return el;
       case 'ad':
         // 投放面：按钮把控制权交给壳层（独立广告窗；主进程验签/校验/播放）
         el = document.createElement('button');
@@ -571,6 +614,13 @@ function bootActivityStrip(boot) {
         el.className = 'qqq-act-cta';
         el.textContent = pick(b.btn, '▶');
         bindAct(el, { k: 'ad', cid: b.cid, manifest: b.manifest, dur: b.dur });
+        return el;
+      case 'doc':
+        // 沙箱文档块（2027-01-01）：壳层验签 + 校验 → qqqide-doc://doc/<sha>，<iframe sandbox=""> 渲染
+        el = document.createElement('div');
+        el.className = 'qqq-act-doc';
+        el.style.height = (b.h ? Math.max(80, Math.min(1200, b.h)) : 280) + 'px';
+        mountDoc(el, b);
         return el;
       case 'btn':
         el = document.createElement('button');
@@ -589,6 +639,16 @@ function bootActivityStrip(boot) {
     if (act.k === 'ad') { runAd(act, el); return; }
     if (act.k === 'close') { closeCard(); return; }
     if (act.k === 'url') { openExternal(act.url); return; }
+    if (act.k === 'slot') {
+      // 开某个活动槽位的卡片（ui.slots 同一份数据，零请求）；槽位不在 = 活动已结束
+      if (!openSlotCard(act.id)) toast('活动已结束', 'info');
+      return;
+    }
+    if (act.k === 'notice') {
+      closeCard();
+      try { if (window.qqqNotice && typeof window.qqqNotice.open === 'function') window.qqqNotice.open(act.id || ''); } catch (e) { }
+      return;
+    }
     if (act.k === 'copy') { copyText(act.text, pick(act.msg)); return; }
     if (act.k === 'login') {
       closeCard();
@@ -675,12 +735,270 @@ function bootActivityStrip(boot) {
     if (!ad || !ad.onEvent) return;
     try {
       ad.onEvent(function (ev) {
-        if (ev && ev.type === 'done' && ev.cid) claimAd(ev.cid);
+        if (!ev) return;
+        if (ev.type === 'done' && ev.cid) { claimAd(ev.cid); return; }
+        // 投放面文档窗的动作回投：slot / notice / copy / login 全走同一套 runAct
+        if (ev.type === 'doc-act' && ev.act) { runAct(ev.act, null); }
       });
     } catch (e) { }
   })();
 
   // ── hover 提示（卡片内 cell 用；与状态区同款外观）─────────────────────
+  // ── 启动弹窗（promo）：服务器下发的整窗广告卡 ──────────────────────────
+  // 频控本地记账（qgs.simple('qqq.promo')）：once = 关掉后不再弹（rev+1 再弹）；daily = 每天一次；launch = 每次启动。
+  // 内容 / 尺寸 (w/h) 来自服务端，走活动卡片同一套渲染器；媒体块经壳层 qqqide:ad:media 校验后播放。
+  var PROMO_ID_RE = /^[A-Za-z0-9._-]{1,48}$/;
+  function promoStore() {
+    try { if (window.qgs && window.qgs.simple) return window.qgs.simple('qqq.promo', { cloud: false }); } catch (e) { }
+    return null;
+  }
+  function loadPromoSeen(cb) {
+    var h = promoStore();
+    if (!h) { _promoSeenLoaded = true; cb(); return; }
+    var done = false;
+    function fin(v) {
+      if (done) return;
+      done = true;
+      if (v && typeof v === 'object') _promoSeen = v;
+      _promoSeenLoaded = true;
+      cb();
+    }
+    try {
+      var p = h.get('seen');
+      if (p && typeof p.then === 'function') p.then(fin, function () { fin(null); });
+      else fin(p);
+    } catch (e) { fin(null); }
+  }
+  function savePromoSeen() {
+    var h = promoStore();
+    if (h) { try { h.set('seen', _promoSeen); } catch (e) { /* 内存态已生效，落盘失败下次再写 */ } }
+  }
+  function ymd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function promoFreq(p) { return (p && (p.freq === 'daily' || p.freq === 'launch')) ? p.freq : 'once'; }
+  function promoBusy() {
+    // 别的卡片/弹窗开着（活动卡片、年龄申报、D 线、通知模态）→ 这轮不打扰，等下次拉取再判
+    try {
+      if (_overlay) return true;
+      if (document.querySelector('.qqq-act-overlay')) return true;
+      if (document.getElementById('qqq-firstrun-overlay')) return true;
+      var nm = document.querySelector('.qqq-notice-modal-overlay');
+      if (nm && nm.style.display && nm.style.display !== 'none') return true;
+    } catch (e) { }
+    return false;
+  }
+  function maybeShowPromo(p) {
+    if (!p || !p.id || _promo || !_promoSeenLoaded) return;
+    if (!PROMO_ID_RE.test(String(p.id))) return;
+    if (promoBusy()) return;
+    var rev = (typeof p.rev === 'number') ? p.rev : 0;
+    var freq = promoFreq(p);
+    var seen = _promoSeen[p.id] || null;
+    var today = ymd(new Date());
+    if (freq === 'launch') { if (_promoLaunchDone[p.id]) return; }
+    else if (freq === 'daily') { if (seen && seen.day === today) return; }
+    else if (seen && seen.rev === rev) return;
+    if (freq === 'launch') _promoLaunchDone[p.id] = true;
+    if (freq === 'daily') { _promoSeen[p.id] = { rev: rev, day: today }; savePromoSeen(); }
+    openCard(p, null, p);
+  }
+  function closePromoAck(p) {
+    if (promoFreq(p) !== 'once') return;
+    var rev = (typeof p.rev === 'number') ? p.rev : 0;
+    var cur = _promoSeen[p.id];
+    if (cur && cur.rev === rev) return;
+    _promoSeen[p.id] = { rev: rev, day: ymd(new Date()) };
+    savePromoSeen();
+  }
+  function openSlotCard(id) {
+    var slots = (_ui && _ui.slots) || [];
+    for (var i = 0; i < slots.length; i++) {
+      var sl = slots[i];
+      if (sl && sl.id === id && sl.card) { openCard(sl.card, sl); return true; }
+    }
+    return false;
+  }
+
+  // ── 投放面文档（2027-01-01）：签名文档 = HTML/CSS(+独立窗 JS) ───────────
+  // 主窗只画沙箱 iframe（sandbox=""，无脚本）；热区 / 活数由父层叠（父层才有活动数据与 ticker）。
+  var DOC_ITEM_RE = /^[A-Za-z0-9._-]{1,48}$/;
+  function mountDoc(box, b) {
+    var ad = adBridge();
+    if (!ad || typeof ad.doc !== 'function' || !b.url) { docFail(box); return; }
+    Promise.resolve().then(function () {
+      return ad.doc({ url: b.url, id: b.id || '' });
+    }).then(function (info) {
+      if (!info || !info.ok || !info.src) throw new Error('doc');
+      fillDoc(box, info);
+    }).catch(function () { docFail(box); });
+  }
+  function fillDoc(box, info) {
+    var fr = document.createElement('iframe');
+    fr.className = 'qqq-act-doc-frame';
+    fr.setAttribute('sandbox', '');              // 全禁：无脚本 / 无同源 / 无表单 / 无导航
+    fr.setAttribute('referrerpolicy', 'no-referrer');
+    fr.src = info.src;
+    box.appendChild(fr);
+    var hits = info.hits || [];
+    for (var i = 0; i < hits.length; i++) {
+      (function (h) {
+        if (!h || !h.act) return;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'qqq-act-doc-hit';
+        posBox(b, h);
+        bindAct(b, h.act);
+        box.appendChild(b);
+      })(hits[i]);
+    }
+    var lives = info.live || [];
+    for (var j = 0; j < lives.length; j++) {
+      (function (l) {
+        if (!l) return;
+        var sp = document.createElement('span');
+        sp.className = 'qqq-act-doc-live';
+        posBox(sp, l);
+        if (l.fs) sp.style.fontSize = Math.max(8, Math.min(64, Number(l.fs) || 14)) + 'px';
+        if (l.t === 'cd' && l.to) {
+          sp.setAttribute('data-cd', String(l.to));
+          sp.setAttribute('data-cdfmt', l.fmt || 'hms');
+          sp.textContent = fmtLeft(l.to, l.fmt || 'hms');
+        } else if (l.v !== undefined && l.v !== null) {
+          sp.textContent = String(l.v);
+        }
+        box.appendChild(sp);
+      })(lives[j]);
+    }
+    box.classList.add('qqq-act-doc-on');
+  }
+  function posBox(el, r) {
+    el.style.left = (Number(r.x) || 0) + '%';
+    el.style.top = (Number(r.y) || 0) + '%';
+    el.style.width = (Number(r.w) || 0) + '%';
+    el.style.height = (Number(r.h) || 0) + '%';
+  }
+  function docFail(box) {
+    box.classList.add('qqq-act-doc-err');
+    box.textContent = '内容加载失败';
+  }
+
+  // ── 投放面 campaign（ui.campaigns）：签名文档的弹 / 开窗 ──────────────
+  // 频控与 promo 同一本本地账（qgs.simple('qqq.promo')）：once（rev+1 再弹）· daily · launch。
+  function maybeShowCampaigns() {
+    var cs = _campaignsWant || [];
+    for (var i = 0; i < cs.length; i++) {
+      if (maybeShowCampaign(cs[i])) break;         // 一次只弹一条
+    }
+  }
+  function maybeShowCampaign(c) {
+    if (!c || !c.id || _promo || _campOpen || !_promoSeenLoaded) return false;
+    if (!DOC_ITEM_RE.test(String(c.id))) return false;
+    if (!c.force && promoBusy()) return false;     // force = 服务器强制立刻弹（忽略让路）
+    var doc = c.doc || {};
+    if (!doc.url) return false;
+    var rev = (typeof c.rev === 'number') ? c.rev : 0;
+    if (_campFail[c.id] === rev) return false;      // 本会话这条已失败过 → 不再每分钟重试打扰
+    var freq = promoFreq(c);
+    var seen = _promoSeen[c.id] || null;
+    var today = ymd(new Date());
+    if (freq === 'launch') { if (_promoLaunchDone[c.id]) return false; }
+    else if (freq === 'daily') { if (seen && seen.day === today) return false; }
+    else if (seen && seen.rev === rev) return false;
+    _campOpen = true;
+    if (freq === 'launch') _promoLaunchDone[c.id] = true;
+    if (freq === 'daily') { _promoSeen[c.id] = { rev: rev, day: today }; savePromoSeen(); }
+    openCampaign(c);
+    return true;
+  }
+  function campaignFail(c) {
+    _campFail[c.id] = (typeof c.rev === 'number') ? c.rev : 0;
+  }
+  function openCampaign(c) {
+    var ad = adBridge();
+    var doc = c.doc || {};
+    if (!ad || typeof ad.doc !== 'function') { _campOpen = false; return; }
+    if (c.place === 'window') {
+      if (typeof ad.openDoc !== 'function') { _campOpen = false; return; }
+      Promise.resolve(ad.openDoc({ url: doc.url, id: c.id })).then(function (r) {
+        _campOpen = false;
+        if (!r || !r.ok) { campaignFail(c); toast((r && r.error) || '内容加载失败', 'error'); }
+      }, function () { _campOpen = false; campaignFail(c); toast('内容加载失败', 'error'); });
+      return;
+    }
+    Promise.resolve(ad.doc({ url: doc.url, id: c.id })).then(function (info) {
+      _campOpen = false;
+      if (!info || !info.ok || !info.src) { campaignFail(c); toast((info && info.error) || '内容加载失败', 'error'); return; }
+      openDocModal(c, info);
+    }, function () { _campOpen = false; campaignFail(c); toast('内容加载失败', 'error'); });
+  }
+  function openDocModal(c, info) {
+    closeCard();
+    _overlay = document.createElement('div');
+    _overlay.className = 'qqq-act-overlay';
+    _modal = document.createElement('div');
+    _modal.className = 'qqq-act-modal qqq-promo-modal qqq-act-docmodal';
+    _overlay.appendChild(_modal);
+    document.body.appendChild(_overlay);
+    _overlay.addEventListener('click', function (e) { if (e.target === _overlay) closeCard(); });
+    _modal.addEventListener('click', _onCardClick);
+    document.addEventListener('keydown', _esc);
+    _promo = c;                                      // once = 关掉即记账（closeCard → closePromoAck）
+    var doc = c.doc || {};
+    var w = Math.max(240, Math.min(1400, info.w || doc.w || 520));
+    var h = Math.max(160, Math.min(((window.innerHeight || 800) - 80), info.h || doc.h || 420));
+    _modal.style.width = w + 'px';
+    _modal.style.height = h + 'px';
+    var box = document.createElement('div');
+    box.className = 'qqq-act-doc';
+    box.style.height = '100%';
+    _modal.appendChild(box);
+    fillDoc(box, info);
+    var xb = document.createElement('button');
+    xb.type = 'button';
+    xb.className = 'qqq-promo-close';
+    xb.setAttribute('aria-label', 'Close');
+    xb.textContent = '×';
+    xb.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); closeCard(); });
+    _modal.appendChild(xb);
+  }
+
+  // ── 媒体块（mp4 / mp3 / gif）：壳层下载 + sha256 校验 + 缓存 → 只读协议 URL ──
+  function mountMedia(box, b) {
+    var m = (b && b.m) || {};
+    var ad = adBridge();
+    if (!ad || typeof ad.media !== 'function' || !m.url) { mediaFail(box); return; }
+    Promise.resolve().then(function () {
+      return ad.media({ url: m.url, sha256: m.sha256, bytes: m.bytes, mime: m.mime });
+    }).then(function (r) {
+      if (!r || !r.ok || !r.src) throw new Error('media');
+      var mime = String(m.mime || '').toLowerCase();
+      var node;
+      if (mime.indexOf('video/') === 0) {
+        node = document.createElement('video');
+        node.playsInline = true;
+        node.controls = b.controls !== false;
+        node.autoplay = !!b.auto;
+        node.loop = !!b.loop;
+        node.muted = b.mute !== false;     // 默认静音：自动播放不被拦；controls 里可开声
+      } else if (mime.indexOf('audio/') === 0) {
+        node = document.createElement('audio');
+        node.controls = b.controls !== false;
+        node.autoplay = !!b.auto;
+        node.loop = !!b.loop;
+        node.muted = !!b.mute;
+      } else {
+        node = document.createElement('img');
+        node.alt = '';
+      }
+      node.src = r.src;
+      box.appendChild(node);
+      box.classList.add('qqq-act-media-on');
+    }).catch(function () { mediaFail(box); });
+  }
+  function mediaFail(box) {
+    box.classList.add('qqq-act-media-err');
+    box.textContent = '媒体加载失败';
+  }
+
   function showTip(e, text) {
     if (!text) return;
     if (!_tipEl) {
@@ -773,5 +1091,6 @@ function bootActivityStrip(boot) {
   } catch (e) { }
 
   // 首屏：没有数据就什么都不画（区域宽度天然归零）
+  loadPromoSeen(function () { maybeShowPromo(_promoWant); });
   fetchUI(true).then(startPoll, startPoll);
 }
