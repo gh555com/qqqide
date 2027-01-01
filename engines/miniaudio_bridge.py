@@ -329,7 +329,7 @@ def handle(msg):
         volume = float(msg.get("volume") or 1.0)
         HUB.play_sfx(path, volume)
         return {"ok": True}
-    # ★ 朗读：逐块独占 SFX 混合器；声部播完回调 → 主动推 speech_done 事件（渲染层靠它接下一块）
+    # ★ 朗读：逐块独占 SFX 混合器；声部播完 → speech_done；解码/设备失败 → speech_error（禁静默）
     if action == "speak":
         sfx = getattr(HUB, "sfx", None)
         if sfx is None:
@@ -337,6 +337,8 @@ def handle(msg):
         path = msg.get("path") or ""
         volume = float(msg.get("volume") or 1.0)
         seq = msg.get("seq")
+        if not path or not os.path.isfile(path):
+            return {"error": "file_not_found"}
         try:
             sfx.stop_all()
         except Exception:
@@ -345,7 +347,10 @@ def handle(msg):
         def _done(_seq=seq):
             _emit_event({"event": "speech_done", "seq": _seq})
 
-        sfx.play(path, volume, done=_done)
+        def _fail(err, _seq=seq):
+            _emit_event({"event": "speech_error", "seq": _seq, "error": str(err)})
+
+        sfx.play(path, volume, done=_done, fail=_fail)
         return {"ok": True}
     if action == "speak_stop":
         sfx = getattr(HUB, "sfx", None)

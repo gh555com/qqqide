@@ -2474,18 +2474,25 @@ class UltraFastConcurrentSFX:
         self._device_lock = threading.Lock()
         self._last_cb_ts = 0.0          # ★ 设备回调心跳 (watchdog 判死依据)
         self._power_suspended = False   # ★ 系统电源挂起标志
+        self._last_device_error = ""    # ★ 最近一次设备打开失败原因（要如实报给调用方，禁静默）
 
         self._dispatch_thread = threading.Thread(target=self._dispatch_loop, name="sfx-dispatch", daemon=True)
         self._dispatch_thread.start()
         self._start_watchdog()
 
-    def play(self, path: str, volume: float = 1.0, done=None):
+    def play(self, path: str, volume: float = 1.0, done=None, fail=None):
+        """入队一声。done=播完回调；fail=失败回调(原因字符串)：解码失败 / 设备打不开。"""
         if not path:
+            if fail:
+                try: fail("empty_path")
+                except Exception: pass
             return
         try:
-            self._submit_q.put_nowait((path, float(volume) if volume is not None else 1.0, done))
+            self._submit_q.put_nowait((path, float(volume) if volume is not None else 1.0, done, fail))
         except queue.Full:
-            pass
+            if fail:
+                try: fail("sfx_queue_full")
+                except Exception: pass
 
     def stop_all(self):
         """清空全部在播声部（只清 SFX 混合器，不动 music）。"""
@@ -2538,13 +2545,17 @@ class UltraFastConcurrentSFX:
             if isinstance(item, tuple):
                 path, vol = item[0], item[1]
                 done = item[2] if len(item) > 2 else None
+                fail = item[3] if len(item) > 3 else None
             else:
-                path, vol, done = item, 1.0, None
-            self._add_voice(path, vol, done)
+                path, vol, done, fail = item, 1.0, None, None
+            self._add_voice(path, vol, done, fail)
 
-    def _add_voice(self, path, volume=1.0, done=None):
+    def _add_voice(self, path, volume=1.0, done=None, fail=None):
         cached = self._decode_cache(path)
         if not cached:
+            if fail:
+                try: fail("decode_failed")
+                except Exception: pass
             return
         pcm_bytes, duration = cached
         voice = {"pcm": pcm_bytes, "offset": 0, "length": len(pcm_bytes), "volume": max(0.0, min(1.0, float(volume))), "done": done}
@@ -2553,13 +2564,20 @@ class UltraFastConcurrentSFX:
             if len(self._voices) >= self._max_voices:
                 self._voices.pop(0)  # drop oldest
             self._voices.append(voice)
-        # ★ Ensure persistent device is running
-        self._ensure_device()
+        # ★ 设备起不来 = 无声；必须回告（静默失败会让上层一直等 speech_done）
+        if not self._ensure_device():
+            with self._voices_lock:
+                try: self._voices.remove(voice)
+                except ValueError: pass
+            if fail:
+                try: fail("device_failed:" + (self._last_device_error or "unknown"))
+                except Exception: pass
 
     def _ensure_device(self):
         with self._device_lock:
+            # ★ 有声音要播 = 系统必定是醒着的（休眠恢复消息可能丢失）→ 不能被挂起标志永久关死
             if self._power_suspended:
-                return
+                self._power_suspended = False
             if self._device is not None:
                 # ★ 心跳守卫: 设备回调停止 >3s → 判死, 强制重建 (老版 bug: 非None直接return → 永久哑巴)
                 if self._last_cb_ts > 0 and (time.monotonic() - self._last_cb_ts) > 3.0:
@@ -2569,10 +2587,11 @@ class UltraFastConcurrentSFX:
                     if dev:
                         _close_device_async(dev)
                 else:
-                    return
+                    return True
+            dev = None
             try:
                 # ★ buffersize_msec=40: miniaudio 默认 200ms 环形缓冲 → 一切声音慢半拍
-                self._device = miniaudio.PlaybackDevice(
+                dev = miniaudio.PlaybackDevice(
                     output_format=self.sample_format,
                     nchannels=self.nchannels,
                     sample_rate=self.sample_rate,
@@ -2581,9 +2600,18 @@ class UltraFastConcurrentSFX:
                 gen = self._mix_generator()
                 next(gen)  # ★ Prime: miniaudio calls .send(framecount), generator must yield first
                 self._last_cb_ts = time.monotonic()
-                self._device.start(gen)
-            except Exception:
+                dev.start(gen)
+                self._device = dev
+                self._last_device_error = ""
+                return True
+            except Exception as e:
+                self._last_device_error = "%s: %s" % (type(e).__name__, e)
                 self._device = None
+                try:
+                    if dev is not None: dev.close()
+                except Exception:
+                    pass
+                return False
 
     def _start_watchdog(self):
         """★ 回调心跳看门狗: 每秒巡检, 设备回调停止 >3s → 判死销毁 + 有声音立即重建"""

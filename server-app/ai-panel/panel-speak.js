@@ -258,9 +258,14 @@
         try {
             if (br.audio && br.audio.onEvent) {
                 br.audio.onEvent(function (evt) {
-                    if (!evt || evt.event !== 'speech_done') return;
-                    var r = S.waiters[evt.seq];
-                    if (r) { delete S.waiters[evt.seq]; try { r(); } catch (_) { } }
+                    if (!evt) return;
+                    if (evt.event === 'speech_done') {
+                        var r = S.waiters[evt.seq];
+                        if (r) { delete S.waiters[evt.seq]; try { r({ ok: true }); } catch (_) { } }
+                    } else if (evt.event === 'speech_error') {
+                        var f = S.waiters[evt.seq];
+                        if (f) { delete S.waiters[evt.seq]; try { f({ ok: false, error: evt.error || 'audio_error' }); } catch (_) { } }
+                    }
                 });
             }
         } catch (_) { }
@@ -325,8 +330,7 @@
             }
             if (tok !== S.token) return;
             if (!res || !res.ok) {
-                _notice(_ERR_TEXT[res && res.code] || ('\u6717\u8bfb\u5931\u8d25\uff1a' + ((res && (res.error || res.code)) || 'unknown')), true);
-                _finish();
+                _fail(_ERR_TEXT[res && res.code] || ('\u6717\u8bfb\u5931\u8d25\uff1a' + ((res && (res.error || res.code)) || 'unknown')));
                 return;
             }
             S.idx = i + 1;
@@ -341,14 +345,31 @@
             var wait = new Promise(function (resolve) {
                 S.waiters[seq] = resolve;
                 setTimeout(function () {
-                    if (S.waiters[seq]) { delete S.waiters[seq]; resolve(); }
-                }, (res.durMs || 0) + 8000);
+                    var r = S.waiters[seq];
+                    if (r) { delete S.waiters[seq]; try { r({ ok: false, error: 'no_audio' }); } catch (_) { } }
+                }, (res.durMs || 0) + 6000);
             });
+            var inv;
             try {
-                await _br().audio.invoke('speak', { path: res.wav, volume: SPEAK_VOLUME, seq: seq });
-            } catch (_) { delete S.waiters[seq]; _finish(); return; }
-            await wait;
+                inv = await _br().audio.invoke('speak', { path: res.wav, volume: SPEAK_VOLUME, seq: seq });
+            } catch (e) {
+                delete S.waiters[seq];
+                _fail('\u64ad\u653e\u5931\u8d25\uff1a' + String((e && e.message) || e));
+                return;
+            }
+            if (inv && inv.ok === false) {
+                delete S.waiters[seq];
+                _fail('\u64ad\u653e\u5931\u8d25\uff1a' + String(inv.error || 'unknown'));
+                return;
+            }
+            var end = await wait;
             if (tok !== S.token) return;
+            if (end && end.ok === false) {
+                _fail(end.error === 'no_audio'
+                    ? '\u6ca1\u6709\u58f0\u97f3\u8f93\u51fa\uff08\u97f3\u9891\u8bbe\u5907\u4e0d\u53ef\u7528\uff09'
+                    : ('\u64ad\u653e\u5931\u8d25\uff1a' + end.error));
+                return;
+            }
         }
         if (tok === S.token) _finish();
     }
@@ -377,6 +398,18 @@
         S.waiters = {};
         if (el) _markOn(el, false);
         _barShow(false);
+    }
+
+    // 失败终态：按钮复位 + 条子上留话（静默失败 = 事故，必须上屏）
+    function _fail(msg) {
+        var el = S.el;
+        S.token++;
+        S.el = null;
+        S.chunks = [];
+        S.prefetch = null;
+        S.waiters = {};
+        if (el) _markOn(el, false);
+        _notice(msg, true);
     }
 
     function _stop() {
