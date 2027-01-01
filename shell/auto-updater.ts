@@ -637,7 +637,8 @@ async function downloadResume(cfg: Cfg, urlPath: string, destPath: string): Prom
 
 // ── 工具 ────────────────────────────────────────────────────────────────
 // Ed25519 验签（Node crypto，公钥 = 内嵌 32 字节 + SPKI 前缀）
-function verifyEd25519(data: Buffer, sig: Buffer): boolean {
+// 导出给投放面（ad-host.ts）用：同一把发布信任根，零新信任根。
+export function verifyEd25519(data: Buffer, sig: Buffer): boolean {
   try {
     const der = Buffer.concat([
       Buffer.from('302a300506032b6570032100', 'hex'),

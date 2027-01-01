@@ -116,6 +116,7 @@
   var _CACHE_MAX_TOTAL = 3000;
   var _CACHE_MAX_DEAD = 200;   // 每会话墓碑上限（只留最近撤下的）
   var _dead = {};              // peerID → { msgId: 1 } 已确认服务器撤下的消息 id
+  var _deadConv = {};          // peerID → 1 服务器上已无该会话（消息全被删）→ 不得借本地缓存复活
   var _cacheTimer = null;
 
   function _mergeMsgs(peerID, a, b) {
@@ -138,18 +139,25 @@
 
   // 服务器回包即权威：回包覆盖的 id 窗口 [lo,hi] 内，本地有而回包没有的 = 服务器已删
   //   → 记墓碑并剔除；窗口外的本地更早分页历史原样保留
-  //   serverMsgs 为空数组 = 该会话在服务器一条都没有 → 本地整段作废
-  function _reconcileMsgs(peerID, serverMsgs) {
+  //   deleted:true 的行（管理员删，内容已清空）= 已删 → 记墓碑、整条不入缓存
+  //   没有任何存活行 = 该会话在服务器一条都没有 → 本地整段作废（keepOnEmpty 时留给分页场景）
+  function _reconcileMsgs(peerID, serverMsgs, keepOnEmpty) {
     if (!Array.isArray(serverMsgs)) return;
+    var live = [];
+    serverMsgs.forEach(function(m){
+      if (!m || !m.id) return;
+      if (m.deleted) { _markDead(peerID, m.id); return; }
+      live.push(m);
+    });
     var local = _msgCache[peerID] || [];
-    if (!serverMsgs.length) {
+    if (!live.length) {
+      if (keepOnEmpty) { _msgCache[peerID] = _mergeMsgs(peerID, local, []); return; }
       local.forEach(function(m){ if (m && m.id) _markDead(peerID, m.id); });
       _msgCache[peerID] = [];
       return;
     }
     var lo = Infinity, hi = -Infinity, have = {};
-    serverMsgs.forEach(function(m){
-      if (!m || !m.id) return;
+    live.forEach(function(m){
       have[m.id] = 1;
       if (m.id < lo) lo = m.id;
       if (m.id > hi) hi = m.id;
@@ -160,7 +168,46 @@
       if (m.id >= lo && m.id <= hi && !have[m.id]) { _markDead(peerID, m.id); return; }
       kept.push(m);
     });
-    _msgCache[peerID] = _mergeMsgs(peerID, kept, serverMsgs);
+    _msgCache[peerID] = _mergeMsgs(peerID, kept, live);
+  }
+
+  // 管理员删掉的消息（服务器 gone 列表）：记墓碑 + 从本地缓存整条剔除 + 预览/会话同步清
+  //   返回 true = 本地确实变了（调用方需重绘/重存）
+  function _applyGone(peerID, gone) {
+    if (!Array.isArray(gone) || !gone.length) return false;
+    var set = {}, lastGoneAt = '';
+    gone.forEach(function(id){ if (id) { set[id] = 1; _markDead(peerID, id); } });
+    var arr = _msgCache[peerID];
+    var had = Array.isArray(arr) && arr.length > 0;
+    var kept = [], removed = 0;
+    (arr || []).forEach(function(m){
+      if (m && set[m.id]) {
+        removed++;
+        if (String(m.created_at || '') > lastGoneAt) lastGoneAt = String(m.created_at || '');
+        return;
+      }
+      kept.push(m);
+    });
+    if (removed) _msgCache[peerID] = kept;
+    if (!had && !removed) return false;          // 本地没缓存过这条会话 → 只记墓碑
+    var cv = _convMap[peerID];
+    if (!cv) return removed > 0;
+    if (!kept.length) {
+      // 该会话一条都不剩（全被删）→ 会话本身也消失（不借缓存复活）
+      delete _convMap[peerID];
+      _deadConv[peerID] = 1;
+      if (_activePeer === peerID) {
+        _activePeer = '';
+        try { $chatHeader.style.display = 'none'; $msgList.style.display = 'none'; $inputArea.style.display = 'none'; $emptyState.style.display = ''; } catch(_) {}
+      }
+      return true;
+    }
+    // 会话预览就是被删那条 → 清空预览（服务器下次列表回填剩下最新的一条）
+    if (lastGoneAt && String(cv.lastTime || '') && String(cv.lastTime || '') <= lastGoneAt) {
+      cv.lastMsg = '';
+      cv.lastTime = '';
+    }
+    return removed > 0;
   }
 
   function _cacheSaveSoon() {
@@ -181,6 +228,9 @@
           (prev.dead[pid] || []).forEach(function(id){ _markDead(pid, id); });
         });
       }
+      if (prev && prev.deadConv) {
+        Object.keys(prev.deadConv).forEach(function(pid){ _deadConv[pid] = 1; });
+      }
       Object.keys(_msgCache).forEach(function(pid){
         var arr = _msgCache[pid];
         if (!Array.isArray(arr) || !arr.length) return;
@@ -198,6 +248,7 @@
       }
       if (prev && prev.convs) {
         Object.keys(prev.convs).forEach(function(pid){
+          if (_deadConv[pid]) return;      // 服务器上已无此会话（消息全删）→ 旧缓存不得回写
           if (!convs[pid]) { convs[pid] = prev.convs[pid]; return; }
           convs[pid] = _mergeConv(prev.convs[pid], convs[pid]);
         });
@@ -216,13 +267,15 @@
         }
       }
       Object.keys(_convMap).forEach(function(pid){
+        if (_deadConv[pid]) return;
         var c = _convMap[pid] || {};
         convs[pid] = {kind:c.kind||'dm', gid:c.gid||0, gname:c.gname||'', memberCnt:c.memberCnt||0,
                       lastSender:c.lastSender||'', unread:c.unread||0, lastMsg:c.lastMsg||'',
                       lastTime:c.lastTime||'', peerName:c.peerName||'', phone:c.phone||'', country:c.country||'',
                       nickname:c.nickname||''};
       });
-      localStorage.setItem(_CACHE_KEY, JSON.stringify({convs:convs, msgs:msgs, dead:_dead, savedAt:Date.now()}));
+      Object.keys(_deadConv).forEach(function(pid){ delete msgs[pid]; });
+      localStorage.setItem(_CACHE_KEY, JSON.stringify({convs:convs, msgs:msgs, dead:_dead, deadConv:_deadConv, savedAt:Date.now()}));
     } catch(_) {}   // 超限/不可用 → 放弃缓存，绝不阻塞运行
   }
 
@@ -250,9 +303,11 @@
       _convMap = d.convs || {};
       _msgCache = d.msgs || {};
       _dead = {};
+      _deadConv = {};
       if (d.dead) Object.keys(d.dead).forEach(function(pid){
         (d.dead[pid] || []).forEach(function(id){ _markDead(pid, id); });
       });
+      if (d.deadConv) Object.keys(d.deadConv).forEach(function(pid){ delete _convMap[pid]; delete _msgCache[pid]; });
       Object.keys(_msgCache).forEach(function(pid){ _msgCache[pid] = _mergeMsgs(pid, _msgCache[pid], []); });
     } catch(_) {}
   }
@@ -538,6 +593,9 @@
         if (cv.peer_country) c.country = cv.peer_country;
         c.nickname = cv.nickname || '';
       });
+      if (d.gone && typeof d.gone === 'object') {
+        Object.keys(d.gone).forEach(function(pid){ _applyGone(pid, d.gone[pid]); });
+      }
       _reportSoon();
       _cacheSaveSoon();   // 后台拿到的未读数/预览也入缓存 → 重启后启动即准
     }
@@ -639,6 +697,7 @@
   // ═══ PUSH HANDLER ═══
   function handlePush(dm) {
     var peerID = dm.sender_id === _doerID ? dm.recipient_id : dm.sender_id;
+    delete _deadConv[peerID];   // 新消息到了 = 会话活回来
     // id 去重：REST 响应与 WS 回显（发送方）可能携带同一条消息
     var dup = cacheHas(peerID, dm.id);
 
@@ -706,6 +765,7 @@
   // ═══ 群消息推送（WS group_msg → inbox 频道）═══
   function handleGroupPush(d) {
     var key = gkey(d.gid);
+    delete _deadConv[key];
     var dup = cacheHas(key, d.id);
 
     if (!_convMap[key]) {
@@ -740,7 +800,10 @@
       headers:{'Authorization':'Bearer '+_token}
     }).then(function(r){return r.json();}).then(function(d){
       if (d.conversations) {
+        var seen = {};
         d.conversations.forEach(function(cv){
+          seen[cv.peer_id] = 1;
+          delete _deadConv[cv.peer_id];
           // ★ 永久联系人：服务器 PG 为唯一真理源，重启 IDE 后此列表原样恢复
           _convMap[cv.peer_id] = {
             unread: (cv.peer_id === _activePeer) ? 0 : (cv.unread_count||0),
@@ -752,6 +815,28 @@
             nickname: cv.nickname||''      // 我对此人的备注（对方不可见）
           };
         });
+        // 列表不满一页 = 完整名单：没列出的本地私聊会话就是服务器上一条消息也不剩了（被删光）
+        //   → 会话从列表消失，本地消息一并作废，不借缓存复活
+        if (d.conversations.length < 50) {
+          var goneMap = (d.gone && typeof d.gone === 'object') ? d.gone : {};
+          Object.keys(_convMap).forEach(function(pid){
+            var c = _convMap[pid];
+            // 正在写的会话不动（新开空会话/刚发第一条）；除非服务器说它已经有消息被删（= 该会话已被删光）
+            if (!c || c.kind === 'group' || seen[pid] || (pid === _activePeer && !goneMap[pid])) return;
+            (_msgCache[pid] || []).forEach(function(m){ if (m && m.id) _markDead(pid, m.id); });
+            delete _msgCache[pid];
+            delete _convMap[pid];
+            _deadConv[pid] = 1;
+            if (_activePeer === pid) {
+              _activePeer = '';
+              try { $chatHeader.style.display = 'none'; $msgList.style.display = 'none'; $inputArea.style.display = 'none'; $emptyState.style.display = ''; } catch(_) {}
+            }
+          });
+        }
+        // 已删消息 id（服务器 gone）：本地缓存里留着的那份也清掉
+        if (d.gone && typeof d.gone === 'object') {
+          Object.keys(d.gone).forEach(function(pid){ _applyGone(pid, d.gone[pid]); });
+        }
         renderConvList();
         _cacheSaveSoon();
         _openPendingPeer();   // 恢复：上次停留的会话（?peer=）
@@ -787,6 +872,7 @@
           peerID = d.peer;
         }
         _reconcileMsgs(peerID, d.messages);   // 服务器最新段权威：窗口内已撤下的就地剔除（记墓碑），窗口外更早分页历史保留
+        _applyGone(peerID, d.gone);           // 管理员删的（含分页窗口外的）整条剔除 + 预览清空
         // 联系人回填：历史消息携带双方手机号/国家码 → 建立联系人+国旗
         d.messages.forEach(function(m){
           var isPeerSide = m.sender_id !== _doerID;
@@ -824,6 +910,7 @@
     }).then(function(r){return r.json();}).then(function(d){
       if (d.messages) {
         _reconcileMsgs(peerID, d.messages);
+        _applyGone(peerID, d.gone);
         renderMessages(peerID);
         _cacheSaveSoon();
       } else if (!_msgCache[peerID] || !_msgCache[peerID].length) {
@@ -854,7 +941,8 @@
       headers:{'Authorization':'Bearer '+_token}
     }).then(function(r){return r.json();}).then(function(d){
       if (d.messages && d.messages.length) {
-        _reconcileMsgs(peerID, d.messages);   // 该页窗口内同样以服务器为准；空回包=没有更早，不清缓存
+        _reconcileMsgs(peerID, d.messages, true);   // 该页窗口内同样以服务器为准；空回包=没有更早，不清缓存
+        _applyGone(peerID, d.gone);
         if (d.messages.length < 99) _noMoreOld[peerID] = true;   // 不满一页 = 已到底
         renderMessages(peerID, { keepScroll: true });   // 前插历史不能把视野拓到底部
         _cacheSaveSoon();
@@ -974,7 +1062,7 @@
     if (_quiet) { _dirtyRender = true; return; }
     var _prevH = $msgList.scrollHeight, _prevTop = $msgList.scrollTop;
     $msgList.innerHTML = '';
-    var msgs = _msgCache[peerID] || [];
+    var msgs = (_msgCache[peerID] || []).filter(function(m){ return m && !m.deleted; });
     if (msgs.length === 0) {
       $msgList.innerHTML = '<div data-empty-hint style="text-align:center;padding:40px;color:var(--text-dim);">' + _kk('goods.dm.noMsg', '暂无消息，发送第一条吧') + '</div>';
       return;

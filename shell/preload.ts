@@ -292,6 +292,16 @@ const QQQ = {    // ---- app info ----
         snapshot: () => ipcRenderer.invoke('qqqide:vig:snapshot'),
     },
 
+    // ---- 投放面（独立广告窗：主进程验签/下载/播放；渲染层只发 start 收事件）----
+    ad: {
+        open: (opts: any) => ipcRenderer.invoke('qqqide:ad:open', opts),
+        onEvent: (cb: (ev: any) => void) => {
+            const handler = (_e: unknown, ev: any) => { try { cb(ev); } catch (err) { console.warn('[ad.onEvent]', err); } };
+            ipcRenderer.on('qqqide:ad:event', handler);
+            return () => ipcRenderer.removeListener('qqqide:ad:event', handler);
+        },
+    },
+
     // ---- system shell ----
     shell: {
         openExternal: (url: string) => ipcRenderer.invoke('qqqide:shell:openExternal', url),

@@ -641,7 +641,9 @@ function nodeTier(brief: SpawnBrief, appRoot: string): Promise<SpawnResult> {
         }
         // ★ 在飞登记（tag）：停止任务时经 qqqide:qz:kill 树杀本进程（渲染层 AI 工具用）
         if (brief.tag) {
-            _liveSpawnTags.set(brief.tag, () => { cancelledByTag = true; killTree(); });
+            // ★ 必须走统一裁决机 killNow（q598 f40 实锤）：旧实现直接 killTree() 绕开了 3s 验活/落定——
+            //   树杀没能让进程退干净时没有任何人 resolve，调用方 await 永挂（直到 15min 失速看门狗才解）。
+            _liveSpawnTags.set(brief.tag, () => { cancelledByTag = true; killNow('user'); });
         }
 
         if (proc.stdout) {
@@ -944,7 +946,20 @@ function ghrunTier(brief: SpawnBrief, appRoot: string, ghrunBin: string): Promis
         }
         // ★ 在飞登记（tag）：停止任务时经 qqqide:qz:kill 树杀全树（渲染层 AI 工具用）
         if (brief.tag) {
-            _liveSpawnTags.set(brief.tag, () => { cancelledByTag = true; killGhrun(); });
+            _liveSpawnTags.set(brief.tag, () => {
+                cancelledByTag = true;
+                killGhrun();
+                // ★ 同 nodeTier 的 3s 裁决兜底：杀不掉也必须落定——否则调用方 await 永挂（q598 f40）
+                setTimeout(() => {
+                    if (done) { return; }
+                    finish({
+                        exitCode: -1, stdout: outBuf,
+                        stderr: (errBuf ? (errBuf + '\n') : '') + '[killed: user; child did not ack exit]',
+                        killReason: 'user', tier: 'ghrun', pid: proc.pid,
+                        durationMs: Date.now() - start, status: 'exited',
+                    });
+                }, 3000);
+            });
         }
 
         proc.stdout!.setEncoding('utf8');

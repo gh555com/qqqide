@@ -58,7 +58,7 @@ test('引导：楼层边界 = 引导窗口边界（每层重置 + finally 总闸
   const reset = seg(LOOP, "self._noNlRepairDone = false;", "self.transition('sending');", '每层重置块');
   assert.ok(reset.indexOf('self._clearGuideState()') > -1, '新楼层必须清空引导状态（禁继承上一层 pending）');
   // ② finally 兜底总闸
-  const fin = seg(LOOP, '        } finally {\n            // ★ 楼层收口 = 引导窗口关闭', "if (self._floorFatal) {", 'send finally');
+  const fin = seg(LOOP, '        } finally {\n            // ★ 世代守卫', "if (self._floorFatal) {", 'send finally');
   assert.ok(fin.indexOf("_closeGuideUndelivered('floor_end')") > -1, 'send finally 必须关闭引导窗口');
   // ③ 强制回答段禁回潮到「留给下次 send 消费」
   assert.ok(LOOP.indexOf("return '(deferred for guide)'") === -1, '强制回答段禁再把引导留给下一楼层（跨楼层泄漏源头）');

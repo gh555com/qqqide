@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!-- Copyright (C) 2025-2026 Sichuan Dream Technology Co., Ltd. All Rights Reserved. -->
+<!-- 投放面播放页（独立广告窗）：只读协议 qqqide-ad: + 零网络 + 零存储 + 禁导航。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src qqqide-ad:; media-src qqqide-ad:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>qd (qqqide)</title>
+<link rel="stylesheet" href="ad.css">
+</head>
+<body>
+<div id="app">
+  <header id="head">
+    <div id="t" class="title"></div>
+    <button id="close" type="button" aria-label="Close">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+  <div id="stage"></div>
+  <div id="foot">
+    <div id="prog"><span id="barfill"></span></div>
+    <div id="note"></div>
+    <button id="play" type="button">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+      <span id="playtx"></span>
+    </button>
+  </div>
+</div>
+<script src="ad.js"></script>
+</body>
+</html>

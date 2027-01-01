@@ -44,7 +44,7 @@ test('缓存写前并集 + 服务器权威对账：老历史不被覆盖，服�
   assert.match(UI, /var _raw0 = localStorage\.getItem\(_CACHE_KEY\)/, '缓存写入未读旧值');
   assert.match(UI, /msgs\[pid\] = _mergeMsgs\(pid, old, msgs\[pid\] \|\| \[\]\)\.slice\(-_CACHE_MAX_PER_CONV\)/, '消息缓存未并集合并');
   assert.match(UI, /convs\[pid\] = _mergeConv\(prev\.convs\[pid\], convs\[pid\]\)/, '会话缓存未合并');
-  assert.match(UI, /function _reconcileMsgs\(peerID, serverMsgs\)/, '缺少服务器回包对账（服务器已删的站内信会永久留在本地缓存）');
+  assert.match(UI, /function _reconcileMsgs\(peerID, serverMsgs, keepOnEmpty\)/, '缺少服务器回包对账（服务器已删的站内信会永久留在本地缓存）');
   assert.match(UI, /_reconcileMsgs\(peerID, d\.messages\)/, '消息拉取未走服务器权威对账');
   assert.match(UI, /dead:_dead/, '墓碑未落盘（另一实例旧缓存回写会复活已删消息）');
 });

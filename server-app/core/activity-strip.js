@@ -20,6 +20,9 @@
 //   · 服务端给 next = 状态切换时刻（免费窗口起止），到点才重拉；
 //     轮询间隔 = 服务端 ttl（默认 120s），隐藏窗口零请求，广播刷新 20s 闸门；
 //   · 内容签名不变 → 零 DOM 写。
+//
+// 能力协商：请求带 caps=act1,ad1（按真实能力拼，不是版本号）——服务端只给有 ad1 的客户端发
+// 投放面槽位；广告窗由壳层独立创建（主进程验签/校验/播放），本文件只发 start / 收事件 / 发 claim。
 // ============================================================================
 
 function bootActivityStrip(boot) {
@@ -27,10 +30,7 @@ function bootActivityStrip(boot) {
   var $strip = document.getElementById('qqq-act-strip');
   if (!$strip) return;
 
-  // 本地 dev-server（npm run dev，http 回环）→ 同源 /api：dev-server 拿 gaea 源码现场拼 UI（改完刷新即可见）；
-  // 生产恒走正式 API（webapp 协议 / https 域不可能是回环，判定恒假）。
-  var _dev = location.protocol === 'http:' && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
-  var API_BASES = _dev ? ['/api'] : ['https://www.gh555.com/api', 'https://direct-cn.gh555.com/api'];
+  var API_BASES = ['https://www.gh555.com/api', 'https://direct-cn.gh555.com/api'];
   var MIN_GAP_MS = 20000;   // 任何自动刷新最密 20s（多窗口广播风暴闸门）
   var POLL_MS = 120000;     // 服务端没给 ttl 时的默认轮询
 
@@ -119,13 +119,20 @@ function bootActivityStrip(boot) {
     return pad2(h) + ':' + pad2(m) + ':' + pad2(ss);
   }
 
+  // 能力串：有投放面桥（preload 暴露 qqqideBridge.ad.open）才声明 ad1
+  function caps() {
+    var out = 'act1';
+    try { if (window.qqqideBridge && window.qqqideBridge.ad && window.qqqideBridge.ad.open) out += ',ad1'; } catch (e) { }
+    return out;
+  }
+
   // ── 网络 ────────────────────────────────────────────────────────────────
   function apiFetch(path, opts) {
     var t = token();
-    if (!t && !_dev) return Promise.resolve(null);
+    if (!t) return Promise.resolve(null);
     opts = opts || {};
     opts.headers = opts.headers || {};
-    if (t) opts.headers['Authorization'] = 'Bearer ' + t;
+    opts.headers['Authorization'] = 'Bearer ' + t;
     opts.cache = 'no-cache';
     var i = 0;
     function once() {
@@ -145,9 +152,9 @@ function bootActivityStrip(boot) {
     if (!urgent && now - _lastFetch < MIN_GAP_MS) return Promise.resolve(null);
     if (_inflight) return _inflight;
     _lastFetch = now;
-    if (!token() && !_dev) { applyUI(null); return Promise.resolve(null); }
+    if (!token()) { applyUI(null); return Promise.resolve(null); }
     var tz = -new Date().getTimezoneOffset();
-    var path = '/qqqide/activity?ui=1&lang=' + encodeURIComponent(lang()) + '&tz=' + tz;
+    var path = '/qqqide/activity?ui=1&lang=' + encodeURIComponent(lang()) + '&tz=' + tz + '&caps=' + encodeURIComponent(caps());
     _inflight = apiFetch(path).then(function (r) {
       if (!r || r.status === 401) return null;
       return r.ok ? r.json() : null;
@@ -557,6 +564,14 @@ function bootActivityStrip(boot) {
           })(ts[t2]);
         }
         return el;
+      case 'ad':
+        // 投放面：按钮把控制权交给壳层（独立广告窗；主进程验签/校验/播放）
+        el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'qqq-act-cta';
+        el.textContent = pick(b.btn, '▶');
+        bindAct(el, { k: 'ad', cid: b.cid, manifest: b.manifest, dur: b.dur });
+        return el;
       case 'btn':
         el = document.createElement('button');
         el.type = 'button';
@@ -571,6 +586,7 @@ function bootActivityStrip(boot) {
   // ── 动作执行（全部由服务器数据驱动）──────────────────────────────────
   function runAct(act, el) {
     if (!act) return;
+    if (act.k === 'ad') { runAd(act, el); return; }
     if (act.k === 'close') { closeCard(); return; }
     if (act.k === 'url') { openExternal(act.url); return; }
     if (act.k === 'copy') { copyText(act.text, pick(act.msg)); return; }
@@ -608,6 +624,61 @@ function bootActivityStrip(boot) {
       });
     }
   }
+
+  // ── 投放面（看广告）：start → 壳层开独立广告窗 → done 事件 → claim ────────
+  function adBridge() {
+    try { return (window.qqqideBridge && window.qqqideBridge.ad) || null; } catch (e) { return null; }
+  }
+
+  function runAd(act, el) {
+    var ad = adBridge();
+    if (!ad || !ad.open) { toast('请更新 qd 后再试', 'info'); return; }
+    if (!act.cid || !act.manifest) return;
+    if (el && el.tagName === 'BUTTON') el.disabled = true;
+    apiFetch('/qqqide/activity/act', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ op: 'ad.start', cid: act.cid })
+    }).then(function (r) { return r ? r.json().catch(function () { return null; }) : null; })
+      .then(function (data) {
+        if (el && el.tagName === 'BUTTON') el.disabled = false;
+        if (!data || !data.ok) { toast((data && data.error) || '操作失败，请稍后重试', 'error'); return; }
+        var dur = act.dur || (data.ad && data.ad.dur) || 15;
+        Promise.resolve(ad.open({ cid: act.cid, manifest: act.manifest, dur: dur, lang: lang() }))
+          .then(function (res) { if (!res || !res.ok) toast((res && res.error) || '广告加载失败', 'error'); },
+            function () { toast('广告加载失败', 'error'); });
+      })
+      .catch(function () {
+        if (el && el.tagName === 'BUTTON') el.disabled = false;
+        toast('操作失败，请稍后重试', 'error');
+      });
+  }
+
+  function claimAd(cid) {
+    apiFetch('/qqqide/activity/act', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ op: 'ad.claim', cid: cid })
+    }).then(function (r) { return r ? r.json().catch(function () { return null; }) : null; })
+      .then(function (data) {
+        if (!data || !data.ok) { toast((data && data.error) || '领取失败', 'error'); return; }
+        var ui = data.ui || {};
+        if (ui.toast) toast(pick(ui.toast.s), ui.toast.type);
+        if (ui.card && _modal) paintCard(ui.card, null);
+        if (ui.refresh) fetchUI(true);
+      })
+      .catch(function () { toast('领取失败', 'error'); });
+  }
+
+  (function bindAdEvents() {
+    var ad = adBridge();
+    if (!ad || !ad.onEvent) return;
+    try {
+      ad.onEvent(function (ev) {
+        if (ev && ev.type === 'done' && ev.cid) claimAd(ev.cid);
+      });
+    } catch (e) { }
+  })();
 
   // ── hover 提示（卡片内 cell 用；与状态区同款外观）─────────────────────
   function showTip(e, text) {

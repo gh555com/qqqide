@@ -98,6 +98,13 @@ function _stopHealFire(_ag) {
     if (!_ag || _ag._stopState !== 'stopping') return;   // 自然收尾已完成 → 零动作
     var _hqid = _ag._questId || '';
     _ag._sendTerminated = true;                           // 迟到的 loop 无条件终止（while/守卫双查）
+    // ★ 强制结算 = 这次发送被作废（q598 f40 实锤）：
+    //   ① 世代 +1 → 迟到的那次发送哪怕稍后从 await 里醒过来，凭 gen 不匹配不再碰任何状态
+    //   ② 流式旗必须同批落 false —— 旧实现只 setStreaming(false)（那只是刷按钮），_streaming 仍挂 true →
+    //      该任务永久「state=idle 而 _streaming=true」→ 之后每次发送被 _executeSend 的流式闸门静默吞掉
+    //      = 用户看到的「发消息没有任何反应」。
+    _ag._sendGen = (_ag._sendGen || 0) + 1;
+    _ag._streaming = false;
     try { if (_ag._stopCtrl) _ag._stopCtrl.abort(); } catch (_) { }
     // ★ 兜底树杀：停不下来恰因工具子进程未返回——按标签秒杀（正常路径 stopStream 已杀过）
     try { if (typeof _killAgentLiveSpawns === 'function') _killAgentLiveSpawns(_ag); } catch (_) { }
@@ -124,7 +131,7 @@ function _stopHealFire(_ag) {
             if (typeof _triggerQueueSend === 'function') _triggerQueueSend(_hqid, _ag);
         }
     } catch (_) { }
-    try { if (typeof _ag._writeFileLog === 'function') _ag._writeFileLog('⚑ STOP-HEAL fired floor=' + (_ag._currentFloorNum || '?') + ' — stop unwind exceeded ' + Math.round(STOP_HEAL_MS / 1000) + 's, forced settle'); } catch (_) { }
+    try { if (typeof _ag._writeFileLog === 'function') _ag._writeFileLog('⚑ STOP-HEAL fired floor=' + (_ag._currentFloorNum || '?') + ' — stop unwind exceeded ' + Math.round(STOP_HEAL_MS / 1000) + 's, forced settle; conv=' + ((_ag.conversation && _ag.conversation.length) || 0) + ' house=' + (_ag._houseIndex || '?') + ' toolExec=' + !!_ag._toolExecActive + ' liveSpawns=' + (function () { try { return Object.keys(_ag._liveSpawnTags || {}).length; } catch (_) { return -1; } })() + ' gwErr=' + (_ag._lastGatewayError || 0) + ' exit=' + (_ag._exitReason || 'none')); } catch (_) { }
 }
 
 
@@ -711,6 +718,10 @@ async function _executeSend(intent) {
     _tgt.setStopState('sending');
     var agent = _tgt;
     var qid = questId;
+    // ★ 发送世代（gen）：每次真正开楼 +1；STOP-HEAL 强制结算同样 +1。
+    //   迟到的收尾凭 gen 不匹配即可判定「这次发送已被作废」→ 不得再碰状态字节/按钮/广播（见 finally 守卫）。
+    agent._sendGen = (agent._sendGen || 0) + 1;
+    var _mySendGen = agent._sendGen;
     // ★ 楼层收口证据在开楼处归零（一个楼层一套证据，不继承上一层）：
     //   旧实现只在 agent.send() 内部重置，而 20 分钟停滞看门狗 _touchCap() 是在 send() 之前武装的，
     //   它看 `!_floorCompletedCleanly && !_sendTerminated`：上一层若以 onError / 强制结算收场，
@@ -761,7 +772,15 @@ async function _executeSend(intent) {
     // ★ 2026-08-17 F51: compress 楼层不受面板 streaming 拦截（目标 agent 已由上方解析）
     //   ★ 2026-10-31：闸门恒读「本任务 agent 自己的 _streaming」——旧实现走面板 streaming 访问器，
     //   后台任务并行时会把别的楼的流式态误当成本任务的（误拦）。
-    if (agent._streaming && !_isCompress) { if (intent.fromQueue) _requeueFromQueue(); _pressRejectRollback(); agent.setStopState('idle'); updateQueueBtn(); return; }
+    if (agent._streaming && !_isCompress) {
+        // ★ 陈旧流式旗自愈（q598 f40 实锤）：'sending' / 'stopping' 已由上面两道闸门拦下 →
+        //   走到这里状态字节必然是 idle / done / fatal ⇒ 没有楼在跑。此时 _streaming 还挂着 =
+        //   某次强制结算漏清（旧 _stopHealFire 只刷按钮不清旗）。旧实现就地 return：气泡已上屏、
+        //   楼层不开、连 toast 都没有 = 「发消息没有任何反应」。状态字节是唯一真理 → 就地归零后放行。
+        try { if (typeof agent._writeFileLog === 'function') agent._writeFileLog('⚑ STREAM-FLAG stale cleared (state=' + agent._stopState + ') — 放行本次发送'); } catch (_) { }
+        agent._streaming = false;
+        try { if (typeof setStreaming === 'function') setStreaming(false, agent); } catch (_) { }
+    }
     // ★ 2026-09-26：记录本层原始用户消息——0-house「继续任务」（_retrySameFloor）靠它重发。
     //   过去仅磁盘恢复路径（panel-floor B3 僵尸检测）赋值 → 活会话里恒 undefined →
     //   0-house 点「继续任务」静默失效（还白扣重试次数，3 次后永久封顶）。
@@ -1820,6 +1839,8 @@ async function _executeSend(intent) {
             if ($queueBtn) $queueBtn.disabled = true;
         }
     } finally {
+        // ★ 世代守卫：这次发送已被强制结算作废 / 已被下一次发送接替 → 不得收口（会把新楼层的 sending 打回）
+        if (agent && (agent._sendGen || 0) !== _mySendGen) { return; }
         // ★ 未送达引导交还用户（禁静默丢失）：agent 在楼层收口时若把未消费引导挂成 _guideUndelivered，
         //   原文回填编辑条 + 显式提示。归属校验：仅当本面板正显示该 quest 时回填（防跨 quest 污染）；
         //   不匹配则保留在该 agent 上，等它自己所属面板下次收口时再交付。

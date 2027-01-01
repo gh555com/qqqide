@@ -1,0 +1,123 @@
+/* Copyright (C) 2025-2026 Sichuan Dream Technology Co., Ltd. All Rights Reserved. */
+/* 投放面播放页样式（独立广告窗；不跟随主题，恒深色底 + 浅字） */
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: #0d0f14;
+  color: #e9e6df;
+  font: 14px/1.6 system-ui, "Microsoft YaHei", "PingFang SC", sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+#head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #1e222c;
+  flex: 0 0 auto;
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e4b04f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #2a2f3c;
+  border-radius: 6px;
+  background: #151922;
+  color: #b8bcc8;
+  cursor: pointer;
+}
+
+#close:hover { color: #e9e6df; border-color: #3a4152; }
+
+#stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #07090d;
+}
+
+#stage video,
+#stage img {
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+#foot {
+  flex: 0 0 auto;
+  padding: 12px;
+  border-top: 1px solid #1e222c;
+}
+
+#prog {
+  height: 4px;
+  border-radius: 2px;
+  background: #1e222c;
+  overflow: hidden;
+}
+
+#barfill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #e4b04f;
+  transition: width .18s linear;
+}
+
+#note {
+  margin-top: 8px;
+  min-height: 20px;
+  font-size: 12px;
+  color: #9aa0ad;
+}
+
+#note.done { color: #6fcf7d; font-size: 16px; }
+
+#play {
+  margin-top: 8px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #e4b04f;
+  color: #17140c;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#play:hover { background: #efc066; }
+#play[hidden] { display: none; }

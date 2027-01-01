@@ -583,6 +583,8 @@ var AgentLoop = (function () {
     AgentLoop.prototype.send = async function (userContent, opts) {
         var self = this;
         opts = opts || {};
+        // ★ 发送世代（gen）快照：强制结算 / 下一次发送会让它 +1 → 本次发送作废（while 条件与 finally 双查）
+        var _sendGenAtStart = self._sendGen || 0;
         var onToken = opts.onToken || function () { };
         var onReasoning = opts.onReasoning || function () { };
         var onToolCall = opts.onToolCall || function () { };
@@ -835,7 +837,7 @@ var AgentLoop = (function () {
         if (typeof window !== 'undefined') { window._qqqReadFilesThisFloor = {}; window._qqqEnoentCache = {}; window._qqqPathResolve = {}; window._qqqToolCacheThisFloor = {}; }  // ★ WRITE感知复位 + ENOENT + 路径纠错 + 泛化 READ 缓存：每层楼复位
 
         try {
-            while (maxIterations-- > 0 && !self._sendTerminated && self._stopState === 'sending') {
+            while (maxIterations-- > 0 && !self._sendTerminated && self._stopState === 'sending' && (self._sendGen || 0) === _sendGenAtStart) {
                 // ★ 天罗地网: 每 house 上报 (throttled — 死前最后在跑哪一层/house)
                 try { if (window.__crashNet) window.__crashNet.throttled('house', 1500, { kind: 'house', q: self._questId || '', f: self._ctx.totalFloors, h: self._houseIndex, state: self._stopState }); } catch (_) { }
                 // ═══ 引导确认回合：不中断楼层，立即让 AI 回复确认 ═══
@@ -1066,6 +1068,8 @@ var AgentLoop = (function () {
                     noTools: opts.noTools || false
                 });
                 if (response) _guideResumeHint = false;
+                // ★ 世代守卫：await 期间被强制结算作废 → 立刻退（不入会话、不收口）
+                if ((self._sendGen || 0) !== _sendGenAtStart) { self._log('■ stale send dropped after gateway (gen mismatch)'); return null; }
 
                 if (!response) {
                     // ★ 网络中断自动重试 (SSE droppage, 非 HTTP 错误码)
@@ -1436,6 +1440,8 @@ var AgentLoop = (function () {
                     // 并行执行工具 → 收集全部结果
                     var _toolStart = performance.now();
                     var _execResult = await self._executeToolCallsParallel(response.tool_calls, assistantToolMsg, onToolResult);
+                    // ★ 世代守卫：工具执行期间被强制结算作废 → 结果丢弃（不得写进已被新楼层接替的会话）
+                    if ((self._sendGen || 0) !== _sendGenAtStart) { self._log('■ stale send dropped after tool exec (gen mismatch)'); return null; }
 
                     // ★ 原子推入 conversation：assistant tool_calls + 全部 tool 结果，无缝隙
                     //    防止 auto-save 在中间捕获断裂状态导致校验失败
@@ -1563,16 +1569,20 @@ var AgentLoop = (function () {
             onError(err.message || String(err));
             return null;
         } finally {
-            // ★ 楼层收口 = 引导窗口关闭（兜底总闸）：一切终止路径（stop / fatal / headless /
-            //   异常抛出 / 自然完结）都不许留未消费引导——否则它会在下一个楼层复活。
-            //   幂等：确认回合已消费完（pending=false）→ 零动作；仅恢复遗留的暂存最终回复。
-            try { self._closeGuideUndelivered('floor_end'); } catch (_ge) { }
-            // ★ 状态机闭环：致命失败 → 'fatal'（死胡同，仅"继续任务"可解）
-            //   transition() 自动同步 _floorFatal 与 _stopState
-            if (self._floorFatal) {
-                self.transition('fatal');
-            } else {
-                self.transition('idle');
+            // ★ 世代守卫：这次发送已被强制结算作废 / 已被下一次发送接替 → 不得收口
+            //   （transition 会把新楼层的 'sending' 打回 idle = 新楼层当场变哑）
+            if ((self._sendGen || 0) === _sendGenAtStart) {
+                // ★ 楼层收口 = 引导窗口关闭（兜底总闸）：一切终止路径（stop / fatal / headless /
+                //   异常抛出 / 自然完结）都不许留未消费引导——否则它会在下一个楼层复活。
+                //   幂等：确认回合已消费完（pending=false）→ 零动作；仅恢复遗留的暂存最终回复。
+                try { self._closeGuideUndelivered('floor_end'); } catch (_ge) { }
+                // ★ 状态机闭环：致命失败 → 'fatal'（死胡同，仅"继续任务"可解）
+                //   transition() 自动同步 _floorFatal 与 _stopState
+                if (self._floorFatal) {
+                    self.transition('fatal');
+                } else {
+                    self.transition('idle');
+                }
             }
         }
     };

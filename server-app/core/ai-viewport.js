@@ -2626,6 +2626,18 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && activeDropdown) _dismissDropdown();
     });
+    // ★ 字母/数字键收口（2027-01-01 用户定案）：下拉在场 + 焦点不在层内筛选框 → 任意 a-z / 0-9
+    //   键 = 整个收（点外部 / Esc / 失焦之外的第四条手势，省去「找个地方点左键」的尴尬）。
+    //   不吞键（焦点在编辑器里时该键照常输入）；组合键是快捷键不算「打字」；输入法组合让路。
+    document.addEventListener('keydown', function (e) {
+      if (!activeDropdown) return;
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!e.key || e.key.length !== 1 || !/[a-z0-9]/i.test(e.key)) return;
+      var ae = document.activeElement;
+      if (ae && ae.classList && ae.classList.contains('aiv-filter-input')) return;
+      _dismissDropdown();
+    }, true);
     // 窗口失焦轮询兜底（100ms 间隔）：只认「焦点 → 失焦」落差收口（关掉失焦前已打开的列表）；
     // 无焦点 hover 打开的列表保留可见（展开手势与焦点无关——未激活窗口里列表恒可看）
     // ★ 只在下拉在场期间采样（打开瞬间已种子 _ddFocusLast）：没有列表 = 无物可收，不再 10Hz 常驻整个窗口寿命
@@ -2716,5 +2728,5 @@
     var os = _osBridge();
     if (os) { os.set(SCROLL_POS_KEY, _scrollPosByPath).catch(function () { }); }
   }
-  window.qqqideViewport = { build, addProject, removeProject, getProjects, getMainProject, closeDropdown, clearSnapshots, clearAllProjects, bumpRecent: _bumpRecent, classifyProjectPath };
+  window.qqqideViewport = { build, addProject, removeProject, getProjects, getMainProject, closeDropdown, isDropdownOpen: function () { return !!activeDropdown; }, clearSnapshots, clearAllProjects, bumpRecent: _bumpRecent, classifyProjectPath };
 })();

@@ -108,6 +108,7 @@ import { vigFlush, vigSquadSummon, vigStartFloorsSeed } from './vig';
 import { registerPlayerVigIpc, playerVigFlush } from './player-vig';
 import { registerTmpMachineIpc, startTmpMachine } from './tmp-machine';
 import { registerTaskOpsIpc } from './task-ops';
+import { registerAdIpc, AD_SCHEME } from './ad-host';
 import { registerDesktopShortcutIpc, reconcileQdShortcut, readShortcutLedger } from './desktop-shortcut';
 import { registerRoamIpc } from './ipc-roam';
 import { registerAiStateIpc } from './ipc-ai-state';
@@ -535,6 +536,8 @@ protocol.registerSchemesAsPrivileged([
     { scheme: 'qqqide-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
     { scheme: 'qqqide-webapp', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
     { scheme: 'qqqide', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+    // 投放面（独立广告窗）只读协议：ad.{html,js,css} + 验过的媒体（见 shell/ad-host.ts）
+    { scheme: AD_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
 // ── Shell state 注册 ──
@@ -663,6 +666,7 @@ function registerAllIpc(): void {
     registerUiZoomIpc();
     registerTmpMachineIpc(stateStore);   // _qqq/tmp 轮转机器（手动 sweep + 状态快照）
     registerTaskOpsIpc(portable.root, portable.userData);   // 一键任务（空白面板默认任务卡的动作端）
+    registerAdIpc(portable.root, portable.cache);   // 投放面（独立广告窗：验签 → 校验 → 下载缓存 → 独立窗）
 }
 
 // ── wq 偿还 IPC — Savor 播放状态 → ping playing=true（2026-09-19） ──

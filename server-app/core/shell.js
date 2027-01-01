@@ -144,6 +144,8 @@ function bootXKeyMachine() {
   function down(path) {
     // ★ 悬浮预览层打开期间：x 呈递机器整体停摆（kmd/qmd 不得在层下静默开启——2026-10-05）
     if (window.__qqqOvVisible && window.__qqqOvVisible()) return;
+    // ★ AI 视口下拉在场期间同口径停摆（下拉 = hover 层；此时字母/数字键的语义只是「收下拉」——2027-01-01）
+    if (window.qqqideViewport && window.qqqideViewport.isDropdownOpen && window.qqqideViewport.isDropdownOpen()) return;
     if (st.armed) { if (path && !st.path) st.path = path; return; } // 重复按下：只补路径，不重置计时
     st.armed = true; st.longFired = false; st.path = path || null;
     st.timer = setTimeout(function () {
