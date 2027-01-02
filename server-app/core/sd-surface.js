@@ -14,10 +14,12 @@
 //   qqqSd.launch(kind,o)    同上，但**窗一开就 resolve**（投放面 / 文档入口不需要等回执）
 //   qqqSd.openDoc({url,id}) = launch('doc', {doc})（任意签名文档也拿得到会话，cap('api') 才可用）
 //   qqqSd.cardAct(act, el)  卡片型会话：卡里的按钮 {k:'sdact',op,data} → POST /sd/act（回包可带新卡）
+//                           （表单字段的采集（collect）在 activity-strip.js 完成，交给本函数的就是最终 data）
 //
 // 两种画法（服务端 start 回包决定）：
-//   j.doc  → 独立沙箱窗（签名文档带脚本，如反馈表单 / 小游戏）
-//   j.card → qd 主窗卡片（与活动卡片同一渲染器，不另开窗口）：年龄申报这类闸门走这条
+//   j.card → qd 主窗卡片（与活动卡片同一渲染器，不另开窗口）：采集类交互全走这条
+//            （闸门 / 表单 / 验证码 / 上传；表单原语在 activity-strip.js，值只在主窗内存）
+//   j.doc  → 独立沙箱窗（签名文档带脚本）：只有需要跑脚本的交互（小游戏 / 任意文档 / 投放面）才走
 // 并发：同一 kind 同时只跑一场（后来的直接等同一场，不弹第二扇、也不回假否定）。
 // 幂等：每次 cap('api') 带一个 act_id；api() 的 5xx 重试复用同一个 body → 服务端按 act_id 回放，不重复执行。
 //

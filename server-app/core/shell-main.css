@@ -1245,6 +1245,37 @@
 .qqq-act-cta-dim { background: rgba(128, 128, 128, .18); color: var(--act-ink2); }
 .qqq-act-cta-ghost { background: transparent; color: var(--act-c); border: 1px solid var(--act-c); }
 
+/* 卡片表单原语（2027-01-02 · 主窗父层）：值只在主窗内存，提交时才走 sdact */
+.qqq-act-field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; text-align: left; }
+.qqq-act-flabel { font-size: 14px; color: var(--act-ink2); }
+.qqq-act-ibox { display: flex; align-items: center; gap: 6px; }
+.qqq-act-iaffix { font-size: 14px; color: var(--act-ink2); white-space: nowrap; }
+.qqq-act-in, .qqq-act-area {
+  flex: 1;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(128, 128, 128, .35);
+  background: rgba(255, 255, 255, .06);
+  color: var(--act-ink);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+  forced-color-adjust: none;
+}
+.qqq-act-in:focus, .qqq-act-area:focus { outline: none; border-color: var(--act-c); }
+.qqq-act-in::placeholder, .qqq-act-area::placeholder { color: var(--act-ink2); opacity: .75; }
+.qqq-act-area { resize: vertical; min-height: 76px; }
+.qqq-act-choice { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 6px 0; text-align: left; }
+.qqq-act-choice label { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--act-ink); cursor: pointer; }
+.qqq-act-switch { margin: 8px 0; }
+.qqq-act-pick { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.qqq-act-pick-name { font-size: 13px; color: var(--act-ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qqq-act-range { display: flex; align-items: center; gap: 8px; }
+.qqq-act-range input[type="range"] { flex: 1; }
+.qqq-act-rv { font-size: 14px; color: var(--act-ink2); font-variant-numeric: tabular-nums; min-width: 28px; text-align: right; }
+
 /* ── 启动弹窗（promo，2027-01-01）：与活动卡片同一套渲染器；尺寸 w / h 由服务端下发 ── */
 .qqq-promo-modal { padding-top: 28px; }
 .qqq-promo-close {

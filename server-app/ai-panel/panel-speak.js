@@ -23,11 +23,11 @@
     // ── 状态 ──
     var S = {
         el: null,        // 正在朗读的消息元素（null = 空闲）
-        chunks: [],
-        idx: 0,
+        rest: '',        // 还没合成完的剩余文本
+        limit: 60,       // 下一块的字数上限（按实测速度调）
         token: 0,        // 每次开始/停止自增；异步回调对不上号即作废
         speed: 1,
-        prefetch: null,  // { i, p }
+        prefetch: null,  // { p, chunk, rest }
         waiters: {},     // seq → resolve(speech_done)
         seq: 0,
         bound: false,
@@ -99,58 +99,40 @@
         return '';
     }
 
-    // ── 切句 / 分块（首块小 → 打开快；其后大块 → 少起进程） ──
-    function _sentences(text) {
-        var out = [], cur = '';
-        for (var i = 0; i < text.length; i++) {
-            var ch = text.charAt(i);
-            cur += ch;
-            var cut = false;
-            if ('。！？；!?;'.indexOf(ch) >= 0) cut = true;
-            else if (ch === '\n') cut = true;
-            else if (ch === '.' && (i + 1 >= text.length || /[\s"')\]]/.test(text.charAt(i + 1)))) cut = true;
-            if (cut) { if (cur.trim()) out.push(cur.trim()); cur = ''; }
+    // ── 分块：首块 ≤60 字（尽快出声）；其后每块字数按**实测合成速度**自适应 ──
+    // 预取只提前一块 → 下一块的合成必须能塞进当前这块的播放时长，否则块间就是一段真静默。
+    // 墙钟 wall / 音频 dur → 下一块 ≤ 本块字数 × dur/wall（过原点的线性近似偏保守）。
+    var FIRST_MAX = 60, MAX_CHARS = 240, MIN_CHARS = 20;
+
+    function _cutAt(s, limit) {
+        var hi = Math.min(limit, s.length);
+        var lo = Math.max(1, Math.floor(limit * 0.5));
+        var i, c;
+        for (i = hi; i > lo; i--) {
+            c = s.charAt(i - 1);
+            if ('。！？；!?;'.indexOf(c) >= 0) return i;
+            if (c === '.' && (i >= s.length || /\s/.test(s.charAt(i)))) return i;
         }
-        if (cur.trim()) out.push(cur.trim());
-        return out;
+        for (i = hi; i > lo; i--) {
+            c = s.charAt(i - 1);
+            if (c === '，' || c === ',' || c === '、' || c === ' ') return i;
+        }
+        return hi;
     }
 
-    function _hardCut(s, max) {
-        var out = [];
-        while (s.length > max) {
-            var cut = -1;
-            for (var i = max; i > max * 0.5; i--) {
-                var c = s.charAt(i);
-                if (c === '，' || c === ',' || c === '、' || c === ' ') { cut = i + 1; break; }
-            }
-            if (cut < 0) cut = max;
-            out.push(s.slice(0, cut).trim());
-            s = s.slice(cut).trim();
-        }
-        if (s) out.push(s);
-        return out;
+    function _takeChunk(rest, limit) {
+        var s = String(rest || '').replace(/^\s+/, '');
+        if (!s) return null;
+        if (s.length <= limit) return { chunk: s.replace(/\s+$/, ''), rest: '' };
+        var cut = _cutAt(s, limit);
+        return { chunk: s.slice(0, cut).replace(/\s+$/, ''), rest: s.slice(cut).replace(/^\s+/, '') };
     }
 
-    function _chunks(text) {
-        var sents = _sentences(text);
-        var out = [], cur = '';
-        var FIRST_MAX = 60, MAX = 240;
-        for (var i = 0; i < sents.length; i++) {
-            var s = sents[i];
-            if (s.length > MAX) {
-                var pieces = _hardCut(s, MAX);
-                for (var j = 0; j < pieces.length; j++) {
-                    if (cur && (cur.length + pieces[j].length) > (out.length === 0 ? FIRST_MAX : MAX)) { out.push(cur); cur = ''; }
-                    cur += (cur ? ' ' : '') + pieces[j];
-                }
-                continue;
-            }
-            var limit = out.length === 0 ? FIRST_MAX : MAX;
-            if (cur && (cur.length + s.length) > limit) { out.push(cur); cur = ''; }
-            cur += (cur ? ' ' : '') + s;
-        }
-        if (cur) out.push(cur);
-        return out;
+    function _nextLimit(chars, durMs, wallMs) {
+        if (!(chars > 0) || !(durMs > 0) || !(wallMs > 0)) return MAX_CHARS;
+        if (wallMs / durMs >= 0.9) return MAX_CHARS;   // 追不上实时：块开大（少起进程），停顿不可避免
+        var f = durMs / wallMs * 0.9;                  // 0.9 = 吸拖调度/网络抖动
+        return Math.max(MIN_CHARS, Math.min(MAX_CHARS, Math.round(chars * f)));
     }
 
     // ── 按钮 ──
@@ -300,7 +282,9 @@
                     if (prep && prep.code === 'unsupported_lang') return { ok: false, code: 'unsupported_lang', lang: prep.lang };
                     return { ok: false, code: 'prepare_failed', detail: prep && prep.error };
                 }
-                return await br.tts.synth({ text: text, lang: hint, speed: S.speed });
+                var r2 = await br.tts.synth({ text: text, lang: hint, speed: S.speed });
+                if (r2 && r2.ok) r2._dl = true;   // 含下载的墙钟不代表合成速度，不据此调速
+                return r2;
             } finally {
                 if (btn) btn.classList.remove('sp-load');
                 S.loadBtn = null;
@@ -316,30 +300,46 @@
         no_bridge: '\u5f53\u524d\u73af\u5883\u4e0d\u652f\u6301\u6717\u8bfb',
     };
 
+    // 合成一块 + 记墙钟（合成速度是分块大小的依据）
+    function _timedSynth(chunk, btn) {
+        var t0 = Date.now();
+        return Promise.resolve()
+            .then(function () { return _synthChunk(chunk, btn); })
+            .then(function (r) { return { res: r, wall: Date.now() - t0 }; },
+                function (e) { return { res: { ok: false, code: 'exception', error: String((e && e.message) || e) }, wall: Date.now() - t0 }; });
+    }
+
     // ── 主流程 ──
     async function _run(tok) {
-        while (tok === S.token && S.idx < S.chunks.length) {
-            var i = S.idx;
-            var chunk = S.chunks[i];
-            var btn = _btnOf(S.el);
-            var res;
-            try {
-                res = (S.prefetch && S.prefetch.i === i) ? await S.prefetch.p : await _synthChunk(chunk, btn);
-            } catch (e) {
-                res = { ok: false, code: 'exception', error: String((e && e.message) || e) };
+        while (tok === S.token) {
+            var chunk, rest, out;
+            if (S.prefetch) {
+                var pf = S.prefetch;
+                S.prefetch = null;
+                chunk = pf.chunk;
+                rest = pf.rest;
+                out = await pf.p;
+            } else {
+                var tk = _takeChunk(S.rest, S.limit);
+                if (!tk) break;
+                chunk = tk.chunk;
+                rest = tk.rest;
+                out = await _timedSynth(chunk, _btnOf(S.el));
             }
             if (tok !== S.token) return;
+            var res = out && out.res;
             if (!res || !res.ok) {
                 _fail(_ERR_TEXT[res && res.code] || ('\u6717\u8bfb\u5931\u8d25\uff1a' + ((res && (res.error || res.code)) || 'unknown')));
                 return;
             }
-            S.idx = i + 1;
-            if (S.idx < S.chunks.length) {
-                var ni = S.idx;
-                S.prefetch = { i: ni, p: _synthChunk(S.chunks[ni], btn) };
-                try { S.prefetch.p.catch(function () { }); } catch (_) { }
-            } else {
-                S.prefetch = null;
+            S.rest = rest || '';
+            if (S.rest && !res._dl) S.limit = _nextLimit(chunk.length, res.durMs, out.wall);
+            if (S.rest) {
+                var nx = _takeChunk(S.rest, S.limit);
+                if (nx && nx.chunk) {
+                    S.prefetch = { chunk: nx.chunk, rest: nx.rest, p: _timedSynth(nx.chunk, _btnOf(S.el)) };
+                    try { S.prefetch.p.catch(function () { }); } catch (_) { }
+                }
             }
             var seq = ++S.seq;
             var wait = new Promise(function (resolve) {
@@ -376,12 +376,11 @@
 
     function _start(el, text) {
         _bind();
-        var chunks = _chunks(text);
-        if (!chunks.length) return;
+        if (!String(text || '').trim()) return;
         S.token++;
         S.el = el;
-        S.chunks = chunks;
-        S.idx = 0;
+        S.rest = String(text);
+        S.limit = FIRST_MAX;
         S.prefetch = null;
         S.waiters = {};
         _markOn(el, true);
@@ -393,7 +392,7 @@
         var el = S.el;
         S.token++;
         S.el = null;
-        S.chunks = [];
+        S.rest = '';
         S.prefetch = null;
         S.waiters = {};
         if (el) _markOn(el, false);
@@ -405,7 +404,7 @@
         var el = S.el;
         S.token++;
         S.el = null;
-        S.chunks = [];
+        S.rest = '';
         S.prefetch = null;
         S.waiters = {};
         if (el) _markOn(el, false);
@@ -417,7 +416,7 @@
         var el = S.el;
         S.token++;
         S.el = null;
-        S.chunks = [];
+        S.rest = '';
         S.prefetch = null;
         S.waiters = {};
         _markOn(el, false);
@@ -455,7 +454,8 @@
         toggle: function (el) { var b = _btnOf(el); if (b) _onClick(b); },
         stop: _stop,
         speed: function (v) { if (v === undefined) return S.speed; _setSpeed(v); },
-        _chunks: _chunks,
+        _takeChunk: _takeChunk,
+        _nextLimit: _nextLimit,
         _uiLang: _uiLang,
     };
 })();

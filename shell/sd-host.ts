@@ -8,13 +8,17 @@
 //   qqqideDoc.info()         → {winId, id, sha, kind}（sid 不暴露：只活在主窗 / 壳层）
 //   qqqideDoc.cap(op, args)  → 通用能力桥（白名单见下；关窗也是 cap('close')）
 //
-// 能力桥 ops（一次做全，之后客户端不再为「新需求」发版）：
+// 能力桥 ops（逐 op 白名单；之后客户端不再为「新需求」发版）：
 //   api         {op,data} → 主窗转发 POST /api/qqqide/sd/act（登录态只在主窗；本窗永远拿不到 token）
 //   pick        {accept?} → 原生选文件 → 字节交主窗上传 /api/qqqide/sd/upload → {id,name,size,mime,sha256}
 //   host        {act}     → 主窗动作（slot / notice / card / tier / dline / z / byok / url / toast / copy / login / cmds）
 //   cam         {video?,audio?} → 本窗用户点头一次后，本窗的 media 权限请求（getUserMedia）才放行；关窗即失效
-//   clip.read（需窗口聚焦 + 每次用户确认）· clip.write · notify · url ·
-//   store.get · store.set（按文档 rev 分桶，16KB）· win.{title,size,close,focus,top} · close
+//   clip.write · notify · url · store.get · store.set（按文档 rev 分桶，16KB）·
+//   win.{title,size,close,focus,top} · close
+//
+// 采集类需求（表单 / 验证码 / 上传）不走这扇窗：它们在 qd 主窗卡片里（父层表单原语，值只在主窗内存）。
+// 这扇窗只承载「需要自己跑脚本」的交互（小游戏 / 任意签名文档 / 投放面）。
+// clip.read 已删：文档窗不再能主动取走主窗原生数据（密码 / 验证码在剪贴板里）。
 //
 // 永恒约束：sandbox:true · contextIsolation · nodeIntegration:false · webSecurity:true ·
 //   内存 session（partition=qqqide-doc，关窗即毁）· 零网络（CSP default-src 'none'）·
@@ -261,20 +265,7 @@ async function _cap(s: SdWin, op: string, args: any): Promise<any> {
                 return { ok: true };
             } catch { return { ok: false, error: 'cam failed' }; }
         }
-        case 'clip.read': {
-            // 剪贴板里可能是密码 / 验证码：只允许用户正看着的这扇窗读，且每次都要用户点头
-            try {
-                if (!s.win.isFocused()) { return { ok: false, error: '窗口未聚焦' }; }
-                const r = await dialog.showMessageBox(s.win, {
-                    type: 'question', buttons: ['允许', '取消'], defaultId: 1, cancelId: 1, noLink: true,
-                    title: 'qd (qqqide)',
-                    message: '此文档要读取剪贴板',
-                    detail: '文档 ' + s.id + ' 申请读取系统剪贴板内容。',
-                });
-                if (!r || r.response !== 0) { return { ok: false, canceled: true }; }
-                return { ok: true, text: clipboard.readText() };
-            } catch { return { ok: false, error: 'clip failed' }; }
-        }
+        // 采集类输入已在主窗卡片（父层表单原语），文档窗不需要读剪贴板 → clip.read 已删（不往外递原生数据）
         case 'clip.write': clipboard.writeText(String(a.text || '')); return { ok: true };
         case 'notify': {
             try {

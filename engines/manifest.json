@@ -216,42 +216,90 @@
       "srcs": {
         "win32-x64": [
           {
+            "url": "https://dlcn.gh555.com/components/yt-dlp/2026.07.04/yt-dlp.exe",
+            "kind": "binary",
+            "sha256": "52fe3c26dcf71fbdc85b528589020bb0b8e383155cfa81b64dd447bbe35e24b8"
+          },
+          {
+            "url": "https://dl.gh555.com/components/yt-dlp/2026.07.04/yt-dlp.exe",
+            "kind": "binary",
+            "sha256": "52fe3c26dcf71fbdc85b528589020bb0b8e383155cfa81b64dd447bbe35e24b8"
+          },
+          {
             "url": "https://cdn.gh555.com/components/yt-dlp/2026.07.04/yt-dlp.exe",
-            "kind": "binary"
+            "kind": "binary",
+            "sha256": "52fe3c26dcf71fbdc85b528589020bb0b8e383155cfa81b64dd447bbe35e24b8"
           },
           {
             "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.07.04/yt-dlp.exe",
-            "kind": "binary"
+            "kind": "binary",
+            "sha256": "52fe3c26dcf71fbdc85b528589020bb0b8e383155cfa81b64dd447bbe35e24b8"
           }
         ],
         "linux-x64": [
           {
+            "url": "https://dlcn.gh555.com/components/yt-dlp/2026.07.04/yt-dlp_linux",
+            "kind": "binary",
+            "sha256": "6bbb3d314cde4febe36e5fa1d55462e29c974f63444e707871834f6d8cc210ae"
+          },
+          {
+            "url": "https://dl.gh555.com/components/yt-dlp/2026.07.04/yt-dlp_linux",
+            "kind": "binary",
+            "sha256": "6bbb3d314cde4febe36e5fa1d55462e29c974f63444e707871834f6d8cc210ae"
+          },
+          {
             "url": "https://cdn.gh555.com/components/yt-dlp/2026.07.04/yt-dlp_linux",
-            "kind": "binary"
+            "kind": "binary",
+            "sha256": "6bbb3d314cde4febe36e5fa1d55462e29c974f63444e707871834f6d8cc210ae"
           },
           {
             "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.07.04/yt-dlp_linux",
-            "kind": "binary"
+            "kind": "binary",
+            "sha256": "6bbb3d314cde4febe36e5fa1d55462e29c974f63444e707871834f6d8cc210ae"
           }
         ],
         "darwin-arm64": [
           {
+            "url": "https://dlcn.gh555.com/components/yt-dlp/2026.07.04/yt-dlp_macos",
+            "kind": "binary",
+            "sha256": "498bd0dae17855c599d371d68ec5bafc439a9d8640e838be25c765a9792f261b"
+          },
+          {
+            "url": "https://dl.gh555.com/components/yt-dlp/2026.07.04/yt-dlp_macos",
+            "kind": "binary",
+            "sha256": "498bd0dae17855c599d371d68ec5bafc439a9d8640e838be25c765a9792f261b"
+          },
+          {
             "url": "https://cdn.gh555.com/components/yt-dlp/2026.07.04/yt-dlp_macos",
-            "kind": "binary"
+            "kind": "binary",
+            "sha256": "498bd0dae17855c599d371d68ec5bafc439a9d8640e838be25c765a9792f261b"
           },
           {
             "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.07.04/yt-dlp_macos",
-            "kind": "binary"
+            "kind": "binary",
+            "sha256": "498bd0dae17855c599d371d68ec5bafc439a9d8640e838be25c765a9792f261b"
           }
         ],
         "darwin-x64": [
           {
+            "url": "https://dlcn.gh555.com/components/yt-dlp/2026.07.04/yt-dlp_macos",
+            "kind": "binary",
+            "sha256": "498bd0dae17855c599d371d68ec5bafc439a9d8640e838be25c765a9792f261b"
+          },
+          {
+            "url": "https://dl.gh555.com/components/yt-dlp/2026.07.04/yt-dlp_macos",
+            "kind": "binary",
+            "sha256": "498bd0dae17855c599d371d68ec5bafc439a9d8640e838be25c765a9792f261b"
+          },
+          {
             "url": "https://cdn.gh555.com/components/yt-dlp/2026.07.04/yt-dlp_macos",
-            "kind": "binary"
+            "kind": "binary",
+            "sha256": "498bd0dae17855c599d371d68ec5bafc439a9d8640e838be25c765a9792f261b"
           },
           {
             "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.07.04/yt-dlp_macos",
-            "kind": "binary"
+            "kind": "binary",
+            "sha256": "498bd0dae17855c599d371d68ec5bafc439a9d8640e838be25c765a9792f261b"
           }
         ]
       }
@@ -259,7 +307,7 @@
     "quickjs": {
       "bundled": false,
       "bg_download": true,
-      "_note": "QuickJS (qjs) — yt-dlp EJS (YouTube) JS 挑战运行时；自编译（mingw64 全静态、_WIN32_WINNT=0x0601 面向 Win7；依赖 KERNEL32+UCRT api-set，绿色包 vc_runtime 已 app-local 覆盖）。更新 = tools/build-quickjs 重编 → 传 CDN → bump version（与官方 quickjs release 对齐）。",
+      "_note": "QuickJS (qjs) — yt-dlp EJS (YouTube) JS 挑战运行时；自编译（mingw64 全静态、_WIN32_WINNT=0x0601 面向 Win7；依赖 KERNEL32+UCRT api-set，绿色包 vc_runtime 已 app-local 覆盖）。更新 = tools/build-quickjs 重编 → 传 R2 components/quickjs/{ver}/quickjs-win32-x64.zip → bump version（与官方 quickjs release 对齐）。源顺序同 yt-dlp：dlcn（¥0 自建）→ dl（¥0 R2 域）→ cdn（付费，最后兜底）。",
       "install_to": "quickjs",
       "bin_win": "qjs.exe",
       "bin_unix": "qjs",
@@ -271,8 +319,19 @@
       "srcs": {
         "win32-x64": [
           {
+            "url": "https://dlcn.gh555.com/components/quickjs/2026.06.04/quickjs-win32-x64.zip",
+            "kind": "zip",
+            "sha256": "4ae5e5c68fb94d29d44c407e8cd953d73a25e40541aa5e5bd54a6261b55ee6b5"
+          },
+          {
+            "url": "https://dl.gh555.com/components/quickjs/2026.06.04/quickjs-win32-x64.zip",
+            "kind": "zip",
+            "sha256": "4ae5e5c68fb94d29d44c407e8cd953d73a25e40541aa5e5bd54a6261b55ee6b5"
+          },
+          {
             "url": "https://cdn.gh555.com/components/quickjs/2026.06.04/quickjs-win32-x64.zip",
-            "kind": "zip"
+            "kind": "zip",
+            "sha256": "4ae5e5c68fb94d29d44c407e8cd953d73a25e40541aa5e5bd54a6261b55ee6b5"
           }
         ]
       },

@@ -360,7 +360,8 @@ function _latinSets(): Record<string, Set<string>> {
 
 export function detectLatinLang(text: string, hint?: string): string {
     const sets = _latinSets();
-    const words = String(text || '').toLowerCase().match(/[\p{L}']+/gu) || [];
+    // 单字母不算命中：pt/it 的 e、es 的 y、fr 的 à 这类噪声会把「Xeon E5」「A 股」直接判成外语
+    const words = (String(text || '').toLowerCase().match(/[\p{L}']+/gu) || []).filter(w => w.length >= 2);
     const h = _normLang(hint || '');
     const hintOk = !!h && Object.prototype.hasOwnProperty.call(sets, h);
     if (!words.length) return hintOk ? h : 'en';
@@ -633,9 +634,21 @@ export function mergeWavs(paths: string[], out: string, gapMs = 120): boolean {
 // 空闲看门狗：建连/下数据任一阶段超过 IDLE_MS 无进展即断掉重试
 const IDLE_MS = 45000;
 
-// 模型实测速度闸：rtf = 合成墙钟 / 音频时长（含模型加载，短句偏保守）。
-// > 1 = 比实时还慢（长文会卡顿）；本机实测：kokoro ≈ 2.4 · supertonic ≈ 0.76 · piper ≈ 0.2 · espeak ≈ 0.05
-const RTF_MAX = 1.0;
+// 速度闸：rtf = 合成墙钟 / 音频时长（含模型加载）。基准文本只有 ~10s 音频，进程启动（~4s）被整段摊进来，
+// 长块（≤240 字 ≈ 40s 音频）的实际 rtf 明显低于闸值 → 闸放 1.5：略慢于实时的机器也用上好声音（代价是块间会有停顿）。
+// 本机（16 核 / 4 线程）基准实测：kokoro(zh) 2.22 · kokoro(en) 2.39 · piper-zh 0.71 · piper-en 0.49 · supertonic(en) 0.48 · espeak 0.05
+export const RTF_MAX = 1.5;
+const BENCH_ZH = '你好，这是一次朗读速度测试，用来测量模型在普通电脑上的合成速度。我们再来一句长一点的文本，让测量更准确一些。';
+const BENCH_EN = 'This is a short speech speed test for this voice model. We add one more sentence so the measurement is more accurate.';
+
+// 后台下载前的速度预测系数：目标模型 rtf ≈ 当前在用模型的基准 rtf × 系数（同文本 / 同线程标定）。
+//   kokoro ← piper-zh 3.14（2.216/0.706）· kokoro ← piper-en 4.91（2.393/0.487）· kokoro ← supertonic 5.00（2.393/0.479）
+// 0 = 不预测（直接放行）：只有 kokoro 慢到值得预测，supertonic ≈ piper 同级（普通机器都过闸）。
+export function speedFactor(targetKind: string, srcKind: string, lang: string): number {
+    if (targetKind !== 'kokoro' || srcKind === 'espeak' || srcKind === 'kokoro') return 0;
+    if (lang === 'zh') return srcKind === 'vits' ? 3.14 : 0;
+    return srcKind === 'supertonic' ? 5.0 : 4.91;
+}
 
 // 下载走 Electron net（Chromium 网络栈）：认系统代理（Node https.get 直连 = ETIMEDOUT）
 // 断点续传：目标文件已存在则发 Range，206 追加 / 200 重写
@@ -842,6 +855,7 @@ export class TtsService {
     private _rtfLoaded = false;
     private _benchQueued = new Set<string>();
     private _bgQueued = new Set<string>();
+    private _bgSkip = new Set<string>();
     private _bgFailAt = new Map<string, number>();
     private _bgChain: Promise<void> = Promise.resolve();
 
@@ -947,7 +961,12 @@ export class TtsService {
         this._loadRtf();
         const v = wallMs / audioMs;
         const old = this._rtf.get(id);
-        this._rtf.set(id, old === undefined ? v : (old * 0.6 + v * 0.4));
+        this._setRtf(id, old === undefined ? v : (old * 0.6 + v * 0.4));
+    }
+
+    private _setRtf(id: string, v: number): void {
+        this._loadRtf();
+        this._rtf.set(id, v);
         try {
             const o: any = {};
             for (const [k, val] of this._rtf) o[k] = Math.round(val * 100) / 100;
@@ -969,9 +988,7 @@ export class TtsService {
 
     private async _benchModel(m: ModelDef): Promise<void> {
         if (this._rtf.has(m.id) || !this._isReady(m) || !this.engineReady()) return;
-        const text = m.kind === 'kokoro'
-            ? '你好，这是一次朗读速度测试，用来测量模型在普通电脑上的合成速度。我们再来一句长一点的文本，让测量更准确一些。'
-            : 'This is a short speech speed test for this voice model. We add one more sentence so the measurement is more accurate.';
+        const text = m.kind === 'kokoro' ? BENCH_ZH : BENCH_EN;
         const callLang = m.kind === 'kokoro' ? '' : (m.langs.indexOf('en') >= 0 ? 'en' : (m.langs[0] || 'en'));
         const cores = (os.cpus() || []).length || 2;
         const t0 = Date.now();
@@ -1213,27 +1230,23 @@ export class TtsService {
         return { ok: true, wav: out, voice: 'espeak' };
     }
 
-    // 静默升级：本语种还有更好的模型没装 → 后台排队下（vits 小台阶 → 顶层）
+    // 静默升级：本语种还有更好的模型没装 → 后台排队下（先做速度预测：本机跑不动的模型不下，避免白下 176MB）
     private _bgUpgrade(lang: string): void {
         const cands = this._candidates(lang);
         if (!cands.length) return;
-        const top = cands[0];
-        if (this._isReady(top)) return;
         const cur = this._pickInstalled(lang);
         const curTier = cur ? cur.tier : 99;
-        const want: ModelDef[] = [];
-        for (const m of cands) {
-            if (m.kind === 'vits' && m.tier < curTier) want.push(m);
-        }
-        if (want.indexOf(top) < 0) want.push(top);
+        const want = cands.filter(m => m.tier < curTier);
         const now = Date.now();
         for (const m of want) {
-            if (this._isReady(m) || this._bgQueued.has(m.id)) continue;
+            if (this._isReady(m) || this._bgQueued.has(m.id) || this._bgSkip.has(m.id)) continue;
             if (now - (this._bgFailAt.get(m.id) || 0) < 10 * 60 * 1000) continue;
             this._bgQueued.add(m.id);
             this._bgChain = this._bgChain.then(async () => {
                 try {
-                    if (!this._isReady(m)) await this._ensureModel(m, true);
+                    if (this._isReady(m)) return;
+                    if (!(await this._passesForecast(m, lang))) { this._bgSkip.add(m.id); return; }
+                    await this._ensureModel(m, true);
                     this._benchIfNeeded(m);
                 } catch {
                     this._bgFailAt.set(m.id, Date.now());
@@ -1242,6 +1255,35 @@ export class TtsService {
                 }
             });
         }
+    }
+
+    // 速度预测：目标模型在本机过得了速度闸吗？过不了就别在后台默默下它。
+    private async _passesForecast(target: ModelDef, lang: string): Promise<boolean> {
+        const src = this._pickInstalled(lang);
+        const f = src ? speedFactor(target.kind, src.kind, lang) : 0;
+        if (!f) return true;
+        const b = await this._benchOf(src as ModelDef, lang);
+        if (b === undefined) return false;
+        return b * f <= RTF_MAX;
+    }
+
+    // 当前在用模型在同一基准文本上的实测 rtf（存 rtf.json 的 bench:<id>:<lang>，一次就够）
+    private async _benchOf(m: ModelDef, lang: string): Promise<number | undefined> {
+        this._loadRtf();
+        const key = 'bench:' + m.id + ':' + lang;
+        const hit = this._rtf.get(key);
+        if (hit !== undefined) return hit;
+        if (!this._isReady(m) || (m.kind !== 'espeak' && !this.engineReady())) return undefined;
+        const cores = (os.cpus() || []).length || 2;
+        const t0 = Date.now();
+        const r = await this._synthGroup(m, this._callLang(m, lang), lang === 'zh' ? BENCH_ZH : BENCH_EN, 1, Math.max(1, Math.min(4, cores - 1)));
+        if (!r || !r.ok || !r.wav) return undefined;
+        const dur = _wavDurationMs(r.wav);
+        _rmrf(r.wav);
+        if (!(dur > 0)) return undefined;
+        const v = (Date.now() - t0) / dur;
+        this._setRtf(key, v);
+        return v;
     }
 
     // ── 下载 / 解包 / 安装 ──

@@ -50,6 +50,9 @@ test('langRuns: 拉丁语种靠停用词判（法/德/西），判不出回落 h
     assert.strictEqual(tts.detectLatinLang('El gato está en la casa'), 'es');
     assert.strictEqual(tts.detectLatinLang('The cat is on the mat'), 'en');
     assert.strictEqual(tts.detectLatinLang('qqqide', 'zh'), 'en');
+    // 单字母不当停用词（pt «e»）——否则「Xeon E5」会落到葡语声音
+    assert.strictEqual(tts.detectLatinLang('Xeon E5', 'zh'), 'en');
+    assert.strictEqual(tts.detectLatinLang('A 100', 'zh'), 'en');
     assert.strictEqual(tts.detectLatinLang('bonjour à tous', 'fr'), 'fr');
     const seg = tts.langRuns('Der Hund ist nicht da.');
     assert.deepStrictEqual(seg.map((s) => s.lang), ['de']);
@@ -126,4 +129,22 @@ test('readWav / writeWav16 往返 + mergeWavs 异采样率拼接（段间 120ms 
         for (const f of fs.readdirSync(dir)) { try { fs.unlinkSync(path.join(dir, f)); } catch (_) { } }
         try { fs.rmdirSync(dir); } catch (_) { }
     }
+});
+
+test('speedFactor: 后台下载前的速度预测（只有 kokoro 需预测，按在用模型的基准 rtf 折算）', () => {
+    // kokoro ← piper-zh 3.14 · piper-en 4.91 · supertonic 5.0
+    assert.strictEqual(tts.speedFactor('kokoro', 'vits', 'zh'), 3.14);
+    assert.strictEqual(tts.speedFactor('kokoro', 'vits', 'en'), 4.91);
+    assert.strictEqual(tts.speedFactor('kokoro', 'supertonic', 'en'), 5.0);
+    // 不预测（直接放行）：supertonic 目标 / espeak 源
+    assert.strictEqual(tts.speedFactor('supertonic', 'vits', 'en'), 0);
+    assert.strictEqual(tts.speedFactor('kokoro', 'espeak', 'zh'), 0);
+    // 闸值 = 1.5（2027-01-02 从 1.0 放宽：基准文本只 ~10s 音频，启动开销把 rtf 拉高，长块实际比闸值快）
+    assert.strictEqual(tts.RTF_MAX, 1.5);
+    // 本机（piper-zh 基准 0.706）→ 预测 kokoro 2.22 > 1.5 → 仍不下 176MB
+    assert.ok(0.706 * tts.speedFactor('kokoro', 'vits', 'zh') > tts.RTF_MAX);
+    // 基准 0.45 的机器（kokoro ≈ 1.41 ≤ 1.5）→ 允许下载，装完再由速度闸实测复核
+    assert.ok(0.45 * tts.speedFactor('kokoro', 'vits', 'zh') <= tts.RTF_MAX);
+    // 快 3 倍的机器（基准 0.24）→ 预测 0.75 ≤ 1.5 → 允许下载
+    assert.ok(0.24 * tts.speedFactor('kokoro', 'vits', 'zh') <= tts.RTF_MAX);
 });

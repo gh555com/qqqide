@@ -53,6 +53,7 @@ function bootActivityStrip(boot) {
   var _overlay = null;      // 卡片单例
   var _modal = null;
   var _acts = [];           // 当前卡片动作表（data-act 下标）
+  var _fields = {};         // 当前卡片的表单字段（id → {get, req, pat, msg, node}）值只在主窗内存
   var _tipEl = null;
   var _fw = null;           // {in:bool, at:ms} 免费时段状态（服务器下发，本地只推边界）
   var _fwPrev = null;       // 上一帧状态（跨边沿进窗口 = 木鱼报喜）
@@ -347,6 +348,7 @@ function bootActivityStrip(boot) {
   function paintCard(card, slot) {
     if (!_modal || !card) return;
     _acts = [];
+    _fields = {};            // 换卡 = 换表单：上一张卡的值一律丢弃（不落盘、不留内存）
     var tint = card.tint || (slot && slot.tint) || 'green';
     _modal.setAttribute('data-tint', tint);
     var w = Math.max(320, Math.min(_promo ? 1400 : 720, card.w || 560));
@@ -427,6 +429,237 @@ function bootActivityStrip(boot) {
     _acts.push(act);
     el.setAttribute('data-act', String(_acts.length - 1));
     if (act.k === 'api' || act.k === 'url' || act.k === 'login') el.classList.add('qqq-act-act');
+    return el;
+  }
+
+  // ── 卡片表单原语（父层采集）──
+  // 值只在主窗内存（换卡 / 关卡片即丢弃，不落盘）；校验规则（req / pat）由服务端随字段下发，
+  // 真正判定永远在服务端 op；提交时 {k:'sdact', collect:[id…]} 才把值带过去。
+  function fieldText(v) {
+    if (v === null || v === undefined) return '';
+    return (typeof v === 'object') ? pick(v) : String(v);
+  }
+
+  function registerField(b, node, get) {
+    if (!b || !b.id) return;
+    _fields[String(b.id)] = {
+      get: get, node: node, req: !!b.req,
+      pat: (b.pat && String(b.pat).length <= 120) ? String(b.pat) : '',
+      msg: b.msg || '', secret: !!b.secret
+    };
+  }
+
+  function collectFields(ids) {
+    var out = {};
+    for (var i = 0; i < ids.length; i++) {
+      var id = String(ids[i]);
+      if (_fields[id]) out[id] = _fields[id].get();
+    }
+    return out;
+  }
+
+  // 只执行服务端给的规则（req / pat）：不通过就聚焦该字段 + 上屏服务端文案，不提交
+  function validateFields(ids) {
+    for (var i = 0; i < ids.length; i++) {
+      var f = _fields[String(ids[i])];
+      if (!f) continue;
+      var v = f.get();
+      var s = (v === null || v === undefined) ? '' : ((v instanceof Array) ? v.join(',') : String(v)).trim();
+      var bad = false;
+      if (f.req && !s) bad = true;
+      else if (s && f.pat) { try { bad = !(new RegExp(f.pat)).test(s); } catch (e) { bad = false; } }
+      if (!bad) continue;
+      toast(pick(f.msg) || '请填写必填项', 'error');
+      try { if (f.node && f.node.focus) f.node.focus(); } catch (e2) { }
+      return false;
+    }
+    return true;
+  }
+
+  function fieldLabel(el, label) {
+    if (!label) return;
+    var lb = document.createElement('span');
+    lb.className = 'qqq-act-flabel';
+    lb.textContent = pick(label);
+    el.appendChild(lb);
+  }
+
+  function fieldIn(b) {
+    var el = document.createElement('label');
+    el.className = 'qqq-act-field';
+    fieldLabel(el, b.label);
+    var box = document.createElement('span');
+    box.className = 'qqq-act-ibox';
+    if (b.pre) {
+      var pre = document.createElement('span');
+      pre.className = 'qqq-act-iaffix';
+      pre.textContent = pick(b.pre);
+      box.appendChild(pre);
+    }
+    var inp = document.createElement('input');
+    inp.className = 'qqq-act-in';
+    var kd = String(b.kind || 'text');
+    inp.type = kd === 'pass' ? 'password' : (kd === 'num' ? 'number' : (kd === 'tel' ? 'tel' : (kd === 'mail' ? 'email' : 'text')));
+    if (kd === 'code') { inp.inputMode = 'numeric'; inp.autocomplete = 'one-time-code'; }
+    else if (kd === 'pass' || b.secret) inp.autocomplete = 'off';
+    if (b.secret) inp.spellcheck = false;
+    if (b.max) inp.maxLength = Math.max(1, Math.min(4096, b.max | 0));
+    if (b.ph) inp.placeholder = pick(b.ph);
+    var iv = fieldText(b.v);
+    if (iv) inp.value = iv;
+    box.appendChild(inp);
+    if (b.suf) {
+      var suf = document.createElement('span');
+      suf.className = 'qqq-act-iaffix';
+      suf.textContent = pick(b.suf);
+      box.appendChild(suf);
+    }
+    el.appendChild(box);
+    registerField(b, inp, function () { return inp.value; });
+    return el;
+  }
+
+  function fieldArea(b) {
+    var el = document.createElement('label');
+    el.className = 'qqq-act-field';
+    fieldLabel(el, b.label);
+    var ta = document.createElement('textarea');
+    ta.className = 'qqq-act-area';
+    ta.rows = Math.max(2, Math.min(10, b.rows || 3));
+    if (b.max) ta.maxLength = Math.max(1, Math.min(4096, b.max | 0));
+    if (b.ph) ta.placeholder = pick(b.ph);
+    var tv = fieldText(b.v);
+    if (tv) ta.value = tv;
+    el.appendChild(ta);
+    registerField(b, ta, function () { return ta.value; });
+    return el;
+  }
+
+  function pickAccept(a) {
+    if (!a) return '';
+    if (typeof a === 'string') return a;
+    var out = [];
+    for (var i = 0; i < a.length; i++) out.push('.' + String(a[i]).replace(/^\./, ''));
+    return out.join(',');
+  }
+
+  function fieldPick(b) {
+    var el = document.createElement('div');
+    el.className = 'qqq-act-pick';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'qqq-act-mini';
+    btn.textContent = pick(b.label) || '选择文件';
+    var file = document.createElement('input');
+    file.type = 'file';
+    file.style.display = 'none';
+    file.accept = pickAccept(b.accept);
+    var name = document.createElement('span');
+    name.className = 'qqq-act-pick-name';
+    var upId = '';
+    var maxB = (typeof b.max === 'number' && b.max > 0) ? b.max : (8 << 20);
+    btn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (!btn.disabled) file.click();
+    });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      if (f.size > maxB) { toast('文件过大', 'error'); file.value = ''; return; }
+      btn.disabled = true;
+      name.textContent = '上传中…';
+      var fd = new FormData();
+      fd.append('file', f, f.name || 'file');
+      apiFetch('/qqqide/sd/upload', { method: 'POST', body: fd }).then(function (r) {
+        return r ? r.json().catch(function () { return null; }) : null;
+      }).then(function (j) {
+        btn.disabled = false;
+        if (!j || !j.ok) { upId = ''; name.textContent = ''; toast((j && j.error) || '上传失败', 'error'); return; }
+        upId = String(j.id || '');
+        name.textContent = String(j.name || f.name || '');
+      }).catch(function () {
+        btn.disabled = false; name.textContent = ''; toast('上传失败', 'error');
+      });
+    });
+    el.appendChild(btn);
+    el.appendChild(name);
+    el.appendChild(file);
+    registerField(b, btn, function () { return upId; });
+    return el;
+  }
+
+  function fieldChoice(b) {
+    var el = document.createElement('div');
+    el.className = 'qqq-act-field';
+    fieldLabel(el, b.label);
+    var box = document.createElement('div');
+    box.className = 'qqq-act-choice';
+    var many = b.mode === 'many';
+    var inputs = [];
+    var items = b.items || [];
+    for (var i = 0; i < items.length; i++) {
+      (function (it) {
+        var lb = document.createElement('label');
+        var inp = document.createElement('input');
+        inp.type = many ? 'checkbox' : 'radio';
+        inp.name = 'qqq-ch-' + String(b.id || 'x');
+        inp.value = String(it.v === undefined ? '' : it.v);
+        if (it.on) inp.checked = true;
+        lb.appendChild(inp);
+        var tx = document.createElement('span');
+        tx.textContent = pick(it.l, inp.value);
+        lb.appendChild(tx);
+        box.appendChild(lb);
+        inputs.push(inp);
+      })(items[i]);
+    }
+    el.appendChild(box);
+    registerField(b, el, function () {
+      var out = [];
+      for (var k = 0; k < inputs.length; k++) {
+        if (!inputs[k].checked) continue;
+        if (!many) return inputs[k].value;
+        out.push(inputs[k].value);
+      }
+      return many ? out : '';
+    });
+    return el;
+  }
+
+  function fieldSwitch(b) {
+    var el = document.createElement('label');
+    el.className = 'qqq-act-choice qqq-act-switch';
+    var inp = document.createElement('input');
+    inp.type = 'checkbox';
+    inp.checked = !!b.on;
+    el.appendChild(inp);
+    var tx = document.createElement('span');
+    tx.textContent = pick(b.label);
+    el.appendChild(tx);
+    registerField(b, inp, function () { return !!inp.checked; });
+    return el;
+  }
+
+  function fieldRange(b) {
+    var el = document.createElement('label');
+    el.className = 'qqq-act-field';
+    fieldLabel(el, b.label);
+    var box = document.createElement('span');
+    box.className = 'qqq-act-range';
+    var inp = document.createElement('input');
+    inp.type = 'range';
+    inp.min = String(typeof b.min === 'number' ? b.min : 0);
+    inp.max = String(typeof b.max === 'number' ? b.max : 100);
+    inp.step = String(typeof b.step === 'number' ? b.step : 1);
+    inp.value = String(typeof b.v === 'number' ? b.v : Number(inp.min));
+    var show = document.createElement('span');
+    show.className = 'qqq-act-rv';
+    show.textContent = inp.value;
+    inp.addEventListener('input', function () { show.textContent = inp.value; });
+    box.appendChild(inp);
+    box.appendChild(show);
+    el.appendChild(box);
+    registerField(b, inp, function () { return Number(inp.value); });
     return el;
   }
 
@@ -613,6 +846,12 @@ function bootActivityStrip(boot) {
           })(ts[t2]);
         }
         return el;
+      case 'in': return fieldIn(b);
+      case 'area': return fieldArea(b);
+      case 'pick': return fieldPick(b);
+      case 'choice': return fieldChoice(b);
+      case 'switch': return fieldSwitch(b);
+      case 'range': return fieldRange(b);
       case 'media':
         // 媒体块（mp4 / mp3 / gif / png…）：壳层下载 + sha256 校验 + 缓存 → qqqide-ad://media/<sha>
         el = document.createElement('div');
@@ -651,10 +890,20 @@ function bootActivityStrip(boot) {
     if (!act) return;
     if (act.k === 'ad') { runAd(act, el); return; }
     if (act.k === 'sdact') {
-      // 卡片型 SD 会话（主窗卡片：年龄申报这类闸门）：本卡片的按钮 → 服务端 /sd/act
+      // 卡片型 SD 会话（主窗卡片：闸门 / 表单）：本卡片的按钮 → 服务端 /sd/act
       var sdq = window.qqqSd || null;
       if (!sdq || typeof sdq.cardAct !== 'function') { toast('当前版本不支持此交互', 'error'); return; }
-      sdq.cardAct(act, el);
+      var payload = {};
+      if (act.data && typeof act.data === 'object') {
+        for (var pk in act.data) { if (Object.prototype.hasOwnProperty.call(act.data, pk)) payload[pk] = act.data[pk]; }
+      }
+      // collect：把本卡片表单字段的当前值一并带上（值只在主窗内存，随这次按钮提交走）
+      if (act.collect && act.collect.length) {
+        if (!validateFields(act.collect)) return;
+        var cv = collectFields(act.collect);
+        for (var ck in cv) { if (Object.prototype.hasOwnProperty.call(cv, ck)) payload[ck] = cv[ck]; }
+      }
+      sdq.cardAct({ op: act.op, data: payload, pend: act.pend }, el);
       return;
     }
     if (act.k === 'sd') {

@@ -11,7 +11,6 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 const { JSDOM } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -60,9 +59,10 @@ function boot(opts) {
     const u = String(url);
     h.calls.push({ url: u, init: init || {} });
     if (/\/qqqide\/sd\/start/.test(u)) {
+      // 独立沙箱窗会话（kind=doc）：卡片型 kind 没有文档，这条只是文档窗的通用形状
       return Promise.resolve(mkResponse({
-        ok: true, sid: 'sid1', kind: 'age', ttl: 900,
-        doc: { url: 'https://www.gh555.com/static/qqqide/doc/sd-age/sd-age.json', id: 'sd-age', w: 460, h: 430 },
+        ok: true, sid: 'sid1', kind: 'doc', ttl: 900,
+        doc: { url: 'https://www.gh555.com/static/qqqide/doc/x/x.json', id: 'x', w: 460, h: 430 },
       }));
     }
     if (/\/qqqide\/sd\/finish/.test(u)) {
@@ -99,11 +99,11 @@ test('会话闭环：run(kind) → start → sd.open（带 sid）→ 窗关闭 �
     assert.ok(st.init.headers.Authorization.startsWith('Bearer '), '带登录态（只在主窗）');
     assert.equal(env.h.opened.length, 1, '必须开 SD 窗');
     assert.equal(env.h.opened[0].sid, 'sid1', 'sd.open 必须带会话 sid');
-    assert.equal(env.h.opened[0].id, 'sd-age', 'sd.open 带文档 id');
+    assert.equal(env.h.opened[0].id, 'x', 'sd.open 带文档 id');
     assert.equal(env.h.opened[0].w, 460);
     assert.equal(env.h.opened[0].h, 430);
     // 模拟文档窗被关闭 → 主窗取回执
-    env.w.qqqideBridge.__events.forEach((cb) => cb({ type: 'sd-close', winId: 7, id: 'sd-age', sid: 'sid1' }));
+    env.w.qqqideBridge.__events.forEach((cb) => cb({ type: 'sd-close', winId: 7, id: 'x', sid: 'sid1' }));
     const r = await p;
     assert.equal(r.ok, true, 'finish done=true → 回执 ok');
     assert.equal(r.data.minor, false, '回执数据原样带回');
@@ -299,10 +299,11 @@ test('源码闸：SD 窗 = 独立沙箱 + 通用 cap 白名单；文档窗永远
   assert.ok(/setPermissionRequestHandler/.test(host) && /setPermissionCheckHandler/.test(host), 'SD 窗权限两道都必须挂（默认拒）');
   assert.ok(/_mediaAllowed\(/.test(host) && /case 'cam':/.test(host), '权限唯一例外 = 本窗 cap(cam) 点头过的 media（关窗即失效）');
   assert.equal(/cb\(false\)/.test(host), false, '不得再无脑一律拒（那会把已点头的 media 也拒掉）');
-  for (const op of ["'api'", "'pick'", "'host'", "'clip.read'", "'clip.write'", "'notify'", "'store.get'", "'store.set'", "'win'", "'close'"]) {
+  for (const op of ["'api'", "'pick'", "'host'", "'clip.write'", "'notify'", "'store.get'", "'store.set'", "'win'", "'close'"]) {
     assert.ok(host.includes('case ' + op + ':'), '能力桥白名单缺 op: ' + op);
   }
-  assert.ok(/isFocused\(\)/.test(host) && /showMessageBox/.test(host), 'clip.read 必须聚焦 + 用户确认');
+  assert.equal(/case 'clip\.read'/.test(host), false, 'clip.read 已删（采集在主窗卡片，文档窗不得取走剪贴板）');
+  assert.ok(/isFocused\(\)/.test(host) && /showMessageBox/.test(host), 'cam 必须聚焦 + 用户确认');
   assert.ok(/MAX_SD_WINS/.test(host), 'SD 窗必须限并发（多窗但封顶）');
   assert.ok(/doc-preload\.js/.test(host) && /DOC_SCHEME/.test(host), 'SD 窗载的是 qqqide-doc://run 与 doc-preload');
   // ★ 2027-01-02：自定义协议不跨 session 共享 —— 分区 session 必须自己注册（否则 loadURL 失败、窗停在 about:blank）
@@ -368,9 +369,10 @@ test('act_id 并发幂等 + 上传配额原子：占位表 / 条件 UPSERT；反
   assert.ok(/sdUploadQuotaRelease/.test(go), '上传后续失败必须退回刚占的配额');
   const mig = readGaea('migrations/0204_sd_claim.up.sql');
   assert.ok(/sd_act_claim/.test(mig) && /sd_upload_quota/.test(mig), '迁移 0204 必须建这两张表');
-  // kind=feedback：SD 系统里「收集用户输入」这一类需求的样板（第二条 sdKinds = 客户端不加一行代码）
-  assert.ok(/"feedback":/.test(go) && /sd-feedback\/sd-feedback\.json/.test(go), 'feedback kind 必须存在（带文档）');
-  assert.ok(/sdFeedbackSend/.test(go) && /sdFeedbackGet/.test(go), 'feedback 的两个 op 必须有');
+  // kind=feedback：卡片型 kind（主窗卡片，无文档）——「收集用户输入」这一类需求的样板
+  assert.ok(/"feedback":\s*\{\s*TTL[^}]*Card:\s*true/.test(go), 'feedback 必须是卡片型（无文档、不开窗）');
+  assert.ok(/sdFeedbackSend/.test(go) && /sdFeedbackCard/.test(readGaea('internal/http/handlers_qqqide_sd_card.go')), 'feedback 的卡片与提交 op 必须有');
+  assert.equal(/sdFeedbackGet|fb\.get/.test(go), false, '余量已画进卡片，fb.get 已删（禁第二入口）');
   assert.ok(/INSERT INTO sd_feedback/.test(go), '反馈必须落库');
   assert.ok(/sd_uploads WHERE id = \$1 AND doer_id = \$2/.test(go), '附件只能是自己传的（别人的 id 不算数）');
   const mig5 = readGaea('migrations/0205_sd_feedback.up.sql');
@@ -382,47 +384,70 @@ test('act_id 并发幂等 + 上传配额原子：占位表 / 条件 UPSERT；反
   assert.ok(/StartActivityPush\(/.test(main), 'main.go 必须拉起推送瞭望');
 });
 
-test('样板文档 2：sd-feedback → fb.get / pick / fb.send / close（文档不带网络与登录态）', async () => {
-  const src = readGaea('cf/qqqide/doc_src/sd_feedback/doc.js');
-  const html = readGaea('cf/qqqide/doc_src/sd_feedback/doc.html');
-  if (!src || !html) return;
-  const body = (html.match(/<body[^>]*>([\s\S]*)<\/body>/) || [, html])[1] || html;
-  const dom = new JSDOM('<!doctype html><html data-qlang="zh"><body>' + body + '</body></html>', {
-    url: 'qqqide-doc://run/x', pretendToBeVisual: true, runScripts: 'outside-only',
+test('卡片表单原语：area / in / pick 渲染 → sdact 带 collect 上报（req 不填不提交）', async () => {
+  const dom = new JSDOM('<!doctype html><html><body><span id="qqq-act-strip"></span></body></html>', {
+    url: 'https://www.gh555.com/qqqide/index.html', pretendToBeVisual: true, runScripts: 'outside-only',
   });
   const w = dom.window;
-  const calls = [];
-  w.qqqideDoc = {
-    cap: (op, args) => {
-      calls.push({ op, args });
-      if (args && args.op === 'fb.get') return Promise.resolve({ ok: true, data: { left: 5 } });
-      if (args && args.op === 'fb.send') return Promise.resolve({ ok: true, data: { id: 'f1' } });
-      if (op === 'pick') return Promise.resolve({ ok: true, id: 'u1', name: 'shot.png', size: 3, mime: 'image/png' });
-      return Promise.resolve({ ok: true });
-    },
+  const toasts = [];
+  const uploaded = [];
+  w.fetch = (url) => {
+    const u = String(url);
+    if (/\/sd\/upload/.test(u)) {
+      uploaded.push(u);
+      return Promise.resolve(mkResponse({ ok: true, id: 'up1', name: 'shot.png', size: 3, mime: 'image/png' }));
+    }
+    return Promise.resolve(mkResponse({ ok: true, ui: { v: 1, at: 1, ttl: 60, slots: [] } }));
   };
-  w.eval(src);
-  await sleep(20);
-  assert.equal(calls[0].args.op, 'fb.get', '进窗先问余量');
-  assert.ok(w.document.getElementById('left').textContent.includes('5'), '余量必须上屏');
-  w.document.getElementById('pick').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-  await sleep(20);
-  assert.ok(w.document.getElementById('file').textContent.includes('shot.png'), '附件名必须上屏');
-  w.document.getElementById('text').value = '卡住了';
-  w.document.getElementById('contact').value = 'a@b.c';
-  w.document.getElementById('send').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-  await sleep(20);
-  const s = calls.find((c) => c.args && c.args.op === 'fb.send');
-  assert.ok(s, '必须发 fb.send');
-  assert.equal(s.args.data.text, '卡住了');
-  assert.equal(s.args.data.upload, 'u1', '附件 id 必须随提交带上');
-  assert.equal(w.document.getElementById('r').hidden, false, '结果卡可见');
-  assert.equal(w.document.getElementById('f').hidden, true, '表单隐藏');
-  w.document.getElementById('done').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-  await sleep(10);
-  assert.ok(calls.some((c) => c.op === 'close'), '完成 → cap close');
-  // 源码闸：文档脚本永不自建网络 / 不碰登录态
-  assert.equal(/fetch\(|XMLHttpRequest|WebSocket|getAuthToken/.test(src), false, 'SD 文档脚本不得自建网络或拿登录态');
+  w.qqqLogin = { getAuthToken: () => 'tok' };
+  w.qqqideQoast = { show: (m) => { toasts.push(String(m)); } };
+  const acts = [];
+  w.qqqSd = { cardAct: (a) => { acts.push(a); } };
+  w.eval(fs.readFileSync(path.join(ROOT, 'server-app', 'core', 'qqq-icons.js'), 'utf8'));
+  w.eval(fs.readFileSync(STRIP, 'utf8'));
+  w.bootActivityStrip({});
+  try {
+    w.qqqActDoc.gate({
+      w: 480, tint: 'green', title: { zh: '意见反馈', en: 'Feedback' },
+      blocks: [
+        { t: 'area', id: 'text', rows: 4, max: 1000, req: true, msg: { zh: '请填写反馈内容', en: 'write it' } },
+        { t: 'in', id: 'contact', kind: 'text', max: 120, ph: { zh: '联系方式', en: 'contact' } },
+        { t: 'pick', id: 'upload', accept: ['png'], label: { zh: '添加截图', en: 'attach' } },
+        { t: 'btn', v: '提交', act: { k: 'sdact', op: 'fb.send', collect: ['text', 'contact', 'upload'] } },
+      ],
+    }, () => { });
+    const btn = w.document.querySelector('.qqq-act-cta');
+    // ① 必填未填：不提交，上屏服务端下发的校验文案
+    btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    assert.equal(acts.length, 0, '必填未填不得提交');
+    assert.ok(toasts.some((x) => /请填写反馈内容/.test(x)), '必须上屏服务端校验文案');
+    // ② 选图 → 上传只把 id 记成字段值
+    const fi = w.document.querySelector('.qqq-act-pick input[type="file"]');
+    assert.ok(fi, 'pick 块必须有文件输入');
+    const file = new w.File(['abc'], 'shot.png', { type: 'image/png' });
+    Object.defineProperty(fi, 'files', { value: [file], configurable: true });
+    fi.dispatchEvent(new w.Event('change'));
+    await sleep(30);
+    assert.equal(uploaded.length, 1, '选图必须走 /qqqide/sd/upload');
+    assert.ok(/shot\.png/.test(w.document.querySelector('.qqq-act-pick-name').textContent), '文件名必须上屏');
+    // ③ 填好后提交：collect 把三个字段的当前值一起带到 sdact
+    w.document.querySelector('.qqq-act-area').value = '卡住了';
+    w.document.querySelector('.qqq-act-in').value = 'a@b.c';
+    btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    assert.equal(acts.length, 1, '通过校验才能提交');
+    assert.equal(acts[0].op, 'fb.send');
+    assert.equal(acts[0].data.text, '卡住了');
+    assert.equal(acts[0].data.contact, 'a@b.c');
+    assert.equal(acts[0].data.upload, 'up1', '附件字段值是上传回执的 id');
+    // ④ 换卡即丢值（不落盘）：新卡没有旧输入
+    w.qqqActDoc.paint({ w: 460, title: { zh: '已收到', en: 'ok' }, blocks: [{ t: 'note', v: { zh: '编号 f1', en: 'id f1' } }] });
+    assert.equal(w.document.querySelector('.qqq-act-area'), null, '换卡后旧表单节点必须消失');
+    // ⑤ 源码闸：值只在主窗内存，不上 localStorage / 不落盘
+    const strip = fs.readFileSync(STRIP, 'utf8');
+    assert.ok(/_fields\[String\(b\.id\)\]/.test(strip) && /_fields = \{\}/.test(strip), '字段表必须在主窗内存且换卡即清');
+    assert.equal(/localStorage\.setItem[^\n]*field/i.test(strip), false, '表单值不得写本地存储');
+    assert.ok(/act\.collect/.test(strip) && /collectFields\(/.test(strip), '提交必须走 collect（值随 sdact 上报）');
+  } finally { w.close(); }
 });
 
 test('投放面推送：gaea-host 订阅 act:global → qqq-act-push；活动条收到就重拉', async () => {
@@ -490,7 +515,8 @@ test('服务端：SD 端点 + 会话表 + 路由齐全；文档已签名可复�
   const go = readGaea('internal/http/handlers_qqqide_sd.go');
   if (!go) return;   // 未带 gaea 仓（CI 只跑客户端）→ 跳过
   assert.ok(/QqqideSdStart/.test(go) && /QqqideSdAct/.test(go) && /QqqideSdFinish/.test(go) && /QqqideSdUpload/.test(go), '四个 handler 都要有');
-  assert.ok(/"age"/.test(go) && /sd-age\/sd-age\.json/.test(go), 'age 会话类型与文档地址');
+  assert.ok(/"age":\s*\{[^}]*Card:\s*true/.test(go), 'age 必须是卡片型 kind（不开窗）');
+  assert.equal(/sd-age|sd-feedback/.test(go), false, '卡片型 kind 不再带签名文档（旧文档已删）');
   assert.ok(/sdDataMaxBytes\s*=\s*4096/.test(go), 'data 上限 4KB');
   assert.ok(/WHERE sid=\$1 AND doer_id=\$2/.test(go), 'sid 必须只认创建者');
   // ① 已完成会话不受 TTL 限制：finish 的查询不得带 expires_at 条件
@@ -508,66 +534,9 @@ test('服务端：SD 端点 + 会话表 + 路由齐全；文档已签名可复�
   const mig2 = readGaea('migrations/0203_sd_index.up.sql');
   assert.ok(/idx_sd_sessions_expires/.test(mig2) && /idx_sd_uploads_created/.test(mig2), '迁移 0203 必须有清理索引');
 
-  // 签名文档：用客户端内嵌公钥复验 sd-age.json
-  const manifestPath = path.join(GAEA, 'web', 'static', 'qqqide', 'doc', 'sd-age', 'sd-age.json');
-  const sigPath = manifestPath + '.sig';
-  if (!fs.existsSync(manifestPath) || !fs.existsSync(sigPath)) return;
-  const src = fs.readFileSync(path.join(ROOT, 'shell', 'auto-updater.ts'), 'utf8');
-  const m = src.match(/AUTO_UPDATE_PUBKEY_HEX\s*=\s*['"]([0-9a-fA-F]+)['"]/);
-  assert.ok(m, '必须能取到内嵌公钥');
-  const der = Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(m[1], 'hex')]);
-  const key = crypto.createPublicKey({ key: der, format: 'der', type: 'spki' });
-  const raw = fs.readFileSync(manifestPath);
-  assert.equal(crypto.verify(null, raw, key, fs.readFileSync(sigPath)), true, 'sd-age 文档签名必须可复验');
-  const doc = JSON.parse(raw.toString('utf8'));
-  assert.equal(doc.id, 'sd-age');
-  assert.ok(doc.script && /cap\('api'/.test(doc.script), 'SD 文档带脚本且只走能力桥');
-  assert.equal(/fetch\(|XMLHttpRequest|WebSocket/.test(doc.script), false, 'SD 文档脚本不得自建网络');
-
-  // 第二份签名文档（意见反馈）：同一把公钥也必须能复验，脚本同样不得自建网络
-  const fbPath = path.join(GAEA, 'web', 'static', 'qqqide', 'doc', 'sd-feedback', 'sd-feedback.json');
-  assert.ok(fs.existsSync(fbPath) && fs.existsSync(fbPath + '.sig'), 'sd-feedback 文档必须已签发');
-  const fbRaw = fs.readFileSync(fbPath);
-  assert.equal(crypto.verify(null, fbRaw, key, fs.readFileSync(fbPath + '.sig')), true, 'sd-feedback 签名必须可复验');
-  const fbDoc = JSON.parse(fbRaw.toString('utf8'));
-  assert.equal(fbDoc.id, 'sd-feedback');
-  assert.ok(/cap\('api'/.test(fbDoc.script || ''), 'feedback 文档脚本只走能力桥');
-  assert.equal(/fetch\(|XMLHttpRequest|WebSocket/.test(fbDoc.script || ''), false, 'feedback 文档脚本不得自建网络');
-});
-
-test('样板文档逻辑：sd-age 文档脚本走 age.get → age.declare → 结果卡', async () => {
-  const src = readGaea('cf/qqqide/doc_src/sd_age/doc.js');
-  const html = readGaea('cf/qqqide/doc_src/sd_age/doc.html');
-  if (!src || !html) return;
-  const body = (html.match(/<body[^>]*>([\s\S]*)<\/body>/) || [])[1] || html;
-  const dom = new JSDOM('<!doctype html><html data-qlang="zh"><body>' + body + '</body></html>', {
-    url: 'qqqide-doc://run/x', pretendToBeVisual: true, runScripts: 'outside-only',
-  });
-  const w = dom.window;
-  const calls = [];
-  w.qqqideDoc = {
-    cap: (op, args) => {
-      calls.push({ op, args });
-      if (args && args.op === 'age.get') return Promise.resolve({ ok: true, data: { declared: false, minor: false } });
-      if (args && args.op === 'age.declare') return Promise.resolve({ ok: true, data: { declared: true, minor: !!args.data.adult === false } });
-      return Promise.resolve({ ok: true });
-    },
-  };
-  w.eval(src);
-  await sleep(20);
-  assert.equal(calls[0].args.op, 'age.get', '进窗先问状态');
-  assert.equal(w.document.getElementById('q').hidden, false, '问句层可见');
-  assert.ok(w.document.getElementById('yes').textContent.includes('18'), '问句按钮有文案');
-  w.document.getElementById('yes').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-  await sleep(20);
-  const dec = calls.find((c) => c.args.op === 'age.declare');
-  assert.ok(dec, '点击必须发 age.declare');
-  assert.equal(dec.args.data.adult, true);
-  assert.equal(w.document.getElementById('r').hidden, false, '结果卡可见');
-  assert.equal(w.document.getElementById('q').hidden, true, '问句层隐藏');
-  w.document.getElementById('done').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-  await sleep(10);
-  assert.ok(calls.some((c) => c.op === 'close'), '完成 → cap close');
+  // 采集类交互不再自带签名文档（sd-age / sd-feedback 已删）：卡片型 kind 无文档
+  assert.equal(fs.existsSync(path.join(GAEA, 'web', 'static', 'qqqide', 'doc', 'sd-age')), false, 'sd-age 文档必须已删（改主窗卡片）');
+  assert.equal(fs.existsSync(path.join(GAEA, 'web', 'static', 'qqqide', 'doc', 'sd-feedback')), false, 'sd-feedback 文档必须已删（改主窗卡片）');
 });
 
 test('卡片型会话：start 回 card → 主窗卡片（不开窗口）→ sdact 换卡 → 关卡片 → finish', async () => {
@@ -581,9 +550,9 @@ test('卡片型会话：start 回 card → 主窗卡片（不开窗口）→ sda
     const u = String(url);
     calls.push({ url: u, init: init || {} });
     if (/\/qqqide\/sd\/start/.test(u)) {
+      // 卡片型 kind：只有 card，没有 doc（采集类交互不再带文档）
       return Promise.resolve(mkResponse({
         ok: true, sid: 'sidc', kind: 'age', ttl: 900,
-        doc: { url: 'https://www.gh555.com/static/qqqide/doc/sd-age/sd-age.json', id: 'sd-age', w: 460, h: 430 },
         card: { w: 460, title: { zh: '年龄确认', en: 'Age confirmation' }, blocks: [{ t: 'btn', v: '是', act: { k: 'sdact', op: 'age.declare', data: { adult: true } } }] },
       }));
     }
