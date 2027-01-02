@@ -17,12 +17,16 @@ import * as os from 'os';
 import { enginesRoot, getComponentBin } from './component-checker';
 import { QzSpawn } from './qz-spawn';
 
+// 朗读资产只走 ¥0 自出源（与安装包同一链）：dlcn（老轻量，反代 R2 + 盘缓存）→ dl.gh555.com（R2 自定义域，出口免费）
+// → dl.qqqide.com（老轻量第二域名）。cdn.gh555.com 是付费边缘（0.24 元/GB 外网 + 回源），400MB 级资产禁走它。
+const TTS_BASES = ['https://dlcn.gh555.com/tts', 'https://dl.gh555.com/tts', 'https://dl.qqqide.com/tts'];
+function ttsAsset(rel: string): string[] { return TTS_BASES.map(b => `${b}/${rel}`); }
 const RELEASE = 'https://github.com/k2-fsa/sherpa-onnx/releases/download';
 const SHERPA_VER = '2.0.4';
 const ENGINE_ARCHIVE = `sherpa-onnx-v${SHERPA_VER}-win-x64-shared-MD-Release.tar.bz2`;
-const ENGINE_URLS = [`${RELEASE}/v${SHERPA_VER}/${ENGINE_ARCHIVE}`];
+const ENGINE_URLS = [...ttsAsset(`engine/${ENGINE_ARCHIVE}`), `${RELEASE}/v${SHERPA_VER}/${ENGINE_ARCHIVE}`];
 const ENGINE_BINARIES = ['sherpa-onnx-offline-tts.exe', 'onnxruntime.dll', 'onnxruntime_providers_shared.dll'];
-const MODEL_BASE = `${RELEASE}/tts-models`;
+const UPSTREAM_MODEL_BASE = `${RELEASE}/tts-models`;
 
 // ── 模型定义 ──
 type ModelKind = 'vits' | 'kokoro' | 'supertonic' | 'espeak';
@@ -36,7 +40,7 @@ interface ModelDef {
     langs: string[];
     archive?: string;
     urls?: string[];
-    extras?: { name: string; url: string }[];
+    extras?: { name: string; urls: string[] }[];
     files?: FileSpec[];
     sid?: number;
 }
@@ -50,12 +54,16 @@ const HF_SUPER = [
     'https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/main',
 ];
 
-function _files(bases: string[], list: [string, string, number][]): FileSpec[] {
-    return list.map(([name, remote, size]) => ({ name: name, urls: bases.map(b => `${b}/${remote}`), size: size }));
+function _files(relDir: string, bases: string[], list: [string, string, number][]): FileSpec[] {
+    return list.map(([name, remote, size]) => ({
+        name: name,
+        urls: [...ttsAsset(`${relDir}/${name}`), ...bases.map(b => `${b}/${remote}`)],
+        size: size,
+    }));
 }
 
 // Kokoro v1.1-zh int8（Apache-2.0）：中英双语一个声音（103 音色，24kHz）
-const KOKORO_FILES: FileSpec[] = _files(HF_KOKORO, [
+const KOKORO_FILES: FileSpec[] = _files('models/kokoro', HF_KOKORO, [
     ['model.onnx', 'model.int8.onnx', 114261456],
     ['voices.bin', 'voices.bin', 53790720],
     ['tokens.txt', 'tokens.txt', 1111],
@@ -69,7 +77,7 @@ const KOKORO_FILES: FileSpec[] = _files(HF_KOKORO, [
 // Supertonic 3 int8：31 语种（日/韩/阿/德/法/西/俄/越…），7 个文件 145MB
 const SUPER_LANGS = ['en', 'ko', 'ja', 'ar', 'bg', 'cs', 'da', 'de', 'el', 'es', 'et', 'fi', 'fr', 'hi', 'hr',
     'hu', 'id', 'it', 'lt', 'lv', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sv', 'tr', 'uk', 'vi'];
-const SUPER_FILES: FileSpec[] = _files(HF_SUPER, [
+const SUPER_FILES: FileSpec[] = _files('models/supertonic', HF_SUPER, [
     ['duration_predictor.int8.onnx', 'duration_predictor.int8.onnx', 3700147],
     ['text_encoder.int8.onnx', 'text_encoder.int8.onnx', 36416150],
     ['vector_estimator.int8.onnx', 'vector_estimator.int8.onnx', 78400833],
@@ -85,16 +93,20 @@ const ESPEAK_VOICES = ('af am an ar as az ba be bg bn bpy bs ca chr cmn cs cv cy
     + 'ne nl no nog om or pa pap piqd pl pt py qdb qu quc qya ro ru sd shn si sjn sk sl smj sq sr sv sw ta te th ti tk tn tr '
     + 'tt ug uk ur uz vi yue').split(' ');
 const ESPEAK_WHEEL_URLS = [
+    ...ttsAsset('models/espeak/espeakng_loader.whl'),
     'https://files.pythonhosted.org/packages/9d/ed/a3d872fbad4f3a3f3db0e8c31768ab14e77cd77306de16b8b20b1e1df7ea/espeakng_loader-0.2.4-py3-none-win_amd64.whl',
     'https://pypi.tuna.tsinghua.edu.cn/packages/9d/ed/a3d872fbad4f3a3f3db0e8c31768ab14e77cd77306de16b8b20b1e1df7ea/espeakng_loader-0.2.4-py3-none-win_amd64.whl',
 ];
 
 const MODELS: ModelDef[] = [
-    { id: 'zh', kind: 'vits', tier: 2, langs: ['zh'], archive: 'vits-piper-zh_CN-chaowen-medium-int8', urls: [`${MODEL_BASE}/vits-piper-zh_CN-chaowen-medium-int8.tar.bz2`] },
+    {
+        id: 'zh', kind: 'vits', tier: 2, langs: ['zh'], archive: 'vits-piper-zh_CN-chaowen-medium-int8',
+        urls: [...ttsAsset('models/vits-piper-zh_CN-chaowen-medium-int8.tar.bz2'), `${UPSTREAM_MODEL_BASE}/vits-piper-zh_CN-chaowen-medium-int8.tar.bz2`],
+    },
     {
         id: 'en', kind: 'vits', tier: 2, langs: ['en'], archive: 'vits-piper-en_US-amy-low',
-        urls: [`${MODEL_BASE}/vits-piper-en_US-amy-low.tar.bz2`],
-        extras: [{ name: 'lexicon.txt', url: `${MODEL_BASE}/lexicon-en-us.txt` }],
+        urls: [...ttsAsset('models/vits-piper-en_US-amy-low.tar.bz2'), `${UPSTREAM_MODEL_BASE}/vits-piper-en_US-amy-low.tar.bz2`],
+        extras: [{ name: 'lexicon.txt', urls: [...ttsAsset('models/lexicon-en-us.txt'), `${UPSTREAM_MODEL_BASE}/lexicon-en-us.txt`] }],
     },
     { id: 'kokoro', kind: 'kokoro', tier: 0, langs: ['zh', 'en'], files: KOKORO_FILES, sid: 3 },
     { id: 'supertonic', kind: 'supertonic', tier: 1, langs: SUPER_LANGS, files: SUPER_FILES, sid: 0 },
@@ -1293,7 +1305,7 @@ export class TtsService {
         try {
             await this._extract(arc, dst);
             for (const ex of (m.extras || [])) {
-                await this._fetch([ex.url], path.join(dst, ex.name));
+                await this._fetch(ex.urls, path.join(dst, ex.name));
             }
         } finally {
             _rmrf(arc);

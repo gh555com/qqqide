@@ -12,19 +12,22 @@
 //   api         {op,data} → 主窗转发 POST /api/qqqide/sd/act（登录态只在主窗；本窗永远拿不到 token）
 //   pick        {accept?} → 原生选文件 → 字节交主窗上传 /api/qqqide/sd/upload → {id,name,size,mime,sha256}
 //   host        {act}     → 主窗动作（slot / notice / card / tier / dline / z / byok / url / toast / copy / login / cmds）
+//   cam         {video?,audio?} → 本窗用户点头一次后，本窗的 media 权限请求（getUserMedia）才放行；关窗即失效
 //   clip.read（需窗口聚焦 + 每次用户确认）· clip.write · notify · url ·
 //   store.get · store.set（按文档 rev 分桶，16KB）· win.{title,size,close,focus,top} · close
 //
 // 永恒约束：sandbox:true · contextIsolation · nodeIntegration:false · webSecurity:true ·
 //   内存 session（partition=qqqide-doc，关窗即毁）· 零网络（CSP default-src 'none'）·
-//   禁导航 / 禁 window.open / 权限一律拒 · 无文件系统 · 无登录态。
+//   禁导航 / 禁 window.open / 权限默认一律拒（仅本窗 cap('cam') 确认过的那一项 media）·
+//   无文件系统 · 无登录态。
 // ============================================================================
 
 import { BrowserWindow, clipboard, dialog, ipcMain, Notification, session } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
-import { DOC_SCHEME, loadDocForRun } from './ad-host';
+import { DOC_SCHEME, loadDocForRun, registerDocSchemes } from './ad-host';
 import { openUrl } from './browser-launcher';
+import { noSquad, releaseSquad } from './squad-manager';
 
 interface SdWin {
     win: BrowserWindow;
@@ -35,6 +38,8 @@ interface SdWin {
     sid: string;
     kind: string;
     opener: Electron.WebContents | null;
+    // 本窗已获用户点头的 media 权限（cap('cam') 才有；关窗即销毁）
+    media?: { video: boolean; audio: boolean } | null;
 }
 
 interface Pending {
@@ -65,6 +70,12 @@ function _bySender(wc: Electron.WebContents): SdWin | null {
         try { if (s.win.webContents.id === wc.id) { return s; } } catch { /* 已销毁 */ }
     }
     return null;
+}
+
+// 本窗是否被用户放行过 media（cap('cam') 的结果；没有 = 拒）
+function _mediaAllowed(wc: Electron.WebContents): boolean {
+    const s = _bySender(wc);
+    return !!(s && s.media);
 }
 
 // 主窗往返：发一条 qqqide:ad:event 给发起窗，等它用 qqqide:sd:res 回执（带超时）
@@ -135,9 +146,14 @@ async function _openSdWin(opts: any, opener: Electron.WebContents | null): Promi
     const d = await loadDocForRun(url, id);
 
     const ses = session.fromPartition(DOC_SCHEME);   // 非 persist: → 内存 session，零盘上残留
-    // 权限一律拒：请求面（getUserMedia 等）与检查面（Notification.permission 等）两道都要挂
-    try { ses.setPermissionRequestHandler((_wc: any, _p: any, cb: any) => cb(false)); } catch { /* ignore */ }
-    try { ses.setPermissionCheckHandler(() => false); } catch { /* ignore */ }
+    // ★ 自定义协议不跨 session 共享（Electron 硬约束）：分区 session 自己注册，否则 loadURL 失败 → 窗口停在 about:blank
+    registerDocSchemes(ses);
+    // 权限默认一律拒：请求面（getUserMedia 等）与检查面（Notification.permission 等）两道都要挂；
+    // 唯一例外 = 本窗用户调过 cap('cam') 点头后的 media（摄像头 / 麦克风），关窗即失效
+    try {
+        ses.setPermissionRequestHandler((wc: any, p: any, cb: any) => cb(p === 'media' && _mediaAllowed(wc)));
+    } catch { /* ignore */ }
+    try { ses.setPermissionCheckHandler((wc: any, p: any) => p === 'media' && _mediaAllowed(wc)); } catch { /* ignore */ }
 
     const w = Math.max(260, Math.min(1400, Number(opts && opts.w) || d.w || 460));
     const h = Math.max(200, Math.min(1600, Number(opts && opts.h) || d.h || 420));
@@ -154,6 +170,7 @@ async function _openSdWin(opts: any, opener: Electron.WebContents | null): Promi
             spellcheck: false, partition: DOC_SCHEME,
         },
     });
+    noSquad(win);   // 不进编队：这类窗是主窗里一张卡片的延伸，不占 1 2 q w a s z x
     const rec: SdWin = {
         win, winId: win.id, id: d.id, rev: d.rev, sha: d.sha,
         sid: String((opts && opts.sid) || ''), kind: String((opts && opts.kind) || ''), opener,
@@ -164,6 +181,7 @@ async function _openSdWin(opts: any, opener: Electron.WebContents | null): Promi
     try { win.webContents.on('will-navigate', (ev: any) => { ev.preventDefault(); }); } catch { /* ignore */ }
     win.on('closed', () => {
         _wins.delete(rec.winId);
+        releaseSquad(rec.winId);   // 不进编队，只清 noSquad 标记
         try {
             if (opener && !opener.isDestroyed()) {
                 opener.send('qqqide:ad:event', { type: 'sd-close', winId: rec.winId, id: rec.id, sid: rec.sid, kind: rec.kind });
@@ -223,6 +241,25 @@ async function _cap(s: SdWin, op: string, args: any): Promise<any> {
                 });
                 return res || { ok: false, error: '上传失败' };
             } catch { return { ok: false, error: 'pick failed' }; }
+        }
+        case 'cam': {
+            // 摄像头 / 麦克风：本窗用户点头一次，之后本窗的 media 权限请求才放行（关窗即失效）
+            try {
+                if (!s.win.isFocused()) { return { ok: false, error: '窗口未聚焦' }; }
+                const wantVideo = a.video !== false;
+                const wantAudio = !!a.audio;
+                const what = (wantVideo ? '摄像头' : '') + (wantVideo && wantAudio ? '与' : '') + (wantAudio ? '麦克风' : '');
+                if (!what) { return { ok: false, error: '参数错误' }; }
+                const r = await dialog.showMessageBox(s.win, {
+                    type: 'question', buttons: ['允许', '取消'], defaultId: 1, cancelId: 1, noLink: true,
+                    title: 'qd (qqqide)',
+                    message: '此文档要使用' + what,
+                    detail: '文档 ' + s.id + ' 申请访问本机' + what + '。关窗即失效。',
+                });
+                if (!r || r.response !== 0) { return { ok: false, canceled: true }; }
+                s.media = { video: wantVideo, audio: wantAudio };
+                return { ok: true };
+            } catch { return { ok: false, error: 'cam failed' }; }
         }
         case 'clip.read': {
             // 剪贴板里可能是密码 / 验证码：只允许用户正看着的这扇窗读，且每次都要用户点头

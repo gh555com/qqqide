@@ -65,6 +65,23 @@ function _gateKindOf(json) {
     return '';
 }
 
+// 等 SD 会话的同时盯着 Stop / fetch deadline：用户点停止 → 立刻退出等待
+// （旧实现 await 到底：窗口一旦没内容，就一直守到 20 分钟 fetch_deadline 才能停，Stop 无效）
+function _awaitSdGate(ag, p) {
+    return new Promise(function (resolve) {
+        var done = false;
+        function fin(v) { if (done) { return; } done = true; resolve(v); }
+        var sigs = [ag && ag._stopCtrl && ag._stopCtrl.signal, ag && ag.abortController && ag.abortController.signal];
+        for (var i = 0; i < sigs.length; i++) {
+            var s = sigs[i];
+            if (!s) { continue; }
+            if (s.aborted) { fin({ aborted: true }); return; }
+            try { s.addEventListener('abort', function () { fin({ aborted: true }); }, { once: true }); } catch (_) { }
+        }
+        Promise.resolve(p).then(function (ok) { fin({ ok: !!ok }); }, function () { fin({ ok: false }); });
+    });
+}
+
 var GW_RESTART_TOLERANCE_MS = 40000;
 var GW_RESTART_RETRY_MS = 2500;
 
@@ -707,9 +724,9 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
                 //   只有带 X-AgeUI:1 的新客户端会拿到 428（老客户端直通）
                 var _sdKind = resp.status === 428 ? _gateKindOf(_json) : '';
                 if (_sdKind) {
-                    var _sdOk = false;
-                    try { _sdOk = await _sdGateAsk(_json); } catch (_) { _sdOk = false; }
-                    if (_sdOk) {
+                    var _sdR = await _awaitSdGate(self, _sdGateAsk(_json));
+                    if (_sdR.aborted) { clearTimeout(_fetchDeadline); return null; }
+                    if (_sdR.ok) {
                         retry = -1;  // 回执 ok → 原样重试，不耗重试预算
                         continue;
                     }

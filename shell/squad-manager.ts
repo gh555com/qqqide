@@ -321,6 +321,23 @@ export function releaseSquad(winId: number): void {
     }
 }
 
+/** 辅助窗（SD 文档窗 / 广告窗）：不进编队 —— 不认领槽位；心跳 / 自愈也不得自动补认领。
+ *  编队槽位（1 2 q w a s z x）只给真窗口（主窗 / 播放器窗）：这类窗是主窗里一张卡片的延伸，
+ *  占一个编号会把其余窗口挤到「无槽位」。*/
+export function noSquad(win: BrowserWindow): void {
+    if (!win || win.isDestroyed()) { return; }
+    _manualNone.add(win.id);
+    const reg = _loadFresh();
+    let changed = false;
+    for (const k of SQUAD_ORDER) {
+        const e = reg.slots[k];
+        if (e && e.pid === process.pid && e.winId === win.id) { reg.slots[k] = null; changed = true; }
+    }
+    if (!changed) { return; }
+    _cache = reg;
+    if (_save()) { broadcastSquadState(); }
+}
+
 /** 文件夹/标题刷新（renderer setTitle 路径）→ 更新条目 + 应用 OS 标题 */
 export function refreshWindowEntry(win: BrowserWindow, folder: string, rawTitle: string): void {
     const reg = _loadFresh(); // 看磁盘真相：条目已被他实例顶掉 → 走下方无条目分支（去前缀）

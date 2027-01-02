@@ -13,6 +13,11 @@
 //   qqqSd.run(kind)         start → 开窗 → 窗关闭 → finish → resolve({ok,data})（阻塞式闸门 await 它）
 //   qqqSd.launch(kind,o)    同上，但**窗一开就 resolve**（投放面 / 文档入口不需要等回执）
 //   qqqSd.openDoc({url,id}) = launch('doc', {doc})（任意签名文档也拿得到会话，cap('api') 才可用）
+//   qqqSd.cardAct(act, el)  卡片型会话：卡里的按钮 {k:'sdact',op,data} → POST /sd/act（回包可带新卡）
+//
+// 两种画法（服务端 start 回包决定）：
+//   j.doc  → 独立沙箱窗（签名文档带脚本，如反馈表单 / 小游戏）
+//   j.card → qd 主窗卡片（与活动卡片同一渲染器，不另开窗口）：年龄申报这类闸门走这条
 // 并发：同一 kind 同时只跑一场（后来的直接等同一场，不弹第二扇、也不回假否定）。
 // 幂等：每次 cap('api') 带一个 act_id；api() 的 5xx 重试复用同一个 body → 服务端按 act_id 回放，不重复执行。
 //
@@ -26,6 +31,7 @@
   var API_BASES = ['https://www.gh555.com/api', 'https://direct-cn.gh555.com/api'];
 
   var _wins = {};         // winId → {sid, kind, resolve}
+  var _cardRun = null;    // 进行中的卡片型会话 {sid, kind, resolve, finished}
   var _early = {};        // 窗比 open 回包先关的极端情况：winId → true
   var _unattached = [];   // 会话已 start、sd.open 回包还没回来的那几毫秒
   var _inflight = {};     // 同一 kind 的进行中会话：key → Promise
@@ -195,7 +201,11 @@
     var key = String(kind || '') + ':' + String((opts && opts.id) || '');
     if (_inflight[key]) return _inflight[key];   // 并发同 kind：等同一场，不弹第二扇
     var p = startSession(kind, opts).then(function (j) {
-      if (!j || !j.ok || !j.sid || !j.doc || !j.doc.url) {
+      if (!j || !j.ok || !j.sid) {
+        return { ok: false, unavailable: true, error: (j && j.error) || '' };
+      }
+      if (j.card) return runCardSession(j);        // 主窗卡片（不另开窗口）
+      if (!j.doc || !j.doc.url) {
         return { ok: false, unavailable: true, error: (j && j.error) || '' };
       }
       return new Promise(function (resolve) {
@@ -217,7 +227,13 @@
     if (!available()) return Promise.resolve({ ok: false, unavailable: true });
     if (!token()) return Promise.resolve({ ok: false, unavailable: true });
     return startSession(kind, opts).then(function (j) {
-      if (!j || !j.ok || !j.sid || !j.doc || !j.doc.url) {
+      if (!j || !j.ok || !j.sid) {
+        return { ok: false, unavailable: true, error: (j && j.error) || '内容加载失败' };
+      }
+      if (j.card) {
+        return openCardSession(j) ? { ok: true, card: true } : { ok: false, unavailable: true, error: '内容加载失败' };
+      }
+      if (!j.doc || !j.doc.url) {
         return { ok: false, unavailable: true, error: (j && j.error) || '内容加载失败' };
       }
       var rec = { sid: j.sid, kind: j.kind || '', winId: 0, resolve: null };
@@ -231,6 +247,69 @@
   function openDoc(doc) {
     if (!doc || !doc.url) return Promise.resolve({ ok: false, error: '缺少文档' });
     return launch('doc', { doc: doc });
+  }
+
+  // ── 卡片型会话（主窗卡片，与活动卡片同一渲染器；不开窗口、不占编队）──
+  // 卡一关（点「完成」/ Esc / 点遮罩 / 被别的卡片顶掉）→ finish → resolve。
+  function openCardSession(started) {
+    var q = actDoc();
+    if (!q || typeof q.gate !== 'function') return false;
+    var rec = { sid: started.sid, kind: started.kind || '', resolve: null, finished: false };
+    _cardRun = rec;
+    if (!q.gate(started.card, function () { cardClosed(rec); })) { _cardRun = null; return false; }
+    return true;
+  }
+
+  function runCardSession(started) {
+    return new Promise(function (resolve) {
+      var q = actDoc();
+      if (!q || typeof q.gate !== 'function') { resolve({ ok: false, unavailable: true }); return; }
+      var rec = { sid: started.sid, kind: started.kind || '', resolve: resolve, finished: false };
+      _cardRun = rec;
+      if (!q.gate(started.card, function () { cardClosed(rec); })) {
+        _cardRun = null;
+        resolve({ ok: false, unavailable: true });
+      }
+    });
+  }
+
+  function cardClosed(rec) {
+    if (_cardRun === rec) _cardRun = null;
+    if (rec.finished) return;
+    rec.finished = true;
+    if (!rec.resolve) return;
+    api('/qqqide/sd/finish', 'POST', { sid: rec.sid }).then(function (j) {
+      if (!j || !j.ok) { rec.resolve({ ok: false, unavailable: true, error: (j && j.error) || '网络异常' }); return; }
+      rec.resolve({ ok: !!j.done, data: j.data || null });
+    }, function () { rec.resolve({ ok: false, unavailable: true, error: '网络异常' }); });
+  }
+
+  // 卡片里的按钮（{k:'sdact', op, data}）→ 服务端 /sd/act；回包可带新卡（服务端换画面）
+  function cardAct(act, el) {
+    var rec = _cardRun;
+    if (!rec) { toast('会话已失效，请重新打开', 'error'); return; }
+    var op = String((act && act.op) || '');
+    if (!op) return;
+    var btn = (el && el.tagName === 'BUTTON') ? el : null;
+    var oldText = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; if (act.pend) btn.textContent = pick(act.pend); }
+    function restore() { if (btn) { btn.disabled = false; btn.textContent = oldText; } }
+    api('/qqqide/sd/act', 'POST', {
+      sid: rec.sid, op: op, data: (act && act.data) || {}, act_id: newActId()
+    }).then(function (j) {
+      restore();
+      if (!j) { toast('操作失败，请稍后重试', 'error'); return; }
+      if (!j.ok) {
+        if (j.retry) { toast(j.error || '正在处理中，请稍后重试', 'info'); return; }
+        toast(j.error || '操作失败，请稍后重试', 'error');
+        return;
+      }
+      if (j.toast) toast(pick(j.toast.s), j.toast.type);
+      if (Array.isArray(j.cmds)) runCmds(j.cmds);
+      var q = actDoc();
+      if (j.card && q && q.paint) q.paint(j.card);
+      if (j.close && q && q.close) q.close();
+    }, function () { restore(); toast('网络异常', 'error'); });
   }
 
   // ── 文档窗消息 ──────────────────────────────────────────────────────────
@@ -395,5 +474,5 @@
     }
   } catch (e) { }
 
-  window.qqqSd = { available: available, run: run, launch: launch, openDoc: openDoc, intercept: intercept, gateKind: gateKind };
+  window.qqqSd = { available: available, run: run, launch: launch, openDoc: openDoc, intercept: intercept, gateKind: gateKind, cardAct: cardAct };
 })();

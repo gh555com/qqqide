@@ -1188,6 +1188,14 @@ function pruneEngines(unpacked) {
     console.log('[pack] pruned non-target engines (' + Math.round(stripped / 1024 / 1024) + 'MB)');
   }
 
+  // ── ⑥b TTS 资产全是运行期按需下载（引擎 + 声音包 + rtf.json 本机实测表）—— 禁入包
+  const ttsDir = path.join(engDir, 'tts');
+  if (fs.existsSync(ttsDir)) {
+    const sz = dirSize(ttsDir);
+    fs.rmSync(ttsDir, { recursive: true, force: true });
+    console.log('[pack] pruned engines/tts on-demand assets (' + Math.round(sz / 1048576) + 'MB)');
+  }
+
   // ── ⑥ Node facade guard (2026-09-26): engines/node = 壳层「系统 Node 解释器」配套静态资产。
   //   ① 运行时痕迹 node-target.txt（壳层 apply 写入的运行中 Electron 路径）禁入任何发布包——
   //      dev 树残留曾随 r 出厂（0.3.398 事故：开发机路径泄漏 + 客户端无用双份）。

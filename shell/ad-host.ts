@@ -19,13 +19,14 @@
 //   走同一套下载 + sha256 校验 + 缓存，只回 qqqide-ad://media/<sha256>（主窗 CSP 只多认这一个源，不放行 https 媒体）。
 // ============================================================================
 
-import { BrowserWindow, ipcMain, protocol, session } from 'electron';
+import { BrowserWindow, ipcMain, session } from 'electron';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as https from 'https';
 import * as path from 'path';
 import { verifyEd25519 } from './auto-updater';
 import { openUrl } from './browser-launcher';
+import { noSquad, releaseSquad } from './squad-manager';
 import { getDataDir } from './portable-paths';
 
 export const AD_SCHEME = 'qqqide-ad';
@@ -288,6 +289,7 @@ function _notify(s: AdSession, ev: any): void {
 
 function _openWindow(init: AdSessionInit): BrowserWindow {
     const ses = session.fromPartition(AD_SCHEME);   // 非 persist: → 内存 session，零盘上残留
+    registerDocSchemes(ses);   // ★ 分区 session 不共享自定义协议：本 session 自己注册（否则 ad.html 载不出）
     try { ses.setPermissionRequestHandler((_wc, _p, cb) => cb(false)); } catch { /* ignore */ }
     const win = new BrowserWindow({
         width: 420, height: 720, minWidth: 360, minHeight: 480,
@@ -303,12 +305,14 @@ function _openWindow(init: AdSessionInit): BrowserWindow {
             partition: AD_SCHEME,
         },
     });
+    noSquad(win);   // 不进编队（广告窗是活动卡片的延伸，不占 1 2 q w a s z x）
     const rec: AdSession = { ...init, win, id: win.id, playAt: 0, finished: false };
     _active = rec;
 
     try { win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); } catch { /* ignore */ }
     try { win.webContents.on('will-navigate', (e: any) => { e.preventDefault(); }); } catch { /* ignore */ }
     win.on('closed', () => {
+        releaseSquad(rec.id);   // 不进编队，只清 noSquad 标记
         if (_active === rec) { _active = null; }
         _notify(rec, { type: 'close', cid: rec.cid });
     });
@@ -316,7 +320,75 @@ function _openWindow(init: AdSessionInit): BrowserWindow {
     return win;
 }
 
-// ── IPC / 协议注册 ──────────────────────────────────────────────────────────
+// ── 只读协议（按 session 注册：Electron 里自定义协议不跨 session 共享）──────────
+//   主窗（默认 session）      → qqqide-doc://doc/<sha>（iframe）· qqqide-ad://media/<sha>
+//   SD 窗（partition=qqqide-doc）→ qqqide-doc://run/<sha> · 文档里的 qqqide-ad://media/<sha>
+//   广告窗（partition=qqqide-ad）→ qqqide-ad://app/ad.html · qqqide-ad://media/<sha>
+// 漏注册任何一处 = 那个窗 loadURL 直接失败、停在 about:blank（2027-01-02 开发包 SD 窗空白事故）。
+
+const _schemesDone = new WeakSet<Electron.Session>();
+
+// 只读协议：白名单三件套 + 本次会话登记过的媒体哈希
+function _serveAd(request: any, callback: any): void {
+    try {
+        const u = new URL(request.url);
+        if (u.hostname === 'app') {
+            const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+            if (!/^ad\.(html|js|css)$/.test(rel)) { callback({ error: -6 }); return; }
+            const wd = _webappDir();
+            const abs = wd ? path.join(wd, 'ad', rel) : '';
+            if (abs && fs.existsSync(abs)) { callback({ path: abs }); } else { callback({ error: -6 }); }
+            return;
+        }
+        if (u.hostname === 'media') {
+            const sha = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+            if (!/^[0-9a-f]{64}$/.test(sha)) { callback({ error: -6 }); return; }
+            const p = _mediaMap.get(sha);
+            if (p && fs.existsSync(p)) { callback({ path: p }); } else { callback({ error: -6 }); }
+            return;
+        }
+        callback({ error: -6 });
+    } catch { callback({ error: -2 }); }
+}
+
+// 只读文档协议：只认本进程验过的 sha；doc = 无脚本（主窗 iframe）· run = 带脚本（独立窗）
+function _serveDoc(request: any, callback: any): void {
+    try {
+        const u = new URL(request.url);
+        const sha = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+        const e = /^[0-9a-f]{64}$/.test(sha) ? _docs.get(sha) : null;
+        if (!e) { callback({ error: -6 }); return; }
+        let html = '';
+        const dark = u.searchParams.get('th') === 'dark';
+        const lang = u.searchParams.get('lang') || '';
+        if (u.hostname === 'doc') { html = _docHtml(e.htmlTpl, e.css, '', false, dark, lang); }
+        else if (u.hostname === 'run') { html = _docHtml(e.htmlTpl, e.css, e.script, true, dark, lang); }
+        else { callback({ error: -6 }); return; }
+        callback({ mimeType: 'text/html', data: Buffer.from(html, 'utf8') });
+    } catch { callback({ error: -2 }); }
+}
+
+// 每个 session 各注册一份（幂等：WeakSet 记已注册的 session）
+export function registerDocSchemes(ses: Electron.Session): void {
+    if (!ses || !ses.protocol || _schemesDone.has(ses)) { return; }
+    _schemesDone.add(ses);
+    try {
+        if (!ses.protocol.registerFileProtocol(AD_SCHEME, _serveAd)) {
+            console.warn('[ad-host] ' + AD_SCHEME + ' protocol not registered');
+        }
+    } catch (e: any) {
+        console.warn('[ad-host] protocol register failed: ' + ((e && e.message) || e));
+    }
+    try {
+        if (!ses.protocol.registerBufferProtocol(DOC_SCHEME, _serveDoc)) {
+            console.warn('[ad-host] ' + DOC_SCHEME + ' protocol not registered');
+        }
+    } catch (e: any) {
+        console.warn('[ad-host] doc protocol register failed: ' + ((e && e.message) || e));
+    }
+}
+
+// ── IPC 注册 ────────────────────────────────────────────────────────────────
 
 export function registerAdIpc(appRoot: string, cacheRoot: string): void {
     _appRoot = appRoot;
@@ -324,53 +396,7 @@ export function registerAdIpc(appRoot: string, cacheRoot: string): void {
     if (_registered) { return; }
     _registered = true;
 
-    // 只读协议：白名单三件套 + 本次会话登记过的媒体哈希
-    try {
-        protocol.registerFileProtocol(AD_SCHEME, (request: any, callback: any) => {
-            try {
-                const u = new URL(request.url);
-                if (u.hostname === 'app') {
-                    const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
-                    if (!/^ad\.(html|js|css)$/.test(rel)) { callback({ error: -6 }); return; }
-                    const wd = _webappDir();
-                    const abs = wd ? path.join(wd, 'ad', rel) : '';
-                    if (abs && fs.existsSync(abs)) { callback({ path: abs }); } else { callback({ error: -6 }); }
-                    return;
-                }
-                if (u.hostname === 'media') {
-                    const sha = decodeURIComponent(u.pathname).replace(/^\/+/, '');
-                    if (!/^[0-9a-f]{64}$/.test(sha)) { callback({ error: -6 }); return; }
-                    const p = _mediaMap.get(sha);
-                    if (p && fs.existsSync(p)) { callback({ path: p }); } else { callback({ error: -6 }); }
-                    return;
-                }
-                callback({ error: -6 });
-            } catch { callback({ error: -2 }); }
-        });
-    } catch (e: any) {
-        console.warn('[ad-host] protocol register failed: ' + ((e && e.message) || e));
-    }
-
-    // 只读文档协议：只认本进程验过的 sha；doc = 无脚本（主窗 iframe）· run = 带脚本（独立窗）
-    try {
-        protocol.registerBufferProtocol(DOC_SCHEME, (request: any, callback: any) => {
-            try {
-                const u = new URL(request.url);
-                const sha = decodeURIComponent(u.pathname).replace(/^\/+/, '');
-                const e = /^[0-9a-f]{64}$/.test(sha) ? _docs.get(sha) : null;
-                if (!e) { callback({ error: -6 }); return; }
-                let html = '';
-                const dark = u.searchParams.get('th') === 'dark';
-                const lang = u.searchParams.get('lang') || '';
-                if (u.hostname === 'doc') { html = _docHtml(e.htmlTpl, e.css, '', false, dark, lang); }
-                else if (u.hostname === 'run') { html = _docHtml(e.htmlTpl, e.css, e.script, true, dark, lang); }
-                else { callback({ error: -6 }); return; }
-                callback({ mimeType: 'text/html', data: Buffer.from(html, 'utf8') });
-            } catch { callback({ error: -2 }); }
-        });
-    } catch (e: any) {
-        console.warn('[ad-host] doc protocol register failed: ' + ((e && e.message) || e));
-    }
+    registerDocSchemes(session.defaultSession);   // 主窗（默认 session）
 
     // 渲染层（主窗）→ 开广告窗：验签 → 校验 → 下载缓存 → 独立窗
     ipcMain.handle('qqqide:ad:open', async (e: any, opts: any) => {

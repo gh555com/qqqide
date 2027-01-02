@@ -57,6 +57,7 @@ function bootActivityStrip(boot) {
   var _fw = null;           // {in:bool, at:ms} 免费时段状态（服务器下发，本地只推边界）
   var _fwPrev = null;       // 上一帧状态（跨边沿进窗口 = 木鱼报喜）
   var _promo = null;        // 当前打开中的启动弹窗（关掉时按 freq 记账）
+  var _gateClose = null;    // 卡片型 SD 会话（闸门）：卡一关就回调（sd-surface 收尾 → finish）
   var _promoWant = null;    // 服务端最近一次下发的 promo（本地频控表未就绪时暂存）
   var _promoSeen = {};      // 本地频控 {id:{rev,day}}
   var _promoSeenLoaded = false;
@@ -340,6 +341,7 @@ function bootActivityStrip(boot) {
     _overlay = null; _modal = null; _acts = [];
     document.removeEventListener('keydown', _esc);
     if (_promo) { closePromoAck(_promo); _promo = null; }
+    if (_gateClose) { var g = _gateClose; _gateClose = null; try { g(); } catch (e) { } }
   }
 
   function paintCard(card, slot) {
@@ -648,6 +650,24 @@ function bootActivityStrip(boot) {
   function runAct(act, el) {
     if (!act) return;
     if (act.k === 'ad') { runAd(act, el); return; }
+    if (act.k === 'sdact') {
+      // 卡片型 SD 会话（主窗卡片：年龄申报这类闸门）：本卡片的按钮 → 服务端 /sd/act
+      var sdq = window.qqqSd || null;
+      if (!sdq || typeof sdq.cardAct !== 'function') { toast('当前版本不支持此交互', 'error'); return; }
+      sdq.cardAct(act, el);
+      return;
+    }
+    if (act.k === 'sd') {
+      // 服务端驱动的 SD 会话（反馈 / 任意交互文档）：窗口是独立沙箱窗，主窗只转发
+      var sdKind = String(act.kind || '');
+      var sd = window.qqqSd || null;
+      if (!sdKind || !sd || typeof sd.launch !== 'function') { toast('当前版本不支持此交互', 'error'); return; }
+      closeCard();
+      Promise.resolve(act.wait ? sd.run(sdKind) : sd.launch(sdKind)).then(function (r) {
+        if (!r || !r.ok) toast((r && r.error) || '内容加载失败', 'error');
+      }, function () { toast('内容加载失败', 'error'); });
+      return;
+    }
     if (act.k === 'close') { closeCard(); return; }
     if (act.k === 'url') { openExternal(act.url); return; }
     if (act.k === 'slot') {
@@ -1103,6 +1123,10 @@ function bootActivityStrip(boot) {
     sync: syncDocLive,
     slot: function (id) { return openSlotCard(String(id || '')); },
     card: function (card, slot) { if (!card) return false; openCard(card, slot || null); return true; },
+    // 卡片型 SD 会话（闸门）：用同一套卡片渲染器；卡一关（含 Esc / 点遮罩）就回调 onClose
+    gate: function (card, onClose) { if (!card) return false; openCard(card, null); _gateClose = (typeof onClose === 'function') ? onClose : null; return true; },
+    paint: function (card) { if (_modal && card) paintCard(card, null); },
+    close: function () { closeCard(); },
     notice: function (id) { try { if (window.qqqNotice && typeof window.qqqNotice.open === 'function') window.qqqNotice.open(id || ''); } catch (e) { } }
   };
 
@@ -1157,6 +1181,14 @@ function bootActivityStrip(boot) {
   });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) fetchUI(true);
+  });
+  // 服务器推送（WS act:global，gaea-host 转发成 qqq-act-push）：投放面变了 → 立即重拉（3 秒闸门）
+  var _pushLast = 0;
+  document.addEventListener('qqq-act-push', function () {
+    var now = Date.now();
+    if (now - _pushLast < 3000) return;
+    _pushLast = now;
+    fetchUI(true);
   });
   try {
     if (window.qqqLogin && window.qqqLogin.onStateChange) {

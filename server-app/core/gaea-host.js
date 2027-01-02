@@ -879,6 +879,8 @@
         if (ws._qqqDead) { try { ws.close(); } catch (_) {} return; }
         _inboxReconnectDelay = 0;
         ws.send(JSON.stringify({ type: 'sub', ch: 'inbox:' + _inboxDoerID }));
+        // 投放面推送：同一条长连接上多订一个只读频道（活动区换脸几秒内生效；轮询仍作兜底）
+        ws.send(JSON.stringify({ type: 'sub', ch: 'act:global' }));
         _dmBroadcast({ type: 'dm:bus', state: 'open' });   // 实例据此把状态行改「已连接」
       };
 
@@ -893,6 +895,8 @@
               _inboxUnread++;
               _updateInboxBadge();
             }
+          } else if (msg.type === 'act' && msg.ch === 'act:global') {
+            try { document.dispatchEvent(new CustomEvent('qqq-act-push', { detail: msg.data || {} })); } catch (_) {}
           } else if (msg.type === 'group_msg' && msg.data) {
             _dmBroadcast({ type: 'dm:push', kind: 'group', data: msg.data });
             if (!_dmClients.length && msg.data.sender_id !== _inboxDoerID) {
