@@ -282,7 +282,9 @@ function _buildBillingTable(houses, passby) {
         var wgeShow = h.byok ? '-' : wge;   // ★ BYOK 行：平台 wge 不适用（你自付服务商）
         // 缓存命中率 / tokens / 查账凭据：effect 类型无 LLM 概念，统一 —
         var isEffect = h.type === 'effect';
-        var cacheHit = isEffect ? '-' : (h.cacheHitRate >= 0 ? h.cacheHitRate.toFixed(1) + '%' : '-');
+        // ★ cacheHitLabel：服务端 conf hit_label 下发的任意字符串（优先于数字命中率）；先转义再拼 HTML
+        var _hitLabel = (typeof h.cacheHitLabel === 'string' && h.cacheHitLabel) ? h.cacheHitLabel : '';
+        var cacheHit = isEffect ? '-' : (_hitLabel ? String(_hitLabel).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : (h.cacheHitRate >= 0 ? h.cacheHitRate.toFixed(1) + '%' : '-'));
         var usage = h.usage;
         var promptTokens, completionTokens, totalTokens;
         var _complCell = '-';

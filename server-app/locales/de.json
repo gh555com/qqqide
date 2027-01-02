@@ -1072,6 +1072,7 @@
             "hangBroken": "Netzwerkkanel vermutlich beschädigt{0}, alle Routen wurden automatisch versucht. Ebene wurde gespeichert, empfehlen wir Ctrl+R zum Aktualisieren des Fensters und dann „Aufgabe fortsetzen“ klicken"
         },
         "gw": {
+            "needAction": "Bitte schließe die erforderliche Bestätigung ab, um fortzufahren",
             "hangTimeout": "Verbindungszeitüberschreitung (alle Routen wurden automatisch versucht, Chat bleibt vollständig erhalten, klicken Sie auf „Aufgabe fortsetzen“, um es erneut zu versuchen)",
             "keysDepleted": "AI-Dienst vorübergehend nicht verfügbar, bitte später erneut versuchen (alle API-Schlüssel-Guthaben sind aufgebraucht)",
             "authFail": "Authentifizierung fehlgeschlagen, bitte Token überprüfen",

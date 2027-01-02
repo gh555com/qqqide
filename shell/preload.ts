@@ -297,14 +297,19 @@ const QQQ = {    // ---- app info ----
         open: (opts: any) => ipcRenderer.invoke('qqqide:ad:open', opts),
         // 主窗媒体块：整包下载 + sha256 校验 + 缓存 → 只读协议 URL（qqqide-ad://media/<sha>）
         media: (m: any) => ipcRenderer.invoke('qqqide:ad:media', m),
-        // 投放面文档（2027-01-01）：验签 + 校验 + 媒体落盘 → 只读协议 URL（主窗 iframe / 独立沙箱窗）
+        // 投放面文档（2027-01-01）：验签 + 校验 + 媒体落盘 → 只读协议 URL（主窗 iframe）
         doc: (d: any) => ipcRenderer.invoke('qqqide:ad:doc', d),
-        openDoc: (d: any) => ipcRenderer.invoke('qqqide:ad:openDoc', d),
         onEvent: (cb: (ev: any) => void) => {
             const handler = (_e: unknown, ev: any) => { try { cb(ev); } catch (err) { console.warn('[ad.onEvent]', err); } };
             ipcRenderer.on('qqqide:ad:event', handler);
             return () => ipcRenderer.removeListener('qqqide:ad:event', handler);
         },
+    },
+
+    // ---- SD 系统（独立沙箱窗 · 通用能力桥）：开窗 + 回执（sd-api / sd-pick / sd-host 的响应）----
+    sd: {
+        open: (o: any) => ipcRenderer.invoke('qqqide:sd:open', o),
+        res: (p: any) => ipcRenderer.invoke('qqqide:sd:res', p),
     },
 
     // ---- system shell ----

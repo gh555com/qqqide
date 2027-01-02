@@ -138,11 +138,13 @@ function bootActivityStrip(boot) {
     return pad2(h) + ':' + pad2(m) + ':' + pad2(ss);
   }
 
-  // 能力串（按真实能力拼，不是版本号）：act1 = 活动清单；ad1 = 有投放面桥；doc1 = 有沙箱文档桥；promo1 = 会渲染启动弹窗
+  // 能力串（按真实能力拼，不是版本号）：act1 = 活动清单；ad1 = 有投放面桥；doc1 = 有沙箱文档桥；
+  // promo1 = 会渲染启动弹窗；sd1 = 有 SD 系统（独立沙箱窗会话 qqqSd）
   function caps() {
     var out = 'act1';
     try { if (window.qqqideBridge && window.qqqideBridge.ad && window.qqqideBridge.ad.open) out += ',ad1'; } catch (e) { }
     try { if (window.qqqideBridge && window.qqqideBridge.ad && window.qqqideBridge.ad.doc) out += ',doc1'; } catch (e) { }
+    try { if (window.qqqSd && typeof window.qqqSd.available === 'function' && window.qqqSd.available()) out += ',sd1'; } catch (e) { }
     return out + ',promo1';
   }
   // 客户端版本（启动弹窗的版本窗用；取不到就不带，服务端不会给带版本窗的 promo）
@@ -746,8 +748,6 @@ function bootActivityStrip(boot) {
       ad.onEvent(function (ev) {
         if (!ev) return;
         if (ev.type === 'done' && ev.cid) { claimAd(ev.cid); return; }
-        // 投放面文档窗的动作回投：slot / notice / copy / login 全走同一套 runAct
-        if (ev.type === 'doc-act' && ev.act) { runAct(ev.act, null); }
       });
     } catch (e) { }
   })();
@@ -973,17 +973,19 @@ function bootActivityStrip(boot) {
     _campFail[c.id] = (typeof c.rev === 'number') ? c.rev : 0;
   }
   function openCampaign(c) {
-    var ad = adBridge();
     var doc = c.doc || {};
-    if (!ad || typeof ad.doc !== 'function') { _campOpen = false; return; }
     if (c.place === 'window') {
-      if (typeof ad.openDoc !== 'function') { _campOpen = false; return; }
-      Promise.resolve(ad.openDoc({ url: doc.url, id: c.id })).then(function (r) {
+      // 独立沙箱窗 = SD 会话（带 sid，窗内的 cap('api') 才能调服务端）
+      var sd = window.qqqSd;
+      if (!sd || typeof sd.launch !== 'function') { _campOpen = false; campaignFail(c); return; }
+      Promise.resolve(sd.launch('campaign', { id: c.id })).then(function (r) {
         _campOpen = false;
         if (!r || !r.ok) { campaignFail(c); toast((r && r.error) || '内容加载失败', 'error'); }
       }, function () { _campOpen = false; campaignFail(c); toast('内容加载失败', 'error'); });
       return;
     }
+    var ad = adBridge();
+    if (!ad || typeof ad.doc !== 'function') { _campOpen = false; campaignFail(c); return; }
     Promise.resolve(ad.doc({ url: doc.url, id: c.id })).then(function (info) {
       _campOpen = false;
       if (!info || !info.ok || !info.src) { campaignFail(c); toast((info && info.error) || '内容加载失败', 'error'); return; }

@@ -1,9 +1,10 @@
-// ci/tests/tts-mix.test.js — 朗读：语种切段 / 英文段净化 / 响度归一 / wav 合并（shell/tts.ts 纯函数）
+// ci/tests/tts-mix.test.js — 朗读：语种切段 / 拉丁判语种 / 英文段净化 / 响度归一 / wav 合并（shell/tts.ts 纯函数）
 // 语义锚：
-//   ① langRuns：汉字 → zh，拉丁 → en，数字标点跟随所在段；假名/谚文 → 整段 ja/ko（走未支持判定）
+//   ① langRuns：按文字系统切段——汉字 zh（同小句有假名 → ja）/ 假名 ja / 谚文 ko / 阿拉伯 ar / 西里尔 ru …
+//              数字标点跟随所在段；拉丁段按停用词判语种；判不出才回落 hint（UI 语种）
 //   ② normEn：词法前端 OOV = 整段报错（实测）；数字转英文词、驼峰拆词、生词逐字母
 //   ③ boostLoudness：有效语音 RMS 抬到目标附近、峰值守上限（不削穿）
-//   ④ mergeWavs：异采样率（zh 22050 / en 16000）合并 → 看齐最高率、长度 = 两段之和
+//   ④ mergeWavs：异采样率（zh 22050 / en 16000）合并 → 看齐最高率、段间 120ms 静音
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -23,16 +24,42 @@ test('langRuns: 中英混排切段（数字标点跟随所在段）', () => {
     assert.strictEqual(r[4].text, '很快。');
 });
 
-test('langRuns: 纯数字 / 纯标点 → 无段（上层回落提示语种）；假名 → 整段未支持', () => {
+test('langRuns: 纯数字 / 纯标点 → 无段（上层回落提示语种）', () => {
     assert.deepStrictEqual(tts.langRuns('2026'), []);
     assert.deepStrictEqual(tts.langRuns('…… ！'), []);
-    const ja = tts.langRuns('これは test です');
-    assert.strictEqual(ja.length, 1);
-    assert.strictEqual(ja[0].lang, 'ja');
-    // 数字夹在汉字里 → 仍是一段 zh（中文包自带数字规则 FST）
     const n = tts.langRuns('2026 年 12 月');
     assert.strictEqual(n.length, 1);
     assert.strictEqual(n[0].lang, 'zh');
+});
+
+test('langRuns: 五语种混排 → zh / ja / ko / en / ar 各归各段', () => {
+    const r = tts.langRuns('今天我们聊三件事：まず日本語のテスト、그다음 한국어, and finally English, ثم العربية.');
+    assert.deepStrictEqual(r.map((s) => s.lang), ['zh', 'ja', 'ko', 'en', 'ar']);
+    assert.strictEqual(r[1].text, 'まず日本語のテスト、');
+    // 同小句有假名 → 汉字并入 ja
+    const ja = tts.langRuns('日本語のテスト');
+    assert.deepStrictEqual(ja.map((s) => s.lang), ['ja']);
+    // 同句含拉丁词 → 英文另起一段（不再整段吞掉）
+    const mix = tts.langRuns('これは test です');
+    assert.deepStrictEqual(mix.map((s) => s.lang), ['ja', 'en', 'ja']);
+});
+
+test('langRuns: 拉丁语种靠停用词判（法/德/西），判不出回落 hint', () => {
+    assert.strictEqual(tts.detectLatinLang('Bonjour le monde, comment allez vous'), 'fr');
+    assert.strictEqual(tts.detectLatinLang('Der Hund ist nicht da'), 'de');
+    assert.strictEqual(tts.detectLatinLang('El gato está en la casa'), 'es');
+    assert.strictEqual(tts.detectLatinLang('The cat is on the mat'), 'en');
+    assert.strictEqual(tts.detectLatinLang('qqqide', 'zh'), 'en');
+    assert.strictEqual(tts.detectLatinLang('bonjour à tous', 'fr'), 'fr');
+    const seg = tts.langRuns('Der Hund ist nicht da.');
+    assert.deepStrictEqual(seg.map((s) => s.lang), ['de']);
+});
+
+test('langRuns: 西里尔 / 阿拉伯 细分（uk、fa、ur）', () => {
+    assert.deepStrictEqual(tts.langRuns('Привіт, як справи').map((s) => s.lang), ['uk']);
+    assert.deepStrictEqual(tts.langRuns('Привет как дела').map((s) => s.lang), ['ru']);
+    assert.deepStrictEqual(tts.langRuns('سلام چطوری').map((s) => s.lang), ['fa']);
+    assert.deepStrictEqual(tts.langRuns('مرحبا بالعالم').map((s) => s.lang), ['ar']);
 });
 
 test('normEn: 数字转英文词 / 小数 / 千分位', () => {
@@ -48,15 +75,13 @@ test('normEn: 驼峰拆词 / 生词逐字母 / 收词原样', () => {
     assert.strictEqual(tts.normEn('hello', lex), 'hello');
     assert.strictEqual(tts.normEn('qqqide', lex), 'q q q i d e');
     assert.strictEqual(tts.normEn('js', lex), 'j s');
-    // 词典为 null（没装 lexicon）→ 原样，不瞎拆
     assert.strictEqual(tts.normEn('useEffect', null), 'useEffect');
-    // 非词字符原样保留（前端自己按非字母数字断词）
     assert.strictEqual(tts.normEn('panel-speak.js', lex), 'panel-speak.j s');
 });
 
 test('boostLoudness: 有效语音 RMS 抬到目标附近，峰值守上限', () => {
     const sr = 22050;
-    const n = sr;                        // 1 秒正弦（幅值 2000 ≈ -24 dBFS）
+    const n = sr;
     const s = new Int16Array(n);
     for (let i = 0; i < n; i++) s[i] = Math.round(Math.sin(i / sr * 2 * Math.PI * 220) * 2000);
     const rms0 = Math.sqrt(s.reduce((a, v) => a + v * v, 0) / n);
@@ -69,7 +94,7 @@ test('boostLoudness: 有效语音 RMS 抬到目标附近，峰值守上限', () 
     assert.ok(rms1 > 32768 * Math.pow(10, -14 / 20), '抬升后 RMS 应达 −14 dBFS 以上：' + rms1);
 });
 
-test('readWav / writeWav16 往返 + mergeWavs 异采样率拼接', () => {
+test('readWav / writeWav16 往返 + mergeWavs 异采样率拼接（段间 120ms 静音）', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qqq-tts-'));
     try {
         const mk = (sr, secs) => {
@@ -88,11 +113,15 @@ test('readWav / writeWav16 往返 + mergeWavs 异采样率拼接', () => {
         const out = path.join(dir, 'm.wav');
         assert.strictEqual(tts.mergeWavs([a, b], out), true);
         const w = tts.readWav(out);
+        const gap = Math.round(22050 * 0.12);
         assert.strictEqual(w.sr, 22050, '合并采样率看齐最高');
-        assert.strictEqual(w.samples.length, wa.samples.length + Math.round(16000 * 0.5 * 22050 / 16000), '长度 = 两段（重采样后）之和');
+        assert.strictEqual(w.samples.length, wa.samples.length + Math.round(16000 * 0.5 * 22050 / 16000) + gap, '长度 = 两段之和 + 段间静音');
         let peak = 0;
         for (let i = 0; i < w.samples.length; i++) peak = Math.max(peak, Math.abs(w.samples[i]));
         assert.ok(peak > 0, '合并结果不得是静音');
+        let gmax = 0;
+        for (let i = wa.samples.length; i < wa.samples.length + gap; i++) gmax = Math.max(gmax, Math.abs(w.samples[i]));
+        assert.strictEqual(gmax, 0, '段间应是静音');
     } finally {
         for (const f of fs.readdirSync(dir)) { try { fs.unlinkSync(path.join(dir, f)); } catch (_) { } }
         try { fs.rmdirSync(dir); } catch (_) { }

@@ -1072,6 +1072,7 @@
             "hangBroken": "Canal de rede provavelmente danificado{0}. Todas as rotas foram tentadas automaticamente. A camada foi salva. Recomenda-se pressionar Ctrl+R para atualizar a janela e clicar em \"Continuar tarefa\""
         },
         "gw": {
+            "needAction": "Conclua a confirmação necessária para continuar",
             "hangTimeout": "Tempo de conexão esgotado (todas as rotas foram tentadas automaticamente; a conversa foi totalmente preservada. Clique em \"Continuar tarefa\" para tentar novamente)",
             "keysDepleted": "Serviço de IA temporariamente indisponível. Tente novamente mais tarde (saldo de todas as chaves API esgotado)",
             "authFail": "Falha na autenticação. Verifique o Token",

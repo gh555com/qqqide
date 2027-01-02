@@ -344,13 +344,11 @@
             try {
                 if (window.qqqDLine && window.qqqDLine.requestOn && window.qqqDLine.requestOn()) headers['X-DLine'] = '1';
             } catch (_) { }
-            // ⚠ 年龄申报闸门（未成年人模式）：只有宿主能展示年龄申报卡片时才声明 X-AgeUI:1——
-            //   服务端只对这个客户端启用 428 NEED_AGE_DECLARE，老客户端直通不受影响
+            // ⚠ 年龄申报闸门（未成年人模式）：只有宿主有 SD 系统（能开签名文档窗）时才声明 X-AgeUI:1——
+            //   服务端只对这个客户端启用 428，老客户端直通不受影响
             try {
                 var _pw = parent && parent.window;
-                if (_pw && ((_pw.qqqAgeCard && typeof _pw.qqqAgeCard.ask === 'function')
-                    || (_pw.qqqideBridge && _pw.qqqideBridge.dialog
-                        && typeof _pw.qqqideBridge.dialog.message === 'function'))) {
+                if (_pw && _pw.qqqSd && typeof _pw.qqqSd.run === 'function' && _pw.qqqSd.available && _pw.qqqSd.available()) {
                     headers['X-AgeUI'] = '1';
                 }
             } catch (_) { }

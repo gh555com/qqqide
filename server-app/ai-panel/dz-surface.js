@@ -30,6 +30,7 @@
   function parentWin() { try { return (window.parent && window.parent !== window) ? window.parent : null; } catch (e) { return null; } }
   function actDoc() { try { var p = parentWin() || window; return p.qqqActDoc || null; } catch (e) { return null; } }
   function adBridge() { try { var p = parentWin() || window; return (p.qqqideBridge && p.qqqideBridge.ad) || null; } catch (e) { return null; } }
+  function sdApi() { try { var p = parentWin() || window; return p.qqqSd || null; } catch (e) { return null; } }
   function themeName() { try { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; } }
 
   function toast(msg, type) {
@@ -232,9 +233,9 @@
     },
     notice: function (a) { var q = actDoc(); if (q && q.notice) q.notice(a && a.id ? String(a.id) : ''); },
     doc: function (a) {
-      var ad = adBridge();
-      if (!ad || typeof ad.openDoc !== 'function' || !a || !a.url) return;
-      Promise.resolve(ad.openDoc({ url: String(a.url), id: String(a.id || '') })).then(function (r) {
+      var sd = sdApi();
+      if (!sd || typeof sd.openDoc !== 'function' || !a || !a.url) return;
+      Promise.resolve(sd.openDoc({ url: String(a.url), id: String(a.id || '') })).then(function (r) {
         if (!r || !r.ok) toast((r && r.error) || '内容加载失败', 'error');
       }, function () { toast('内容加载失败', 'error'); });
     },

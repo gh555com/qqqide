@@ -39,6 +39,7 @@ AgentLoop.prototype._processBillingEvent = function (parsed) {
         self._lastBilling.requestId = parsed.request_id || self._lastBilling.requestId;
         self._lastBilling.model = parsed.model || self._lastBilling.model;
         self._lastBilling.cacheHitRate = (typeof parsed.cache_hit_rate === 'number') ? parsed.cache_hit_rate : self._lastBilling.cacheHitRate;
+        self._lastBilling.cacheHitLabel = (typeof parsed.cache_hit_label === 'string' && parsed.cache_hit_label) ? parsed.cache_hit_label : self._lastBilling.cacheHitLabel;
         if (parsed.usage) {
             self._lastBilling.usage = {
                 prompt_tokens: parsed.usage.prompt_tokens || 0,
@@ -56,6 +57,7 @@ AgentLoop.prototype._processBillingEvent = function (parsed) {
             wgeList: list,
             model: parsed.model || '',
             cacheHitRate: (typeof parsed.cache_hit_rate === 'number') ? parsed.cache_hit_rate : -1,
+            cacheHitLabel: (typeof parsed.cache_hit_label === 'string') ? parsed.cache_hit_label : '',
             usage: parsed.usage ? {
                 prompt_tokens: parsed.usage.prompt_tokens || 0,
                 completion_tokens: parsed.usage.completion_tokens || 0,

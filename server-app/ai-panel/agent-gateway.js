@@ -16,25 +16,23 @@
 //   「等待」处理：每 2.5s 原样重试，不消耗 retry / 线路切换预算（也不弹线路切换提示）；
 //   窗口耗尽 → 落回原有终态（该报错报错）。窗口锚 = ag._gwRestartSince（跨 agent-loop 重试共享），
 //   拿到完整响应即清，每层楼开头复位；用户 Stop 在每次等待后立即生效。
-// ═══ 年龄申报（未成年人模式，2026-12-30）═══
-// 服务端对带 X-AgeUI:1 的客户端启用 428 NEED_AGE_DECLARE（未申报时）。
-// ① 主窗口年龄卡片（core/age-card.js · qd 卡片居中）：单击「是/否」即提交（submit 回调 = AiGateway.ageDeclare，
-//    只存一位布尔），第二张卡片显示结果；返回 true = 已申报，调用方原样重试请求；false = 未完成 / 宿主无卡片能力。
-// ② 回退：老主窗口没有 qqqAgeCard 时，走本机原生对话框（保证老壳仍可用）。
-async function _ageDeclareAsk() {
-    function submit(adult) {
-        if (typeof AiGateway !== 'undefined' && AiGateway.ageDeclare) {
-            return AiGateway.ageDeclare(adult);
-        }
-        return false;
-    }
+// ═══ SD 系统闸门（年龄申报 / 任意阻塞式交互；2027-01-02）═══
+// 服务端 428 回包里带 {code:"NEED_SD", kind} 或 {code:"NEED_AGE_DECLARE"} → 开一场 SD 会话
+// （独立沙箱窗里的签名文档；画面 / 流程 / 判定全在服务端）→ 回执 ok = 放行，调用方原样重试请求。
+// 以后服务端加任何新闸门（实名 / 验证码 / 同意新条款）只要 kind 在 gaea sdKinds 里，这里一个字不用改。
+// 窗开不起来（未登录 / 无桥 / 文档拉不到）→ 年龄申报回落到本机原生对话框（保证不被卡死）；其它闸门直接否。
+async function _sdGateAsk(json) {
+    var kind = _gateKindOf(json);
+    if (!kind) return false;
     try {
         var pw = parent && parent.window;
-        if (pw && pw.qqqAgeCard && typeof pw.qqqAgeCard.ask === 'function') {
-            var ok = await pw.qqqAgeCard.ask(submit);
-            return !!ok;
+        // 解析 + 跑会话都在主窗 sd-surface（qqqSd.intercept = 唯一入口）；本处只管开不起来时的回落
+        if (pw && pw.qqqSd && typeof pw.qqqSd.intercept === 'function') {
+            var sd = await pw.qqqSd.intercept(json);
+            if (sd && !sd.unavailable) return !!(sd.ok);
         }
     } catch (_) { }
+    if (kind !== 'age') return false;
     var br = null;
     try { br = parent.window.qqqideBridge; } catch (_) { br = null; }
     if (!br || !br.dialog || typeof br.dialog.message !== 'function') return false;
@@ -51,9 +49,20 @@ async function _ageDeclareAsk() {
     });
     if (!r || (r.response !== 0 && r.response !== 1)) return false;
     try {
-        return !!(await submit(r.response === 0));
+        if (typeof AiGateway !== 'undefined' && AiGateway.ageDeclare) {
+            return !!(await AiGateway.ageDeclare(r.response === 0));
+        }
     } catch (_) { }
     return false;
+}
+
+// 闸门回包 → kind（空串 = 不是闸门）。解析只在主窗 sd-surface.js（qqqSd.gateKind）一处，这里只取用。
+function _gateKindOf(json) {
+    try {
+        var pw = parent && parent.window;
+        if (pw && pw.qqqSd && typeof pw.qqqSd.gateKind === 'function') return String(pw.qqqSd.gateKind(json) || '');
+    } catch (_) { }
+    return '';
 }
 
 var GW_RESTART_TOLERANCE_MS = 40000;
@@ -694,19 +703,22 @@ AgentLoop.prototype._callGateway = async function (messages, opts) {
                         continue;
                     }
                 }
-                // ★ 年龄申报（未成年人模式）：428 NEED_AGE_DECLARE → 本机对话框问一次 → POST 落库 → 原样重试
+                // ★ SD 系统闸门（年龄申报 / 任意阻塞式交互）：428 + NEED_* → 跑一场 SD 会话 → 原样重试
                 //   只有带 X-AgeUI:1 的新客户端会拿到 428（老客户端直通）
-                if (resp.status === 428 && _json && _json.code === 'NEED_AGE_DECLARE') {
-                    var _ageOk = false;
-                    try { _ageOk = await _ageDeclareAsk(); } catch (_) { _ageOk = false; }
-                    if (_ageOk) {
-                        retry = -1;  // 申报成功后原样重试，不耗重试预算
+                var _sdKind = resp.status === 428 ? _gateKindOf(_json) : '';
+                if (_sdKind) {
+                    var _sdOk = false;
+                    try { _sdOk = await _sdGateAsk(_json); } catch (_) { _sdOk = false; }
+                    if (_sdOk) {
+                        retry = -1;  // 回执 ok → 原样重试，不耗重试预算
                         continue;
                     }
                     self._lastGatewayError = 428;
-                    self._exitReason = 'age_declare_declined';
+                    self._exitReason = _sdKind === 'age' ? 'age_declare_declined' : 'sd_gate_declined';
                     self._sendTerminated = true;
-                    self._lastGatewayMessage = _qq('ai.age.needDeclare', '首次使用生成式功能需先申报是否已满 18 周岁');
+                    self._lastGatewayMessage = _sdKind === 'age'
+                        ? _qq('ai.age.needDeclare', '首次使用生成式功能需先申报是否已满 18 周岁')
+                        : (_serverMsg || _qq('ai.gw.needAction', '请先完成所需的确认后再继续'));
                     clearTimeout(_fetchDeadline);
                     _gwEndWait(self);
                     return null;

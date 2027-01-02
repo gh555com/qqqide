@@ -71,7 +71,6 @@ interface DocEntry {
     hits: any[]; live: any[];
 }
 
-interface DocSession { win: BrowserWindow; id: string; sha: string; opener: Electron.WebContents | null; }
 
 interface AdSessionInit {
     cid: string;
@@ -96,7 +95,6 @@ let _appRoot = '';
 let _cacheRoot = '';
 let _registered = false;
 let _active: AdSession | null = null;
-let _docWin: DocSession | null = null;
 const _mediaMap = new Map<string, string>();   // sha256 → 本地绝对路径（只登记验过的）
 const _docs = new Map<string, DocEntry>();     // sha256 → 已验签的文档
 
@@ -193,11 +191,12 @@ async function _ensureMedia(m: AdMedia): Promise<string> {
 // 文档是一份签名的静态清单（.json + .json.sig）。验签失败 = 不渲染；
 // 媒体走同一套下载 + sha256 校验（{{media:id}} 占位符在拼装时换成只读协议 URL）。
 
-function _docHtml(html: string, css: string, script: string, run: boolean, dark: boolean): string {
+function _docHtml(html: string, css: string, script: string, run: boolean, dark: boolean, lang = ''): string {
     const csp = "default-src 'none'; style-src 'unsafe-inline'; img-src qqqide-ad: data:; media-src qqqide-ad:; font-src qqqide-ad: data:; base-uri 'none'; form-action 'none'"
         + (run ? "; script-src 'unsafe-inline'" : '');
     const base = 'html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;overflow:hidden}';
-    return '<!doctype html><html' + (dark ? ' data-qtheme="dark"' : '') + '><head><meta charset="utf-8">'
+    const l = String(lang || '').replace(/[^A-Za-z-]/g, '').slice(0, 12);
+    return '<!doctype html><html' + (dark ? ' data-qtheme="dark"' : '') + (l ? ' data-qlang="' + l + '"' : '') + '><head><meta charset="utf-8">'
         + '<meta http-equiv="Content-Security-Policy" content="' + csp + '">'
         + '<style>' + base + css + '</style></head><body>' + html
         + (run && script ? '<script>' + script + '</script>' : '')
@@ -252,28 +251,11 @@ async function _loadDoc(manifestUrl: string, wantId: string): Promise<DocEntry> 
     return entry;
 }
 
-function _openDocWindow(e: DocEntry, opener: Electron.WebContents | null): BrowserWindow {
-    const ses = session.fromPartition(DOC_SCHEME);   // 非 persist: → 内存 session，零盘上残留
-    try { ses.setPermissionRequestHandler((_wc: any, _p: any, cb: any) => cb(false)); } catch { /* ignore */ }
-    const win = new BrowserWindow({
-        width: Math.max(360, e.w), height: Math.max(320, e.h),
-        show: true, autoHideMenuBar: true, backgroundColor: '#0d0f14', title: 'qd (qqqide)',
-        webPreferences: {
-            preload: path.join(__dirname, 'doc-preload.js'),
-            contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true,
-            spellcheck: false, partition: DOC_SCHEME,
-        },
-    });
-    const s: DocSession = { win, id: e.id, sha: e.sha, opener };
-    _docWin = s;
-    try { win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); } catch { /* ignore */ }
-    try { win.webContents.on('will-navigate', (ev: any) => { ev.preventDefault(); }); } catch { /* ignore */ }
-    win.on('closed', () => {
-        if (_docWin === s) { _docWin = null; }
-        try { if (opener && !opener.isDestroyed()) { opener.send('qqqide:ad:event', { type: 'doc-close', id: e.id }); } } catch { /* ignore */ }
-    });
-    try { win.loadURL(DOC_SCHEME + '://run/' + e.sha); } catch { /* ignore */ }
-    return win;
+// 独立沙箱窗（SD 系统 · shell/sd-host.ts）用：验签后的文档元信息。
+// 窗口生命周期 / 多窗 / 能力桥都在 sd-host.ts；本文件只负责「这份文档可信」。
+export async function loadDocForRun(url: string, id: string): Promise<{ sha: string; id: string; rev: number; w: number; h: number; hits: any[]; live: any[] }> {
+    const d = await _loadDoc(url, id);
+    return { sha: d.sha, id: d.id, rev: d.rev, w: d.w, h: d.h, hits: d.hits, live: d.live };
 }
 
 // ── 文案（清单 text 按窗口语言挑）─────────────────────────────────────────
@@ -379,8 +361,9 @@ export function registerAdIpc(appRoot: string, cacheRoot: string): void {
                 if (!e) { callback({ error: -6 }); return; }
                 let html = '';
                 const dark = u.searchParams.get('th') === 'dark';
-                if (u.hostname === 'doc') { html = _docHtml(e.htmlTpl, e.css, '', false, dark); }
-                else if (u.hostname === 'run') { html = _docHtml(e.htmlTpl, e.css, e.script, true, dark); }
+                const lang = u.searchParams.get('lang') || '';
+                if (u.hostname === 'doc') { html = _docHtml(e.htmlTpl, e.css, '', false, dark, lang); }
+                else if (u.hostname === 'run') { html = _docHtml(e.htmlTpl, e.css, e.script, true, dark, lang); }
                 else { callback({ error: -6 }); return; }
                 callback({ mimeType: 'text/html', data: Buffer.from(html, 'utf8') });
             } catch { callback({ error: -2 }); }
@@ -466,58 +449,7 @@ export function registerAdIpc(appRoot: string, cacheRoot: string): void {
         }
     });
 
-    // 独立沙箱窗（place=window）：可执行脚本的文档（小游戏 / 抽奖 / 交互动效）
-    ipcMain.handle('qqqide:ad:openDoc', async (e: any, opts: any) => {
-        try {
-            const url = String((opts && opts.url) || '').trim();
-            const id = String((opts && opts.id) || '').trim();
-            if (!url) { return { ok: false, error: '参数不完整' }; }
-            if (_docWin && !_docWin.win.isDestroyed()) {
-                try { _docWin.win.focus(); } catch { /* ignore */ }
-                return { ok: false, error: '窗口已打开' };
-            }
-            const d = await _loadDoc(url, id);
-            _openDocWindow(d, e.sender);
-            return { ok: true };
-        } catch (err: any) {
-            console.warn('[ad-host] openDoc failed: ' + String((err && err.message) || err || ''));
-            return { ok: false, error: '内容加载失败' };
-        }
-    });
-
-    // 文档窗 → 主进程：info（id/sha）与动作（只放行白名单，其余回投给发起窗）
-    ipcMain.handle('qqqide:doc:info', (e: any) => {
-        const s = (_docWin && _docWin.win.webContents.id === e.sender.id) ? _docWin : null;
-        if (!s) { return null; }
-        return { id: s.id, sha: s.sha };
-    });
-
-    ipcMain.handle('qqqide:doc:act', (e: any, act: any) => {
-        const s = (_docWin && _docWin.win.webContents.id === e.sender.id) ? _docWin : null;
-        if (!s || !act) { return { ok: false }; }
-        const k = String(act.k || '');
-        if (k === 'close') {
-            try { s.win.close(); } catch { /* ignore */ }
-            return { ok: true, close: true };
-        }
-        if (k === 'url') {
-            const u = String(act.url || '');
-            if (!/^https:\/\//i.test(u)) { return { ok: false }; }
-            try { openUrl(u, e.sender); } catch { /* ignore */ }
-            return { ok: true };
-        }
-        if (k === 'slot' || k === 'notice' || k === 'copy' || k === 'login') {
-            // 其余动作一律回投给发起窗（主窗才有 ui.slots / 登录态）
-            try {
-                if (s.opener && !s.opener.isDestroyed()) {
-                    s.opener.send('qqqide:ad:event', { type: 'doc-act', id: s.id, act });
-                }
-            } catch { /* ignore */ }
-            try { s.win.close(); } catch { /* ignore */ }
-            return { ok: true, close: true };
-        }
-        return { ok: false };
-    });
+    // （独立沙箱窗 / 文档 IPC 全部在 shell/sd-host.ts：多窗 + 通用能力桥 + 不自动关窗）
 
     // 广告窗 → 主进程：info / play / ended / close / landing
     ipcMain.handle('qqqide:ad:info', (e: any) => {

@@ -1289,21 +1289,6 @@
 .qqq-dl-btns { display: flex; gap: 10px; justify-content: center; margin-top: 6px; }
 .qqq-dl-btns .qqq-act-cta { width: auto; min-width: 84px; margin-top: 0; padding: 8px 16px; font-size: 15.5px; }
 
-/* ── 年龄申报卡片（整窗居中 · 用户级；core/age-card.js）──
-   复用 .qqq-act-overlay / .qqq-act-modal（qd 卡片），这里只补 .qqq-age-* 内部件。 */
-.qqq-age-card { width: 480px; max-width: 92vw; padding: 24px 26px 20px; --act-ink2: #b0b7c7; }
-.qqq-age-lead { margin: 10px 0 0; text-align: center; font-size: 15px; line-height: 1.85; color: #c2c7d3; }
-.qqq-age-question { margin: 14px 0 0; text-align: center; font-size: 17.5px; font-weight: 800; color: var(--act-ink); }
-.qqq-age-actions { display: flex; gap: 12px; justify-content: center; margin-top: 14px; }
-.qqq-age-actions .qqq-act-cta { width: auto; min-width: 132px; margin-top: 0; padding: 9px 18px; font-size: 15.5px; }
-
-.qqq-age-err { min-height: 16px; margin-top: 8px; text-align: center; font-size: 14px; color: var(--red); }
-.qqq-age-limits { margin: 12px 0 0; padding: 10px 14px 10px 30px; border-radius: 8px; background: rgba(128, 128, 128, .14); font-size: 15px; line-height: 1.9; color: #c2c7d3; text-align: left; }
-.qqq-age-limits li { margin: 2px 0; }
-.qqq-age-contact { margin-top: 12px; text-align: center; font-size: 14.5px; line-height: 1.7; color: var(--act-ink2); word-break: break-word; }
-.qqq-age-contact .qqq-act-link { text-underline-offset: 3px; }
-.qqq-age-copytip { margin-left: 4px; font-size: 13px; color: var(--act-c2); }
-.qqq-age-copytip-bad { color: var(--red); }
 
 .qqq-act-mini {
   padding: 6px 12px;

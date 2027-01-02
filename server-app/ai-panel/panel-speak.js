@@ -86,18 +86,17 @@
         } catch (_) { return ''; }
     }
 
-    // ── 语种提示（仅给壳层当「纯数字/标点」时的兵底；真正切段在壳层 tts.ts langRuns）──
-    function _detectLang(text) {
-        var s = String(text || '');
-        var kana = (s.match(/[\u3040-\u30ff]/g) || []).length;
-        var hangul = (s.match(/[\uac00-\ud7af]/g) || []).length;
-        var cjk = (s.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length;
-        var latin = (s.match(/[A-Za-z]/g) || []).length;
-        if (kana > 0) return 'ja';
-        if (hangul > 0) return 'ko';
-        if (cjk > 0 && cjk >= latin * 0.5) return 'zh';
-        if (latin > 0) return 'en';
-        return cjk > 0 ? 'zh' : 'en';
+    // ── 语种提示（只当壳层 langRuns 判不出时的兵底：纯数字/标点、拉丁短句）→ 用户界面语言 ──
+    function _uiLang() {
+        try {
+            var pw = window.parent && window.parent !== window ? window.parent : null;
+            if (pw && pw.i18n && typeof pw.i18n.getLang === 'function') return String(pw.i18n.getLang() || '');
+        } catch (_) { }
+        try {
+            var p2 = window.parent && window.parent.document;
+            if (p2 && p2.documentElement && p2.documentElement.lang) return String(p2.documentElement.lang);
+        } catch (_) { }
+        return '';
     }
 
     // ── 切句 / 分块（首块小 → 打开快；其后大块 → 少起进程） ──
@@ -273,6 +272,7 @@
             if (br.tts && br.tts.onEvent) {
                 br.tts.onEvent(function (evt) {
                     if (!evt || evt.type !== 'progress') return;
+                    if (evt.bg) return;   // 后台静默升级不占按钮与条子
                     S.loadPct = evt.total ? Math.min(100, Math.round(evt.got / evt.total * 100)) : 0;
                     if (S.loadBtn) {
                         S.loadBtn.style.setProperty('--sp-p', S.loadPct + '%');
@@ -287,7 +287,7 @@
     async function _synthChunk(text, btn) {
         var br = _br();
         if (!br || !br.tts) return { ok: false, code: 'no_bridge' };
-        var hint = _detectLang(text);
+        var hint = _uiLang();
         var res = await br.tts.synth({ text: text, lang: hint, speed: S.speed });
         if (res && res.ok) return res;
         if (res && (res.code === 'need_voice' || res.code === 'need_engine')) {
@@ -456,6 +456,6 @@
         stop: _stop,
         speed: function (v) { if (v === undefined) return S.speed; _setSpeed(v); },
         _chunks: _chunks,
-        _detectLang: _detectLang,
+        _uiLang: _uiLang,
     };
 })();

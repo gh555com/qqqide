@@ -1072,6 +1072,7 @@
             "hangBroken": "Kênh mạng nghi ngờ bị hỏng{0}, đã tự động thử tất cả các tuyến. Tầng đã được lưu, khuyến nghị nhấn Ctrl+R để làm mới cửa sổ rồi nhấp «Tiếp tục nhiệm vụ»"
         },
         "gw": {
+            "needAction": "Vui lòng hoàn tất xác nhận bắt buộc để tiếp tục",
             "hangTimeout": "Hết thời gian chờ kết nối (đã tự động thử tất cả các tuyến, cuộc trò chuyện được giữ nguyên, có thể nhấp «Tiếp tục nhiệm vụ» để thử lại)",
             "keysDepleted": "Dịch vụ AI tạm thời không khả dụng, vui lòng thử lại sau (tất cả API key đã hết số dư)",
             "authFail": "Xác thực thất bại, vui lòng kiểm tra Token",

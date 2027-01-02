@@ -48,7 +48,7 @@ function docBridge(over) {
       open: async () => ({ ok: true }),
       media: async (m) => ({ ok: true, src: 'qqqide-ad://media/' + m.sha256 }),
       doc: async (q) => Object.assign({}, DOC_INFO, { id: q.id || q.id }),
-      openDoc: async () => ({ ok: true }),
+
       onEvent: () => { },
     }, over || {}),
   };
@@ -217,12 +217,18 @@ test('源码闸：文档只走壳层验签协议 / 主窗 CSP 认 qqqide-doc: / 
   assert.equal(/img-src [^;]*https:/.test(csp), false, '主窗绝不放行 https 图片');
 
   const pre = fs.readFileSync(PRELOAD, 'utf8');
-  assert.ok(/'qqqide:ad:doc'/.test(pre) && /'qqqide:ad:openDoc'/.test(pre), 'preload 必须暴露 ad.doc / ad.openDoc');
+  assert.ok(/'qqqide:ad:doc'/.test(pre), 'preload 必须暴露 ad.doc（主窗无脚本文档）');
+  assert.equal(/'qqqide:ad:openDoc'/.test(pre), false, '独立文档窗只有一条入口：qqqSd（ad.openDoc 已删）');
   const host = fs.readFileSync(ADHOST, 'utf8');
-  assert.ok(/'qqqide:ad:doc'/.test(host) && /'qqqide:ad:openDoc'/.test(host), '壳层必须有 doc / openDoc 处理器');
+  assert.ok(/'qqqide:ad:doc'/.test(host), '壳层必须有 doc 处理器');
   assert.ok(/DOC_SCHEME/.test(host) && /registerBufferProtocol\(DOC_SCHEME/.test(host), '壳层必须注册 qqqide-doc 只读协议');
   assert.ok(/verifyEd25519\(raw, sig\)/.test(host), '文档清单必须 Ed25519 验签');
-  assert.ok(/sandbox: true/.test(host), '独立文档窗必须 sandbox:true');
+  assert.ok(/export async function loadDocForRun/.test(host), '验签入口导出给独立沙箱窗（loadDocForRun）');
+  // 独立文档窗（多窗 + 通用能力桥）2027-01-02 起归 shell/sd-host.ts
+  const sdHost = fs.readFileSync(path.join(ROOT, 'shell', 'sd-host.ts'), 'utf8');
+  assert.ok(/ipcMain\.handle\('qqqide:sd:open'/.test(sdHost), '独立文档窗唯一入口 = qqqide:sd:open');
+  assert.equal(/qqqide:ad:openDoc/.test(sdHost), false, '旧 openDoc 入口已删（与 qqqide:sd:open 二合为一）');
+  assert.ok(/sandbox: true/.test(sdHost), '独立文档窗必须 sandbox:true');
   const main = fs.readFileSync(MAIN, 'utf8');
   assert.ok(/DOC_SCHEME/.test(main), 'main.ts 必须注册 DOC_SCHEME 协议');
 });

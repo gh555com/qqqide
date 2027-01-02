@@ -948,7 +948,7 @@ var AgentLoop = (function () {
                         }
                         // 归档
                         var _billG = self._lastBilling; self._lastBilling = null;
-                        self._houses.push({ index: 'G' + (self._houseIndex || 0), type: 'guide_ack', tools: [], ms: Date.now() - _ackStart, reasoning: _ackResp.reasoning_content || '', answer: _ackResp.content, ts: new Date().toISOString(), wgeCost: _billG ? _billG.wgeCost : 0, model: _billG ? _billG.model : '', cacheHitRate: _billG ? _billG.cacheHitRate : -1, usage: _billG ? _billG.usage : null, billingSeq: _billG ? _billG.seq : 0, billingRequestId: _billG ? _billG.requestId : '', byok: _billG && _billG.byokRoute ? _billG.byokRoute : '', tier: self._lastTier ? self._lastTier.label : '' });
+                        self._houses.push({ index: 'G' + (self._houseIndex || 0), type: 'guide_ack', tools: [], ms: Date.now() - _ackStart, reasoning: _ackResp.reasoning_content || '', answer: _ackResp.content, ts: new Date().toISOString(), wgeCost: _billG ? _billG.wgeCost : 0, model: _billG ? _billG.model : '', cacheHitRate: _billG ? _billG.cacheHitRate : -1, cacheHitLabel: _billG ? _billG.cacheHitLabel : '', usage: _billG ? _billG.usage : null, billingSeq: _billG ? _billG.seq : 0, billingRequestId: _billG ? _billG.requestId : '', byok: _billG && _billG.byokRoute ? _billG.byokRoute : '', tier: self._lastTier ? self._lastTier.label : '' });
                         // ★ 更新绿条标记：两行格式，✅ 已收到引导 / 确认内容
                         var _aiDiv2 = self._activeAiDiv;
                         var _esc = window._escHtml || function (s) { return String(s).replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
@@ -1251,7 +1251,7 @@ var AgentLoop = (function () {
                         var _bill = self._lastBilling; self._lastBilling = null;
                         var _cd = self._lastCacheDiag; self._lastCacheDiag = null;
                         if (!_bill) self._log('⚠ ghost house: no billing data for house #' + self._houseIndex + ' (truncated final)');
-                        self._houses.push({ index: self._houseIndex, type: self._compressFloor ? 'f3' : 'final', tools: [], ts: new Date().toISOString(), ms: Date.now() - _hStart, reasoning: response.reasoning_content || '', answer: response.content || '', wgeCost: _bill ? _bill.wgeCost : 0, model: _bill ? _bill.model : '', cacheHitRate: _bill ? _bill.cacheHitRate : -1, usage: _bill ? _bill.usage : null, billingSeq: _bill ? _bill.seq : 0, billingRequestId: _bill ? _bill.requestId : '', byok: _bill && _bill.byokRoute ? _bill.byokRoute : '', cacheDiag: _cd || undefined });
+                        self._houses.push({ index: self._houseIndex, type: self._compressFloor ? 'f3' : 'final', tools: [], ts: new Date().toISOString(), ms: Date.now() - _hStart, reasoning: response.reasoning_content || '', answer: response.content || '', wgeCost: _bill ? _bill.wgeCost : 0, model: _bill ? _bill.model : '', cacheHitRate: _bill ? _bill.cacheHitRate : -1, cacheHitLabel: _bill ? _bill.cacheHitLabel : '', usage: _bill ? _bill.usage : null, billingSeq: _bill ? _bill.seq : 0, billingRequestId: _bill ? _bill.requestId : '', byok: _bill && _bill.byokRoute ? _bill.byokRoute : '', cacheDiag: _cd || undefined });
                         var _truncContent = self._streamingContent || response.content;
                         self._streamingContent = null;
                         self.conversation.push({ role: 'assistant', content: _truncContent, _truncated: true, _floor: self._ctx.totalFloors, reasoning_content: response.reasoning_content || undefined });
@@ -1269,7 +1269,7 @@ var AgentLoop = (function () {
                     var _bill = self._lastBilling; self._lastBilling = null;
                     var _cd = self._lastCacheDiag; self._lastCacheDiag = null;
                     if (!_bill) self._log('⚠ ghost house: no billing data for house #' + self._houseIndex + ' (final)');
-                    self._houses.push({ index: self._houseIndex, type: self._compressFloor ? 'f3' : 'final', tools: [], ts: new Date().toISOString(), ms: Date.now() - _hStart, reasoning: response.reasoning_content || '', answer: response.content || '', wgeCost: _bill ? _bill.wgeCost : 0, model: _bill ? _bill.model : '', cacheHitRate: _bill ? _bill.cacheHitRate : -1, usage: _bill ? _bill.usage : null, billingSeq: _bill ? _bill.seq : 0, billingRequestId: _bill ? _bill.requestId : '', byok: _bill && _bill.byokRoute ? _bill.byokRoute : '', cacheDiag: _cd || undefined, tier: self._lastTier ? self._lastTier.label : '' });
+                    self._houses.push({ index: self._houseIndex, type: self._compressFloor ? 'f3' : 'final', tools: [], ts: new Date().toISOString(), ms: Date.now() - _hStart, reasoning: response.reasoning_content || '', answer: response.content || '', wgeCost: _bill ? _bill.wgeCost : 0, model: _bill ? _bill.model : '', cacheHitRate: _bill ? _bill.cacheHitRate : -1, cacheHitLabel: _bill ? _bill.cacheHitLabel : '', usage: _bill ? _bill.usage : null, billingSeq: _bill ? _bill.seq : 0, billingRequestId: _bill ? _bill.requestId : '', byok: _bill && _bill.byokRoute ? _bill.byokRoute : '', cacheDiag: _cd || undefined, tier: self._lastTier ? self._lastTier.label : '' });
                     // ★ P10/P11 根治：优先用 API 完整返回（权威），流式累积为备
                     var _finalContent = response.content || self._streamingContent;
                     self._streamingContent = null;
@@ -1309,7 +1309,7 @@ var AgentLoop = (function () {
                                     var _rNl = (_repairResp.content.match(/\n/g) || []).length;
                                     if (_rNl >= 3 && _repairResp.content.length >= _finalContent.length * 0.6) {
                                         _finalContent = _repairResp.content;
-                                        self._houses.push({ index: 'R' + (self._houseIndex || 0), type: 'repair_nl', tools: [], ts: new Date().toISOString(), ms: Date.now() - _rStart, reasoning: _repairResp.reasoning_content || '', answer: _repairResp.content, wgeCost: _rBill ? _rBill.wgeCost : 0, model: _rBill ? _rBill.model : '', cacheHitRate: _rBill ? _rBill.cacheHitRate : -1, usage: _rBill ? _rBill.usage : null, billingSeq: _rBill ? _rBill.seq : 0, billingRequestId: _rBill ? _rBill.requestId : '', byok: _rBill && _rBill.byokRoute ? _rBill.byokRoute : '', tier: '1-Fast' });
+                                        self._houses.push({ index: 'R' + (self._houseIndex || 0), type: 'repair_nl', tools: [], ts: new Date().toISOString(), ms: Date.now() - _rStart, reasoning: _repairResp.reasoning_content || '', answer: _repairResp.content, wgeCost: _rBill ? _rBill.wgeCost : 0, model: _rBill ? _rBill.model : '', cacheHitRate: _rBill ? _rBill.cacheHitRate : -1, cacheHitLabel: _rBill ? _rBill.cacheHitLabel : '', usage: _rBill ? _rBill.usage : null, billingSeq: _rBill ? _rBill.seq : 0, billingRequestId: _rBill ? _rBill.requestId : '', byok: _rBill && _rBill.byokRoute ? _rBill.byokRoute : '', tier: '1-Fast' });
                                         if (typeof self._writeFileLog === 'function') self._writeFileLog('✅ NO-NL repair OK floor=' + self._ctx.totalFloors + ' len=' + _finalContent.length + ' nl=' + _rNl);
                                         self._log('✅ NO-NL repair OK: nl=' + _rNl + ' len=' + _finalContent.length);
                                     } else {
@@ -1391,7 +1391,7 @@ var AgentLoop = (function () {
                     if (!_bill2) {
                         self._log('⚠ ghost house: no billing data for house #' + self._houseIndex + ' (tools)');
                     }
-                    self._houses.push({ index: self._houseIndex, type: self._compressFloor ? 'f3' : 'tools', tools: _tools, toolResults: [], ts: new Date().toISOString(), ms: Date.now() - _hStart, reasoning: response.reasoning_content || '', wgeCost: _bill2 ? _bill2.wgeCost : 0, model: _bill2 ? _bill2.model : '', cacheHitRate: _bill2 ? _bill2.cacheHitRate : -1, usage: _bill2 ? _bill2.usage : null, billingSeq: _bill2 ? _bill2.seq : 0, billingRequestId: _bill2 ? _bill2.requestId : '', byok: _bill2 && _bill2.byokRoute ? _bill2.byokRoute : '', cacheDiag: _cd2 || undefined, tier: self._lastTier ? self._lastTier.label : '' });
+                    self._houses.push({ index: self._houseIndex, type: self._compressFloor ? 'f3' : 'tools', tools: _tools, toolResults: [], ts: new Date().toISOString(), ms: Date.now() - _hStart, reasoning: response.reasoning_content || '', wgeCost: _bill2 ? _bill2.wgeCost : 0, model: _bill2 ? _bill2.model : '', cacheHitRate: _bill2 ? _bill2.cacheHitRate : -1, cacheHitLabel: _bill2 ? _bill2.cacheHitLabel : '', usage: _bill2 ? _bill2.usage : null, billingSeq: _bill2 ? _bill2.seq : 0, billingRequestId: _bill2 ? _bill2.requestId : '', byok: _bill2 && _bill2.byokRoute ? _bill2.byokRoute : '', cacheDiag: _cd2 || undefined, tier: self._lastTier ? self._lastTier.label : '' });
                     // ★ per-house ge display: 每间 house 即时更新右下角费用时更新右下角费用（纯 DOM，零服务器压力）
                     // ★ 多目标全集（详 panel-clock「楼层时钟多目标集」）：每房费用恒遍历全副本
                     var _rawGe5 = self._floorCostWge / 10000;
@@ -1516,7 +1516,7 @@ var AgentLoop = (function () {
                     }
                     var _bill3 = self._lastBilling; self._lastBilling = null;
                     var _cd3 = self._lastCacheDiag; self._lastCacheDiag = null;
-                    self._houses.push({ index: self._houseIndex, type: self._compressFloor ? 'f3' : 'final', tools: [], summary: '(forced)', ts: new Date().toISOString(), ms: Date.now() - _hFinalStart, reasoning: finalResp.reasoning_content || '', answer: finalResp.content || '', wgeCost: _bill3 ? _bill3.wgeCost : 0, model: _bill3 ? _bill3.model : '', cacheHitRate: _bill3 ? _bill3.cacheHitRate : -1, usage: _bill3 ? _bill3.usage : null, billingSeq: _bill3 ? _bill3.seq : 0, billingRequestId: _bill3 ? _bill3.requestId : '', byok: _bill3 && _bill3.byokRoute ? _bill3.byokRoute : '', cacheDiag: _cd3 || undefined, tier: self._lastTier ? self._lastTier.label : '' });
+                    self._houses.push({ index: self._houseIndex, type: self._compressFloor ? 'f3' : 'final', tools: [], summary: '(forced)', ts: new Date().toISOString(), ms: Date.now() - _hFinalStart, reasoning: finalResp.reasoning_content || '', answer: finalResp.content || '', wgeCost: _bill3 ? _bill3.wgeCost : 0, model: _bill3 ? _bill3.model : '', cacheHitRate: _bill3 ? _bill3.cacheHitRate : -1, cacheHitLabel: _bill3 ? _bill3.cacheHitLabel : '', usage: _bill3 ? _bill3.usage : null, billingSeq: _bill3 ? _bill3.seq : 0, billingRequestId: _bill3 ? _bill3.requestId : '', byok: _bill3 && _bill3.byokRoute ? _bill3.byokRoute : '', cacheDiag: _cd3 || undefined, tier: self._lastTier ? self._lastTier.label : '' });
                     // ★ 强制回答轮次分段入账同由阶段机结算（不再 deferred 累加）
 
                     // ★ 优先用 API 完整返回（权威），流式累积为备
@@ -1761,7 +1761,7 @@ var AgentLoop = (function () {
             lines.push('  H' + i + ': type=' + (h.type || '?') +
                 ' wgeCost=' + wge + ' (=' + ge.toFixed(4) + ' ge)' +
                 ' model=' + (h.model || '?') +
-                ' cacheHit=' + (h.cacheHitRate >= 0 ? h.cacheHitRate.toFixed(1) + '%' : '-') +
+                ' cacheHit=' + (h.cacheHitLabel ? h.cacheHitLabel : (h.cacheHitRate >= 0 ? h.cacheHitRate.toFixed(1) + '%' : '-')) +
                 ' billingSeq=' + (h.billingSeq || 0) +
                 ' requestId=' + (h.billingRequestId || '') +
                 usageStr);

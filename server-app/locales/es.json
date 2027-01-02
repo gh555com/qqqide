@@ -1072,6 +1072,7 @@
             "hangBroken": "El canal de red parece estar dañado{0}. Se han intentado automáticamente todas las rutas. El nivel se ha guardado. Se recomienda actualizar la ventana con Ctrl+R y hacer clic en «Continuar tarea»."
         },
         "gw": {
+            "needAction": "Completa la confirmación requerida para continuar",
             "hangTimeout": "Tiempo de conexión agotado (se han intentado automáticamente todas las rutas; la conversación se conserva intacta. Haz clic en «Continuar tarea» para reintentar)",
             "keysDepleted": "El servicio de IA no está disponible temporalmente. Inténtalo más tarde (todas las claves API han agotado su saldo)",
             "authFail": "Error de autenticación. Verifica el token.",

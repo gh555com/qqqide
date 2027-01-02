@@ -1072,6 +1072,7 @@
             "hangBroken": "Le canal réseau semble endommagé{0}, toutes les lignes ont été essayées automatiquement. Le niveau a été sauvegardé, il est recommandé de rafraîchir la fenêtre avec Ctrl+R puis de cliquer sur « Continuer la tâche »"
         },
         "gw": {
+            "needAction": "Veuillez terminer la confirmation requise pour continuer",
             "hangTimeout": "Délai de connexion dépassé (toutes les lignes ont été essayées automatiquement, la conversation est entièrement conservée, cliquez sur « Continuer la tâche » pour réessayer)",
             "keysDepleted": "Le service IA est temporairement indisponible, veuillez réessayer plus tard (le solde de toutes les clés API est épuisé)",
             "authFail": "Échec de l'authentification, veuillez vérifier le Token",

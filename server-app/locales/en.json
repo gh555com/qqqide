@@ -1072,6 +1072,7 @@
             "hangBroken": "Network channel suspected damaged{0}. All routes attempted automatically. Layer saved. Recommend refreshing window with Ctrl+R and clicking \"Continue Task\"."
         },
         "gw": {
+            "needAction": "Please complete the required confirmation to continue",
             "hangTimeout": "Connection timed out (all routes attempted automatically; conversation preserved. Click \"Continue Task\" to retry).",
             "keysDepleted": "AI service temporarily unavailable. Please try again later (all API key balances exhausted).",
             "authFail": "Authentication failed. Please check Token.",
